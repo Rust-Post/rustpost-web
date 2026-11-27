@@ -110,7 +110,6 @@ msgstr "{count, plural, one {تم نقل الرسالة إلى البريد ال
 msgid "{count, plural, one {Message permanently deleted} other {# messages permanently deleted}}"
 msgstr "{count, plural, one {تم حذف الرسالة نهائيًا} two {تم حذف رسالتين نهائيًا} few {تم حذف # رسائل نهائيًا} other {تم حذف # رسالة نهائيًا}}"
 
-#: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
 msgstr "{label}: قريبًا"
@@ -281,8 +280,6 @@ msgstr "طي {name}"
 msgid "Comfortable"
 msgstr "مريحة"
 
-#: apps/webmail/src/shell/ComingSoon.tsx
-#: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Coming soon"
 msgstr "قريبًا"
@@ -317,6 +314,7 @@ msgid "Del"
 msgstr "Del"
 
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
@@ -1106,6 +1104,10 @@ msgid "The folder will be deleted. You can't undo this."
 msgstr "سيتم حذف المجلد. لا يمكن التراجع عن ذلك."
 
 #: apps/webmail/src/mail/errors.ts
+msgid "The message could not be prepared for sending. Check the recipients and attachments, then try again."
+msgstr "تعذّر تجهيز الرسالة للإرسال. تحقق من المستلمين والمرفقات ثم حاول مرة أخرى."
+
+#: apps/webmail/src/mail/errors.ts
 msgid "The message could not be sent. Try again."
 msgstr "تعذّر إرسال الرسالة. حاول مرة أخرى."
 
@@ -1116,6 +1118,10 @@ msgstr "الرسالة أكبر من أن تُرسل."
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "The messages could not be loaded. They will be retried automatically."
 msgstr "تعذّر تحميل الرسائل. ستتم إعادة المحاولة تلقائيًا."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The server does not accept this sender address. Choose another one in From."
+msgstr "لا يقبل الخادم عنوان المرسل هذا. اختر عنوانًا آخر في حقل «من»."
 
 #: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."

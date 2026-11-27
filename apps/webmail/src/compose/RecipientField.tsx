@@ -159,7 +159,18 @@ export function RecipientField({
                 autoComplete: "off",
                 spellCheck: false,
                 onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-                  if ((event.key === "Tab" || event.key === "Enter") && input.trim() && !document.querySelector(".MuiAutocomplete-popper [role=option].Mui-focused")) {
+                  // A highlighted suggestion wins over the typed text (MUI's freeSolo
+                  // would commit the text), as people expect in a recipient field.
+                  const active = /-option-(\d+)$/.exec(event.currentTarget.getAttribute("aria-activedescendant") ?? "");
+                  const suggestion = active ? (input.trim() ? options : [])[Number(active[1])] : undefined;
+                  if ((event.key === "Enter" || event.key === "Tab") && suggestion) {
+                    if (event.key === "Enter") event.preventDefault();
+                    (event as KeyboardEvent<HTMLInputElement> & { defaultMuiPrevented?: boolean }).defaultMuiPrevented = true;
+                    onChange(dedupeAddresses([...value, recipient(suggestion)]));
+                    setInput("");
+                    return;
+                  }
+                  if ((event.key === "Tab" || event.key === "Enter") && input.trim()) {
                     if (commit(input) && event.key === "Enter") event.preventDefault();
                   }
                   html.onKeyDown?.(event);

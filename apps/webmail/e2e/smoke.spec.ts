@@ -287,8 +287,11 @@ test("mobile composer fills the screen", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "New message" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("combobox", { name: "To" }).fill("lucia");
-  await expect(page.getByRole("option", { name: /Lucía Fernández/ })).toBeVisible();
+  const suggestion = page.locator(".MuiAutocomplete-popper").getByRole("option", { name: /Lucía Fernández/ });
+  await expect(suggestion).toBeVisible();
+  await expect(suggestion).toHaveClass(/Mui-focused/);
   await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: /^Lucía Fernández/ })).toBeVisible();
   await shot(page, "v2-07-mobile-composer");
 });
 

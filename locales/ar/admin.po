@@ -1,0 +1,1221 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-11-27 12:23-0600\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ar\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#. placeholder {0}: domain.aliases
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "{0, plural, one {# alias} other {# aliases}}"
+msgstr "{0, plural, zero {لا توجد أسماء بديلة} one {اسم بديل واحد} two {اسمان بديلان} few {# أسماء بديلة} many {# اسمًا بديلًا} other {# اسم بديل}}"
+
+#. placeholder {0}: domain.users
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "{0, plural, one {# user} other {# users}}"
+msgstr "{0, plural, zero {لا يوجد مستخدمون} one {مستخدم واحد} two {مستخدمان} few {# مستخدمين} many {# مستخدمًا} other {# مستخدم}}"
+
+#. placeholder {0}: domain.name
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "{0} added. Publish its DNS records next."
+msgstr "تمت إضافة {0}. انشر سجلات DNS الخاصة به بعد ذلك."
+
+#. placeholder {0}: user.address
+#: apps/admin/src/users/UsersPage.tsx
+msgid "{0} created."
+msgstr "تم إنشاء {0}."
+
+#. placeholder {0}: alias.address
+#. placeholder {1}: alias.userAddress
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "{0} now delivers to {1}."
+msgstr "يُسلَّم بريد {0} الآن إلى {1}."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "{address} deleted."
+msgstr "تم حذف {address}."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "{address} is disabled."
+msgstr "تم تعطيل {address}."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "{address} is enabled again."
+msgstr "تم تفعيل {address} من جديد."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "{address} now delivers to {primary}."
+msgstr "يُسلَّم بريد {address} الآن إلى {primary}."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "{address} removed."
+msgstr "تمت إزالة {address}."
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+msgid "{aliases, plural, one {# alias} other {# aliases}}"
+msgstr "{aliases, plural, zero {لا توجد أسماء بديلة} one {اسم بديل واحد} two {اسمان بديلان} few {# أسماء بديلة} many {# اسمًا بديلًا} other {# اسم بديل}}"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "{deleted} deleted."
+msgstr "تم حذف {deleted}."
+
+#: apps/admin/src/components/Pager.tsx
+msgid "{first}–{last} of {all}"
+msgstr "{first}–{last} من {all}"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "{name} deleted."
+msgstr "تم حذف {name}."
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+msgid "{name} isn't empty"
+msgstr "{name} ليس فارغًا"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "{requiredCount} of these records are required. Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
+msgstr "{requiredCount} من هذه السجلات مطلوبة. تنتهي الأسماء بنقطة لأنها أسماء كاملة، فلا تُضف النطاق مرة أخرى إذا طلب مزوّدك الجزء الذي يسبقه فقط."
+
+#: apps/admin/src/users/UserBits.tsx
+msgid "{usedText} / {quotaText}"
+msgstr "{usedText} / {quotaText}"
+
+#: apps/admin/src/users/UserBits.tsx
+msgid "{usedText} of {quotaText} used ({percent})"
+msgstr "تم استخدام {usedText} من {quotaText} ({percent})"
+
+#: apps/admin/src/users/UserBits.tsx
+msgid "{usedText} used, no quota"
+msgstr "تم استخدام {usedText}، بلا حصة"
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+msgid "{users, plural, one {# user} other {# users}}"
+msgstr "{users, plural, zero {لا يوجد مستخدمون} one {مستخدم واحد} two {مستخدمان} few {# مستخدمين} many {# مستخدمًا} other {# مستخدم}}"
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/api/problems.ts
+msgid "A security check blocked the request. Reload the page and try again."
+msgstr "منع فحص أمني الطلب. أعد تحميل الصفحة وحاول مرة أخرى."
+
+#: apps/admin/src/shell/AccountMenu.tsx
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Account: {name}"
+msgstr "الحساب: {name}"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "Actions"
+msgstr "الإجراءات"
+
+#: apps/admin/src/users/UserBits.tsx
+msgid "Active"
+msgstr "نشط"
+
+#: apps/admin/src/domains/AddDomainDialog.tsx
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Add a domain"
+msgstr "إضافة نطاق"
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Add a domain first."
+msgstr "أضف نطاقًا أولًا."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Add a user"
+msgstr "إضافة مستخدم"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/aliases/CreateAliasDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Add alias"
+msgstr "إضافة اسم بديل"
+
+#: apps/admin/src/aliases/CreateAliasDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Add an alias"
+msgstr "إضافة اسم بديل"
+
+#: apps/admin/src/domains/AddDomainDialog.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "Add domain"
+msgstr "إضافة نطاق"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "Add the first domain to start receiving mail for it."
+msgstr "أضف النطاق الأول لتبدأ في استقبال البريد الخاص به."
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Add the first user to give them a mailbox."
+msgstr "أضف المستخدم الأول لتمنحه صندوق بريد."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Add user"
+msgstr "إضافة مستخدم"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "Added"
+msgstr "تاريخ الإضافة"
+
+#. placeholder {0}: formatDate(domain.createdAt, intl)
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Added {0}"
+msgstr "أُضيف في {0}"
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Address"
+msgstr "العنوان"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Addresses"
+msgstr "العناوين"
+
+#: apps/admin/src/auth/LoginPage.tsx
+#: apps/admin/src/shell/TopBar.tsx
+msgid "Admin"
+msgstr "الإدارة"
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Admin roles"
+msgstr "أدوار الإدارة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Admin roles saved."
+msgstr "تم حفظ أدوار الإدارة."
+
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Admin sections"
+msgstr "أقسام الإدارة"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/aliases/CreateAliasDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Alias"
+msgstr "الاسم البديل"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Aliases"
+msgstr "الأسماء البديلة"
+
+#: apps/admin/src/components/ListToolbar.tsx
+#: apps/admin/src/components/ListToolbar.tsx
+msgid "All domains"
+msgstr "كل النطاقات"
+
+#: apps/admin/src/api/problems.ts
+msgid "Already used by a user or an alias."
+msgstr "يستخدمه مستخدم أو اسم بديل بالفعل."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "An alias is an extra address for a mailbox, for example sales@ delivering to Ana."
+msgstr "الاسم البديل عنوان إضافي لصندوق بريد، مثل sales@ الذي يُسلّم إلى آنا."
+
+#: apps/admin/src/users/fields.tsx
+msgid "At least 10 characters. Longer is stronger; a few random words work well."
+msgstr "10 أحرف على الأقل. كلما طالت كانت أقوى؛ وبضع كلمات عشوائية خيار جيد."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Autoconfig and autodiscover let mail apps such as Thunderbird and Outlook find the server settings from just an address."
+msgstr "يتيح autoconfig وautodiscover لتطبيقات البريد مثل Thunderbird وOutlook العثور على إعدادات الخادم من العنوان وحده."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Automatic setup"
+msgstr "الإعداد التلقائي"
+
+#: apps/admin/src/api/problems.ts
+msgid "Can't reach the server. Check your connection and try again."
+msgstr "تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى."
+
+#: apps/admin/src/aliases/CreateAliasDialog.tsx
+#: apps/admin/src/domains/AddDomainDialog.tsx
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: packages/ui/src/components/ConfirmDialog.tsx
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: apps/admin/src/aliases/CreateAliasDialog.tsx
+msgid "Choose the user who receives the mail."
+msgstr "اختر المستخدم الذي يستلم البريد."
+
+#: apps/admin/src/components/ListToolbar.tsx
+msgid "Clear search"
+msgstr "مسح البحث"
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Comfortable"
+msgstr "مريحة"
+
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "Coming soon"
+msgstr "قريبًا"
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Compact"
+msgstr "مضغوطة"
+
+#: packages/ui/src/components/CopyButton.tsx
+#: packages/ui/src/components/CopyButton.tsx
+#: packages/ui/src/components/CopyButton.tsx
+msgid "Copied"
+msgstr "تم النسخ"
+
+#: packages/ui/src/components/CopyButton.tsx
+msgid "Copy"
+msgstr "نسخ"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Copy address"
+msgstr "نسخ العنوان"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Copy all as zone file"
+msgstr "نسخ الكل كملف منطقة"
+
+#. placeholder {0}: record.type
+#. placeholder {1}: record.name
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Copy name of {0} record {1}"
+msgstr "نسخ اسم سجل {0} ‏{1}"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Copy password"
+msgstr "نسخ كلمة المرور"
+
+#. placeholder {0}: record.type
+#. placeholder {1}: record.name
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Copy value of {0} record {1}"
+msgstr "نسخ قيمة سجل {0} ‏{1}"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Couldn't copy. Select the text and copy it by hand."
+msgstr "تعذّر النسخ. حدّد النص وانسخه يدويًا."
+
+#. placeholder {0}: formatDate(user.createdAt, intl)
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Created {0}"
+msgstr "أُنشئ في {0}"
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Dark"
+msgstr "داكن"
+
+#. placeholder {0}: domain.name
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "Delete {0}"
+msgstr "حذف {0}"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Delete {address}?"
+msgstr "حذف {address}؟"
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+msgid "Delete {name}?"
+msgstr "حذف {name}؟"
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Delete domain"
+msgstr "حذف النطاق"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Delete user"
+msgstr "حذف المستخدم"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Delete user and mail"
+msgstr "حذف المستخدم والبريد"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Deletes the account, its aliases and all of its mail. This can't be undone."
+msgstr "يحذف الحساب وأسماءه البديلة وكل بريده. لا يمكن التراجع عن ذلك."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/aliases/UserPicker.tsx
+msgid "Delivers to"
+msgstr "يُسلّم إلى"
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Demo mode: sign in as <0>{admin}</0> with password <1>{adminPassword}</1>. Also try <2>{domainAdmin}</2> (domain admin) or <3>{plain}</3> (no admin role), password <4>{password}</4>."
+msgstr "وضع العرض التجريبي: سجّل الدخول باسم <0>{admin}</0> وكلمة المرور <1>{adminPassword}</1>. جرّب أيضًا <2>{domainAdmin}</2> (مسؤولة نطاق) أو <3>{plain}</3> (بلا دور إداري)، وكلمة المرور <4>{password}</4>."
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Density"
+msgstr "الكثافة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Disable"
+msgstr "تعطيل"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Disable {address}?"
+msgstr "تعطيل {address}؟"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Disable account"
+msgstr "تعطيل الحساب"
+
+#: apps/admin/src/users/UserBits.tsx
+msgid "Disabled"
+msgstr "معطّل"
+
+#: apps/admin/src/shell/toasts.tsx
+msgid "Dismiss"
+msgstr "تجاهل"
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Display name"
+msgstr "الاسم المعروض"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Display name saved."
+msgstr "تم حفظ الاسم المعروض."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DKIM publishes the public key that receivers use to check the signature this server adds to outgoing mail."
+msgstr "ينشر DKIM المفتاح العام الذي يستخدمه المستلمون للتحقق من التوقيع الذي يضيفه هذا الخادم إلى البريد الصادر."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DKIM signature"
+msgstr "توقيع DKIM"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DMARC policy"
+msgstr "سياسة DMARC"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DMARC tells receivers what to do with mail that fails the SPF or DKIM checks, and where to send reports."
+msgstr "يخبر DMARC المستلمين بما يفعلونه بالبريد الذي يفشل في فحوص SPF أو DKIM، وإلى أين يرسلون التقارير."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "DNS records"
+msgstr "سجلات DNS"
+
+#. placeholder {0}: domain.name
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "DNS records for {0}"
+msgstr "سجلات DNS لـ {0}"
+
+#: apps/admin/src/components/ListToolbar.tsx
+#: apps/admin/src/components/ListToolbar.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/users/fields.tsx
+msgid "Domain"
+msgstr "النطاق"
+
+#. placeholder {0}: grant.scope
+#: apps/admin/src/users/grants.tsx
+msgid "Domain admin · {0}"
+msgstr "مسؤول نطاق · {0}"
+
+#: apps/admin/src/users/grants.tsx
+msgid "Domain administrator of"
+msgstr "مسؤول نطاق لـ"
+
+#: apps/admin/src/domains/AddDomainDialog.tsx
+msgid "Domain name"
+msgstr "اسم النطاق"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Domains"
+msgstr "النطاقات"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Enable account"
+msgstr "تفعيل الحساب"
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Enter a display name."
+msgstr "أدخل اسمًا معروضًا."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/domains/AddDomainDialog.tsx
+msgid "Enter a domain name such as example.org."
+msgstr "أدخل اسم نطاق مثل example.org."
+
+#: apps/admin/src/domains/AddDomainDialog.tsx
+msgid "Enter a domain name."
+msgstr "أدخل اسم نطاق."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Enter a number, or leave it empty for unlimited."
+msgstr "أدخل رقمًا، أو اتركه فارغًا لحصة غير محدودة."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Enter a password or generate one."
+msgstr "أدخل كلمة مرور أو أنشئ واحدة."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/api/problems.ts
+msgid "Enter a valid address, such as name@example.org."
+msgstr "أدخل عنوانًا صالحًا، مثل name@example.org."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Enter the part before the @."
+msgstr "أدخل الجزء الذي يسبق @."
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Enter your username and password."
+msgstr "أدخل اسم المستخدم وكلمة المرور."
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Everyone with a mailbox in the domains you manage."
+msgstr "كل من لديه صندوق بريد في النطاقات التي تديرها."
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Everyone with a mailbox on this server."
+msgstr "كل من لديه صندوق بريد على هذا الخادم."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Extra addresses that deliver to a user's mailbox, such as sales@ or info@."
+msgstr "عناوين إضافية تُسلّم إلى صندوق بريد مستخدم، مثل sales@ أو info@."
+
+#: apps/admin/src/users/fields.tsx
+msgid "Fair. A few more characters would make it much stronger."
+msgstr "مقبولة. بضعة أحرف إضافية تجعلها أقوى بكثير."
+
+#: apps/admin/src/api/problems.ts
+msgid "Fill in the required fields."
+msgstr "املأ الحقول المطلوبة."
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Free software under the GNU AGPL."
+msgstr "برنامج حر بموجب رخصة GNU AGPL."
+
+#: apps/admin/src/users/grants.tsx
+msgid "Full access: every domain, user and alias, and the admin roles of others."
+msgstr "وصول كامل: كل النطاقات والمستخدمين والأسماء البديلة، وأدوار الإدارة للآخرين."
+
+#: apps/admin/src/users/fields.tsx
+msgid "GB"
+msgstr "غ.ب"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Generate"
+msgstr "إنشاء"
+
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "Go to the overview"
+msgstr "الانتقال إلى النظرة العامة"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Good password."
+msgstr "كلمة مرور جيدة."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Hasn't signed in yet."
+msgstr "لم يسجّل الدخول بعد."
+
+#: apps/admin/src/auth/LoginPage.tsx
+#: apps/admin/src/users/fields.tsx
+msgid "Hide password"
+msgstr "إخفاء كلمة المرور"
+
+#: apps/admin/src/api/problems.ts
+msgid "It no longer exists. Someone may have deleted it."
+msgstr "لم يعد موجودًا. ربما حذفه أحدهم."
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+msgid "It still has {usersText} and {aliasesText}. A domain can only be deleted when nothing uses it, so no mail is lost by accident. Delete those users and aliases first, then try again."
+msgstr "لا يزال يضم {usersText} و{aliasesText}. لا يمكن حذف النطاق إلا عندما لا يستخدمه شيء، حتى لا يضيع بريد عن طريق الخطأ. احذف هؤلاء المستخدمين والأسماء البديلة أولًا، ثم حاول مرة أخرى."
+
+#. placeholder {0}: languageName(locale)
+#: apps/admin/src/shell/LanguageMenu.tsx
+msgid "Language: {0}"
+msgstr "اللغة: {0}"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Last sign-in"
+msgstr "آخر تسجيل دخول"
+
+#. placeholder {0}: formatRelative(user.lastLoginAt, intl)
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Last signed in {0}."
+msgstr "آخر تسجيل دخول: {0}."
+
+#: apps/admin/src/users/fields.tsx
+msgid "Leave empty for unlimited."
+msgstr "اتركه فارغًا لحصة غير محدودة."
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Light"
+msgstr "فاتح"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/shell/Loading.tsx
+#: apps/admin/src/shell/Loading.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Loading"
+msgstr "جارٍ التحميل"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Mail delivery"
+msgstr "تسليم البريد"
+
+#: apps/admin/src/aliases/CreateAliasDialog.tsx
+msgid "Mail sent to the alias arrives in the chosen user's mailbox. The user can't sign in with it."
+msgstr "يصل البريد المرسل إلى الاسم البديل إلى صندوق بريد المستخدم المختار. ولا يمكن للمستخدم تسجيل الدخول به."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Mail sent to this address will be rejected. The user's mailbox and their other addresses stay as they are."
+msgstr "سيُرفض البريد المرسل إلى هذا العنوان. ويبقى صندوق بريد المستخدم وعناوينه الأخرى كما هي."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Mail to any of these addresses arrives in this mailbox."
+msgstr "يصل البريد المرسل إلى أي من هذه العناوين إلى صندوق البريد هذا."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Manage aliases"
+msgstr "إدارة الأسماء البديلة"
+
+#: apps/admin/src/users/grants.tsx
+msgid "Manages the users and aliases of these domains and sees their DNS records."
+msgstr "يدير مستخدمي هذه النطاقات وأسماءها البديلة ويطّلع على سجلات DNS الخاصة بها."
+
+#: apps/admin/src/users/fields.tsx
+msgid "MB"
+msgstr "م.ب"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Messages stored"
+msgstr "الرسائل المخزّنة"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
+msgstr "يخبر MX خوادم البريد الأخرى بمكان تسليم بريد النطاق. ومن دونه لا يستطيع أحد مراسلتك."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Name"
+msgstr "الاسم"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Never"
+msgstr "أبدًا"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "New password"
+msgstr "كلمة المرور الجديدة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "New password set. {address} is signed out of other web sessions."
+msgstr "تم تعيين كلمة المرور الجديدة. وتم تسجيل خروج {address} من جلسات الويب الأخرى."
+
+#: apps/admin/src/components/Pager.tsx
+#: apps/admin/src/components/Pager.tsx
+msgid "Next page"
+msgstr "الصفحة التالية"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "No admin roles."
+msgstr "لا توجد أدوار إدارية."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "No aliases match"
+msgstr "لا توجد أسماء بديلة مطابقة"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "No aliases yet"
+msgstr "لا توجد أسماء بديلة بعد"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "No domains match your search"
+msgstr "لا توجد نطاقات تطابق بحثك"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "No domains yet"
+msgstr "لا توجد نطاقات بعد"
+
+#: apps/admin/src/aliases/UserPicker.tsx
+msgid "No users found"
+msgstr "لم يُعثر على مستخدمين"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "No users match"
+msgstr "لا يوجد مستخدمون مطابقون"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "No users yet"
+msgstr "لا يوجد مستخدمون بعد"
+
+#: apps/admin/src/api/problems.ts
+msgid "One of the admin roles isn't valid."
+msgstr "أحد أدوار الإدارة غير صالح."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Only a server administrator can change admin roles."
+msgstr "لا يستطيع تغيير أدوار الإدارة إلا مسؤول الخادم."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Only a server administrator can change this user."
+msgstr "لا يستطيع تغيير هذا المستخدم إلا مسؤول الخادم."
+
+#: apps/admin/src/shell/TopBar.tsx
+msgid "Open navigation"
+msgstr "فتح التنقل"
+
+#: apps/admin/src/auth/NotAuthorized.tsx
+msgid "Open the webmail"
+msgstr "فتح بريد الويب"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Open webmail"
+msgstr "فتح بريد الويب"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "Page not found"
+msgstr "الصفحة غير موجودة"
+
+#: apps/admin/src/auth/LoginPage.tsx
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Password"
+msgstr "كلمة المرور"
+
+#: apps/admin/src/components/Pager.tsx
+#: apps/admin/src/components/Pager.tsx
+msgid "Previous page"
+msgstr "الصفحة السابقة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Primary"
+msgstr "رئيسي"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Primary address, can't be removed"
+msgstr "العنوان الرئيسي، لا يمكن إزالته"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Profile"
+msgstr "الملف الشخصي"
+
+#: apps/admin/src/shell/LanguageMenu.tsx
+msgid "Pseudo-locale (testing)"
+msgstr "لغة زائفة (للاختبار)"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Publish these records at the DNS provider of {name}. The required ones make mail delivery work; the others help mail apps set themselves up. Changes can take a few hours to spread."
+msgstr "انشر هذه السجلات لدى مزوّد DNS الخاص بـ {name}. السجلات المطلوبة تجعل تسليم البريد يعمل، والبقية تساعد تطبيقات البريد على إعداد نفسها. قد يستغرق انتشار التغييرات بضع ساعات."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Purpose"
+msgstr "الغرض"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Quota"
+msgstr "الحصة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Quota saved."
+msgstr "تم حفظ الحصة."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Recommended"
+msgstr "مستحسن"
+
+#. placeholder {0}: alias.address
+#: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Remove {0}"
+msgstr "إزالة {0}"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Remove {address}?"
+msgstr "إزالة {address}؟"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Remove {alias}"
+msgstr "إزالة {alias}"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Remove alias"
+msgstr "إزالة الاسم البديل"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Required"
+msgstr "مطلوب"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Reset password"
+msgstr "إعادة تعيين كلمة المرور"
+
+#: apps/admin/src/components/Pager.tsx
+msgid "Rows per page"
+msgstr "صفوف في الصفحة"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Running for"
+msgstr "يعمل منذ"
+
+#: apps/admin/src/shell/TopBar.tsx
+msgid "RustMail Admin: overview"
+msgstr "إدارة RustMail: نظرة عامة"
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Same as the system"
+msgstr "مثل النظام"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save"
+msgstr "حفظ"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save quota"
+msgstr "حفظ الحصة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save roles"
+msgstr "حفظ الأدوار"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Search aliases"
+msgstr "البحث في الأسماء البديلة"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Search by name or address"
+msgstr "البحث بالاسم أو العنوان"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "Search domains"
+msgstr "البحث في النطاقات"
+
+#: apps/admin/src/aliases/UserPicker.tsx
+msgid "Search for the user whose mailbox receives the mail."
+msgstr "ابحث عن المستخدم الذي يستلم صندوق بريده البريد."
+
+#: apps/admin/src/aliases/UserPicker.tsx
+msgid "Searching…"
+msgstr "جارٍ البحث…"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Sender policy (SPF)"
+msgstr "سياسة المرسلين (SPF)"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Server"
+msgstr "الخادم"
+
+#: apps/admin/src/users/grants.tsx
+msgid "Server admin"
+msgstr "مسؤول الخادم"
+
+#: apps/admin/src/users/grants.tsx
+msgid "Server administrator"
+msgstr "مسؤول الخادم"
+
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the server's configuration file for now. They will be editable here in a later version."
+msgstr "تُضبط إعدادات الخادم مثل اسم المضيف وشهادات TLS ومفاتيح DKIM والحدود في ملف إعدادات الخادم حاليًا. وسيصبح تعديلها ممكنًا هنا في إصدار لاحق."
+
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "Server-wide settings will live here."
+msgstr "ستكون إعدادات الخادم كله هنا."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Service location"
+msgstr "موقع الخدمات"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Set password"
+msgstr "تعيين كلمة المرور"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Setting a new password signs the user out of their other web sessions. Tell them the new password in person or another safe way."
+msgstr "يؤدي تعيين كلمة مرور جديدة إلى تسجيل خروج المستخدم من جلسات الويب الأخرى. أخبره بكلمة المرور الجديدة شخصيًا أو بطريقة آمنة أخرى."
+
+#: apps/admin/src/shell/NavDrawer.tsx
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Shortcuts"
+msgstr "اختصارات"
+
+#: apps/admin/src/auth/LoginPage.tsx
+#: apps/admin/src/users/fields.tsx
+msgid "Show password"
+msgstr "إظهار كلمة المرور"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Shown to recipients next to the address."
+msgstr "يظهر للمستلمين بجانب العنوان."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Shown to recipients, for example \"Ana Souza\"."
+msgstr "يظهر للمستلمين، مثل \"Ana Souza\"."
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Sign in"
+msgstr "تسجيل الدخول"
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Sign in to the admin console"
+msgstr "تسجيل الدخول إلى لوحة الإدارة"
+
+#: apps/admin/src/auth/NotAuthorized.tsx
+msgid "Sign in with another account"
+msgstr "تسجيل الدخول بحساب آخر"
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Sign out"
+msgstr "تسجيل الخروج"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Sign-in"
+msgstr "تسجيل الدخول"
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Signing in…"
+msgstr "جارٍ تسجيل الدخول…"
+
+#: apps/admin/src/api/problems.ts
+msgid "Some of the values aren't in the expected format."
+msgstr "بعض القيم ليست بالتنسيق المتوقع."
+
+#: apps/admin/src/api/problems.ts
+msgid "Some of the values aren't valid. Check the form and try again."
+msgstr "بعض القيم غير صالحة. راجع النموذج وحاول مرة أخرى."
+
+#: apps/admin/src/api/problems.ts
+msgid "Something went wrong. Try again."
+msgstr "حدث خطأ ما. حاول مرة أخرى."
+
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Soon"
+msgstr "قريبًا"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "SPF lists the servers allowed to send mail from the domain, so receivers can spot forged senders."
+msgstr "يسرد SPF الخوادم المسموح لها بإرسال البريد من النطاق، كي يكتشف المستلمون المرسلين المزوّرين."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "SRV records point mail apps to the ports for sending (submission) and reading (IMAP) mail."
+msgstr "توجّه سجلات SRV تطبيقات البريد إلى منافذ إرسال البريد (submission) وقراءته (IMAP)."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Statistics"
+msgstr "الإحصاءات"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Status"
+msgstr "الحالة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Storage"
+msgstr "التخزين"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Storage used"
+msgstr "التخزين المستخدم"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Strong password."
+msgstr "كلمة مرور قوية."
+
+#: apps/admin/src/api/problems.ts
+msgid "That user no longer exists."
+msgstr "لم يعد ذلك المستخدم موجودًا."
+
+#: apps/admin/src/shell/SimplePages.tsx
+msgid "The address may be mistyped, or the item was deleted."
+msgstr "ربما كُتب العنوان خطأً، أو حُذف العنصر."
+
+#: apps/admin/src/api/problems.ts
+msgid "The domain still has users or aliases. Delete or move them first."
+msgstr "لا يزال النطاق يضم مستخدمين أو أسماء بديلة. احذفها أو انقلها أولًا."
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "The domains this server receives mail for. Each one needs a few DNS records."
+msgstr "النطاقات التي يستقبل هذا الخادم بريدها. يحتاج كل منها إلى بضعة سجلات DNS."
+
+#: apps/admin/src/domains/DomainsPage.tsx
+msgid "The domains you manage. A server administrator adds and removes domains."
+msgstr "النطاقات التي تديرها. يضيف مسؤول الخادم النطاقات ويزيلها."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
+msgstr "سيُحذف صندوق البريد وكل رسائله وأسماؤه البديلة نهائيًا. للاحتفاظ بالبريد مع منع تسجيل الدخول، عطّل الحساب بدلًا من ذلك."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The primary address is the sign-in name. It can't be removed; delete or disable the user instead."
+msgstr "العنوان الرئيسي هو اسم تسجيل الدخول. لا يمكن إزالته؛ احذف المستخدم أو عطّله بدلًا من ذلك."
+
+#: apps/admin/src/api/problems.ts
+msgid "The server had a problem. Try again later."
+msgstr "واجه الخادم مشكلة. حاول مرة أخرى لاحقًا."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The server records the quota but doesn't enforce it yet: mail keeps arriving above it."
+msgstr "يسجّل الخادم الحصة لكنه لا يفرضها بعد: يستمر وصول البريد حتى بعد تجاوزها."
+
+#: apps/admin/src/domains/AddDomainDialog.tsx
+msgid "The server will accept mail for this domain. Then publish the DNS records it shows you."
+msgstr "سيقبل الخادم البريد لهذا النطاق. ثم انشر سجلات DNS التي يعرضها لك."
+
+#: apps/admin/src/domains/DeleteDomainDialog.tsx
+msgid "The server will stop accepting mail for this domain. Its DNS records can then be removed."
+msgstr "سيتوقف الخادم عن قبول البريد لهذا النطاق. ويمكن بعد ذلك إزالة سجلات DNS الخاصة به."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The user can't sign in to the webmail, IMAP or SMTP. Mail sent to them is still accepted."
+msgstr "لا يستطيع المستخدم تسجيل الدخول إلى بريد الويب أو IMAP أو SMTP. ولا يزال البريد المرسل إليه مقبولًا."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "The user signs in to the webmail and mail apps with this address and password."
+msgstr "يسجّل المستخدم الدخول إلى بريد الويب وتطبيقات البريد بهذا العنوان وكلمة المرور."
+
+#: apps/admin/src/api/problems.ts
+msgid "The username or password is incorrect."
+msgstr "اسم المستخدم أو كلمة المرور غير صحيحة."
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Theme"
+msgstr "المظهر"
+
+#: apps/admin/src/shell/DisplayMenu.tsx
+#: apps/admin/src/shell/DisplayMenu.tsx
+msgid "Theme and density"
+msgstr "المظهر والكثافة"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
+msgstr "لن يتمكن بعد الآن من تسجيل الدخول إلى بريد الويب أو IMAP أو SMTP، وستنتهي جلساته المفتوحة على الويب. ويظل البريد المرسل إليه مقبولًا ومحفوظًا. يمكنك تفعيل الحساب مجددًا في أي وقت."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "This account is active"
+msgstr "هذا الحساب نشط"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "This account is disabled"
+msgstr "هذا الحساب معطّل"
+
+#: apps/admin/src/api/problems.ts
+msgid "This address is already used by a user or an alias."
+msgstr "هذا العنوان يستخدمه مستخدم أو اسم بديل بالفعل."
+
+#: apps/admin/src/api/problems.ts
+msgid "This admin role isn't valid for that scope."
+msgstr "دور الإدارة هذا غير صالح لهذا النطاق."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/api/problems.ts
+msgid "This domain has already been added."
+msgstr "تمت إضافة هذا النطاق من قبل."
+
+#: apps/admin/src/api/problems.ts
+msgid "This field is required."
+msgstr "هذا الحقل مطلوب."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "This is a primary address"
+msgstr "هذا عنوان رئيسي"
+
+#: apps/admin/src/api/problems.ts
+msgid "This is the user's primary address, not an alias, so it can't be removed."
+msgstr "هذا هو العنوان الرئيسي للمستخدم وليس اسمًا بديلًا، لذا لا يمكن إزالته."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "This is your own account. You can't remove your own server administrator role."
+msgstr "هذا حسابك. لا يمكنك إزالة دور مسؤول الخادم عن نفسك."
+
+#: apps/admin/src/api/problems.ts
+msgid "This server doesn't host that domain. Add the domain first."
+msgstr "لا يستضيف هذا الخادم ذلك النطاق. أضف النطاق أولًا."
+
+#: apps/admin/src/api/problems.ts
+msgid "This server doesn't host this domain."
+msgstr "لا يستضيف هذا الخادم هذا النطاق."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "This user holds admin roles outside the domains you manage, so only a server administrator can change or delete them."
+msgstr "يحمل هذا المستخدم أدوارًا إدارية خارج النطاقات التي تديرها، لذا لا يستطيع تغييره أو حذفه إلا مسؤول الخادم."
+
+#: apps/admin/src/api/problems.ts
+msgid "This user no longer exists. Choose another one."
+msgstr "لم يعد هذا المستخدم موجودًا. اختر مستخدمًا آخر."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/api/problems.ts
+msgid "This value isn't valid."
+msgstr "هذه القيمة غير صالحة."
+
+#: apps/admin/src/api/problems.ts
+msgid "This would leave you or the server without a server administrator. Ask another server administrator to do it."
+msgstr "سيؤدي هذا إلى بقائك أو بقاء الخادم بلا مسؤول خادم. اطلب ذلك من مسؤول خادم آخر."
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "To stop mail to it, disable or delete the user."
+msgstr "لإيقاف البريد إليه، عطّل المستخدم أو احذفه."
+
+#: apps/admin/src/api/problems.ts
+msgid "Too many attempts. Wait a few minutes and try again."
+msgstr "محاولات كثيرة جدًا. انتظر بضع دقائق وحاول مرة أخرى."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/users/CreateUserDialog.tsx
+#: apps/admin/src/users/fields.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Too short: use at least 10 characters."
+msgstr "قصيرة جدًا: استخدم 10 أحرف على الأقل."
+
+#: apps/admin/src/components/LoadError.tsx
+msgid "Try again"
+msgstr "إعادة المحاولة"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Try another search or domain."
+msgstr "جرّب بحثًا أو نطاقًا آخر."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Type"
+msgstr "النوع"
+
+#: packages/ui/src/components/ConfirmDialog.tsx
+msgid "Type {requireText} to confirm"
+msgstr "اكتب {requireText} للتأكيد"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Unit"
+msgstr "الوحدة"
+
+#: apps/admin/src/users/fields.tsx
+msgid "Unlimited"
+msgstr "غير محدودة"
+
+#: apps/admin/src/api/problems.ts
+msgid "Use at least 10 characters for the password."
+msgstr "استخدم 10 أحرف على الأقل لكلمة المرور."
+
+#: apps/admin/src/users/CreateUserDialog.tsx
+msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
+msgstr "استخدم الحروف أو الأرقام أو النقاط أو الشرطات أو الشرطات السفلية أو علامات الجمع."
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Use the address and password of an account with an admin role."
+msgstr "استخدم عنوان وكلمة مرور حساب لديه دور إداري."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "User"
+msgstr "المستخدم"
+
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Username"
+msgstr "اسم المستخدم"
+
+#: apps/admin/src/domains/DomainsPage.tsx
+#: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Users"
+msgstr "المستخدمون"
+
+#: apps/admin/src/aliases/AliasesPage.tsx
+msgid "Users' primary addresses aren't listed here and can't be removed: they are how users sign in. To stop mail to one, disable or delete that user."
+msgstr "لا تظهر العناوين الرئيسية للمستخدمين هنا ولا يمكن إزالتها، فهي ما يسجّلون الدخول به. لإيقاف البريد إلى أحدها، عطّل ذلك المستخدم أو احذفه."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Value"
+msgstr "القيمة"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Version"
+msgstr "الإصدار"
+
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Webmail"
+msgstr "بريد الويب"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Welcome back, {name}. Here is how this server is doing."
+msgstr "مرحبًا بعودتك يا {name}. إليك حال هذا الخادم."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Welcome back, {name}. These numbers cover the domains you manage."
+msgstr "مرحبًا بعودتك يا {name}. تشمل هذه الأرقام النطاقات التي تديرها."
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "What these records do"
+msgstr "وظيفة هذه السجلات"
+
+#: apps/admin/src/domains/AddDomainDialog.tsx
+msgid "Without \"www\" or \"mail\", for example example.org."
+msgstr "من دون \"www\" أو \"mail\"، مثل example.org."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "You can't delete your own account."
+msgstr "لا يمكنك حذف حسابك."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "You can't disable your own account."
+msgstr "لا يمكنك تعطيل حسابك."
+
+#: apps/admin/src/auth/NotAuthorized.tsx
+msgid "You don't have access to the admin console"
+msgstr "ليس لديك صلاحية الوصول إلى لوحة الإدارة"
+
+#: apps/admin/src/auth/NotAuthorized.tsx
+msgid "You're signed in as <0>{username}</0>, which has no admin role. Ask a server administrator if you need one. Your mail is in the webmail."
+msgstr "أنت مسجّل الدخول باسم <0>{username}</0>، وهو حساب بلا دور إداري. اطلب دورًا من مسؤول الخادم إن احتجت إليه. بريدك موجود في بريد الويب."
+
+#: apps/admin/src/api/problems.ts
+msgid "Your admin role doesn't allow this."
+msgstr "لا يسمح دورك الإداري بذلك."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Your domains"
+msgstr "نطاقاتك"
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "Your session has ended. Sign in again."
+msgstr "انتهت جلستك. سجّل الدخول مرة أخرى."
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Zone file copied. Paste it into your DNS provider's import, or add the records one by one."
+msgstr "تم نسخ ملف المنطقة. الصقه في أداة الاستيراد لدى مزوّد DNS، أو أضف السجلات واحدًا تلو الآخر."

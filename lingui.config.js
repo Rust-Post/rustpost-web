@@ -10,8 +10,16 @@ export default {
   format: formatter({ lineNumbers: false }),
   catalogs: [
     {
+      // The webmail. packages/ui belongs to the console's catalog until the
+      // webmail moves to it.
       path: "<rootDir>/locales/{locale}/messages",
       include: ["apps/webmail/src", "packages"],
+      exclude: ["**/node_modules/**", "**/*.test.*", "**/mock/**", "packages/ui/**"],
+    },
+    {
+      // The admin console, with the shared components it uses.
+      path: "<rootDir>/locales/{locale}/admin",
+      include: ["apps/admin/src", "packages/ui/src"],
       exclude: ["**/node_modules/**", "**/*.test.*", "**/mock/**"],
     },
   ],

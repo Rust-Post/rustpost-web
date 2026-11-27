@@ -1,6 +1,6 @@
 # RustMail Web
 
-The webmail (and, later, the admin panel) for RustMail (the `rustmail-server`
+The webmail and the admin console for RustMail (the `rustmail-server`
 repository), built with React, MUI and Vite. Both are static single-page apps:
 Node.js is only the build toolchain, and the RustMail server serves the built
 files.
@@ -10,16 +10,23 @@ virtualized message list, a reading pane with safe HTML rendering, flags and
 read state. Sending, moving and deleting wait for the server and show as
 "coming soon".
 
+The admin console (served under `/admin/`) manages domains and their DNS
+records, users (passwords, quota, disabling, aliases, admin roles) and
+aliases. Server admins see everything; domain admins see only their domains.
+
 ## Layout
 
 | Path | What |
 |---|---|
 | `apps/webmail` | The webmail SPA (Vite + React 19 + MUI 9 + Lingui) |
+| `apps/admin` | The admin console SPA, built with `base: "/admin/"` |
+| `packages/ui` | Shared design: Material 3 tonal theme, Emotion cache with CSP nonce and RTL, name mark, page header, empty state, confirm dialog, copy button (used by the console; the webmail moves to it later) |
 | `packages/jmap-client` | Typed JMAP client: session, batched calls with result references, errors, polling, auth API |
 | `packages/i18n` | Locale resolution and text direction |
-| `locales/` | Lingui `.po` catalogs: `en` (source), `es` (complete), `ar` (partial), `pseudo` |
+| `locales/` | Lingui `.po` catalogs, `messages.po` (webmail) and `admin.po` (console): `en` (source), `es` (complete), `ar` (partial for the webmail, complete for the console), `pseudo` |
 
-The contract with the server is `docs/web-api.md` in the server repository.
+The contracts with the server are `docs/web-api.md` and `docs/admin-api.md`
+in the server repository.
 
 ## Development
 
@@ -43,7 +50,23 @@ to `RUSTMAIL_DEV_SERVER` (default `https://localhost:8443`, self-signed
 certificates accepted). The proxy rewrites `Origin` to the server's own, so the
 CSRF origin check passes.
 
-In both modes the dev server sends `index.html` with the same
+### Admin console
+
+```sh
+npm run dev:admin:mock   # or: npm run dev:mock -w @rustmail/admin → http://localhost:5175/admin/
+npm run dev:admin        # against a real server, proxying /api to RUSTMAIL_DEV_SERVER
+npm run build -w @rustmail/admin   # apps/admin/dist, to the server's admin_root
+npm run e2e:admin        # Playwright smoke tests against the mock
+```
+
+The admin mock implements the whole admin contract in the browser: 3 domains,
+40 users, aliases, mixed admin roles and one disabled user. Sign in as
+`admin@rustmail.test` / `admin` (server admin), `lucia@example.org` / `demo`
+(domain admin of example.org) or `ana@example.org` / `demo` (no admin role:
+shows the "no access" page). "Open webmail" links to `/` (override with
+`VITE_WEBMAIL_URL`).
+
+In all modes the dev server sends `index.html` with the same
 Content-Security-Policy and a fresh nonce per response, as the server does, so
 CSP problems show up during development.
 
@@ -54,20 +77,22 @@ npm run lint         # ESLint: typescript-eslint, react-hooks, lingui/no-unlocal
 npm run typecheck
 npm test             # Vitest + Testing Library, and node:test for packages/i18n
 npm run i18n:check   # lingui extract, then fail if Spanish has untranslated messages
-npm run build        # production build to apps/webmail/dist, then checks the output
-npm run e2e          # Playwright smoke tests against the mock (npx playwright install chromium first)
+npm run build        # production builds to apps/webmail/dist and apps/admin/dist, then checks the output
+npm run e2e          # Playwright smoke tests of both apps against their mocks (npx playwright install chromium first)
 ```
 
 `npm run build` also verifies the output against the server contract: the
 `__CSP_NONCE__` placeholders, no inline scripts, every asset under `/assets/`,
-no `eval`, and no mock code. Set `SCREENSHOT_DIR` to keep the e2e screenshots
-somewhere else than `apps/webmail/test-results/screens`.
+no `eval`, and no mock code (the console's assets live under `/admin/assets/`).
+Set `SCREENSHOT_DIR` to keep the e2e screenshots somewhere else than
+`apps/*/test-results/screens`.
 
 ## Translations
 
 Every user-visible string must go through a Lingui catalog; ESLint fails
 otherwise. After changing text, run `npm run i18n:extract` and translate the
-new entries in `locales/*/messages.po`. Spanish must stay complete. Arabic
+new entries in `locales/*/messages.po` (webmail) or `locales/*/admin.po`
+(console and `packages/ui`). Spanish must stay complete in both. Arabic
 covers the main interface and proves the right-to-left layout; untranslated
 entries stay empty and fall back to English until a native speaker translates
 and reviews them. The pseudo-locale is offered only in development builds.

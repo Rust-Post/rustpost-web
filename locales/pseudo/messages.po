@@ -110,7 +110,6 @@ msgstr ""
 msgid "{count, plural, one {Message permanently deleted} other {# messages permanently deleted}}"
 msgstr ""
 
-#: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
 msgstr ""
@@ -281,8 +280,6 @@ msgstr ""
 msgid "Comfortable"
 msgstr ""
 
-#: apps/webmail/src/shell/ComingSoon.tsx
-#: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Coming soon"
 msgstr ""
@@ -317,6 +314,7 @@ msgid "Del"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
@@ -1106,6 +1104,10 @@ msgid "The folder will be deleted. You can't undo this."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
+msgid "The message could not be prepared for sending. Check the recipients and attachments, then try again."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
 msgid "The message could not be sent. Try again."
 msgstr ""
 
@@ -1115,6 +1117,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "The messages could not be loaded. They will be retried automatically."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The server does not accept this sender address. Choose another one in From."
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts

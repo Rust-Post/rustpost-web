@@ -1,0 +1,86 @@
+import Box from "@mui/material/Box";
+import Drawer from "@mui/material/Drawer";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useEffect, useRef, useState } from "react";
+import { DomainsProvider } from "../domains/DomainsContext.tsx";
+import { DomainDetailPage } from "../domains/DomainDetailPage.tsx";
+import { DomainsPage } from "../domains/DomainsPage.tsx";
+import { AliasesPage } from "../aliases/AliasesPage.tsx";
+import { OverviewPage } from "../overview/OverviewPage.tsx";
+import { useRoute, type Route } from "../router.tsx";
+import { UserDetailPage } from "../users/UserDetailPage.tsx";
+import { UsersPage } from "../users/UsersPage.tsx";
+import { NotFoundPage, SettingsPage } from "./SimplePages.tsx";
+import { NAV_WIDTH, NavList } from "./NavDrawer.tsx";
+import { TopBar } from "./TopBar.tsx";
+
+function Page({ route }: { route: Route }) {
+  switch (route.page) {
+    case "overview":
+      return <OverviewPage />;
+    case "domains":
+      return <DomainsPage />;
+    case "domain":
+      return <DomainDetailPage name={route.name} />;
+    case "users":
+      return <UsersPage initialDomain={route.domain} />;
+    case "user":
+      return <UserDetailPage id={route.id} />;
+    case "aliases":
+      return <AliasesPage initialDomain={route.domain} />;
+    case "settings":
+      return <SettingsPage />;
+    default:
+      return <NotFoundPage />;
+  }
+}
+
+export default function AppShell() {
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const route = useRoute();
+  const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const routeKey = JSON.stringify(route);
+
+  // A new page starts at the top, and focus moves to it for screen readers.
+  useEffect(() => {
+    mainRef.current?.scrollTo?.({ top: 0 });
+  }, [routeKey]);
+
+  return (
+    <DomainsProvider>
+      <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
+        <TopBar onOpenNav={narrow ? () => setNavOpen(true) : undefined} />
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+          {narrow ? (
+            <Drawer open={navOpen} onClose={() => setNavOpen(false)} slotProps={{ paper: { sx: { width: NAV_WIDTH, pt: 1 } } }}>
+              <NavList current={route} onNavigate={() => setNavOpen(false)} />
+            </Drawer>
+          ) : (
+            <Box sx={{ width: NAV_WIDTH, flexShrink: 0 }}>
+              <NavList current={route} />
+            </Box>
+          )}
+          <Box
+            component="main"
+            ref={mainRef}
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              overflow: "auto",
+              backgroundColor: theme.m3.surfaceContainerLowest,
+              borderStartStartRadius: { md: 28 },
+              borderTop: { xs: `1px solid ${theme.m3.outlineVariant}`, md: "none" },
+            }}
+          >
+            <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
+              <Page key={routeKey} route={route} />
+            </Box>
+          </Box>
+        </Box>
+      </Box>
+    </DomainsProvider>
+  );
+}

@@ -45,7 +45,8 @@ describe("composer", () => {
       expect(found).toBeTruthy();
       return found!;
     });
-    await user.click(suggestion);
+    expect(suggestion).toHaveClass("Mui-focused");
+    await user.keyboard("{Enter}");
     expect(within(root).getByRole("button", { name: "Lucía Fernández <lucia.fernandez@acme-iberia.es>" })).toBeInTheDocument();
   });
 

@@ -110,7 +110,6 @@ msgstr "{count, plural, one {Mensaje movido a la Bandeja de entrada} other {# me
 msgid "{count, plural, one {Message permanently deleted} other {# messages permanently deleted}}"
 msgstr "{count, plural, one {Mensaje eliminado definitivamente} other {# mensajes eliminados definitivamente}}"
 
-#: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
 msgstr "{label}: próximamente"
@@ -281,8 +280,6 @@ msgstr "Contraer {name}"
 msgid "Comfortable"
 msgstr "Cómoda"
 
-#: apps/webmail/src/shell/ComingSoon.tsx
-#: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Coming soon"
 msgstr "Próximamente"
@@ -317,6 +314,7 @@ msgid "Del"
 msgstr "Supr"
 
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
@@ -1106,6 +1104,10 @@ msgid "The folder will be deleted. You can't undo this."
 msgstr "La carpeta se eliminará. No se puede deshacer."
 
 #: apps/webmail/src/mail/errors.ts
+msgid "The message could not be prepared for sending. Check the recipients and attachments, then try again."
+msgstr "No se pudo preparar el mensaje para enviarlo. Revisa los destinatarios y los adjuntos e inténtalo de nuevo."
+
+#: apps/webmail/src/mail/errors.ts
 msgid "The message could not be sent. Try again."
 msgstr "No se pudo enviar el mensaje. Inténtalo de nuevo."
 
@@ -1116,6 +1118,10 @@ msgstr "El mensaje es demasiado grande para enviarlo."
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "The messages could not be loaded. They will be retried automatically."
 msgstr "No se pudieron cargar los mensajes. Se volverá a intentar automáticamente."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The server does not accept this sender address. Choose another one in From."
+msgstr "El servidor no acepta esta dirección de remitente. Elige otra en De."
 
 #: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
