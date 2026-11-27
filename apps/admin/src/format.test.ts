@@ -5,7 +5,7 @@ import { generatePassword, passwordStrength } from "./users/password.ts";
 
 describe("format", () => {
   it("formats bytes with Intl units in binary steps", () => {
-    expect(formatBytes(0, "en")).toBe("0 byte");
+    expect(formatBytes(0, "en")).toBe("0 bytes");
     expect(formatBytes(1536, "en")).toBe("1.5 kB");
     expect(formatBytes(5 * 1024 ** 3, "en")).toBe("5 GB");
     expect(formatBytes(151.4 * 1024 **3, "en")).toBe("151 GB");
