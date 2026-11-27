@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileSize, initials, listDate } from "./format.ts";
-import { sortMailboxes } from "./folders.tsx";
+import { folderTree, sortMailboxes, subtreeIds, visibleFolders } from "./folders.tsx";
 import { mailboxes } from "../mock/data.ts";
 
 describe("listDate", () => {
@@ -27,6 +27,14 @@ describe("helpers", () => {
 
   it("puts special folders first in a fixed order, then the rest by name", () => {
     const sorted = sortMailboxes([...mailboxes()].reverse(), "en").map((mailbox) => mailbox.role ?? mailbox.name);
-    expect(sorted).toEqual(["inbox", "drafts", "sent", "archive", "junk", "trash", "Proyectos", "Receipts"]);
+    expect(sorted).toEqual(["inbox", "drafts", "sent", "archive", "junk", "trash", "Clientes", "Proyectos", "Receipts"]);
+  });
+
+  it("builds the folder tree with subfolders under their parent and hides collapsed ones", () => {
+    const tree = folderTree(mailboxes(), "en");
+    const names = (collapsed: string[]) => visibleFolders(tree, new Set(collapsed)).map((node) => `${node.depth}:${node.mailbox.role ?? node.mailbox.name}`);
+    expect(names([])).toEqual(["0:inbox", "0:drafts", "0:sent", "0:archive", "0:junk", "0:trash", "0:Proyectos", "1:Clientes", "0:Receipts"]);
+    expect(names(["Mp0r7y"])).not.toContain("1:Clientes");
+    expect([...subtreeIds(mailboxes(), "Mp0r7y")].sort()).toEqual(["Mc1l3n", "Mp0r7y"]);
   });
 });

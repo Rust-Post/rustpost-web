@@ -1,9 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ChecklistIcon from "@mui/icons-material/Checklist";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
+import Fab from "@mui/material/Fab";
 import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -12,33 +17,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { jmap } from "../api.ts";
 import { requestErrorMessage } from "../auth/problems.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
+import { ComposeProvider } from "../compose/ComposeProvider.tsx";
+import { useCompose } from "../compose/context.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { updateSettings, useSettings } from "../settings.ts";
+import { onIdentityChanged } from "../shell/identityEvents.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
 import { useToast } from "../shell/toasts.tsx";
+import { MailActionsProvider, useMailActions } from "./actions.tsx";
 import { CommandBar } from "./CommandBar.tsx";
 import { FolderPane } from "./FolderPane.tsx";
 import { ROLE_LABELS, sortMailboxes } from "./folders.tsx";
 import { MessageList, type MessageListHandle } from "./MessageList.tsx";
-import { EmptyReadingPane, ReadingPane } from "./ReadingPane.tsx";
+import { BulkPane, EmptyReadingPane, ReadingPane } from "./ReadingPane.tsx";
 import { shortcutFor } from "./shortcuts.ts";
 import { MailStore, useMailState } from "./store.ts";
+import { threadRows } from "./threads.ts";
 
 type NarrowView = "folders" | "list" | "message";
 
 export default function MailModule() {
-  const { t, i18n } = useLingui();
-  const theme = useTheme();
-  const c = theme.m3;
-  const narrow = useMediaQuery(theme.breakpoints.down("md"));
-  const veryWide = useMediaQuery(theme.breakpoints.up("lg"));
-  const settings = useSettings();
+  const { i18n } = useLingui();
   const { locale } = useLocale();
   const { me } = useSession();
   const authLost = useAuthLost();
   const toast = useToast();
-  const { searchText, setSearchText, setSearchPlaceholder } = useShell();
 
   const onError = useCallback(
     (error: unknown) => {
@@ -49,32 +53,64 @@ export default function MailModule() {
   const [store] = useState(() => new MailStore(jmap, me.accountId));
   useEffect(() => store.setErrorHandler(onError), [store, onError]);
   const rawMailboxes = useMailState(store, (state) => state.mailboxes);
-  const mailboxStatus = useMailState(store, (state) => state.mailboxStatus);
-  const mailboxId = useMailState(store, (state) => state.mailboxId);
-  const selectedId = useMailState(store, (state) => state.selectedId);
-  const emails = useMailState(store, (state) => state.emails);
-
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [narrowView, setNarrowView] = useState<NarrowView>("list");
-  const listRef = useRef<MessageListHandle>(null);
-
   const mailboxes = useMemo(() => sortMailboxes(rawMailboxes, locale), [rawMailboxes, locale]);
   const folderName = useCallback(
     (mailbox: Pick<Mailbox, "role" | "name">) => (mailbox.role ? i18n._(ROLE_LABELS[mailbox.role]) : mailbox.name),
     [i18n],
   );
-  const current = mailboxes.find((mailbox) => mailbox.id === mailboxId);
-  const currentName = current ? folderName(current) : "";
-
-  // The reading pane shows the selection; without it, a message opens on its own.
-  const paneVisible = !narrow && settings.readingPane !== "off";
-  const shownId = paneVisible ? selectedId : openId;
-  const fullView = !paneVisible && Boolean(openId);
 
   useEffect(() => {
     store.start().catch(store.report);
     return startPolling({ refresh: () => store.refresh(), onError: store.report });
   }, [store]);
+  useEffect(() => onIdentityChanged((identity) => store.applyIdentity(identity)), [store]);
+
+  return (
+    <ComposeProvider store={store}>
+      <MailActionsProvider store={store} mailboxes={mailboxes} folderName={folderName}>
+        <MailView store={store} mailboxes={mailboxes} folderName={folderName} />
+      </MailActionsProvider>
+    </ComposeProvider>
+  );
+}
+
+function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxes: Mailbox[]; folderName: (mailbox: Pick<Mailbox, "role" | "name">) => string }) {
+  const { t } = useLingui();
+  const theme = useTheme();
+  const c = theme.m3;
+  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const veryWide = useMediaQuery(theme.breakpoints.up("lg"));
+  const settings = useSettings();
+  const actions = useMailActions();
+  const compose = useCompose();
+  const { searchText, setSearchText, setSearchPlaceholder } = useShell();
+
+  const mailboxStatus = useMailState(store, (state) => state.mailboxStatus);
+  const mailboxId = useMailState(store, (state) => state.mailboxId);
+  const selectedId = useMailState(store, (state) => state.selectedId);
+  const selection = useMailState(store, (state) => state.selection);
+  const ids = useMailState(store, (state) => state.ids);
+  const emails = useMailState(store, (state) => state.emails);
+
+  const [chosenOpenId, setOpenId] = useState<string | null>(null);
+  const [narrowView, setNarrowView] = useState<NarrowView>("list");
+  const [checkboxMode, setCheckboxMode] = useState(false);
+  const listRef = useRef<MessageListHandle>(null);
+
+  // A message that left the list (moved, deleted) gives way to the next one.
+  const openId = chosenOpenId && !ids.includes(chosenOpenId) ? selectedId : chosenOpenId;
+  const view: NarrowView = narrowView === "message" && !openId ? "list" : narrowView;
+  const current = mailboxes.find((mailbox) => mailbox.id === mailboxId);
+  const currentName = current ? folderName(current) : "";
+  const rows = useMemo(() => threadRows(ids, emails, settings.conversationView), [ids, emails, settings.conversationView]);
+
+  // The reading pane shows the selection; without it, a message opens on its own.
+  const paneVisible = !narrow && settings.readingPane !== "off";
+  const shownId = paneVisible ? selectedId : openId;
+  const fullView = !paneVisible && Boolean(openId);
+  const multiple = selection.length > 1;
+  // Commands act on the selection, or on the open message.
+  const targets = rows.expand(multiple || !openId ? (selection.length > 0 ? selection : selectedId ? [selectedId] : []) : [openId]);
 
   useEffect(() => {
     setSearchPlaceholder(currentName ? t`Search ${currentName}` : t`Search`);
@@ -86,34 +122,42 @@ export default function MailModule() {
     return () => clearTimeout(timer);
   }, [searchText, store]);
 
-  // Opening a message marks it read.
+  // Opening a message marks it read (not when several are selected).
   useEffect(() => {
-    if (!shownId) return;
+    if (!shownId || multiple) return;
     const email = store.getState().emails[shownId];
     if (email && !email.keywords.$seen) void store.setKeyword([shownId], "$seen", true);
-  }, [shownId, store]);
+  }, [shownId, store, multiple]);
 
   const openMailbox = useCallback(
     (id: string) => {
       setOpenId(null);
       setSearchText("");
+      setCheckboxMode(false);
       void store.openMailbox(id);
       setNarrowView("list");
     },
     [store, setSearchText],
   );
 
-  const open = useCallback((id: string) => {
-    setOpenId(id);
-    setNarrowView("message");
-  }, []);
+  const open = useCallback(
+    (id: string) => {
+      if (store.getState().mailboxes.find((mailbox) => mailbox.id === store.getState().mailboxId)?.role === "drafts") {
+        compose.editDraft(id);
+        return;
+      }
+      setOpenId(id);
+      setNarrowView("message");
+    },
+    [store, compose],
+  );
 
   const select = useCallback(
     (id: string) => {
       store.select(id);
-      if (narrow) open(id);
+      if (narrow && !checkboxMode) open(id);
     },
-    [store, narrow, open],
+    [store, narrow, open, checkboxMode],
   );
 
   const closeMessage = useCallback(() => {
@@ -122,52 +166,83 @@ export default function MailModule() {
     requestAnimationFrame(() => listRef.current?.focus());
   }, []);
 
-  const toggle = useCallback(
-    (id: string | null, keyword: "$seen" | "$flagged") => {
-      const email = id ? store.getState().emails[id] : undefined;
-      if (id && email) void store.setKeyword([id], keyword, !email.keywords[keyword]);
-    },
-    [store],
-  );
-  const toggleFlag = useCallback((id: string) => toggle(id, "$flagged"), [toggle]);
+  const toggleFlag = useCallback((id: string) => actions.toggleFlag([id]), [actions]);
 
-  // Mail shortcuts: j/k, Enter, u, s, Esc. "/" and "?" belong to the shell.
+  // Mail shortcuts. "/" and "?" belong to the shell.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = shortcutFor(event);
-      if (!action || document.querySelector("[role=dialog], [role=presentation].MuiPopover-root")) return;
+      if (!action) return;
+      if (document.querySelector("[role=dialog], [role=presentation].MuiPopover-root, [role=presentation].MuiMenu-root")) return;
+      if (event.target instanceof HTMLElement && event.target.closest("[data-composer]")) return;
       const state = store.getState();
-      const index = state.selectedId ? state.ids.indexOf(state.selectedId) : -1;
+      const order = rows.ids;
+      const index = state.selectedId ? order.indexOf(state.selectedId) : -1;
       const moveTo = (next: number) => {
-        const id = state.ids[Math.max(0, Math.min(state.ids.length - 1, next))];
+        const id = order[Math.max(0, Math.min(order.length - 1, next))];
         if (!id) return;
         store.select(id);
-        if (openId || (narrow && narrowView === "message")) setOpenId(id);
+        if (openId || (narrow && view === "message")) setOpenId(id);
+      };
+      const single = openId ?? state.selectedId;
+      const run = (fn: () => void) => {
+        event.preventDefault();
+        fn();
       };
       switch (action) {
         case "next":
-          event.preventDefault();
-          moveTo(index + 1);
+          run(() => moveTo(index + 1));
           break;
         case "previous":
-          event.preventDefault();
-          moveTo(index <= 0 ? 0 : index - 1);
+          run(() => moveTo(index <= 0 ? 0 : index - 1));
           break;
         case "open":
-          if (state.selectedId) {
-            event.preventDefault();
-            open(state.selectedId);
-          }
+          if (state.selectedId) run(() => open(state.selectedId!));
           break;
         case "toggleRead":
-          toggle(shownId ?? state.selectedId, "$seen");
+          run(() => actions.toggleRead(targets));
+          break;
+        case "markRead":
+          run(() => actions.setRead(targets, true));
+          break;
+        case "markUnread":
+          run(() => actions.setRead(targets, false));
           break;
         case "toggleFlag":
-          toggle(shownId ?? state.selectedId, "$flagged");
+          run(() => actions.toggleFlag(targets));
+          break;
+        case "delete":
+          run(() => actions.remove(targets));
+          break;
+        case "archive":
+          if (current?.role !== "archive") run(() => actions.archive(targets));
+          break;
+        case "move":
+          run(() => actions.pickMoveTarget(targets));
+          break;
+        case "junk":
+          run(() => (current?.role === "junk" ? actions.notJunk(targets) : actions.junk(targets)));
+          break;
+        case "reply":
+        case "replyAll":
+          if (single && !multiple && current?.role !== "drafts") run(() => compose.reply(single, action === "replyAll"));
+          break;
+        case "forward":
+          if (single && !multiple && current?.role !== "drafts") run(() => compose.forward(single));
+          break;
+        case "compose":
+          run(() => compose.newMessage());
+          break;
+        case "toggleSelect":
+          if (state.selectedId) run(() => store.toggleSelected(state.selectedId!));
+          break;
+        case "selectAll":
+          run(() => store.selectAll());
           break;
         case "close":
-          if (openId || (narrow && narrowView === "message")) closeMessage();
-          else if (narrow && narrowView === "folders") setNarrowView("list");
+          if (multiple) store.clearSelection();
+          else if (openId || (narrow && view === "message")) closeMessage();
+          else if (narrow && view === "folders") setNarrowView("list");
           else if (searchText) setSearchText("");
           break;
         default:
@@ -176,9 +251,8 @@ export default function MailModule() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [store, openId, narrow, narrowView, open, toggle, shownId, closeMessage, searchText, setSearchText]);
+  }, [store, openId, narrow, view, open, closeMessage, searchText, setSearchText, actions, compose, targets, multiple, current, rows]);
 
-  const shownEmail = shownId ? emails[shownId] : selectedId ? emails[selectedId] : undefined;
   const BackIcon = theme.direction === "rtl" ? ArrowForwardIcon : ArrowBackIcon;
 
   const folderPane = (
@@ -188,6 +262,7 @@ export default function MailModule() {
       selectedId={mailboxId}
       folderName={folderName}
       onSelect={openMailbox}
+      onCompose={() => compose.newMessage()}
     />
   );
 
@@ -197,6 +272,8 @@ export default function MailModule() {
       store={store}
       mailbox={current}
       label={t`Messages in ${currentName}`}
+      rows={rows}
+      checkboxes={checkboxMode}
       onOpen={open}
       onSelect={select}
       onToggleFlag={toggleFlag}
@@ -205,25 +282,51 @@ export default function MailModule() {
 
   const commandBar = (
     <CommandBar
-      email={shownEmail}
-      onToggleRead={() => toggle(shownEmail?.id ?? null, "$seen")}
-      onToggleFlag={() => toggle(shownEmail?.id ?? null, "$flagged")}
-      onBack={fullView || (narrow && narrowView === "message") ? closeMessage : undefined}
+      store={store}
+      mailbox={current}
+      ids={targets}
+      selectionCount={selection.length}
+      onClearSelection={() => store.clearSelection()}
+      onBack={fullView || (narrow && view === "message") ? closeMessage : undefined}
       compact={narrow || !veryWide}
       narrow={narrow}
     />
   );
 
+  const allSelected = rows.ids.length > 0 && selection.length >= rows.ids.length;
+  const showChecks = checkboxMode || multiple;
   const listHeader = (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2.5, pt: 1.5, pb: 1, flexShrink: 0 }}>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2.5, paddingInlineStart: showChecks ? 1.75 : 2.5, pt: 1.5, pb: 1, flexShrink: 0 }}>
       {narrow && (
         <IconButton aria-label={t`Folders`} onClick={() => setNarrowView("folders")} edge="start">
           <MenuIcon />
         </IconButton>
       )}
-      <Typography variant="h3" component="h2" noWrap sx={{ fontSize: 18 }}>
+      {showChecks && rows.ids.length > 0 && (
+        <Checkbox
+          size="small"
+          checked={allSelected}
+          indeterminate={selection.length > 0 && !allSelected}
+          onChange={() => (allSelected ? store.select(null) : store.selectAll())}
+          slotProps={{ input: { "aria-label": t`Select all messages in this view` } }}
+        />
+      )}
+      <Typography variant="h3" component="h2" noWrap sx={{ fontSize: 18, flex: 1 }}>
         {searchText ? t`Results in ${currentName}` : currentName}
       </Typography>
+      <Tooltip title={checkboxMode ? t`Stop selecting` : t`Select messages`}>
+        <IconButton
+          aria-label={t`Select messages`}
+          aria-pressed={checkboxMode}
+          onClick={() => {
+            setCheckboxMode((value) => !value);
+            if (checkboxMode) store.clearSelection();
+          }}
+          sx={checkboxMode ? { backgroundColor: c.secondaryContainer, color: c.onSecondaryContainer } : undefined}
+        >
+          <ChecklistIcon />
+        </IconButton>
+      </Tooltip>
     </Box>
   );
 
@@ -236,8 +339,8 @@ export default function MailModule() {
 
   if (narrow) {
     return (
-      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...surface }}>
-        {narrowView === "folders" && (
+      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative", ...surface }}>
+        {view === "folders" && (
           <>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, py: 1 }}>
               <IconButton aria-label={t`Back`} onClick={() => setNarrowView("list")}>
@@ -250,16 +353,27 @@ export default function MailModule() {
             <Box sx={{ flex: 1, minHeight: 0 }}>{folderPane}</Box>
           </>
         )}
-        {narrowView === "list" && (
+        {view === "list" && (
           <>
+            {(multiple || checkboxMode) && commandBar}
             {listHeader}
             {list}
+            <Fab
+              color="primary"
+              variant="extended"
+              aria-label={t`New message`}
+              onClick={() => compose.newMessage()}
+              sx={{ position: "absolute", insetInlineEnd: 16, bottom: 16, gap: 1, backgroundColor: c.primaryContainer, color: c.onPrimaryContainer, "&:hover": { backgroundColor: c.primaryContainer } }}
+            >
+              <EditOutlinedIcon />
+              {t`New`}
+            </Fab>
           </>
         )}
-        {narrowView === "message" && openId && (
+        {view === "message" && openId && (
           <>
             {commandBar}
-            <ReadingPane key={openId} store={store} id={openId} />
+            <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} />
           </>
         )}
       </Box>
@@ -281,7 +395,7 @@ export default function MailModule() {
         {commandBar}
         <Box sx={{ height: "1px", backgroundColor: c.outlineVariant, flexShrink: 0 }} />
         {fullView && openId ? (
-          <ReadingPane key={openId} store={store} id={openId} />
+          <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} />
         ) : (
           <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: bottom ? "column" : "row" }}>
             <Box
@@ -312,7 +426,13 @@ export default function MailModule() {
                   onChange={(value) => updateSettings(bottom ? { listPaneHeight: value } : { listPaneWidth: value })}
                 />
                 <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", backgroundColor: c.surface }}>
-                  {selectedId ? <ReadingPane key={selectedId} store={store} id={selectedId} /> : <EmptyReadingPane />}
+                  {multiple ? (
+                    <BulkPane count={targets.length} onClear={() => store.clearSelection()} />
+                  ) : selectedId ? (
+                    <ReadingPane key={selectedId} store={store} id={selectedId} conversation={settings.conversationView} />
+                  ) : (
+                    <EmptyReadingPane />
+                  )}
                 </Box>
               </>
             )}

@@ -1,3 +1,4 @@
+import { MOCK_UPLOAD_PATH } from "./blobs.ts";
 import { MockServer } from "./server.ts";
 
 /**
@@ -12,11 +13,24 @@ export function installMock(): MockServer {
   } catch {
     storage = null;
   }
-  const server = new MockServer({ latency: [120, 450], storage, arrivalAfterMs: 75_000 });
+  const server = new MockServer({ latency: [120, 450], storage, arrivalAfterMs: 75_000, deliveryDelayMs: 1500 });
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const answer = await server.handle(url, init);
+    if (answer?.status === 201 && /\/jmap\/upload\//.test(url)) {
+      // Downloads are navigations the in-page mock cannot answer: hand the
+      // bytes to the dev server, which then serves them like the sample files.
+      const { blobId } = (await answer.clone().json()) as { blobId: string };
+      const blob = server.blob(blobId);
+      if (blob) {
+        await realFetch(`${MOCK_UPLOAD_PATH}${encodeURIComponent(blobId)}`, {
+          method: "PUT",
+          headers: { "Content-Type": blob.type },
+          body: blob.data,
+        });
+      }
+    }
     return answer ?? realFetch(input, init);
   };
   console.info("[rustmail] mock mode: sign in as demo@rustmail.test / demo");

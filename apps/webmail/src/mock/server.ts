@@ -1,11 +1,28 @@
-import type { Email, Mailbox, ResultReference, Session } from "@rustmail/jmap-client";
-import { MOCK_SESSION_COOKIE } from "./blobs.ts";
+import type {
+  Email,
+  EmailAddress,
+  EmailBodyPart,
+  EmailSubmission,
+  Identity,
+  Mailbox,
+  ResultReference,
+  Session,
+} from "@rustmail/jmap-client";
+import { MOCK_BLOBS, MOCK_SESSION_COOKIE } from "./blobs.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
-import { ACCOUNT_ID, ME, arrivingEmail, buildEmails, mailboxes as buildMailboxes } from "./data.ts";
+import {
+  ACCOUNT_ID,
+  ME,
+  arrivingEmail,
+  buildEmails,
+  identities as buildIdentities,
+  mailboxes as buildMailboxes,
+} from "./data.ts";
 
 /**
- * An in-memory implementation of the v1 web API contract (docs/web-api.md),
- * good enough to develop and demo the webmail without the server.
+ * An in-memory implementation of the web API contract (docs/web-api.md, v1
+ * and "Webmail v2"), good enough to develop and demo the webmail without the
+ * server.
  */
 export interface MockServerOptions {
   /** Artificial latency in ms (a range), so loading states are visible. */
@@ -15,13 +32,42 @@ export interface MockServerOptions {
   /** Deliver one new message after this many ms (0 = never). */
   arrivalAfterMs?: number;
   now?: () => number;
+  /** False makes every submission fail with `forbiddenToSend`. */
+  canSend?: boolean;
+  /**
+   * The real server sends through a queue: a message to a local recipient
+   * lands in their inbox a moment after the send succeeds. 0 delivers at once.
+   */
+  deliveryDelayMs?: number;
+  /**
+   * Answer downloads of the sample blobs with placeholder bytes. In the
+   * browser the dev-server middleware generates real files instead.
+   */
+  serveSampleBlobs?: boolean;
 }
 
 const USERNAME = DEMO_USERNAME;
 const PASSWORD = DEMO_PASSWORD;
 const SIGNED_IN_KEY = "rustmail.mock.signedIn";
+const SUBMISSION = "urn:ietf:params:jmap:submission";
+export const MAX_UPLOAD_BYTES = 50_000_000;
+const MAX_RECIPIENTS = 100;
+const MAX_KEYWORDS = 30;
 
 type Json = Record<string, unknown>;
+type SetError = { type: string; description?: string; properties?: string[]; notFound?: string[] };
+
+class SetFailure extends Error {
+  readonly error: SetError;
+  constructor(error: SetError) {
+    super(error.type);
+    this.error = error;
+  }
+}
+
+const fail = (type: string, properties?: string[], description?: string): never => {
+  throw new SetFailure({ type, ...(properties ? { properties } : {}), ...(description ? { description } : {}) });
+};
 
 function problem(status: number, code: string, title: string): Response {
   return new Response(JSON.stringify({ type: "about:blank", title, status, code }), {
@@ -54,15 +100,68 @@ function resolvePointer(value: unknown, path: string): unknown {
   return walk(value, tokens);
 }
 
+function textPreview(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, 256);
+}
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|blockquote|h\d)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&[a-z]+;/gi, " ");
+}
+
+async function bytesOf(body: unknown): Promise<ArrayBuffer> {
+  if (body instanceof ArrayBuffer) return body;
+  if (ArrayBuffer.isView(body)) return body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer;
+  if (typeof body === "string") return new TextEncoder().encode(body).buffer as ArrayBuffer;
+  if (body && typeof body === "object" && "arrayBuffer" in body && typeof body.arrayBuffer === "function") {
+    return (await (body as Blob).arrayBuffer()) as ArrayBuffer;
+  }
+  if (typeof FileReader !== "undefined" && body instanceof Blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(body);
+    });
+  }
+  return new ArrayBuffer(0);
+}
+
+const KEYWORD = /^[\x21-\x7e]{1,255}$/;
+const FORBIDDEN_KEYWORD_CHARS = /[()\]{%*"\\]/;
+
+export interface StoredBlob {
+  id: string;
+  type: string;
+  size: number;
+  data: ArrayBuffer;
+}
+
 export class MockServer {
   #emails: Email[];
   #mailboxes: Mailbox[];
+  #identities: Identity[];
+  #submissions: EmailSubmission[] = [];
+  #blobs = new Map<string, StoredBlob>();
   #state = 1;
+  #identityState = 1;
+  #counter = 0;
   #failures = 0;
   #signedIn: boolean;
   #options: MockServerOptions;
   #arrived = false;
   #startedAt: number;
+  /** Every JMAP request body, in order, for tests. */
+  readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
@@ -70,6 +169,7 @@ export class MockServer {
     this.#startedAt = now;
     this.#emails = buildEmails(now);
     this.#mailboxes = buildMailboxes();
+    this.#identities = buildIdentities();
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
 
@@ -77,23 +177,58 @@ export class MockServer {
     return this.#emails;
   }
 
+  get mailboxes(): readonly Mailbox[] {
+    return this.#mailboxes;
+  }
+
+  get identities(): readonly Identity[] {
+    return this.#identities;
+  }
+
+  get submissions(): readonly EmailSubmission[] {
+    return this.#submissions;
+  }
+
+  blob(id: string): StoredBlob | undefined {
+    return this.#blobs.get(id);
+  }
+
+  /** Test hook: replace emails (for example, to build real threads). */
+  mutateEmails(change: (emails: Email[]) => Email[]): void {
+    this.#emails = change(this.#emails);
+    this.#state++;
+  }
+
+  #now(): number {
+    return this.#options.now?.() ?? Date.now();
+  }
+
+  #nextId(prefix: string): string {
+    this.#counter++;
+    return `${prefix}${this.#counter.toString(36)}x${(this.#counter * 7919) % 997}`;
+  }
+
   async handle(url: string, init: RequestInit = {}): Promise<Response | null> {
     const { pathname } = new URL(url, "http://mock.invalid");
     if (!/^\/(api|jmap)\//.test(pathname) && pathname !== "/.well-known/jmap") return null;
-    if (pathname.startsWith("/jmap/download/")) return null; // served by the dev server
+    const method = (init.method ?? "GET").toUpperCase();
+    if (pathname.startsWith("/jmap/download/")) return this.#download(pathname);
     const [min, max] = this.#options.latency ?? [0, 0];
     if (max > 0) await new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
     this.#maybeDeliver();
 
-    const method = (init.method ?? "GET").toUpperCase();
     const headers = new Headers(init.headers);
-    if (method === "POST") {
-      if (headers.get("X-RustMail-Request") !== "1") {
-        return problem(403, "csrf.missing_header", "Missing X-RustMail-Request header");
-      }
-      if (!headers.get("Content-Type")?.startsWith("application/json")) {
-        return problem(400, "request.invalid", "Expected a JSON body");
-      }
+    if (method === "POST" && headers.get("X-RustMail-Request") !== "1") {
+      return problem(403, "csrf.missing_header", "Missing X-RustMail-Request header");
+    }
+    const upload = /^\/jmap\/upload\/([^/]+)\/?$/.exec(pathname);
+    if (upload && method === "POST") {
+      if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
+      if (decodeURIComponent(upload[1] ?? "") !== ACCOUNT_ID) return problem(404, "not_found", "Not found");
+      return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream");
+    }
+    if (method === "POST" && !headers.get("Content-Type")?.startsWith("application/json")) {
+      return problem(400, "request.invalid", "Expected a JSON body");
     }
     let body: Json = {};
     if (method === "POST") {
@@ -122,6 +257,41 @@ export class MockServer {
         return json(this.#api(body));
     }
     return problem(404, "not_found", "Not found");
+  }
+
+  async #upload(body: unknown, type: string): Promise<Response> {
+    const data = await bytesOf(body);
+    if (data.byteLength > MAX_UPLOAD_BYTES) return problem(413, "request.invalid", "Upload too large");
+    const id = this.#nextId("B");
+    this.#blobs.set(id, { id, type, size: data.byteLength, data });
+    return json({ accountId: ACCOUNT_ID, blobId: id, type, size: data.byteLength }, 201);
+  }
+
+  #download(pathname: string): Response | null {
+    const match = /^\/jmap\/download\/([^/]+)\/([^/]+)\/([^/?]+)/.exec(pathname);
+    if (!match) return null;
+    const blobId = decodeURIComponent(match[2] ?? "");
+    const stored = this.#blobs.get(blobId);
+    if (stored) {
+      if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
+      return new Response(stored.data.slice(0), {
+        status: 200,
+        headers: {
+          "Content-Type": stored.type,
+          "Content-Disposition": "attachment",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox",
+        },
+      });
+    }
+    const sample = MOCK_BLOBS.find((candidate) => candidate.id === blobId);
+    if (sample && this.#options.serveSampleBlobs) {
+      return new Response(new TextEncoder().encode(`sample ${sample.name}`), {
+        status: 200,
+        headers: { "Content-Type": sample.type },
+      });
+    }
+    return null; // served by the dev server
   }
 
   #me() {
@@ -156,13 +326,23 @@ export class MockServer {
   #session(): Session {
     return {
       capabilities: {
-        "urn:ietf:params:jmap:core": { maxSizeUpload: 50_000_000, maxCallsInRequest: 16, maxObjectsInGet: 256 },
-        "urn:ietf:params:jmap:mail": {},
+        "urn:ietf:params:jmap:core": { maxSizeUpload: MAX_UPLOAD_BYTES, maxCallsInRequest: 16, maxObjectsInGet: 256 },
+        "urn:ietf:params:jmap:mail": { mayCreateTopLevelMailbox: true },
+        [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} },
       },
       accounts: {
-        [ACCOUNT_ID]: { name: USERNAME, isPersonal: true, isReadOnly: false, accountCapabilities: {} },
+        [ACCOUNT_ID]: {
+          name: USERNAME,
+          isPersonal: true,
+          isReadOnly: false,
+          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} } },
+        },
       },
-      primaryAccounts: { "urn:ietf:params:jmap:core": ACCOUNT_ID, "urn:ietf:params:jmap:mail": ACCOUNT_ID },
+      primaryAccounts: {
+        "urn:ietf:params:jmap:core": ACCOUNT_ID,
+        "urn:ietf:params:jmap:mail": ACCOUNT_ID,
+        [SUBMISSION]: ACCOUNT_ID,
+      },
       username: USERNAME,
       apiUrl: "/jmap/api",
       downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
@@ -174,7 +354,7 @@ export class MockServer {
 
   #maybeDeliver() {
     const after = this.#options.arrivalAfterMs ?? 0;
-    const now = this.#options.now?.() ?? Date.now();
+    const now = this.#now();
     if (!this.#arrived && after > 0 && now - this.#startedAt >= after) {
       this.#arrived = true;
       this.#emails = [arrivingEmail(now), ...this.#emails];
@@ -184,11 +364,20 @@ export class MockServer {
 
   #api(request: Json) {
     const calls = (request.methodCalls ?? []) as [string, Json, string][];
+    const using = Array.isArray(request.using) ? (request.using as string[]) : [];
+    this.requests.push({ using, methodCalls: calls });
     const responses: [string, Json, string][] = [];
+    /** Creation ids (RFC 8620 §5.3) of this request, mapped to the real ids. */
+    const created = new Map<string, string>();
     for (const [name, rawArgs, callId] of calls) {
       try {
+        if ((name.startsWith("Identity/") || name.startsWith("EmailSubmission/")) && !using.includes(SUBMISSION)) {
+          throw new Error("unknownMethod");
+        }
         const args = this.#resolveReferences(rawArgs, responses);
-        responses.push([name, this.#call(name, args), callId]);
+        for (const [responseName, response] of this.#call(name, args, created)) {
+          responses.push([responseName, response, callId]);
+        }
       } catch (error) {
         const type = error instanceof Error ? error.message : "serverFail";
         responses.push(["error", { type }, callId]);
@@ -223,129 +412,66 @@ export class MockServer {
     return Object.fromEntries(properties.filter((p): p is string => typeof p === "string" && p in object).map((p) => [p, (object as Json)[p]])) as Partial<T>;
   }
 
-  #call(name: string, args: Json): Json {
+  #call(name: string, args: Json, created: Map<string, string>): [string, Json][] {
     if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
     const state = String(this.#state);
     switch (name) {
       case "Mailbox/get": {
         const list = this.#mailboxes.map((mailbox) => this.#pick(this.#counts(mailbox), args.properties));
-        return { accountId: ACCOUNT_ID, state: `m${state}`, list, notFound: [] };
+        return [[name, { accountId: ACCOUNT_ID, state: `m${state}`, list, notFound: [] }]];
       }
-      case "Email/query": {
-        const filter = (args.filter ?? {}) as Json;
-        const unknown = Object.keys(filter).filter((key) => key !== "inMailbox" && key !== "text");
-        if (unknown.length > 0 || typeof filter.inMailbox !== "string") throw new Error("unsupportedFilter");
-        const sort = args.sort as { property: string; isAscending?: boolean }[] | undefined;
-        if (sort && (sort.length !== 1 || sort[0]?.property !== "receivedAt" || sort[0]?.isAscending !== false)) {
-          throw new Error("unsupportedSort");
-        }
-        const text = typeof filter.text === "string" ? filter.text.toLocaleLowerCase() : "";
-        const matches = this.#emails
-          .filter((email) => email.mailboxIds[filter.inMailbox as string])
-          .filter((email) => {
-            if (!text) return true;
-            const haystack = [email.subject, ...[...(email.from ?? []), ...(email.to ?? []), ...(email.cc ?? [])].flatMap((a) => [a.name, a.email])]
-              .filter(Boolean)
-              .join(" ")
-              .toLocaleLowerCase();
-            return haystack.includes(text);
-          })
-          .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
-        const position = Math.max(0, Number(args.position ?? 0));
-        const limit = Math.min(256, Number(args.limit ?? 256));
-        const ids = matches.slice(position, position + limit).map((email) => email.id);
-        return {
-          accountId: ACCOUNT_ID,
-          queryState: `q${state}`,
-          canCalculateChanges: false,
-          position,
-          ids,
-          ...(args.calculateTotal ? { total: matches.length } : {}),
-        };
-      }
+      case "Mailbox/set":
+        return [[name, this.#mailboxSet(args, created)]];
+      case "Email/query":
+        return [[name, this.#emailQuery(args, state)]];
       case "Email/get": {
         const ids = args.ids === null || args.ids === undefined ? this.#emails.map((e) => e.id) : (args.ids as string[]);
         const list: Json[] = [];
         const notFound: string[] = [];
-        for (const id of ids) {
+        for (const rawId of ids) {
+          const id = rawId.startsWith("#") ? (created.get(rawId.slice(1)) ?? rawId) : rawId;
           const email = this.#emails.find((candidate) => candidate.id === id);
           if (!email) {
-            notFound.push(id);
+            notFound.push(rawId);
             continue;
           }
           const wantsBodies = args.fetchAllBodyValues || args.fetchHTMLBodyValues || args.fetchTextBodyValues;
           const copy: Email = { ...email, bodyValues: wantsBodies ? email.bodyValues : {} };
           list.push(this.#pick(copy, args.properties) as Json);
         }
-        return { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound };
+        return [[name, { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound }]];
       }
-      case "Email/set": {
-        const notCreated = args.create
-          ? Object.fromEntries(Object.keys(args.create as Json).map((id) => [id, { type: "forbidden" }]))
-          : null;
-        const notDestroyed = Array.isArray(args.destroy)
-          ? Object.fromEntries((args.destroy as string[]).map((id) => [id, { type: "forbidden" }]))
-          : null;
-        const updated: Json = {};
-        const notUpdated: Json = {};
-        const oldState = `e${state}`;
-        for (const [id, patch] of Object.entries((args.update ?? {}) as Record<string, Json>)) {
-          const index = this.#emails.findIndex((email) => email.id === id);
-          if (index === -1) {
-            notUpdated[id] = { type: "notFound" };
-            continue;
-          }
-          const email = this.#emails[index]!;
-          const keywords = { ...email.keywords };
-          let ok = true;
-          for (const [path, value] of Object.entries(patch)) {
-            if (path === "keywords" && value && typeof value === "object") {
-              Object.keys(keywords).forEach((key) => delete keywords[key]);
-              Object.assign(keywords, value);
-            } else if (path.startsWith("keywords/")) {
-              const keyword = path.slice("keywords/".length);
-              if (value === true) keywords[keyword] = true;
-              else if (value === null) delete keywords[keyword];
-              else ok = false;
-            } else {
-              ok = false;
-            }
-          }
-          if (!ok) {
-            notUpdated[id] = { type: "forbidden", description: "Only keywords can change in v1" };
-            continue;
-          }
-          this.#emails[index] = { ...email, keywords };
-          updated[id] = null;
-        }
-        if (Object.keys(updated).length > 0) this.#state++;
-        return {
-          accountId: ACCOUNT_ID,
-          oldState,
-          newState: `e${this.#state}`,
-          created: null,
-          updated: Object.keys(updated).length ? updated : null,
-          destroyed: null,
-          notCreated,
-          notUpdated: Object.keys(notUpdated).length ? notUpdated : null,
-          notDestroyed,
-        };
-      }
+      case "Email/set":
+        return [[name, this.#emailSet(args, created)]];
       case "Thread/get": {
         const ids = (args.ids as string[] | null) ?? [];
         const list = ids
-          .map((id) => this.#emails.find((email) => email.threadId === id))
-          .filter((email): email is Email => Boolean(email))
-          .map((email) => ({ id: email.threadId, emailIds: [email.id] }));
-        return { accountId: ACCOUNT_ID, state: `t${state}`, list, notFound: [] };
+          .filter((id) => this.#emails.some((email) => email.threadId === id))
+          .map((id) => ({
+            id,
+            emailIds: this.#emails
+              .filter((email) => email.threadId === id)
+              .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
+              .map((email) => email.id),
+          }));
+        const notFound = ids.filter((id) => !list.some((thread) => thread.id === id));
+        return [[name, { accountId: ACCOUNT_ID, state: `t${state}`, list, notFound }]];
       }
-      case "Identity/get":
-        return {
-          accountId: ACCOUNT_ID,
-          state: "i1",
-          list: [{ id: "I1", name: ME.name, email: ME.email, replyTo: null, bcc: null, textSignature: "", htmlSignature: "", mayDelete: false }],
-          notFound: [],
-        };
+      case "Identity/get": {
+        const ids = args.ids as string[] | null | undefined;
+        const list = this.#identities.filter((identity) => !ids || ids.includes(identity.id)).map((identity) => this.#pick(identity, args.properties));
+        const notFound = (ids ?? []).filter((id) => !this.#identities.some((identity) => identity.id === id));
+        return [[name, { accountId: ACCOUNT_ID, state: `i${this.#identityState}`, list, notFound }]];
+      }
+      case "Identity/set":
+        return [[name, this.#identitySet(args)]];
+      case "EmailSubmission/get": {
+        const ids = args.ids as string[] | null | undefined;
+        const list = this.#submissions.filter((submission) => !ids || ids.includes(submission.id));
+        return [[name, { accountId: ACCOUNT_ID, state: `s${state}`, list, notFound: [] }]];
+      }
+      case "EmailSubmission/set":
+        return this.#submissionSet(args, created);
       case "Mailbox/changes":
       case "Email/changes":
       case "Email/queryChanges":
@@ -353,5 +479,436 @@ export class MockServer {
       default:
         throw new Error("unknownMethod");
     }
+  }
+
+  #emailQuery(args: Json, state: string): Json {
+    const filter = (args.filter ?? {}) as Json;
+    const unknown = Object.keys(filter).filter((key) => key !== "inMailbox" && key !== "text");
+    if (unknown.length > 0 || typeof filter.inMailbox !== "string") throw new Error("unsupportedFilter");
+    const sort = args.sort as { property: string; isAscending?: boolean }[] | undefined;
+    if (sort && (sort.length !== 1 || sort[0]?.property !== "receivedAt" || sort[0]?.isAscending !== false)) {
+      throw new Error("unsupportedSort");
+    }
+    const text = typeof filter.text === "string" ? filter.text.toLocaleLowerCase() : "";
+    const matches = this.#emails
+      .filter((email) => email.mailboxIds[filter.inMailbox as string])
+      .filter((email) => {
+        if (!text) return true;
+        const haystack = [email.subject, ...[...(email.from ?? []), ...(email.to ?? []), ...(email.cc ?? [])].flatMap((a) => [a.name, a.email])]
+          .filter(Boolean)
+          .join(" ")
+          .toLocaleLowerCase();
+        return haystack.includes(text);
+      })
+      .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+    const position = Math.max(0, Number(args.position ?? 0));
+    const limit = Math.min(256, Number(args.limit ?? 256));
+    const ids = matches.slice(position, position + limit).map((email) => email.id);
+    return {
+      accountId: ACCOUNT_ID,
+      queryState: `q${state}`,
+      canCalculateChanges: false,
+      position,
+      ids,
+      ...(args.calculateTotal ? { total: matches.length } : {}),
+    };
+  }
+
+  /** Runs one set operation per id and sorts the outcome into the RFC 8620 §5.3 shape. */
+  #setResponse(prefix: string, args: Json, created: Map<string, string>, ops: {
+    create?: (id: string, object: Json) => Json;
+    update?: (id: string, patch: Json) => void;
+    destroy?: (id: string) => void;
+  }): Json {
+    const oldState = `${prefix}${this.#state}`;
+    const result: Record<string, Json | string[] | null> = {
+      created: null, updated: null, destroyed: null, notCreated: null, notUpdated: null, notDestroyed: null,
+    };
+    const add = (key: string, id: string, value: unknown) => {
+      result[key] ??= {};
+      (result[key] as Json)[id] = value;
+    };
+    let changed = false;
+    const resolve = (id: string) => (id.startsWith("#") ? (created.get(id.slice(1)) ?? id) : id);
+    for (const [creationId, object] of Object.entries((args.create ?? {}) as Record<string, Json>)) {
+      try {
+        if (!ops.create) fail("forbidden");
+        const answer = ops.create!(creationId, object);
+        created.set(creationId, String(answer.id));
+        add("created", creationId, answer);
+        changed = true;
+      } catch (error) {
+        if (!(error instanceof SetFailure)) throw error;
+        add("notCreated", creationId, error.error);
+      }
+    }
+    for (const [rawId, patch] of Object.entries((args.update ?? {}) as Record<string, Json>)) {
+      try {
+        if (!ops.update) fail("forbidden");
+        ops.update!(resolve(rawId), patch);
+        add("updated", rawId, null);
+        changed = true;
+      } catch (error) {
+        if (!(error instanceof SetFailure)) throw error;
+        add("notUpdated", rawId, error.error);
+      }
+    }
+    for (const rawId of (args.destroy ?? []) as string[]) {
+      try {
+        if (!ops.destroy) fail("forbidden");
+        ops.destroy!(resolve(rawId));
+        result.destroyed = [...((result.destroyed as string[] | null) ?? []), rawId];
+        changed = true;
+      } catch (error) {
+        if (!(error instanceof SetFailure)) throw error;
+        add("notDestroyed", rawId, error.error);
+      }
+    }
+    if (changed) this.#state++;
+    return { accountId: ACCOUNT_ID, oldState, newState: `${prefix}${this.#state}`, ...result };
+  }
+
+  // Mailboxes -----------------------------------------------------------------
+
+  #mailbox(id: string): Mailbox {
+    return this.#mailboxes.find((mailbox) => mailbox.id === id) ?? fail("notFound");
+  }
+
+  #checkName(name: unknown, parentId: string | null, selfId: string | null): string {
+    if (typeof name !== "string" || !name.trim()) fail("invalidProperties", ["name"], "A name is required");
+    const trimmed = (name as string).trim();
+    if (trimmed.includes("/") || /[\u0000-\u001f\u007f]/.test(trimmed) || trimmed.length > 255) {
+      fail("invalidProperties", ["name"], "Names are 1 to 255 characters without / or control characters");
+    }
+    if (parentId === null && trimmed.toUpperCase() === "INBOX" && selfId !== this.#mailboxes.find((m) => m.role === "inbox")?.id) {
+      fail("invalidProperties", ["name"], "INBOX is taken");
+    }
+    const clash = this.#mailboxes.some((mailbox) => mailbox.id !== selfId && mailbox.parentId === parentId && mailbox.name === trimmed);
+    if (clash) fail("invalidProperties", ["name"], "A sibling already has this name");
+    return trimmed;
+  }
+
+  #checkParent(parentId: unknown, selfId: string | null): string | null {
+    if (parentId === null || parentId === undefined) return null;
+    if (typeof parentId !== "string" || !this.#mailboxes.some((mailbox) => mailbox.id === parentId)) {
+      fail("invalidProperties", ["parentId"], "No such parent");
+    }
+    // A mailbox cannot move inside itself or one of its descendants.
+    for (let cursor: string | null = parentId as string; cursor; cursor = this.#mailbox(cursor).parentId) {
+      if (cursor === selfId) fail("invalidProperties", ["parentId"], "That would make a loop");
+    }
+    return parentId as string;
+  }
+
+  #mailboxSet(args: Json, created: Map<string, string>): Json {
+    const removeEmails = args.onDestroyRemoveEmails === true;
+    return this.#setResponse("m", args, created, {
+      create: (_creationId, object) => {
+        const unknown = Object.keys(object).filter((key) => !["name", "parentId", "isSubscribed", "role"].includes(key));
+        if (unknown.length > 0) fail("invalidProperties", unknown);
+        if (object.role !== undefined && object.role !== null) fail("invalidProperties", ["role"], "role may only be null");
+        const rawParent = typeof object.parentId === "string" && object.parentId.startsWith("#") ? created.get(object.parentId.slice(1)) : object.parentId;
+        if (typeof object.parentId === "string" && object.parentId.startsWith("#") && !rawParent) fail("invalidProperties", ["parentId"]);
+        const parentId = this.#checkParent(rawParent, null);
+        const name = this.#checkName(object.name, parentId, null);
+        const id = this.#nextId("M");
+        const template = buildMailboxes().find((mailbox) => mailbox.role === null)!;
+        this.#mailboxes.push({
+          ...template,
+          id,
+          name,
+          parentId,
+          role: null,
+          sortOrder: 20,
+          isSubscribed: object.isSubscribed !== false,
+        });
+        return { id, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, myRights: template.myRights, sortOrder: 20 };
+      },
+      update: (id, patch) => {
+        const mailbox = this.#mailbox(id);
+        const next = { ...mailbox };
+        for (const [property, value] of Object.entries(patch)) {
+          if (property === "name" || property === "parentId") {
+            if (mailbox.role) fail("forbidden", undefined, "Special folders cannot be renamed or moved");
+          } else if (property !== "isSubscribed") {
+            fail("invalidProperties", [property]);
+          }
+          if (property === "parentId") next.parentId = this.#checkParent(value, id);
+          if (property === "isSubscribed") next.isSubscribed = value === true;
+        }
+        if ("name" in patch || "parentId" in patch) next.name = this.#checkName("name" in patch ? patch.name : mailbox.name, next.parentId, id);
+        this.#mailboxes = this.#mailboxes.map((candidate) => (candidate.id === id ? next : candidate));
+      },
+      destroy: (id) => {
+        const mailbox = this.#mailbox(id);
+        if (mailbox.role) fail("forbidden", undefined, "Special folders cannot be deleted");
+        if (this.#mailboxes.some((candidate) => candidate.parentId === id)) fail("mailboxHasChild");
+        const inside = this.#emails.filter((email) => email.mailboxIds[id]);
+        if (inside.length > 0 && !removeEmails) fail("mailboxHasEmail");
+        this.#emails = this.#emails.flatMap((email) => {
+          if (!email.mailboxIds[id]) return [email];
+          const mailboxIds = { ...email.mailboxIds };
+          delete mailboxIds[id];
+          // Emails left in no mailbox are destroyed.
+          return Object.keys(mailboxIds).length > 0 ? [{ ...email, mailboxIds }] : [];
+        });
+        this.#mailboxes = this.#mailboxes.filter((candidate) => candidate.id !== id);
+      },
+    });
+  }
+
+  // Emails --------------------------------------------------------------------
+
+  #email(id: string): Email {
+    return this.#emails.find((email) => email.id === id) ?? fail("notFound");
+  }
+
+  #checkMailboxIds(mailboxIds: Record<string, unknown>): Record<string, true> {
+    const ids = Object.entries(mailboxIds).filter(([, value]) => value === true).map(([id]) => id);
+    if (ids.length === 0) fail("invalidProperties", ["mailboxIds"], "An email must stay in at least one mailbox");
+    if (ids.some((id) => !this.#mailboxes.some((mailbox) => mailbox.id === id))) fail("invalidProperties", ["mailboxIds"], "No such mailbox");
+    return Object.fromEntries(ids.map((id) => [id, true as const]));
+  }
+
+  #checkKeywords(keywords: Record<string, unknown>): Record<string, true> {
+    const names = Object.entries(keywords).filter(([, value]) => value === true).map(([name]) => name);
+    if (names.some((name) => !KEYWORD.test(name) || FORBIDDEN_KEYWORD_CHARS.test(name))) fail("invalidProperties", ["keywords"]);
+    // The limit counts keywords other than the four system ones.
+    const system = new Set(["$seen", "$answered", "$flagged", "$draft"]);
+    if (names.filter((name) => !system.has(name.toLowerCase())).length > MAX_KEYWORDS) fail("tooManyKeywords");
+    return Object.fromEntries(names.map((name) => [name.toLowerCase(), true as const]));
+  }
+
+  #ownAddress(email: string | undefined): Identity | undefined {
+    return this.#identities.find((identity) => identity.email.toLowerCase() === (email ?? "").toLowerCase());
+  }
+
+  #createEmail(object: Json): Email {
+    const mailboxIds = this.#checkMailboxIds((object.mailboxIds ?? {}) as Record<string, unknown>);
+    const keywords = this.#checkKeywords((object.keywords ?? {}) as Record<string, unknown>);
+    const from = (object.from ?? null) as EmailAddress[] | null;
+    if (!from || from.length === 0 || from.some((address) => !this.#ownAddress(address.email))) {
+      fail("forbidden", ["from"], "from must be one of your own addresses");
+    }
+    const addresses = (key: string) => {
+      const value = object[key];
+      if (value === undefined || value === null) return null;
+      if (!Array.isArray(value) || value.some((a) => !a || typeof (a as EmailAddress).email !== "string")) fail("invalidProperties", [key]);
+      return value as EmailAddress[];
+    };
+    const bodyValues = (object.bodyValues ?? {}) as Record<string, { value?: unknown }>;
+    const id = this.#nextId("E");
+    const stored: Email["bodyValues"] = {};
+    let nextPart = 1;
+    const bodyParts = (key: "textBody" | "htmlBody"): EmailBodyPart[] => {
+      const parts = (object[key] ?? []) as { partId?: string; type?: string }[];
+      return parts.map((part) => {
+        const value = part.partId ? bodyValues[part.partId]?.value : undefined;
+        if (typeof value !== "string") fail("invalidProperties", [key], "Body part without a body value");
+        const partId = String(nextPart++);
+        stored[partId] = { value: value as string, isEncodingProblem: false, isTruncated: false };
+        const type = part.type ?? (key === "htmlBody" ? "text/html" : "text/plain");
+        return { partId, blobId: `G${id}-${partId}`, size: (value as string).length, name: null, type, charset: "utf-8", disposition: null, cid: null };
+      });
+    };
+    const textBody = bodyParts("textBody");
+    let htmlBody = bodyParts("htmlBody");
+    if (htmlBody.length === 0) htmlBody = textBody;
+    const missing: string[] = [];
+    const attachments = ((object.attachments ?? []) as Partial<EmailBodyPart>[]).map((part, index): EmailBodyPart => {
+      const blobId = String(part.blobId ?? "");
+      const blob = this.#blobs.get(blobId) ?? MOCK_BLOBS.find((sample) => sample.id === blobId);
+      if (!blob) missing.push(blobId);
+      return {
+        partId: String(100 + index),
+        blobId,
+        size: blob?.size ?? 0,
+        name: part.name ?? null,
+        type: part.type ?? blob?.type ?? "application/octet-stream",
+        charset: null,
+        disposition: part.disposition ?? "attachment",
+        cid: part.cid ?? null,
+      };
+    });
+    if (missing.length > 0) throw new SetFailure({ type: "blobNotFound", notFound: missing });
+    const now = new Date(this.#now()).toISOString();
+    const text = textBody.map((part) => stored[part.partId!]!.value).join("\n") ||
+      htmlBody.map((part) => htmlToText(stored[part.partId!]!.value)).join("\n");
+    const subject = typeof object.subject === "string" ? object.subject : null;
+    return {
+      id,
+      blobId: `M${id}`,
+      threadId: `T${id}`,
+      mailboxIds,
+      keywords,
+      size: text.length + attachments.reduce((sum, part) => sum + part.size, 0) + 600,
+      receivedAt: now,
+      messageId: [`${id}.${this.#counter}@rustmail.test`],
+      inReplyTo: (object.inReplyTo as string[] | null | undefined) ?? null,
+      references: (object.references as string[] | null | undefined) ?? null,
+      sender: null,
+      from,
+      to: addresses("to"),
+      cc: addresses("cc"),
+      bcc: addresses("bcc"),
+      replyTo: addresses("replyTo"),
+      subject,
+      sentAt: now,
+      hasAttachment: attachments.some((part) => part.disposition !== "inline"),
+      preview: textPreview(text),
+      textBody,
+      htmlBody,
+      attachments,
+      bodyValues: stored,
+    };
+  }
+
+  #updateEmail(id: string, patch: Json): void {
+    const email = this.#email(id);
+    let mailboxIds: Record<string, unknown> = { ...email.mailboxIds };
+    let keywords: Record<string, unknown> = { ...email.keywords };
+    for (const property of ["keywords", "mailboxIds"]) {
+      if (property in patch && Object.keys(patch).some((path) => path.startsWith(`${property}/`))) fail("invalidPatch", [property]);
+    }
+    for (const [path, value] of Object.entries(patch)) {
+      if (path === "keywords") {
+        if (!value || typeof value !== "object") fail("invalidProperties", ["keywords"]);
+        keywords = { ...(value as Json) };
+      } else if (path.startsWith("keywords/")) {
+        const keyword = path.slice("keywords/".length).toLowerCase();
+        if (value === true) keywords[keyword] = true;
+        else if (value === null) delete keywords[keyword];
+        else fail("invalidProperties", [path]);
+      } else if (path === "mailboxIds") {
+        if (!value || typeof value !== "object") fail("invalidProperties", ["mailboxIds"]);
+        mailboxIds = { ...(value as Json) };
+      } else if (path.startsWith("mailboxIds/")) {
+        const mailboxId = path.slice("mailboxIds/".length);
+        if (value === true) mailboxIds[mailboxId] = true;
+        else if (value === null) delete mailboxIds[mailboxId];
+        else fail("invalidProperties", [path]);
+      } else {
+        fail("invalidProperties", [path], "Only mailboxIds and keywords can change");
+      }
+    }
+    const next = { ...email, mailboxIds: this.#checkMailboxIds(mailboxIds), keywords: this.#checkKeywords(keywords) };
+    this.#emails = this.#emails.map((candidate) => (candidate.id === id ? next : candidate));
+  }
+
+  #emailSet(args: Json, created: Map<string, string>): Json {
+    return this.#setResponse("e", args, created, {
+      create: (_creationId, object) => {
+        const email = this.#createEmail(object);
+        this.#emails = [email, ...this.#emails];
+        return { id: email.id, blobId: email.blobId, threadId: email.threadId, size: email.size };
+      },
+      update: (id, patch) => this.#updateEmail(id, patch),
+      destroy: (id) => {
+        this.#email(id);
+        this.#emails = this.#emails.filter((email) => email.id !== id);
+      },
+    });
+  }
+
+  // Identities and submission -------------------------------------------------
+
+  #identitySet(args: Json): Json {
+    const before = this.#identityState;
+    const response = this.#setResponse("i", { ...args }, new Map(), {
+      update: (id, patch) => {
+        const identity = this.#identities.find((candidate) => candidate.id === id) ?? fail("notFound");
+        const next = { ...identity };
+        for (const [property, value] of Object.entries(patch)) {
+          if (property !== "name" && property !== "textSignature" && property !== "htmlSignature") fail("invalidProperties", [property]);
+          if (typeof value !== "string") fail("invalidProperties", [property]);
+          next[property as "name" | "textSignature" | "htmlSignature"] = value as string;
+        }
+        this.#identities = this.#identities.map((candidate) => (candidate.id === id ? next : candidate));
+        this.#identityState++;
+      },
+    });
+    return { ...response, oldState: `i${before}`, newState: `i${this.#identityState}` };
+  }
+
+  #submissionSet(args: Json, created: Map<string, string>): [string, Json][] {
+    const succeeded = new Map<string, EmailSubmission>();
+    const response = this.#setResponse("s", { ...args, update: undefined, destroy: undefined }, created, {
+      create: (creationId, object) => {
+        const rawEmailId = String(object.emailId ?? "");
+        const emailId = rawEmailId.startsWith("#") ? created.get(rawEmailId.slice(1)) : rawEmailId;
+        if (!emailId) fail("invalidProperties", ["emailId"], "Unknown creation id");
+        const email = this.#emails.find((candidate) => candidate.id === emailId) ?? fail("invalidProperties", ["emailId"]);
+        const identity = this.#identities.find((candidate) => candidate.id === object.identityId) ?? fail("invalidProperties", ["identityId"]);
+        if (this.#options.canSend === false) fail("forbiddenToSend", undefined, "This account may not send");
+        if (email.from?.[0]?.email.toLowerCase() !== identity.email.toLowerCase()) fail("forbiddenFrom");
+        const envelope = object.envelope as { rcptTo?: { email: string }[] } | null | undefined;
+        const recipients = envelope?.rcptTo
+          ? envelope.rcptTo.map((address) => address.email)
+          : [...(email.to ?? []), ...(email.cc ?? []), ...(email.bcc ?? [])].map((address) => address.email);
+        const unique = [...new Set(recipients.map((address) => address.toLowerCase()))];
+        if (unique.length === 0) fail("noRecipients");
+        if (unique.length > MAX_RECIPIENTS) fail("tooManyRecipients");
+        const sendAt = new Date(this.#now()).toISOString();
+        const submission: EmailSubmission = {
+          id: this.#nextId("S"),
+          identityId: identity.id,
+          emailId: email.id,
+          threadId: email.threadId,
+          envelope: {
+            mailFrom: { email: identity.email, parameters: null },
+            rcptTo: unique.map((address) => ({ email: address, parameters: null })),
+          },
+          sendAt,
+          undoStatus: "final",
+          deliveryStatus: Object.fromEntries(unique.map((address) => [address, { smtpReply: "250 2.0.0 OK", delivered: "yes", displayed: "unknown" }])),
+        };
+        this.#submissions.push(submission);
+        succeeded.set(creationId, submission);
+        // Mail to the demo user lands in their own inbox, without the Bcc header.
+        if (unique.includes(ME.email.toLowerCase())) {
+          const delay = this.#options.deliveryDelayMs ?? 0;
+          const copy = this.#emails.find((candidate) => candidate.id === email.id)!;
+          if (delay > 0) setTimeout(() => this.#deliver(copy), delay);
+          else this.#deliver(copy);
+        }
+        return { id: submission.id, sendAt, undoStatus: "final", threadId: submission.threadId };
+      },
+    });
+    const responses: [string, Json][] = [["EmailSubmission/set", response]];
+    const onUpdate = (args.onSuccessUpdateEmail ?? {}) as Record<string, Json>;
+    const onDestroy = (args.onSuccessDestroyEmail ?? []) as string[];
+    const target = (key: string) => {
+      const submission = key.startsWith("#") ? succeeded.get(key.slice(1)) : this.#submissions.find((candidate) => candidate.id === key);
+      return submission?.emailId;
+    };
+    const update = Object.fromEntries(
+      Object.entries(onUpdate).flatMap(([key, patch]) => {
+        const emailId = target(key);
+        return emailId ? [[emailId, patch]] : [];
+      }),
+    );
+    const destroy = onDestroy.flatMap((key) => target(key) ?? []);
+    if (Object.keys(update).length > 0 || destroy.length > 0) {
+      responses.push(["Email/set", this.#emailSet({ accountId: ACCOUNT_ID, update, destroy }, created)]);
+    }
+    return responses;
+  }
+
+  #deliver(sent: Email) {
+    const inbox = this.#mailboxes.find((mailbox) => mailbox.role === "inbox");
+    if (!inbox) return;
+    const id = this.#nextId("E");
+    const copy: Email = {
+      ...sent,
+      id,
+      blobId: `M${id}`,
+      threadId: `T${id}`,
+      mailboxIds: { [inbox.id]: true },
+      keywords: {},
+      bcc: null,
+      receivedAt: new Date(this.#now() + 1).toISOString(),
+    };
+    this.#emails = [copy, ...this.#emails];
+    this.#state++;
   }
 }

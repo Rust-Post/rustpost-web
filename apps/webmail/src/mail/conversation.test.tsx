@@ -1,0 +1,68 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderApp } from "../test/renderApp.tsx";
+import { threadRows } from "./threads.ts";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("conversation view", () => {
+  it("is off by default and harmless with one email per thread", async () => {
+    const rows = threadRows(["a", "b"], { a: { threadId: "Ta" }, b: { threadId: "Tb" } }, true);
+    expect(rows.ids).toEqual(["a", "b"]);
+    expect(rows.size("a")).toBe(1);
+    renderApp({ signedIn: true });
+    const list = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    expect(JSON.parse(localStorage.getItem("rustmail.settings") ?? "{}").conversationView).toBeUndefined();
+    expect(within(list).getAllByRole("option").length).toBeGreaterThan(20);
+  });
+
+  it("groups by threadId when the server has real threads and shows the thread together", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("rustmail.settings", JSON.stringify({ conversationView: true }));
+    const { server } = renderApp({ signedIn: true });
+    server.mutateEmails((emails) => emails.map((email) => (email.subject?.includes("Planning the offsite") ? { ...email, threadId: "Toffsite" } : email)));
+    const list = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    const row = await within(list).findByRole("option", { name: /3 messages/ });
+    expect(within(list).getAllByRole("option", { name: /Planning the offsite/ })).toHaveLength(1);
+    await user.click(row);
+    const article = await screen.findByRole("article");
+    // The thread also holds the reply in Sent: the pane shows all four, oldest first.
+    await waitFor(() => expect(within(article).getByText("4 messages")).toBeInTheDocument());
+    // Older messages are folded; the selected one is open.
+    expect(within(article).getAllByRole("button", { name: /^Show message from/ })).toHaveLength(3);
+
+    // Commands act on every message of the row.
+    await user.keyboard("e");
+    expect(await screen.findByText("3 messages archived")).toBeInTheDocument();
+  });
+
+  it("can be turned on in settings", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(within(dialog).getByRole("tab", { name: "Mail" }));
+    await user.click(within(dialog).getByRole("switch", { name: "Conversation view" }));
+    expect(JSON.parse(localStorage.getItem("rustmail.settings") ?? "{}").conversationView).toBe(true);
+  });
+
+  it("edits a signature with Identity/set", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(within(dialog).getByRole("tab", { name: "Signatures" }));
+    const editor = (await within(dialog).findByRole("textbox", { name: "Signature for demo@rustmail.test" })) as HTMLElement & {
+      editor: { commands: { setContent: (html: string) => void } };
+    };
+    editor.editor.commands.setContent("<p><em>Saludos</em>, Demo</p>");
+    await user.click(within(dialog).getByRole("button", { name: "Save signature" }));
+    expect(await within(dialog).findByText("Signature saved")).toBeInTheDocument();
+    const identity = server.identities.find((candidate) => candidate.id === "I1")!;
+    expect(identity.htmlSignature).toBe("<p><em>Saludos</em>, Demo</p>");
+    expect(identity.textSignature).toBe("Saludos, Demo");
+  });
+});

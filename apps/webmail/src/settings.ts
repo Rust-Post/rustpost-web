@@ -13,6 +13,12 @@ export interface Settings {
   folderPaneWidth: number;
   listPaneWidth: number;
   listPaneHeight: number;
+  /** Group the list by thread. Off by default: the v1 server has one email per thread. */
+  conversationView: boolean;
+  /** Folders whose subfolders are hidden in the tree. */
+  collapsedFolders: string[];
+  /** Composer size on wide screens. */
+  composeMode: "docked" | "maximized";
 }
 
 const STORAGE_KEY = "rustmail.settings";
@@ -25,6 +31,9 @@ export const DEFAULT_SETTINGS: Settings = {
   folderPaneWidth: 248,
   listPaneWidth: 400,
   listPaneHeight: 320,
+  conversationView: false,
+  collapsedFolders: [],
+  composeMode: "docked",
 };
 
 function load(): Settings {

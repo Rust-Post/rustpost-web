@@ -3,6 +3,7 @@ import { Http, type HttpOptions } from "./http.ts";
 import {
   CORE_CAPABILITY,
   MAIL_CAPABILITY,
+  SUBMISSION_CAPABILITY,
   type Id,
   type Invocation,
   type JmapRequest,
@@ -11,7 +12,9 @@ import {
   type MethodName,
   type ResultReference,
   type Session,
+  type UploadResponse,
 } from "./types.ts";
+import type { UploadOptions } from "./http.ts";
 
 export interface JmapClientOptions extends HttpOptions {
   /** Where the session resource lives. */
@@ -38,10 +41,12 @@ export class CallHandle<M extends MethodName> {
 export class BatchResult {
   readonly sessionState: string;
   readonly #byCallId: Map<string, Invocation>;
+  readonly #all: Invocation[];
 
   constructor(response: JmapResponse) {
     this.sessionState = response.sessionState;
     this.#byCallId = new Map();
+    this.#all = response.methodResponses;
     for (const invocation of response.methodResponses) {
       // Some methods answer with several invocations under one call id; the
       // first one with the method's own name (or "error") is the result.
@@ -65,6 +70,28 @@ export class BatchResult {
     }
     return args as unknown as MethodMap[M]["response"];
   }
+
+  /**
+   * An extra response a call produced under its own call id, such as the
+   * implicit `Email/set` after `EmailSubmission/set` with `onSuccessUpdateEmail`
+   * (RFC 8621 §7.5). Undefined when there is none.
+   */
+  implicit<N extends MethodName>(handle: CallHandle<MethodName>, name: N): MethodMap[N]["response"] | undefined {
+    const invocation = this.#all.find(([method, , callId]) => callId === handle.callId && method === name && name !== handle.method);
+    return invocation ? (invocation[1] as unknown as MethodMap[N]["response"]) : undefined;
+  }
+}
+
+/**
+ * The capabilities a request needs: core and mail always, submission when it
+ * calls `Identity/*` or `EmailSubmission/*` (the server refuses those without it).
+ */
+export function capabilitiesFor(methodCalls: Invocation[]): string[] {
+  const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
+  if (methodCalls.some(([name]) => name.startsWith("Identity/") || name.startsWith("EmailSubmission/"))) {
+    using.push(SUBMISSION_CAPABILITY);
+  }
+  return using;
 }
 
 export class Batch {
@@ -129,7 +156,7 @@ export class JmapClient {
   async send(methodCalls: Invocation[], signal?: AbortSignal): Promise<BatchResult> {
     const session = await this.session();
     const request: JmapRequest = {
-      using: [CORE_CAPABILITY, MAIL_CAPABILITY],
+      using: capabilitiesFor(methodCalls),
       methodCalls,
     };
     const response = await this.http.post<JmapResponse>(session.apiUrl, request, signal);
@@ -150,6 +177,14 @@ export class JmapClient {
     const handle = batch.call(method, args);
     const result = await batch.send(signal);
     return result.get(handle);
+  }
+
+  /** Uploads a file to the session's `uploadUrl` (RFC 8620 §6.1). */
+  async upload(body: Blob, type: string, options: UploadOptions = {}): Promise<UploadResponse> {
+    const session = await this.session();
+    const accountId = await this.accountId();
+    const path = expandUriTemplate(session.uploadUrl, { accountId });
+    return this.http.upload<UploadResponse>(path, body, type, options);
   }
 
   /** The URL that downloads a blob (RFC 8620 §6.2), expanded from the session template. */

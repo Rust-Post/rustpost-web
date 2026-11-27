@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import InboxOutlinedIcon from "@mui/icons-material/InboxOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -7,20 +8,27 @@ import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { Mailbox } from "@rustmail/jmap-client";
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, type KeyboardEvent } from "react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { endDrag, startEmailDrag } from "./dnd.ts";
+import { MessageMenu, type MenuPosition } from "./MessageMenu.tsx";
 import { MessageRow, ROW_HEIGHT } from "./MessageRow.tsx";
 import { useMailState, type MailStore } from "./store.ts";
+import type { ThreadRows } from "./threads.ts";
 
 export interface MessageListHandle {
   focus: () => void;
+  /** Opens the context menu for the selection, at the focused row (Shift+F10). */
+  openMenu: () => void;
 }
 
 interface Props {
   store: MailStore;
   mailbox: Mailbox | undefined;
   label: string;
+  rows: ThreadRows;
+  checkboxes: boolean;
   onOpen: (id: string) => void;
   onSelect: (id: string) => void;
   onToggleFlag: (id: string) => void;
@@ -40,26 +48,39 @@ function RowSkeleton({ compact }: { compact: boolean }) {
 }
 
 export const MessageList = forwardRef<MessageListHandle, Props>(function MessageList(
-  { store, mailbox, label, onOpen, onSelect, onToggleFlag },
+  { store, mailbox, label, rows, checkboxes, onOpen, onSelect, onToggleFlag },
   ref,
 ) {
   const { t } = useLingui();
   const theme = useTheme();
   const { locale } = useLocale();
   const listId = useId();
-  const ids = useMailState(store, (state) => state.ids);
   const emails = useMailState(store, (state) => state.emails);
   const status = useMailState(store, (state) => state.listStatus);
   const selectedId = useMailState(store, (state) => state.selectedId);
+  const selection = useMailState(store, (state) => state.selection);
   const search = useMailState(store, (state) => state.search);
   const loadingMore = useMailState(store, (state) => state.loadingMore);
   const total = useMailState(store, (state) => state.total);
   const virtuoso = useRef<VirtuosoHandle>(null);
   const listbox = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<MenuPosition | null>(null);
   const compact = theme.density === "compact";
+  const ids = rows.ids;
   const selectedIndex = selectedId ? ids.indexOf(selectedId) : -1;
+  const selected = new Set(selection);
+  const showChecks = checkboxes || selection.length > 1;
 
-  useImperativeHandle(ref, () => ({ focus: () => listbox.current?.focus() }), []);
+  const openMenuAtSelection = useCallback(() => {
+    const id = store.getState().selectedId ?? store.getState().selection[0];
+    if (!id) return;
+    const row = listbox.current?.querySelector<HTMLElement>(`[data-email-id="${CSS.escape(id)}"]`);
+    const rect = row?.getBoundingClientRect() ?? listbox.current?.getBoundingClientRect();
+    if (!rect) return;
+    setMenu({ top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
+  }, [store, theme.direction]);
+
+  useImperativeHandle(ref, () => ({ focus: () => listbox.current?.focus(), openMenu: openMenuAtSelection }), [openMenuAtSelection]);
 
   useEffect(() => {
     if (selectedIndex >= 0) virtuoso.current?.scrollIntoView({ index: selectedIndex, behavior: "auto" });
@@ -68,10 +89,19 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       if (event.target !== event.currentTarget || ids.length === 0) return;
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        event.preventDefault();
+        if (selectedIndex < 0 && ids[0]) onSelect(ids[0]);
+        openMenuAtSelection();
+        return;
+      }
       const move = (index: number) => {
         event.preventDefault();
         const id = ids[Math.max(0, Math.min(ids.length - 1, index))];
-        if (id) onSelect(id);
+        if (!id) return;
+        // Shift extends the selection from the anchor, like a file manager.
+        if (event.shiftKey) store.selectRange(id, ids);
+        else onSelect(id);
       };
       switch (event.key) {
         case "ArrowDown":
@@ -93,19 +123,53 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
           move(selectedIndex - 10);
           break;
         case " ":
+          event.preventDefault();
           if (selectedIndex < 0) move(0);
+          else if (selectedId) store.toggleSelected(selectedId);
           break;
       }
     },
-    [ids, selectedIndex, onSelect],
+    [ids, selectedIndex, selectedId, onSelect, store, openMenuAtSelection],
   );
 
-  const select = useCallback(
-    (id: string) => {
-      onSelect(id);
+  const onRowClick = useCallback(
+    (id: string, event: MouseEvent) => {
+      if (event.shiftKey) store.selectRange(id, ids);
+      else if (event.ctrlKey || event.metaKey) store.toggleSelected(id);
+      else onSelect(id);
       listbox.current?.focus({ preventScroll: true });
     },
-    [onSelect],
+    [onSelect, store, ids],
+  );
+
+  const onCheck = useCallback(
+    (id: string, event: MouseEvent) => {
+      if (event.shiftKey) store.selectRange(id, ids);
+      else store.toggleSelected(id);
+      listbox.current?.focus({ preventScroll: true });
+    },
+    [store, ids],
+  );
+
+  const onContextMenu = useCallback(
+    (id: string, event: MouseEvent) => {
+      event.preventDefault();
+      if (!store.getState().selection.includes(id)) store.select(id);
+      setMenu({ top: event.clientY, left: event.clientX });
+    },
+    [store],
+  );
+
+  const onDragStart = useCallback(
+    (id: string, event: DragEvent) => {
+      const state = store.getState();
+      let dragged = [id];
+      if (state.selection.includes(id)) dragged = state.selection;
+      else store.select(id);
+      const expanded = rows.expand(dragged);
+      startEmailDrag(event, expanded, plural(expanded.length, { one: "Move # message", other: "Move # messages" }));
+    },
+    [store, rows],
   );
 
   if (status === "loading") {
@@ -148,8 +212,10 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
       ref={listbox}
       role="listbox"
       aria-label={label}
+      aria-multiselectable="true"
       aria-activedescendant={selectedIndex >= 0 ? `${listId}-${selectedIndex}` : undefined}
       aria-busy={loadingMore}
+      aria-description={t`Shift+F10 opens the actions menu`}
       tabIndex={0}
       onKeyDown={onKeyDown}
       sx={{ flex: 1, minHeight: 0, outline: "none" }}
@@ -171,12 +237,19 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
                 email={email}
                 optionId={`${listId}-${index}`}
                 index={index}
-                count={total}
-                selected={id === selectedId}
+                count={rows.grouped ? ids.length : total}
+                selected={selected.has(id)}
+                focused={id === selectedId}
+                checkboxes={showChecks}
+                threadSize={rows.size(id)}
                 role={mailbox?.role ?? null}
                 locale={intlLocale(locale)}
-                onSelect={select}
+                onRowClick={onRowClick}
+                onCheck={onCheck}
                 onToggleFlag={onToggleFlag}
+                onContextMenu={onContextMenu}
+                onDragStart={onDragStart}
+                onDragEnd={endDrag}
               />
             </Box>
           );
@@ -191,6 +264,16 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
             ) : (
               <Box sx={{ height: 8 }} />
             ),
+        }}
+      />
+      <MessageMenu
+        store={store}
+        position={menu}
+        mailbox={mailbox}
+        expand={rows.expand}
+        onClose={() => {
+          setMenu(null);
+          listbox.current?.focus({ preventScroll: true });
         }}
       />
     </Box>

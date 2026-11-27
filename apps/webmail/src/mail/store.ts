@@ -3,9 +3,13 @@ import {
   type Email,
   type EmailProperty,
   type Id,
+  type Identity,
   type JmapClient,
   type Mailbox,
+  type MailboxRole,
+  type PatchObject,
   type Session,
+  type SetError,
 } from "@rustmail/jmap-client";
 import { useSyncExternalStore } from "react";
 
@@ -25,7 +29,7 @@ export const LIST_PROPERTIES = [
 
 export type ListEmail = Pick<Email, (typeof LIST_PROPERTIES)[number]>;
 
-const MESSAGE_PROPERTIES: EmailProperty[] = [
+export const MESSAGE_PROPERTIES: EmailProperty[] = [
   ...LIST_PROPERTIES,
   "blobId",
   "cc",
@@ -34,6 +38,8 @@ const MESSAGE_PROPERTIES: EmailProperty[] = [
   "sender",
   "sentAt",
   "messageId",
+  "inReplyTo",
+  "references",
   "textBody",
   "htmlBody",
   "attachments",
@@ -70,8 +76,17 @@ export interface MailState {
   total: number;
   loadingMore: boolean;
   emails: Record<Id, ListEmail>;
+  /** The message shown in the reading pane (the focused row). */
   selectedId: Id | null;
+  /** All selected rows; one entry for a plain click, several for multi-select. */
+  selection: Id[];
+  /** Where a shift-click range starts. */
+  anchorId: Id | null;
   messages: Record<Id, { status: LoadStatus; email?: Email }>;
+  identities: Identity[];
+  identityStatus: LoadStatus;
+  /** Thread id to the ids of its emails, oldest first (conversation view). */
+  threads: Record<Id, Id[]>;
 }
 
 const INITIAL: MailState = {
@@ -85,8 +100,35 @@ const INITIAL: MailState = {
   loadingMore: false,
   emails: {},
   selectedId: null,
+  selection: [],
+  anchorId: null,
   messages: {},
+  identities: [],
+  identityStatus: "loading",
+  threads: {},
 };
+
+/** A refused set operation, with the server's SetError. */
+export type SetResult = { ok: true; id: Id } | { ok: false; error: SetError };
+
+/** What a move did, so it can be undone. */
+export interface MoveReceipt {
+  ids: Id[];
+  from: Id;
+  to: Id;
+}
+
+/** Keyword changes that go with a move (junk and not junk). */
+export type KeywordPatch = Record<string, true | null>;
+
+export class SetErrorFailure extends Error {
+  readonly setError: SetError;
+  constructor(setError: SetError) {
+    super(`set failed: ${setError.type}`);
+    this.name = "SetErrorFailure";
+    this.setError = setError;
+  }
+}
 
 export class MailStore {
   readonly client: JmapClient;
@@ -99,6 +141,8 @@ export class MailStore {
   #emailState: string | null = null;
   /** Bumped when the list's folder or search changes; stale answers are dropped. */
   #generation = 0;
+  /** Bumped by every local change; a refresh that started before one is dropped. */
+  #mutations = 0;
   #onError: (error: unknown) => void = () => {};
 
   constructor(client: JmapClient, accountId: Id) {
@@ -155,6 +199,10 @@ export class MailStore {
     }
   }
 
+  mailboxByRole(role: MailboxRole): Mailbox | undefined {
+    return this.#state.mailboxes.find((mailbox) => mailbox.role === role);
+  }
+
   async openMailbox(mailboxId: Id, search = ""): Promise<void> {
     const generation = ++this.#generation;
     const sameList = mailboxId === this.#state.mailboxId && search === this.#state.search;
@@ -164,6 +212,8 @@ export class MailStore {
       listStatus: sameList && this.#state.ids.length > 0 ? "ready" : "loading",
       ids: sameList ? this.#state.ids : [],
       selectedId: sameList ? this.#state.selectedId : null,
+      selection: sameList ? this.#state.selection : [],
+      anchorId: sameList ? this.#state.anchorId : null,
     });
     try {
       await this.#loadList(generation, 0, PAGE_SIZE, false);
@@ -195,6 +245,17 @@ export class MailStore {
   #filter() {
     const { mailboxId, search } = this.#state;
     return { inMailbox: mailboxId ?? "", ...(search ? { text: search } : {}) };
+  }
+
+  /** Keeps the selection to rows that are still in the list. */
+  #selectionFor(ids: Id[]): Pick<MailState, "selectedId" | "selection" | "anchorId"> {
+    const present = new Set(ids);
+    const { selectedId, selection, anchorId } = this.#state;
+    return {
+      selectedId: selectedId && present.has(selectedId) ? selectedId : null,
+      selection: selection.filter((id) => present.has(id)),
+      anchorId: anchorId && present.has(anchorId) ? anchorId : null,
+    };
   }
 
   async #loadList(generation: number, position: number, limit: number, append: boolean) {
@@ -231,7 +292,7 @@ export class MailStore {
       ids,
       total: queryResponse.total ?? ids.length,
       emails,
-      selectedId: this.#state.selectedId && ids.includes(this.#state.selectedId) ? this.#state.selectedId : null,
+      ...this.#selectionFor(ids),
     });
   }
 
@@ -243,6 +304,7 @@ export class MailStore {
     const { mailboxId } = this.#state;
     if (!mailboxId) return;
     const generation = this.#generation;
+    const mutations = this.#mutations;
     const batch = this.client.batch();
     const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
     const query = batch.call("Email/query", {
@@ -255,6 +317,7 @@ export class MailStore {
     });
     const state = batch.call("Email/get", { accountId: this.accountId, ids: [], properties: ["id"] });
     const result = await batch.send();
+    if (mutations !== this.#mutations) return;
     const mailboxResponse = result.get(mailboxes);
     if (mailboxResponse.state !== this.#mailboxState) {
       this.#mailboxState = mailboxResponse.state;
@@ -270,46 +333,96 @@ export class MailStore {
       ids: queryResponse.ids,
       properties: [...LIST_PROPERTIES],
     });
-    if (generation !== this.#generation) return;
+    if (generation !== this.#generation || mutations !== this.#mutations) return;
     this.#queryState = queryResponse.queryState;
     this.#emailState = get.state;
     const emails = { ...this.#state.emails };
     for (const email of get.list) emails[email.id] = email as ListEmail;
+    // Full messages whose keywords or folders changed elsewhere follow along.
+    const messages = { ...this.#state.messages };
+    for (const email of get.list) {
+      const full = messages[email.id]?.email;
+      if (full) messages[email.id] = { status: "ready", email: { ...full, keywords: email.keywords, mailboxIds: email.mailboxIds } };
+    }
     const ids = queryResponse.ids;
     this.#set({
       ids,
       total: queryResponse.total ?? ids.length,
       emails,
-      selectedId: this.#state.selectedId && ids.includes(this.#state.selectedId) ? this.#state.selectedId : null,
+      messages,
+      ...this.#selectionFor(ids),
     });
   }
 
+  // Selection -----------------------------------------------------------------
+
+  /** A plain click: this row only. */
   select(id: Id | null): void {
-    if (id !== this.#state.selectedId) this.#set({ selectedId: id });
+    const { selectedId, selection } = this.#state;
+    if (id === selectedId && selection.length === (id ? 1 : 0)) return;
+    this.#set({ selectedId: id, selection: id ? [id] : [], anchorId: id });
   }
 
-  /** Loads the full message (headers, body values, attachments) once. */
-  async loadMessage(id: Id): Promise<void> {
-    const existing = this.#state.messages[id];
-    if (existing && existing.status !== "error") return;
-    this.#set({ messages: { ...this.#state.messages, [id]: { status: "loading" } } });
-    try {
-      const response = await this.client.call("Email/get", {
-        accountId: this.accountId,
-        ids: [id],
-        properties: MESSAGE_PROPERTIES,
-        fetchHTMLBodyValues: true,
-        fetchTextBodyValues: true,
-        maxBodyValueBytes: 2_000_000,
-      });
-      const email = response.list[0];
-      this.#set({
-        messages: { ...this.#state.messages, [id]: email ? { status: "ready", email } : { status: "error" } },
-      });
-    } catch (error) {
-      this.#set({ messages: { ...this.#state.messages, [id]: { status: "error" } } });
-      this.#onError(error);
+  /** Ctrl/Cmd-click or a row checkbox: add or remove one row. */
+  toggleSelected(id: Id): void {
+    const { selection, selectedId } = this.#state;
+    // A single focused row counts as selected, so the first toggle keeps it.
+    const current = selection.length === 0 && selectedId ? [selectedId] : selection;
+    const selected = current.includes(id);
+    const next = selected ? current.filter((other) => other !== id) : [...current, id];
+    this.#set({
+      selection: next,
+      selectedId: selected ? (next.length === 1 ? next[0]! : selectedId === id ? null : selectedId) : id,
+      anchorId: id,
+    });
+  }
+
+  /** Shift-click: everything between the anchor and this row. */
+  selectRange(id: Id, order?: Id[]): void {
+    const { anchorId, selectedId } = this.#state;
+    const ids = order ?? this.#state.ids;
+    const anchor = anchorId ?? selectedId ?? id;
+    const from = ids.indexOf(anchor);
+    const to = ids.indexOf(id);
+    if (from === -1 || to === -1) {
+      this.select(id);
+      return;
     }
+    const [start, end] = from <= to ? [from, to] : [to, from];
+    this.#set({ selection: ids.slice(start, end + 1), selectedId: id, anchorId: anchor });
+  }
+
+  selectAll(): void {
+    const { ids } = this.#state;
+    this.#set({ selection: [...ids], anchorId: ids[0] ?? null });
+  }
+
+  clearSelection(): void {
+    this.#set({ selection: this.#state.selectedId ? [this.#state.selectedId] : [] });
+  }
+
+  /** What commands act on: the selection, or the message in the reading pane. */
+  targets(): Id[] {
+    const { selection, selectedId } = this.#state;
+    if (selection.length > 0) return selection;
+    return selectedId ? [selectedId] : [];
+  }
+
+  // Changes -------------------------------------------------------------------
+
+  /**
+   * Sends `Email/set` updates and reports refused ones. Returns the ids the
+   * server accepted. Throws on transport or method errors.
+   */
+  async #updateEmails(patches: Record<Id, PatchObject>): Promise<Id[]> {
+    const response = await this.client.call("Email/set", { accountId: this.accountId, update: patches });
+    this.#emailState = response.newState;
+    const refused = Object.entries(response.notUpdated ?? {});
+    if (refused.length > 0) {
+      const [id, setError] = refused[0]!;
+      this.#onError(new MethodError("Email/set", id, { ...setError }));
+    }
+    return Object.keys(patches).filter((id) => !response.notUpdated?.[id]);
   }
 
   /** Sets or clears a keyword, optimistically, and reverts if the server refuses. */
@@ -320,6 +433,7 @@ export class MailStore {
       return email && Boolean(email.keywords[keyword]) !== value;
     });
     if (changed.length === 0) return;
+    this.#mutations++;
 
     const emails = { ...before.emails };
     const messages = { ...before.messages };
@@ -344,11 +458,11 @@ export class MailStore {
     });
     this.#set({ emails, messages, mailboxes });
 
-    const revert = () => {
+    const revert = (failed: Id[]) => {
       const now = this.#state;
       const restored = { ...now.emails };
       const restoredMessages = { ...now.messages };
-      for (const id of changed) {
+      for (const id of failed) {
         if (before.emails[id]) restored[id] = before.emails[id];
         const full = restoredMessages[id]?.email;
         if (full && before.emails[id]) {
@@ -359,21 +473,323 @@ export class MailStore {
     };
 
     try {
-      const response = await this.client.call("Email/set", {
-        accountId: this.accountId,
-        update: Object.fromEntries(changed.map((id) => [id, { [`keywords/${keyword}`]: value ? true : null }])),
-      });
-      const refused = Object.entries(response.notUpdated ?? {});
-      if (refused.length > 0) {
-        revert();
-        const [id, setError] = refused[0]!;
-        this.#onError(new MethodError("Email/set", id, { ...setError }));
-        return;
-      }
-      this.#emailState = response.newState;
+      const accepted = await this.#updateEmails(
+        Object.fromEntries(changed.map((id) => [id, { [`keywords/${keyword}`]: value ? true : null }])),
+      );
+      const failed = changed.filter((id) => !accepted.includes(id));
+      if (failed.length > 0) revert(failed);
     } catch (error) {
-      revert();
+      revert(changed);
       this.#onError(error);
+    }
+  }
+
+  /** The row to select after `removed` leave the list: the next one, else the previous. */
+  #nextAfter(removed: Set<Id>): Id | null {
+    const { ids, selectedId } = this.#state;
+    if (!selectedId || !removed.has(selectedId)) return selectedId;
+    const index = ids.indexOf(selectedId);
+    for (let i = index + 1; i < ids.length; i++) if (!removed.has(ids[i]!)) return ids[i]!;
+    for (let i = index - 1; i >= 0; i--) if (!removed.has(ids[i]!)) return ids[i]!;
+    return null;
+  }
+
+  /** Takes emails out of the visible list and the folder counts, before the server answers. */
+  #removeLocally(ids: Id[], to: Id | null) {
+    const state = this.#state;
+    const removed = new Set(ids);
+    const next = this.#nextAfter(removed);
+    const counts = new Map<Id, { total: number; unread: number }>();
+    const bump = (mailboxId: Id, total: number, unread: number) => {
+      const entry = counts.get(mailboxId) ?? { total: 0, unread: 0 };
+      counts.set(mailboxId, { total: entry.total + total, unread: entry.unread + unread });
+    };
+    for (const id of ids) {
+      const email = state.emails[id];
+      if (!email) continue;
+      const unread = email.keywords.$seen ? 0 : 1;
+      if (state.mailboxId) bump(state.mailboxId, -1, -unread);
+      if (to) bump(to, 1, unread);
+    }
+    const mailboxes = state.mailboxes.map((mailbox) => {
+      const change = counts.get(mailbox.id);
+      return change
+        ? {
+            ...mailbox,
+            totalEmails: Math.max(0, mailbox.totalEmails + change.total),
+            unreadEmails: Math.max(0, mailbox.unreadEmails + change.unread),
+          }
+        : mailbox;
+    });
+    const remaining = state.ids.filter((id) => !removed.has(id));
+    this.#set({
+      ids: remaining,
+      total: Math.max(0, state.total - (state.ids.length - remaining.length)),
+      mailboxes,
+      selectedId: next,
+      selection: next ? [next] : [],
+      anchorId: next,
+    });
+  }
+
+  /**
+   * Moves emails from the open folder to another one (also archive, delete to
+   * the trash, junk). Returns what moved so the caller can offer undo, or null
+   * if nothing did.
+   */
+  async move(ids: Id[], to: Id, keywords: KeywordPatch = {}): Promise<MoveReceipt | null> {
+    const from = this.#state.mailboxId;
+    if (!from) return null;
+    const moving = ids.filter((id) => this.#state.emails[id] && (from !== to || Object.keys(keywords).length > 0));
+    if (moving.length === 0) return null;
+    this.#mutations++;
+    const before = this.#state;
+    if (from !== to) this.#removeLocally(moving, to);
+    const patch = (): PatchObject => ({
+      ...(from !== to ? { [`mailboxIds/${from}`]: null, [`mailboxIds/${to}`]: true } : {}),
+      ...Object.fromEntries(Object.entries(keywords).map(([keyword, value]) => [`keywords/${keyword}`, value])),
+    });
+    try {
+      const accepted = await this.#updateEmails(Object.fromEntries(moving.map((id) => [id, patch()])));
+      void this.refresh().catch(this.report);
+      return accepted.length > 0 ? { ids: accepted, from, to } : null;
+    } catch (error) {
+      this.#set({ ids: before.ids, total: before.total, mailboxes: before.mailboxes, selectedId: before.selectedId, selection: before.selection, anchorId: before.anchorId });
+      this.#onError(error);
+      return null;
+    }
+  }
+
+  /** Moves emails back where they came from. */
+  async undoMove(receipt: MoveReceipt, keywords: KeywordPatch = {}): Promise<void> {
+    this.#mutations++;
+    const state = this.#state;
+    if (state.mailboxId === receipt.from) {
+      // Put the rows back where they were, so the list does not jump.
+      const back = new Set(receipt.ids);
+      const ids = [...back, ...state.ids.filter((id) => !back.has(id))].sort((a, b) =>
+        (state.emails[b]?.receivedAt ?? "").localeCompare(state.emails[a]?.receivedAt ?? ""),
+      );
+      this.#set({ ids, total: state.total + receipt.ids.length });
+    }
+    try {
+      await this.#updateEmails(
+        Object.fromEntries(
+          receipt.ids.map((id) => [
+            id,
+            {
+              [`mailboxIds/${receipt.to}`]: null,
+              [`mailboxIds/${receipt.from}`]: true,
+              ...Object.fromEntries(Object.entries(keywords).map(([keyword, value]) => [`keywords/${keyword}`, value])),
+            },
+          ]),
+        ),
+      );
+    } catch (error) {
+      this.#onError(error);
+    }
+    await this.refresh().catch(this.report);
+  }
+
+  /** Deletes emails for good (`Email/set destroy`). Only used in the trash, after confirmation. */
+  async destroy(ids: Id[]): Promise<number> {
+    const destroying = ids.filter((id) => this.#state.emails[id]);
+    if (destroying.length === 0) return 0;
+    this.#mutations++;
+    const before = this.#state;
+    this.#removeLocally(destroying, null);
+    try {
+      const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: destroying });
+      const refused = Object.entries(response.notDestroyed ?? {});
+      if (refused.length > 0) this.#onError(new MethodError("Email/set", refused[0]![0], { ...refused[0]![1] }));
+      void this.refresh().catch(this.report);
+      return response.destroyed?.length ?? 0;
+    } catch (error) {
+      this.#set({ ids: before.ids, total: before.total, mailboxes: before.mailboxes, selectedId: before.selectedId, selection: before.selection });
+      this.#onError(error);
+      return 0;
+    }
+  }
+
+  /** Every email id in a folder (for "Empty folder"), up to `limit`. */
+  async allIdsIn(mailboxId: Id, limit = 256): Promise<Id[]> {
+    const response = await this.client.call("Email/query", {
+      accountId: this.accountId,
+      filter: { inMailbox: mailboxId },
+      sort: SORT,
+      position: 0,
+      limit,
+    });
+    return response.ids;
+  }
+
+  /** Deletes everything in a folder for good. */
+  async emptyMailbox(mailboxId: Id): Promise<number> {
+    const ids = await this.allIdsIn(mailboxId);
+    if (ids.length === 0) return 0;
+    this.#mutations++;
+    const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
+    await this.refresh().catch(this.report);
+    if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
+    return response.destroyed?.length ?? 0;
+  }
+
+  // Folders -------------------------------------------------------------------
+
+  async #mailboxSet(args: { create?: Record<string, unknown>; update?: Record<Id, PatchObject>; destroy?: Id[]; onDestroyRemoveEmails?: boolean }): Promise<SetResult> {
+    this.#mutations++;
+    const response = await this.client.call("Mailbox/set", { accountId: this.accountId, ...args });
+    const error =
+      Object.values(response.notCreated ?? {})[0] ?? Object.values(response.notUpdated ?? {})[0] ?? Object.values(response.notDestroyed ?? {})[0];
+    await this.reloadMailboxes();
+    if (error) return { ok: false, error };
+    const created = Object.values(response.created ?? {})[0];
+    return { ok: true, id: created?.id ?? Object.keys(response.updated ?? {})[0] ?? response.destroyed?.[0] ?? "" };
+  }
+
+  async reloadMailboxes(): Promise<void> {
+    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
+    this.#mailboxState = response.state;
+    this.#set({ mailboxes: response.list });
+  }
+
+  createMailbox(name: string, parentId: Id | null): Promise<SetResult> {
+    return this.#mailboxSet({ create: { k1: { name: name.trim(), parentId, isSubscribed: true } } });
+  }
+
+  renameMailbox(id: Id, name: string): Promise<SetResult> {
+    return this.#mailboxSet({ update: { [id]: { name: name.trim() } } });
+  }
+
+  moveMailbox(id: Id, parentId: Id | null): Promise<SetResult> {
+    return this.#mailboxSet({ update: { [id]: { parentId } } });
+  }
+
+  async destroyMailbox(id: Id, removeEmails: boolean): Promise<SetResult> {
+    const result = await this.#mailboxSet({ destroy: [id], onDestroyRemoveEmails: removeEmails });
+    if (result.ok && this.#state.mailboxId === id) {
+      const inbox = this.mailboxByRole("inbox");
+      if (inbox) await this.openMailbox(inbox.id);
+    }
+    return result;
+  }
+
+  // Messages and threads --------------------------------------------------------
+
+  #loading = new Map<Id, Promise<Email | undefined>>();
+
+  /** Loads the full message (headers, body values, attachments) once. */
+  loadMessage(id: Id): Promise<Email | undefined> {
+    const existing = this.#state.messages[id];
+    if (existing?.status === "ready") return Promise.resolve(existing.email);
+    const pending = this.#loading.get(id);
+    if (pending) return pending;
+    this.#set({ messages: { ...this.#state.messages, [id]: { status: "loading" } } });
+    const load = this.client
+      .call("Email/get", {
+        accountId: this.accountId,
+        ids: [id],
+        properties: MESSAGE_PROPERTIES,
+        fetchHTMLBodyValues: true,
+        fetchTextBodyValues: true,
+        maxBodyValueBytes: 2_000_000,
+      })
+      .then((response) => {
+        const email = response.list[0];
+        this.#set({
+          messages: { ...this.#state.messages, [id]: email ? { status: "ready", email } : { status: "error" } },
+        });
+        return email;
+      })
+      .catch((error: unknown) => {
+        this.#set({ messages: { ...this.#state.messages, [id]: { status: "error" } } });
+        this.#onError(error);
+        return undefined;
+      })
+      .finally(() => this.#loading.delete(id));
+    this.#loading.set(id, load);
+    return load;
+  }
+
+  /** Forgets a cached message so the next load fetches it again (an edited draft). */
+  forgetMessage(id: Id): void {
+    if (!this.#state.messages[id]) return;
+    const messages = { ...this.#state.messages };
+    delete messages[id];
+    this.#set({ messages });
+  }
+
+  /** Conversation view: the thread's email ids and their full messages, in one request. */
+  async loadThread(threadId: Id): Promise<void> {
+    if (this.#state.threads[threadId]) return;
+    const batch = this.client.batch();
+    const thread = batch.call("Thread/get", { accountId: this.accountId, ids: [threadId] });
+    const get = batch.call("Email/get", {
+      accountId: this.accountId,
+      "#ids": thread.ref("/list/*/emailIds"),
+      properties: MESSAGE_PROPERTIES,
+      fetchHTMLBodyValues: true,
+      fetchTextBodyValues: true,
+      maxBodyValueBytes: 2_000_000,
+    });
+    try {
+      const result = await batch.send();
+      const emailIds = result.get(thread).list[0]?.emailIds ?? [];
+      const messages = { ...this.#state.messages };
+      for (const email of result.get(get).list) messages[email.id] = { status: "ready", email };
+      this.#set({ threads: { ...this.#state.threads, [threadId]: emailIds }, messages });
+    } catch (error) {
+      this.#onError(error);
+    }
+  }
+
+  // Identities ------------------------------------------------------------------
+
+  #identities: Promise<Identity[]> | null = null;
+
+  /** The user's sending addresses (primary first). Needs the submission capability. */
+  loadIdentities(): Promise<Identity[]> {
+    this.#identities ??= this.client
+      .call("Identity/get", { accountId: this.accountId, ids: null })
+      .then((response) => {
+        this.#set({ identities: response.list, identityStatus: "ready" });
+        return response.list;
+      })
+      .catch((error: unknown) => {
+        this.#identities = null;
+        this.#set({ identityStatus: "error" });
+        throw error;
+      });
+    return this.#identities;
+  }
+
+  async updateIdentity(id: Id, patch: Partial<Pick<Identity, "name" | "textSignature" | "htmlSignature">>): Promise<SetResult> {
+    const response = await this.client.call("Identity/set", { accountId: this.accountId, update: { [id]: patch } });
+    const error = response.notUpdated?.[id];
+    if (error) return { ok: false, error };
+    this.#set({
+      identities: this.#state.identities.map((identity) => (identity.id === id ? { ...identity, ...patch } : identity)),
+    });
+    return { ok: true, id };
+  }
+
+  /** A signature edited in settings. */
+  applyIdentity(identity: Identity): void {
+    this.#set({ identities: this.#state.identities.map((candidate) => (candidate.id === identity.id ? identity : candidate)) });
+  }
+
+  /** After sending or saving: folder counts and the list catch up. */
+  touched(): void {
+    this.#mutations++;
+    void this.refresh().catch(this.report);
+  }
+
+  /** Marks the original of a reply or forward (best effort). */
+  async markOriginal(id: Id, keyword: "$answered" | "$forwarded"): Promise<void> {
+    try {
+      await this.#updateEmails({ [id]: { [`keywords/${keyword}`]: true } });
+    } catch {
+      // Cosmetic only; the message was sent.
     }
   }
 

@@ -2,14 +2,16 @@ import { render } from "@testing-library/react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { vi } from "vitest";
 import { App } from "../App.tsx";
-import { MockServer } from "../mock/server.ts";
+import { MockServer, type MockServerOptions } from "../mock/server.ts";
 import { reloadSettings } from "../settings.ts";
 
 /** Renders the whole app against the in-process mock server. */
-export function renderApp({ signedIn = false, locale }: { signedIn?: boolean; locale?: string } = {}) {
+export function renderApp({ signedIn = false, locale, server: serverOptions = {} }: { signedIn?: boolean; locale?: string; server?: MockServerOptions } = {}) {
   const storage = new Map<string, string>();
   if (signedIn) storage.set("rustmail.mock.signedIn", "1");
   const server = new MockServer({
+    serveSampleBlobs: true,
+    ...serverOptions,
     storage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => void storage.set(key, value),
@@ -28,4 +30,9 @@ export function renderApp({ signedIn = false, locale }: { signedIn?: boolean; lo
     </VirtuosoMockContext.Provider>,
   );
   return { ...view, server, fetchMock };
+}
+
+/** The JMAP method calls the app sent, in order (for request-shape assertions). */
+export function jmapCalls(server: MockServer): [string, Record<string, unknown>, string][] {
+  return server.requests.flatMap((request) => request.methodCalls);
 }

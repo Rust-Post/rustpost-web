@@ -8,6 +8,8 @@ export type UTCDate = string;
 
 export const CORE_CAPABILITY = "urn:ietf:params:jmap:core";
 export const MAIL_CAPABILITY = "urn:ietf:params:jmap:mail";
+/** Needed in `using` for `Identity/*` and `EmailSubmission/*` (webmail v2). */
+export const SUBMISSION_CAPABILITY = "urn:ietf:params:jmap:submission";
 
 export interface Account {
   name: string;
@@ -193,6 +195,55 @@ export interface SetArgs {
   destroy?: Id[];
 }
 
+export interface MailboxSetArgs extends SetArgs {
+  /** Destroy the email that is only in a destroyed mailbox (default false). */
+  onDestroyRemoveEmails?: boolean;
+}
+
+/** An address of the SMTP envelope (RFC 8621 §7). */
+export interface EnvelopeAddress {
+  email: string;
+  parameters: Record<string, string | null> | null;
+}
+
+export interface Envelope {
+  mailFrom: EnvelopeAddress;
+  rcptTo: EnvelopeAddress[];
+}
+
+export interface EmailSubmissionCreate {
+  identityId: Id;
+  /** An email id, or `#creationId` of an email created earlier in the same request. */
+  emailId: Id;
+  envelope?: Envelope | null;
+}
+
+export interface EmailSubmission {
+  id: Id;
+  identityId: Id;
+  emailId: Id;
+  threadId?: Id;
+  envelope: Envelope | null;
+  sendAt: UTCDate;
+  undoStatus: "pending" | "final" | "canceled";
+  deliveryStatus: Record<string, { smtpReply: string; delivered: string; displayed: string }> | null;
+}
+
+export interface EmailSubmissionSetArgs extends SetArgs {
+  create?: Record<Id, EmailSubmissionCreate>;
+  /** Keys are submission ids or `#creationId`s; values patch the submitted email. */
+  onSuccessUpdateEmail?: Record<string, PatchObject>;
+  onSuccessDestroyEmail?: string[];
+}
+
+/** RFC 8620 §6.1. */
+export interface UploadResponse {
+  accountId: Id;
+  blobId: Id;
+  type: string;
+  size: number;
+}
+
 export interface SetError {
   type: string;
   description?: string;
@@ -218,7 +269,11 @@ export interface MethodMap {
   "Email/get": { args: EmailGetArgs; response: GetResponse<Email> };
   "Email/set": { args: SetArgs; response: SetResponse<Email> };
   "Thread/get": { args: GetArgs<keyof Thread>; response: GetResponse<Thread> };
+  "Mailbox/set": { args: MailboxSetArgs; response: SetResponse<Mailbox> };
   "Identity/get": { args: GetArgs<keyof Identity>; response: GetResponse<Identity> };
+  "Identity/set": { args: SetArgs; response: SetResponse<Identity> };
+  "EmailSubmission/get": { args: GetArgs<keyof EmailSubmission>; response: GetResponse<EmailSubmission> };
+  "EmailSubmission/set": { args: EmailSubmissionSetArgs; response: SetResponse<EmailSubmission> };
 }
 
 export type MethodName = keyof MethodMap;

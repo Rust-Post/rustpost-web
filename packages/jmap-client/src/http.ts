@@ -10,15 +10,29 @@ export interface HttpOptions {
   fetch?: FetchLike;
   /** Prefix for relative paths; empty means same origin. */
   baseUrl?: string;
+  /**
+   * How uploads travel. `xhr` reports real progress (fetch cannot observe
+   * upload progress); `fetch` goes through the replaceable `fetch` above, which
+   * the mock and the tests need. Defaults to `fetch`.
+   */
+  uploadTransport?: "fetch" | "xhr";
+}
+
+export interface UploadOptions {
+  signal?: AbortSignal;
+  /** Called with bytes sent and total bytes; `total` is 0 when unknown. */
+  onProgress?: (loaded: number, total: number) => void;
 }
 
 export class Http {
   readonly #fetch: FetchLike;
   readonly #baseUrl: string;
+  readonly #uploadTransport: "fetch" | "xhr";
 
   constructor(options: HttpOptions = {}) {
     this.#fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.#baseUrl = options.baseUrl ?? "";
+    this.#uploadTransport = options.uploadTransport ?? "fetch";
   }
 
   url(path: string): string {
@@ -50,6 +64,55 @@ export class Http {
       return undefined as T;
     }
     return (await response.json()) as T;
+  }
+
+  /**
+   * POST raw bytes with their media type (RFC 8620 §6.1 upload). Carries the
+   * CSRF header like every POST.
+   */
+  async upload<T>(path: string, body: Blob, type: string, options: UploadOptions = {}): Promise<T> {
+    const contentType = type || "application/octet-stream";
+    if (this.#uploadTransport === "xhr" && typeof XMLHttpRequest !== "undefined") {
+      return this.#uploadXhr<T>(path, body, contentType, options);
+    }
+    options.onProgress?.(0, body.size);
+    const response = await this.#send(path, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": contentType, [CSRF_HEADER]: "1" },
+      body,
+      signal: options.signal,
+    });
+    options.onProgress?.(body.size, body.size);
+    return (await response.json()) as T;
+  }
+
+  #uploadXhr<T>(path: string, body: Blob, contentType: string, options: UploadOptions): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", this.url(path));
+      xhr.withCredentials = false; // same origin: cookies go along anyway
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.setRequestHeader("Content-Type", contentType);
+      xhr.setRequestHeader(CSRF_HEADER, "1");
+      xhr.upload.onprogress = (event) => options.onProgress?.(event.loaded, event.lengthComputable ? event.total : 0);
+      xhr.onerror = () => reject(new NetworkError(new Error("upload failed")));
+      xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+      xhr.onload = () => {
+        const headers = new Headers();
+        const type = xhr.getResponseHeader("Content-Type");
+        if (type) headers.set("Content-Type", type);
+        const retry = xhr.getResponseHeader("Retry-After");
+        if (retry) headers.set("Retry-After", retry);
+        const response = new Response(xhr.responseText, { status: xhr.status, headers });
+        if (!response.ok) {
+          void problemFrom(response).then(reject, reject);
+          return;
+        }
+        response.json().then((value) => resolve(value as T), reject);
+      };
+      options.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+      xhr.send(body);
+    });
   }
 
   async #send(path: string, init: RequestInit): Promise<Response> {

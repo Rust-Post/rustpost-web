@@ -1,0 +1,397 @@
+import { useLingui } from "@lingui/react/macro";
+import AttachFileIcon from "@mui/icons-material/AttachFile";
+import CloseIcon from "@mui/icons-material/Close";
+import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import MinimizeIcon from "@mui/icons-material/Minimize";
+import OpenInFullIcon from "@mui/icons-material/OpenInFull";
+import SendIcon from "@mui/icons-material/Send";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import InputBase from "@mui/material/InputBase";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { alpha, useTheme } from "@mui/material/styles";
+import type { Identity } from "@rustmail/jmap-client";
+import type { Editor } from "@tiptap/core";
+import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
+import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { ConfirmDialog } from "../mail/Dialogs.tsx";
+import { draftErrorMessage, sendErrorMessage } from "../mail/errors.ts";
+import { requestErrorMessage } from "../auth/problems.ts";
+import type { AddressBook, Recipient } from "./addresses.ts";
+import { AttachmentList } from "./AttachmentList.tsx";
+import type { DraftController, SendProblem } from "./draft.ts";
+import { RichEditor } from "./Editor.tsx";
+import { RecipientField } from "./RecipientField.tsx";
+import { signatureBlock, swapSignature } from "./signature.ts";
+
+export type ComposerMode = "docked" | "maximized" | "fullscreen";
+
+export interface ComposerProps {
+  /** Id of the title element, so a surrounding dialog can be named by it. */
+  titleId: string;
+  controller: DraftController;
+  initialHtml: string;
+  identities: Identity[];
+  book: AddressBook;
+  mode: ComposerMode;
+  minimized: boolean;
+  /** Where the cursor starts: the To field for new messages, the body for replies. */
+  focus: "to" | "body";
+  onToggleMinimized: () => void;
+  onToggleMaximized: () => void;
+  onClosed: (outcome: "saved" | "discarded" | "empty") => void;
+  onSent: () => void;
+}
+
+/** One message being written: header fields, the editor, attachments and send. */
+export function Composer({ titleId, controller, initialHtml, identities, book, mode, minimized, focus, onToggleMinimized, onToggleMaximized, onClosed, onSent }: ComposerProps) {
+  const { t, i18n } = useLingui();
+  const theme = useTheme();
+  const c = theme.m3;
+  const { locale } = useLocale();
+  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
+  const editorRef = useRef<Editor | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [showCc, setShowCc] = useState(state.cc.length > 0);
+  const [showBcc, setShowBcc] = useState(state.bcc.length > 0);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<"discard" | "noSubject" | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const busy = state.sending;
+
+  const title = state.subject.trim() || t`New message`;
+  const recipients = (list: typeof state.to) => list as Recipient[];
+
+  const problemText = (value: SendProblem): string => {
+    switch (value) {
+      case "noRecipients":
+        return t`Add at least one recipient.`;
+      case "invalidRecipients":
+        return t`Some addresses are not valid. Correct or remove the ones in red.`;
+      case "uploading":
+        return t`Wait until the attachments finish uploading.`;
+      case "noIdentity":
+        return t`There is no address to send from.`;
+      case "noDrafts":
+        return t`The Drafts folder is missing, so the message can't be prepared.`;
+    }
+  };
+
+  const send = async (skipSubjectCheck = false) => {
+    const check = controller.problem();
+    if (check) {
+      setProblem(problemText(check));
+      return;
+    }
+    if (!skipSubjectCheck && !state.subject.trim()) {
+      setConfirm("noSubject");
+      return;
+    }
+    setProblem(null);
+    const outcome = await controller.send();
+    if (outcome.ok) {
+      onSent();
+    } else if ("problem" in outcome) {
+      setProblem(problemText(outcome.problem));
+    } else if ("setError" in outcome) {
+      setProblem(i18n._(sendErrorMessage(outcome.setError)));
+    } else {
+      setProblem(i18n._(requestErrorMessage(outcome.error)));
+    }
+  };
+
+  const close = async () => {
+    await controller.close();
+    onClosed(controller.getState().draftId ? "saved" : "empty");
+  };
+
+  const discard = async () => {
+    setConfirm(null);
+    try {
+      await controller.discard();
+    } finally {
+      onClosed("discarded");
+    }
+  };
+
+  const addFiles = (files: File[]) => {
+    if (files.length > 0) controller.addFiles(files.map((file) => ({ blob: file, name: file.name, type: file.type })));
+  };
+
+  const changeIdentity = (identityId: string) => {
+    const previous = identities.find((identity) => identity.id === state.identityId);
+    const next = identities.find((identity) => identity.id === identityId);
+    controller.update({ identityId });
+    const editor = editorRef.current;
+    if (editor && next && previous !== next) swapSignature(editor, signatureBlock(next));
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      void send();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      void controller.save();
+    }
+  };
+
+  const onDragOver = (event: DragEvent) => {
+    if (Array.from(event.dataTransfer.types).includes("Files")) {
+      event.preventDefault();
+      setDragging(true);
+    }
+  };
+
+  const onDrop = (event: DragEvent) => {
+    setDragging(false);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length === 0) return;
+    event.preventDefault();
+    addFiles(files);
+  };
+
+  const savedText =
+    state.saveStatus === "saving"
+      ? t`Saving…`
+      : state.saveStatus === "error" && state.saveError
+        ? i18n._(draftErrorMessage(state.saveError))
+        : state.saveStatus === "saved" && state.savedAt
+          ? t`Draft saved at ${new Intl.DateTimeFormat(intlLocale(locale), { hour: "numeric", minute: "2-digit" }).format(state.savedAt)}`
+          : state.saveStatus === "saved"
+            ? t`Draft saved`
+            : "";
+
+  const ccToggles = (
+    <>
+      {!showCc && (
+        <Button size="small" onClick={() => setShowCc(true)} sx={{ minWidth: 0, px: 1 }}>
+          {t`Cc`}
+        </Button>
+      )}
+      {!showBcc && (
+        <Button size="small" onClick={() => setShowBcc(true)} sx={{ minWidth: 0, px: 1 }}>
+          {t`Bcc`}
+        </Button>
+      )}
+    </>
+  );
+
+  const header = (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 0.5,
+        height: 48,
+        paddingInlineStart: 2,
+        paddingInlineEnd: 0.5,
+        flexShrink: 0,
+        backgroundColor: c.surfaceContainerHighest,
+        cursor: mode === "docked" ? "pointer" : "default",
+      }}
+      onClick={(event) => {
+        if (mode === "docked" && event.target === event.currentTarget) onToggleMinimized();
+      }}
+    >
+      <Typography id={titleId} component="h2" noWrap sx={{ flex: 1, fontWeight: 700, fontSize: 14 }} dir="auto">
+        {title}
+      </Typography>
+      {mode !== "fullscreen" && (
+        <Tooltip title={minimized ? t`Restore` : t`Minimize`}>
+          <IconButton size="small" aria-label={minimized ? t`Restore` : t`Minimize`} aria-expanded={!minimized} onClick={onToggleMinimized}>
+            <MinimizeIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+      {mode !== "fullscreen" && (
+        <Tooltip title={mode === "maximized" ? t`Dock` : t`Maximize`}>
+          <IconButton size="small" aria-label={mode === "maximized" ? t`Dock` : t`Maximize`} onClick={onToggleMaximized}>
+            {mode === "maximized" ? <CloseFullscreenIcon fontSize="small" /> : <OpenInFullIcon fontSize="small" />}
+          </IconButton>
+        </Tooltip>
+      )}
+      <Tooltip title={t`Save and close`}>
+        <IconButton size="small" aria-label={t`Save and close`} onClick={() => void close()}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+
+  return (
+    <Box
+      role={mode === "docked" ? "region" : undefined}
+      aria-labelledby={titleId}
+      data-composer=""
+      onKeyDown={onKeyDown}
+      onDragOver={onDragOver}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={onDrop}
+      sx={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        backgroundColor: c.surfaceContainerLowest,
+        color: c.onSurface,
+      }}
+    >
+      {header}
+      {!minimized && (
+        <>
+          {identities.length > 1 && (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, minHeight: 44, borderBottom: 1, borderColor: "divider" }}>
+              <Typography variant="body2" color="text.secondary" sx={{ minWidth: 40 }} id={`${titleId}-from`}>
+                {t`From`}
+              </Typography>
+              <Select
+                variant="standard"
+                disableUnderline
+                value={state.identityId ?? ""}
+                onChange={(event) => changeIdentity(String(event.target.value))}
+                labelId={`${titleId}-from`}
+                sx={{ flex: 1, fontSize: 14 }}
+              >
+                {identities.map((identity) => (
+                  <MenuItem key={identity.id} value={identity.id}>
+                    {identity.name ? `${identity.name} <${identity.email}>` : identity.email}
+                  </MenuItem>
+                ))}
+              </Select>
+            </Box>
+          )}
+          <RecipientField
+            label={t`To`}
+            value={recipients(state.to)}
+            onChange={(to) => controller.update({ to })}
+            book={book}
+            autoFocus={focus === "to"}
+            end={ccToggles}
+          />
+          {showCc && <RecipientField label={t`Cc`} value={recipients(state.cc)} onChange={(cc) => controller.update({ cc })} book={book} />}
+          {showBcc && <RecipientField label={t`Bcc`} value={recipients(state.bcc)} onChange={(bcc) => controller.update({ bcc })} book={book} />}
+          <Box sx={{ display: "flex", alignItems: "center", px: 2, minHeight: 44, borderBottom: 1, borderColor: "divider" }}>
+            <InputBase
+              fullWidth
+              value={state.subject}
+              onChange={(event) => controller.update({ subject: event.target.value })}
+              placeholder={t`Subject`}
+              inputProps={{ "aria-label": t`Subject`, dir: "auto" }}
+              sx={{ fontSize: 14, fontWeight: 600 }}
+            />
+          </Box>
+          <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+            <RichEditor
+              initialHtml={initialHtml}
+              label={t`Message body`}
+              placeholder={t`Write your message`}
+              autoFocus={focus === "body"}
+              editorRef={editorRef}
+              minHeight={mode === "docked" ? 140 : 280}
+              onChange={(html) => controller.update({ html })}
+              onImages={(files) =>
+                controller
+                  .addFiles(
+                    files.map((file) => ({ blob: file, name: file.name || t`image.png`, type: file.type })),
+                    true,
+                  )
+                  .filter((attachment) => attachment.previewUrl && attachment.cid && attachment.status !== "error")
+                  .map((attachment) => ({ src: attachment.previewUrl!, cid: attachment.cid! }))
+              }
+              onFiles={addFiles}
+            />
+          </Box>
+          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={(key) => controller.removeAttachment(key)} />
+          {problem && (
+            <Alert severity="error" onClose={() => setProblem(null)} sx={{ mx: 2, mb: 1 }}>
+              {problem}
+            </Alert>
+          )}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.25, borderTop: 1, borderColor: "divider", flexShrink: 0 }}>
+            <Button variant="contained" startIcon={<SendIcon sx={theme.direction === "rtl" ? { transform: "scaleX(-1)" } : undefined} />} disabled={busy} onClick={() => void send()}>
+              {busy ? t`Sending…` : t`Send`}
+            </Button>
+            <Tooltip title={t`Attach files`}>
+              <IconButton aria-label={t`Attach files`} onClick={() => fileInput.current?.click()}>
+                <AttachFileIcon sx={{ transform: "rotate(45deg)" }} />
+              </IconButton>
+            </Tooltip>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              hidden
+              aria-hidden
+              tabIndex={-1}
+              data-testid="compose-file-input"
+              onChange={(event) => {
+                addFiles(Array.from(event.target.files ?? []));
+                event.target.value = "";
+              }}
+            />
+            <Typography role="status" aria-live="polite" variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
+              {savedText}
+            </Typography>
+            <Tooltip title={t`Discard draft`}>
+              <IconButton aria-label={t`Discard draft`} onClick={() => ((!state.dirty || controller.isEmpty()) && !state.draftId ? void discard() : setConfirm("discard"))}>
+                <DeleteOutlineIcon />
+              </IconButton>
+            </Tooltip>
+          </Box>
+          {dragging && (
+            <Box
+              aria-hidden
+              sx={{
+                position: "absolute",
+                top: 56,
+                bottom: 8,
+                insetInline: 8,
+                borderRadius: 3,
+                border: `2px dashed ${c.primary}`,
+                backgroundColor: alpha(c.primaryContainer, 0.85),
+                color: c.onPrimaryContainer,
+                display: "grid",
+                placeItems: "center",
+                pointerEvents: "none",
+                fontWeight: 700,
+              }}
+            >
+              {t`Drop files to attach them`}
+            </Box>
+          )}
+        </>
+      )}
+      <ConfirmDialog
+        open={confirm === "discard"}
+        title={t`Discard this draft?`}
+        confirmLabel={t`Discard`}
+        danger
+        onClose={() => setConfirm(null)}
+        onConfirm={() => void discard()}
+      >
+        {t`The draft will be deleted. You can't undo this.`}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === "noSubject"}
+        title={t`Send without a subject?`}
+        confirmLabel={t`Send anyway`}
+        cancelLabel={t`Add a subject`}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null);
+          void send(true);
+        }}
+      />
+    </Box>
+  );
+}

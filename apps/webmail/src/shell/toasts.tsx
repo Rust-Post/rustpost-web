@@ -1,15 +1,24 @@
 import { useLingui } from "@lingui/react/macro";
 import CloseIcon from "@mui/icons-material/Close";
+import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
+import { useTheme } from "@mui/material/styles";
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 
-interface Toast {
+export interface ToastOptions {
+  /** A button in the toast, such as "Undo". Clicking it also closes the toast. */
+  action?: { label: string; onClick: () => void };
+  /** Milliseconds before it hides; defaults to 6 s (10 s with an action). */
+  duration?: number;
+}
+
+interface Toast extends ToastOptions {
   key: number;
   message: string;
 }
 
-type ShowToast = (message: string) => void;
+export type ShowToast = (message: string, options?: ToastOptions) => void;
 
 const ToastContext = createContext<ShowToast>(() => {});
 
@@ -17,14 +26,21 @@ export function useToast(): ShowToast {
   return use(ToastContext);
 }
 
-/** One toast at a time; repeats of the visible message are dropped. */
+/**
+ * One toast at a time; repeats of the visible message are dropped. A toast
+ * with an action replaces whatever is showing, since it refers to the latest
+ * change (undo must never act on an older one).
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useLingui();
+  const theme = useTheme();
   const [queue, setQueue] = useState<Toast[]>([]);
-  const show = useCallback<ShowToast>((message) => {
-    setQueue((current) =>
-      current.some((toast) => toast.message === message) ? current : [...current, { key: Date.now() + Math.random(), message }],
-    );
+  const show = useCallback<ShowToast>((message, options = {}) => {
+    const toast: Toast = { key: Date.now() + Math.random(), message, ...options };
+    setQueue((current) => {
+      if (options.action) return [toast, ...current.slice(1).filter((item) => !item.action)];
+      return current.some((item) => item.message === message) ? current : [...current, toast];
+    });
   }, []);
   const current = queue[0];
   const close = () => setQueue((items) => items.slice(1));
@@ -37,15 +53,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         key={current?.key}
         open={Boolean(current)}
         message={current?.message}
-        autoHideDuration={6000}
+        autoHideDuration={current?.duration ?? (current?.action ? 10_000 : 6000)}
         onClose={(_event, reason) => {
           if (reason !== "clickaway") close();
         }}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
         action={
-          <IconButton size="small" color="inherit" aria-label={t`Dismiss`} onClick={close}>
-            <CloseIcon fontSize="small" />
-          </IconButton>
+          <>
+            {current?.action && (
+              <Button
+                size="small"
+                sx={{ color: theme.m3.inversePrimary, fontWeight: 700 }}
+                onClick={() => {
+                  current.action?.onClick();
+                  close();
+                }}
+              >
+                {current.action.label}
+              </Button>
+            )}
+            <IconButton size="small" color="inherit" aria-label={t`Dismiss`} onClick={close}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </>
         }
       />
     </ToastContext>

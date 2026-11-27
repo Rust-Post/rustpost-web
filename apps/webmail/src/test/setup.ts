@@ -21,6 +21,14 @@ window.matchMedia ??= ((query: string) => ({
   dispatchEvent: () => false,
 })) as typeof window.matchMedia;
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
+// ProseMirror (the editor) measures selections; jsdom has no layout.
+const emptyRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
+Range.prototype.getClientRects ??= emptyRects;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+Element.prototype.getClientRects ??= emptyRects;
+document.elementFromPoint ??= () => null;
+URL.createObjectURL ??= () => `blob:mock/${Math.random().toString(36).slice(2)}`;
+URL.revokeObjectURL ??= () => {};
 }
 
 afterEach(() => {

@@ -1,0 +1,82 @@
+import { mergeAttributes, Node as TiptapNode, type Extensions } from "@tiptap/core";
+import Image from "@tiptap/extension-image";
+import { Placeholder } from "@tiptap/extensions";
+import StarterKit from "@tiptap/starter-kit";
+
+/** Names used with the editor API (marks, nodes, focus targets); never shown. */
+export const MARKS = {
+  bold: "bold",
+  italic: "italic",
+  underline: "underline",
+  bulletList: "bulletList",
+  orderedList: "orderedList",
+  blockquote: "blockquote",
+  link: "link",
+  text: "text",
+} as const;
+export const FOCUS_START = "start" as const;
+export const FOCUS_END = "end" as const;
+export const LINK_PLACEHOLDER = "https://";
+
+/** The signature block, so it can be swapped when the From address changes. */
+export const Signature = TiptapNode.create({
+  name: "signature",
+  group: "block",
+  content: "block+",
+  defining: true,
+  parseHTML: () => [{ tag: "div[data-signature]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-signature": "", class: "rm-signature" }), 0],
+});
+
+/**
+ * Images only from our own local previews (pasted or carried inline images,
+ * which have a Content-ID). Anything else that arrives as HTML is dropped.
+ */
+export const InlineImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      cid: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-cid"),
+        renderHTML: (attributes: { cid?: string | null }) => (attributes.cid ? { "data-cid": attributes.cid } : {}),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'img[src^="blob:"][data-cid]' }];
+  },
+}).configure({ inline: true, allowBase64: false });
+
+/** The editor's features: TipTap's MIT core only (no Pro extensions). */
+export function editorExtensions(placeholder: string): Extensions {
+  return [
+    StarterKit.configure({
+      heading: false,
+      code: false,
+      codeBlock: false,
+      horizontalRule: false,
+      link: {
+        openOnClick: false,
+        autolink: true,
+        defaultProtocol: "https",
+        HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" },
+        isAllowedUri: (url, context) => /^(https?:|mailto:)/i.test(url) && context.defaultValidate(url),
+      },
+    }),
+    InlineImage,
+    Signature,
+    Placeholder.configure({ placeholder }),
+  ];
+}
+
+/** Normalizes what a person types as a link: bare domains get https, addresses get mailto. */
+export function normalizeLink(input: string): string | null {
+  const value = input.trim();
+  if (!value) return null;
+  if (/^(https?:|mailto:)/i.test(value)) return value;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return `mailto:${value}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null; // other schemes (javascript:, data:) are refused
+  return `https://${value}`;
+}
+

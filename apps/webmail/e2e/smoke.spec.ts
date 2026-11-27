@@ -159,3 +159,155 @@ test("mobile: folders, list and message with back navigation", async ({ page }) 
   await page.getByRole("treeitem", { name: /Junk/ }).click();
   await expect(page.getByRole("heading", { name: "Junk" })).toBeVisible();
 });
+
+// Webmail v2: organize, compose and send.
+
+const composer = (page: Page) => page.locator("[data-composer]").last();
+
+test("compose and send a message to the demo user and see it arrive", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await page.getByRole("button", { name: "New message" }).first().click();
+  const window = composer(page);
+  await expect(window).toBeVisible();
+  const to = window.getByRole("combobox", { name: "To" });
+  await to.fill("demo@rustmail.test");
+  await to.press("Enter");
+  await expect(window.getByRole("button", { name: "Demo User <demo@rustmail.test>" }).or(window.getByLabel("demo@rustmail.test"))).toBeVisible();
+  await window.getByRole("textbox", { name: "Subject" }).fill("Smoke test: hello from the composer");
+  const body = window.getByRole("textbox", { name: "Message body" });
+  await body.click({ position: { x: 24, y: 8 } });
+  await page.keyboard.type("This message was written in the docked composer. ");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("Bold works too.");
+  await expect(window.getByText(/Draft saved/)).toBeVisible({ timeout: 15_000 });
+  await shot(page, "v2-01-composer-docked");
+
+  await window.getByRole("button", { name: "Maximize" }).click();
+  await expect(page.getByRole("dialog", { name: "Smoke test: hello from the composer" })).toBeVisible();
+  await shot(page, "v2-02-composer-maximized");
+  await page.getByRole("dialog").getByRole("button", { name: "Dock" }).click();
+
+  await composer(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Message sent")).toBeVisible();
+  await expect(page.locator("[data-composer]")).toHaveCount(0);
+  const arrived = page.getByRole("option", { name: /Smoke test: hello from the composer/ });
+  await expect(arrived).toBeVisible({ timeout: 15_000 });
+  await arrived.click();
+  const frame = page.frameLocator('iframe[title="Message body"]');
+  await expect(frame.getByText("Bold works too.")).toBeVisible();
+  await expect(frame.locator("strong", { hasText: "Bold works too." })).toHaveText("Bold works too.");
+  await expect(frame.locator("[data-signature]")).toContainText("RustMail demo");
+
+  await page.getByRole("treeitem", { name: /Sent/ }).click();
+  await expect(page.getByRole("option", { name: /Smoke test: hello from the composer/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("reply quotes the original and sets the subject", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await page.getByRole("option", { name: /Re: Re: Re: Planning the offsite/ }).click();
+  await page.getByRole("toolbar", { name: "Message commands" }).getByRole("button", { name: "Reply", exact: true }).click();
+  const window = composer(page);
+  await expect(window.getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Planning the offsite in Valencia");
+  await expect(window.getByLabel("Marco Rossi <marco@northwind.io>")).toBeVisible();
+  const body = window.getByRole("textbox", { name: "Message body" });
+  await expect(body.locator("blockquote")).toContainText("Great, so it's settled");
+  await expect(body).toContainText("Marco Rossi wrote:");
+  await expect(body.locator("[data-signature]")).toContainText("RustMail demo");
+  await page.keyboard.type("Sounds great, see you there!");
+  await shot(page, "v2-03-reply-with-quote");
+  await window.getByRole("button", { name: "Discard draft" }).click();
+  await page.getByRole("dialog", { name: "Discard this draft?" }).getByRole("button", { name: "Discard" }).click();
+  await expect(page.locator("[data-composer]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("move a message to a folder by drag and drop, then undo", async ({ page }) => {
+  await signIn(page);
+  const row = page.getByRole("option", { name: /Lunch & learn/ });
+  await row.dragTo(page.getByRole("treeitem", { name: /^Archive/ }));
+  await expect(page.getByText("Message moved to Archive")).toBeVisible();
+  await expect(page.getByRole("option", { name: /Lunch & learn/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("option", { name: /Lunch & learn/ })).toBeVisible();
+  await page.getByRole("option", { name: /Lunch & learn/ }).dragTo(page.getByRole("treeitem", { name: /^Proyectos/ }));
+  await expect(page.getByText("Message moved to Proyectos")).toBeVisible();
+  await page.getByRole("treeitem", { name: /^Proyectos/ }).click();
+  await expect(page.getByRole("option", { name: /Lunch & learn/ })).toBeVisible();
+});
+
+test("move dialog, bulk selection and keyboard organize", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("option").first().click();
+  await page.getByRole("option").nth(3).click({ modifiers: ["Shift"] });
+  await expect(page.getByText("4 selected")).toBeVisible();
+  await expect(page.getByText("4 messages selected")).toBeVisible();
+  await shot(page, "v2-04-bulk-selection");
+  await page.keyboard.press("v");
+  const dialog = page.getByRole("dialog", { name: "Move 4 messages to" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Search folders" }).fill("rec");
+  await shot(page, "v2-05-move-dialog");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("4 messages moved to Receipts")).toBeVisible();
+  await page.getByRole("treeitem", { name: /^Receipts/ }).click();
+  await expect(page.getByRole("option")).toHaveCount(7);
+});
+
+test("create a folder, folder context menu and errors", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "New folder" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByLabel("Folder name").fill("Facturas 2027");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("treeitem", { name: "Facturas 2027" })).toBeVisible();
+
+  // A sibling with the same name is refused with a translated message.
+  await page.getByRole("button", { name: "New folder" }).click();
+  await page.getByRole("dialog", { name: "New folder" }).getByLabel("Folder name").fill("Facturas 2027");
+  await page.getByRole("dialog", { name: "New folder" }).getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("A folder with this name already exists here.")).toBeVisible();
+  await page.getByRole("dialog", { name: "New folder" }).getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("treeitem", { name: /^Proyectos/ }).click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Actions for Proyectos" })).toBeVisible();
+  await shot(page, "v2-06-folder-context-menu");
+  await page.keyboard.press("Escape");
+  await page.getByRole("treeitem", { name: /^Inbox/ }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "Delete folder" })).toBeDisabled();
+});
+
+test("mobile composer fills the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.getByRole("button", { name: "New message" }).click();
+  const dialog = page.getByRole("dialog", { name: "New message" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("combobox", { name: "To" }).fill("lucia");
+  await expect(page.getByRole("option", { name: /Lucía Fernández/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await shot(page, "v2-07-mobile-composer");
+});
+
+test("Spanish and dark theme with the composer open", async ({ page }) => {
+  await settings(page, { locale: "es", theme: "dark" });
+  await page.goto("/");
+  await signIn(page, { username: "Usuario", password: "Contraseña", submit: "Iniciar sesión" });
+  await page.getByRole("option", { name: /Q3 report/ }).click();
+  await page.getByRole("toolbar", { name: "Acciones del mensaje" }).getByRole("button", { name: "Responder a todos" }).click();
+  await expect(composer(page).getByRole("textbox", { name: "Asunto" })).toHaveValue("Re: Q3 report: numbers for the board");
+  await shot(page, "v2-08-spanish-dark-reply");
+});
+
+test("Spanish interface with a bulk selection", async ({ page }) => {
+  await settings(page, { locale: "es" });
+  await page.goto("/");
+  await signIn(page, { username: "Usuario", password: "Contraseña", submit: "Iniciar sesión" });
+  await page.getByRole("option").first().click();
+  await page.getByRole("option").nth(1).click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.getByText("2 seleccionados")).toBeVisible();
+  await shot(page, "v2-09-spanish-selection");
+});

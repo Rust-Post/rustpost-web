@@ -1,0 +1,170 @@
+import type { Email } from "@rustmail/jmap-client";
+import { describe, expect, it } from "vitest";
+import { AddressBook, parseAddresses, SeenAddressSource } from "./addresses.ts";
+import { normalizeLink } from "./extensions.ts";
+import { cleanPastedHtml, htmlToText, prepareEmailHtml } from "./html.ts";
+import { forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
+
+const WORD_PASTE = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta name=Generator content="Microsoft Word 15">
+<style>p.MsoNormal{margin:0cm;font-family:"Calibri"}</style><!--[if gte mso 9]><xml><o:OfficeDocumentSettings></o:OfficeDocumentSettings></xml><![endif]--></head>
+<body lang=ES style='tab-interval:35.4pt'><!--StartFragment-->
+<p class=MsoNormal style='margin-bottom:0cm'><b><span style='font-size:14.0pt;color:#C00000'>Agenda</span></b><o:p></o:p></p>
+<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol;mso-list:Ignore'>·<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp; </span></span><![endif]>Presupuesto <span style='font-style:italic'>2027</span><o:p></o:p></p>
+<p class=MsoListParagraphCxSpLast style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol;mso-list:Ignore'>·<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp; </span></span><![endif]>Calendario<o:p></o:p></p>
+<p class=MsoNormal>Ver <a href="https://example.org/plan" class=MsoHyperlink style='color:blue'>el plan</a> y <a href="javascript:alert(1)">esto</a>.<o:p></o:p></p>
+<!--EndFragment--></body></html>`;
+
+describe("paste cleaning", () => {
+  it("strips Office markup, classes, styles and conditional comments and keeps meaning", () => {
+    const html = cleanPastedHtml(WORD_PASTE);
+    expect(html).not.toMatch(/class=|style=|<o:p|mso-|<style|<meta|<xml|\[if/i);
+    expect(html).toContain("<b>");
+    expect(html).toMatch(/<ul><li>Presupuesto <span><em>2027<\/em><\/span><\/li><li>Calendario<\/li><\/ul>/);
+    expect(html).toContain('<a href="https://example.org/plan">el plan</a>');
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("·");
+  });
+
+  it("drops pasted images and scripts", () => {
+    const html = cleanPastedHtml('<p>Hi<img src="file:///C:/x.png"><script>alert(1)</script></p>');
+    expect(html).toBe("<p>Hi</p>");
+  });
+});
+
+describe("plain-text alternative", () => {
+  it("keeps paragraphs, lists, quotes and link targets", () => {
+    const text = htmlToText(
+      '<p>Hola <strong>Ana</strong>,</p><ul><li>uno</li><li>dos</li></ul><ol><li>first</li></ol><p>Ver <a href="https://x.org">el plan</a> o <a href="mailto:a@b.es">a@b.es</a>.<br>Línea 2</p><blockquote><p>Citado</p></blockquote>',
+    );
+    expect(text).toBe("Hola Ana,\n\n- uno\n- dos\n\n1. first\n\nVer el plan <https://x.org> o a@b.es.\nLínea 2\n\n> Citado");
+  });
+
+  it("points inline images at their parts and drops local-only previews", () => {
+    const { html, cids } = prepareEmailHtml('<p><img src="blob:x/1" data-cid="a1@rustmail"><img src="blob:x/2"></p>');
+    expect(html).toBe('<p><img src="cid:a1@rustmail"></p>');
+    expect([...cids]).toEqual(["a1@rustmail"]);
+  });
+
+  it("normalizes links and refuses dangerous schemes", () => {
+    expect(normalizeLink("example.org")).toBe("https://example.org");
+    expect(normalizeLink("ana@example.org")).toBe("mailto:ana@example.org");
+    expect(normalizeLink("javascript:alert(1)")).toBeNull();
+    expect(normalizeLink("  ")).toBeNull();
+  });
+});
+
+const original: Email = {
+  id: "E7",
+  blobId: "B7",
+  threadId: "T7",
+  mailboxIds: { M1: true },
+  keywords: {},
+  size: 1,
+  receivedAt: "2026-11-20T10:00:00Z",
+  messageId: ["m3@example.org"],
+  inReplyTo: ["m2@example.org"],
+  references: ["m1@example.org", "m2@example.org"],
+  sender: null,
+  from: [{ name: "Marco", email: "marco@example.org" }],
+  to: [
+    { name: "Demo", email: "DEMO@rustmail.test" },
+    { name: "Emma", email: "emma@example.org" },
+  ],
+  cc: [
+    { name: null, email: "support@rustmail.test" },
+    { name: "Kenji", email: "kenji@example.org" },
+    { name: "Emma again", email: "emma@example.org" },
+  ],
+  bcc: null,
+  replyTo: null,
+  subject: "RE: Re: Fwd: Offsite",
+  sentAt: null,
+  hasAttachment: false,
+  preview: "",
+  textBody: [{ partId: "1", blobId: null, size: 1, name: null, type: "text/plain", charset: "utf-8", disposition: null, cid: null }],
+  htmlBody: [{ partId: "2", blobId: null, size: 1, name: null, type: "text/html", charset: "utf-8", disposition: null, cid: null }],
+  attachments: [],
+  bodyValues: {
+    "1": { value: "Hi", isEncodingProblem: false, isTruncated: false },
+    "2": {
+      value: '<style>p{color:red}</style><p onclick="x()">Hi <img src="https://tracker.example/p.gif"><img src="cid:logo"></p><script>alert(1)</script><a href="javascript:x">bad</a>',
+      isEncodingProblem: false,
+      isTruncated: false,
+    },
+  },
+};
+
+const own = [{ email: "demo@rustmail.test" }, { email: "support@rustmail.test" }];
+
+describe("reply and forward", () => {
+  it("adds Re: and Fwd: without stacking prefixes", () => {
+    expect(replySubject("RE: Re: Fwd: Offsite")).toBe("Re: Fwd: Offsite");
+    expect(replySubject("Re: Re: Re: Planning")).toBe("Re: Planning");
+    expect(replySubject("AW: Termin")).toBe("Re: Termin");
+    expect(replySubject(null)).toBe("Re:");
+    expect(forwardSubject("Fwd: FW: Report")).toBe("Fwd: Report");
+    expect(forwardSubject("Re: Report")).toBe("Fwd: Re: Report");
+  });
+
+  it("threads replies with In-Reply-To and References", () => {
+    expect(threadingHeaders(original)).toEqual({
+      inReplyTo: ["m3@example.org"],
+      references: ["m1@example.org", "m2@example.org", "m3@example.org"],
+    });
+    expect(threadingHeaders({ messageId: ["only@x"], references: null, inReplyTo: null })).toEqual({ inReplyTo: ["only@x"], references: ["only@x"] });
+  });
+
+  it("replies to the sender, and reply all leaves out every own address", () => {
+    expect(replyRecipients(original, own, false)).toEqual({ to: [{ name: "Marco", email: "marco@example.org" }], cc: [] });
+    expect(replyRecipients(original, own, true)).toEqual({
+      to: [
+        { name: "Marco", email: "marco@example.org" },
+        { name: "Emma", email: "emma@example.org" },
+      ],
+      cc: [{ name: "Kenji", email: "kenji@example.org" }],
+    });
+    expect(replyRecipients({ ...original, replyTo: [{ name: "List", email: "list@example.org" }] }, own, false).to).toEqual([
+      { name: "List", email: "list@example.org" },
+    ]);
+  });
+
+  it("quotes sanitized HTML: no scripts, handlers, remote images or unresolved inline images", () => {
+    const quote = replyQuoteHtml("On Friday, Marco wrote:", quotedBody(original));
+    expect(quote).toMatch(/^<p>On Friday, Marco wrote:<\/p><blockquote>/);
+    expect(quote).not.toMatch(/<script|onclick|tracker\.example|<img|javascript:|<style/);
+    expect(quote).toContain("Hi");
+  });
+
+  it("keeps inline images that are carried along, marked with their Content-ID", () => {
+    const quote = quotedBody(original, new Map([["logo", "blob:local/1"]]));
+    expect(quote).toContain('<img src="blob:local/1" data-cid="logo">');
+  });
+
+  it("quotes plain text as paragraphs, escaped", () => {
+    const text: Email = { ...original, htmlBody: [], bodyValues: { "1": { value: "a <b>\n\nc", isEncodingProblem: false, isTruncated: false } } };
+    expect(quotedBody(text)).toBe("<p>a &#60;b&#62;</p><p>c</p>");
+  });
+});
+
+describe("addresses", () => {
+  it("parses lists with names, quotes and separators, and flags invalid ones", () => {
+    expect(parseAddresses('"López, Ana" <ana@acme.es>; bob@x.org,\nnot-an-address')).toEqual([
+      { name: "López, Ana", email: "ana@acme.es", valid: true },
+      { name: null, email: "bob@x.org", valid: true },
+      { name: null, email: "not-an-address", valid: false },
+    ]);
+  });
+
+  it("suggests seen addresses by name or address, accent-insensitive, and survives a failing source", async () => {
+    const seen = new SeenAddressSource(() => [
+      { name: "Lucía Fernández", email: "lucia@acme.es" },
+      { name: null, email: "lucia@acme.es" },
+      { name: "Marco Rossi", email: "marco@northwind.io" },
+    ]);
+    const failing = { id: "directory", search: () => Promise.reject(new Error("down")) };
+    const book = new AddressBook([failing, seen]);
+    expect(await book.search("luc")).toEqual([{ name: "Lucía Fernández", email: "lucia@acme.es" }]);
+    expect(await book.search("ross")).toEqual([{ name: "Marco Rossi", email: "marco@northwind.io" }]);
+    expect(await book.search("zzz")).toEqual([]);
+  });
+});

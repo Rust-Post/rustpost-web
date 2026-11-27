@@ -13,6 +13,15 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "---------- Forwarded message ----------"
+msgstr ""
+
+#. placeholder {0}: address.email
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "“{0}” is not a valid address"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "(no recipients)"
 msgstr ""
@@ -23,13 +32,45 @@ msgstr ""
 msgid "(no subject)"
 msgstr ""
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/MessageRow.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "(unknown sender)"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
+msgstr ""
+
+#. placeholder {0}: thread.length
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "{0, plural, one {# message} other {# messages}}"
+msgstr ""
+
+#. placeholder {0}: dialog.ids.length
+#: apps/webmail/src/mail/actions.tsx
+msgid "{0, plural, one {Delete this message permanently?} other {Delete # messages permanently?}}"
+msgstr ""
+
+#. placeholder {0}: expanded.length
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "{0, plural, one {Move # message} other {Move # messages}}"
+msgstr ""
+
+#. placeholder {0}: dialog.ids.length
+#: apps/webmail/src/mail/actions.tsx
+msgid "{0, plural, one {Move message to} other {Move # messages to}}"
+msgstr ""
+
+#. placeholder {0}: dialog.mailbox.totalEmails
+#: apps/webmail/src/mail/actions.tsx
+msgid "{0, plural, one {This folder still contains # message. Delete the folder and its message permanently?} other {This folder still contains # messages. Delete the folder and its messages permanently?}}"
+msgstr ""
+
+#. placeholder {0}: address.email
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{0}, not a valid address"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
@@ -40,13 +81,54 @@ msgstr ""
 msgid "{badge, plural, one {# unread message} other {# unread messages}}"
 msgstr ""
 
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "{count, plural, one {# message selected} other {# messages selected}}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "{count, plural, one {Message archived} other {# messages archived}}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "{count, plural, one {Message deleted} other {# messages deleted}}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "{count, plural, one {Message marked as junk} other {# messages marked as junk}}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "{count, plural, one {Message moved to {name}} other {# messages moved to {name}}}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "{count, plural, one {Message moved to Inbox} other {# messages moved to Inbox}}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/actions.tsx
+msgid "{count, plural, one {Message permanently deleted} other {# messages permanently deleted}}"
+msgstr ""
+
 #: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
 msgstr ""
 
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "{selectionCount, plural, one {# selected} other {# selected}}"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "{threadSize} messages"
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "+{hidden} more"
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "A folder with this name already exists here."
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
@@ -59,15 +141,61 @@ msgstr ""
 msgid "Account: {0}"
 msgstr ""
 
+#. placeholder {0}: folderName(menuMailbox)
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Actions for {0}"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Add a subject"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/mail/errors.ts
+msgid "Add at least one recipient."
+msgstr ""
+
+#. placeholder {0}: identity.email
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Added to new messages, replies and forwards sent from {0}."
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Address"
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "An attachment is no longer available. Remove it and attach it again."
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Apply"
+msgstr ""
+
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Apps"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
-#: apps/webmail/src/mail/folders.tsx
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Archive"
 msgstr ""
 
+#: apps/webmail/src/mail/folders.tsx
+msgctxt "folder name"
+msgid "Archive"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Attach files"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "attachment"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
 #: apps/webmail/src/mail/Attachments.tsx
 msgid "Attachments"
 msgstr ""
@@ -78,8 +206,21 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Bcc"
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Bold"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Bottom"
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Bulleted list"
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
@@ -90,12 +231,34 @@ msgstr ""
 msgid "Can't reach the server. Retrying in a moment."
 msgstr ""
 
+#: apps/webmail/src/mail/Dialogs.tsx
+#: apps/webmail/src/mail/Dialogs.tsx
+#: apps/webmail/src/mail/MoveDialog.tsx
+msgid "Cancel"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Cc"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Cc:"
 msgstr ""
 
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Clear formatting"
+msgstr ""
+
 #: apps/webmail/src/shell/TopBar.tsx
 msgid "Clear search"
+msgstr ""
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Clear selection"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -107,14 +270,17 @@ msgid "Close settings"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
-msgid "Close the message or clear the search"
+msgid "Close the message, clear the selection or the search"
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Collapse {name}"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Comfortable"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/ComingSoon.tsx
 #: apps/webmail/src/shell/Rail.tsx
@@ -126,11 +292,56 @@ msgid "Compact"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Conversation view"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Conversations"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "Create"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Dark"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "Date:"
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Del"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Delete folder"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "Delete folder and messages"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/MessageMenu.tsx
+msgid "Delete permanently"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Delete the folder"
+msgstr ""
+
+#. placeholder {0}: folderName(dialog.mailbox)
+#: apps/webmail/src/mail/actions.tsx
+msgid "Delete the folder “{0}”?"
 msgstr ""
 
 #: apps/webmail/src/mail/folders.tsx
@@ -145,20 +356,78 @@ msgstr ""
 msgid "Density"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Discard"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Discard draft"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Discard this draft?"
+msgstr ""
+
 #: apps/webmail/src/shell/toasts.tsx
 msgid "Dismiss"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Dock"
 msgstr ""
 
 #: apps/webmail/src/mail/Attachments.tsx
 msgid "Download {name}, {size}"
 msgstr ""
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "Draft discarded"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Draft saved"
+msgstr ""
+
+#. placeholder {0}: new Intl.DateTimeFormat(intlLocale(locale), { hour: "numeric", minute: "2-digit" }).format(state.savedAt)
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Draft saved at {0}"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "Draft saved in Drafts"
+msgstr ""
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Drafts"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Drop files to attach them"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Edit draft"
+msgstr ""
+
+#. placeholder {0}: folderName(dialog.mailbox)
+#: apps/webmail/src/mail/actions.tsx
+msgid "Empty “{0}”?"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Empty folder"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Enter"
+msgstr ""
+
+#: apps/webmail/src/mail/Dialogs.tsx
+msgid "Enter a folder name."
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
@@ -169,7 +438,23 @@ msgstr ""
 msgid "Esc"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/actions.tsx
+msgid "Every message in this folder will be deleted permanently. You can't undo this."
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Expand {name}"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Expand or collapse a folder"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Extend the selection"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Flag"
 msgstr ""
@@ -184,23 +469,67 @@ msgstr ""
 msgid "Flagged"
 msgstr ""
 
-#: apps/webmail/src/mail/FolderPane.tsx
-msgid "Folder management is coming soon."
+#. placeholder {0}: folderName(mailbox)
+#: apps/webmail/src/mail/actions.tsx
+msgid "Folder “{0}” deleted"
+msgstr ""
+
+#. placeholder {0}: folderName(parent)
+#: apps/webmail/src/mail/actions.tsx
+msgid "Folder “{name}” moved into {0}"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "Folder “{name}” moved to the top level"
+msgstr ""
+
+#: apps/webmail/src/mail/Dialogs.tsx
+msgid "Folder name"
+msgstr ""
+
+#: apps/webmail/src/mail/Dialogs.tsx
+#: apps/webmail/src/mail/Dialogs.tsx
+msgid "Folder names can't contain “/”."
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/MailModule.tsx
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/mail/MoveDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Folders"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Formatting"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Forward"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Free software under the GNU AGPL."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "From"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "From:"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "General"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Group messages that belong to the same conversation into one row, and show them together when you open it."
 msgstr ""
 
 #: apps/webmail/src/mail/MessageRow.tsx
@@ -211,11 +540,24 @@ msgstr ""
 msgid "Hide password"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "image.png"
+msgstr ""
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Inbox"
 msgstr ""
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Insert a link"
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Italic"
+msgstr ""
+
 #: apps/webmail/src/mail/folders.tsx
+#: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Junk"
 msgstr ""
 
@@ -234,6 +576,10 @@ msgstr ""
 msgid "Language: {0}"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Larger than the {limit} limit"
+msgstr ""
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "Layout"
@@ -243,6 +589,15 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Link"
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Link address"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
 #: apps/webmail/src/shell/ShellSkeleton.tsx
 msgid "Loading"
 msgstr ""
@@ -264,10 +619,20 @@ msgid "Loading more messages"
 msgstr ""
 
 #: apps/webmail/src/shell/modules.ts
+#: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Mail"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Mark all as read"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Mark as junk, or not junk in Junk"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Mark as read"
 msgstr ""
 
@@ -275,16 +640,31 @@ msgstr ""
 msgid "Mark as read or unread"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Mark as unread"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Maximize"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+msgid "Message actions"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/MessageBody.tsx
 msgid "Message body"
 msgstr ""
 
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "Message commands"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "Message sent"
 msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
@@ -295,41 +675,114 @@ msgstr ""
 msgid "Messages in this folder will show up here."
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Minimize"
+msgstr ""
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "More actions"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/actions.tsx
 msgid "Move"
+msgstr ""
+
+#. placeholder {0}: folderName(dialog.mailbox)
+#: apps/webmail/src/mail/actions.tsx
+msgid "Move “{0}” to"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Move in the message list"
 msgstr ""
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Move to a folder"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+msgid "Move to…"
+msgstr ""
+
 #: apps/webmail/src/mail/FolderPane.tsx
+msgid "Move…"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Navigate"
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "New"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "New folder"
+msgstr ""
+
+#. placeholder {0}: parentName(dialog.parentId)
+#: apps/webmail/src/mail/actions.tsx
+msgid "New folder in {0}"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "New subfolder"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Next message"
 msgstr ""
 
+#: apps/webmail/src/mail/MoveDialog.tsx
+msgid "No folders match."
+msgstr ""
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "No results for “{search}”"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+msgid "Not junk"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Nothing here"
 msgstr ""
 
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Numbered list"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Off"
 msgstr ""
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "On {date}, {who} wrote:"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Open the actions menu"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the selected message"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Organize"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -348,6 +801,10 @@ msgstr ""
 msgid "Pseudo-locale (testing)"
 msgstr ""
 
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Quote"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Reading pane"
 msgstr ""
@@ -364,15 +821,51 @@ msgstr ""
 msgid "Reading pane on the right"
 msgstr ""
 
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Redo"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageBody.tsx
 msgid "Remote images were blocked to protect your privacy."
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/compose/AttachmentList.tsx
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Remove {name}"
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Remove link"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Rename"
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "Rename folder"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Rename the folder"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Replied"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Reply"
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Reply all"
 msgstr ""
 
@@ -384,12 +877,35 @@ msgstr ""
 msgid "Resize the message list"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Restore"
+msgstr ""
+
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Results in {currentName}"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Right"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Save and close"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Save signature"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Save the draft"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Saving…"
 msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
@@ -402,8 +918,55 @@ msgstr ""
 msgid "Search {currentName}"
 msgstr ""
 
+#: apps/webmail/src/mail/MoveDialog.tsx
+#: apps/webmail/src/mail/MoveDialog.tsx
+msgid "Search folders"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Select"
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Select a message to read it"
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Select all messages in this view"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Select message from {who}"
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Select messages"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Select or unselect the message"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Send"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Send (in a message)"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Send anyway"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Send without a subject?"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Sending…"
 msgstr ""
 
 #: apps/webmail/src/mail/folders.tsx
@@ -416,8 +979,25 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Settings sections"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "Shift+F10 opens the actions menu"
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Shift+F10 opens the folder menu"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Show keyboard shortcuts"
+msgstr ""
+
+#. placeholder {0}: displayName(from)
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Show message from {0}, {date}"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -433,8 +1013,29 @@ msgstr ""
 msgid "Sign out"
 msgstr ""
 
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Signature"
+msgstr ""
+
+#. placeholder {0}: identity.email
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Signature for {0}"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Signature saved"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Signatures"
+msgstr ""
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Signing in…"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
@@ -442,8 +1043,74 @@ msgstr ""
 msgid "Something went wrong. Try again."
 msgstr ""
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Space"
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "Special folders can't be renamed, moved or deleted."
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Stop selecting"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Subject"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "Subject:"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "System"
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: an attachment is no longer available."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: the From address is not yours."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: your mailbox is full."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The draft will be deleted. You can't undo this."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The Drafts folder is missing, so the message can't be prepared."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The folder can't be moved there."
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/mail/errors.ts
+msgid "The folder could not be changed. Try again."
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "The folder will be deleted. You can't undo this."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message could not be sent. Try again."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message is too large to send."
 msgstr ""
 
 #: apps/webmail/src/mail/MessageList.tsx
@@ -454,12 +1121,36 @@ msgstr ""
 msgid "The server had a problem. Try again later."
 msgstr ""
 
+#: apps/webmail/src/mail/errors.ts
+msgid "The server refused this message."
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "The signature could not be saved."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 msgid "The username or password is incorrect."
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Theme"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "There is no address to send from."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "This folder has subfolders. Delete or move them first."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "This folder no longer exists."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "This folder still contains messages."
 msgstr ""
 
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -470,10 +1161,19 @@ msgstr ""
 msgid "This message has no text."
 msgstr ""
 
+#: apps/webmail/src/mail/errors.ts
+msgid "This message has too many recipients. The limit is 100."
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Tip: press <0>j</0> and <1>k</1> to move between messages, and <2>?</2> for all shortcuts."
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "To"
+msgstr ""
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "To:"
 msgstr ""
@@ -486,11 +1186,24 @@ msgstr ""
 msgid "Too many sign-in attempts. Wait a few minutes and try again."
 msgstr ""
 
+#: apps/webmail/src/mail/MoveDialog.tsx
+msgid "Top level (no parent folder)"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Try other words, or search a different folder."
 msgstr ""
 
-#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/compose/Editor.tsx
+msgid "Underline"
+msgstr ""
+
+#: apps/webmail/src/compose/Editor.tsx
+#: apps/webmail/src/mail/actions.tsx
+msgid "Undo"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Unflag"
 msgstr ""
@@ -503,8 +1216,20 @@ msgstr ""
 msgid "Untitled attachment"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Upload failed"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Uploading, {progress}%"
+msgstr ""
+
 #: apps/webmail/src/shell/Splitter.tsx
 msgid "Use the arrow keys to resize"
+msgstr ""
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Use the commands above, drag the messages to a folder, or right-click for more."
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -513,6 +1238,51 @@ msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Username"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Wait until the attachments finish uploading."
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Write"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Write a signature"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Write your message"
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+#: apps/webmail/src/mail/errors.ts
+msgid "You are not allowed to send from this address. Choose another one in From."
+msgstr ""
+
+#: apps/webmail/src/mail/actions.tsx
+msgid "You can't undo this."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "You have reached the folder limit."
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Your account has no sending addresses."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "Your account is not allowed to send mail. Contact your administrator."
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Your addresses could not be loaded. Try again later."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "Your mailbox is full. Delete some messages and try again."
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx

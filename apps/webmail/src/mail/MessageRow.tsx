@@ -2,12 +2,14 @@ import { useLingui } from "@lingui/react/macro";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import FlagIcon from "@mui/icons-material/Flag";
 import OutlinedFlagIcon from "@mui/icons-material/OutlinedFlag";
+import ReplyIcon from "@mui/icons-material/Reply";
 import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { MailboxRole } from "@rustmail/jmap-client";
-import { memo } from "react";
+import { memo, type DragEvent, type MouseEvent } from "react";
 import { displayName, listDate } from "./format.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";
 import type { ListEmail } from "./store.ts";
@@ -19,27 +21,65 @@ interface Props {
   optionId: string;
   index: number;
   count: number;
+  /** Part of the selection. */
   selected: boolean;
+  /** Shown in the reading pane. */
+  focused: boolean;
+  /** Checkboxes always visible (checkbox mode or several rows selected). */
+  checkboxes: boolean;
+  /** Conversation view: how many messages the row stands for. */
+  threadSize?: number;
   role: MailboxRole | null;
   locale: string;
-  onSelect: (id: string) => void;
+  onRowClick: (id: string, event: MouseEvent) => void;
+  onCheck: (id: string, event: MouseEvent) => void;
   onToggleFlag: (id: string) => void;
+  onContextMenu: (id: string, event: MouseEvent) => void;
+  onDragStart: (id: string, event: DragEvent) => void;
+  onDragEnd: () => void;
 }
 
-export const MessageRow = memo(function MessageRow({ email, optionId, index, count, selected, role, locale, onSelect, onToggleFlag }: Props) {
+export const MessageRow = memo(function MessageRow({
+  email,
+  optionId,
+  index,
+  count,
+  selected,
+  focused,
+  checkboxes,
+  threadSize = 1,
+  role,
+  locale,
+  onRowClick,
+  onCheck,
+  onToggleFlag,
+  onContextMenu,
+  onDragStart,
+  onDragEnd,
+}: Props) {
   const { t } = useLingui();
   const theme = useTheme();
   const c = theme.m3;
   const compact = theme.density === "compact";
   const unread = !email.keywords.$seen;
   const flagged = Boolean(email.keywords.$flagged);
+  const answered = Boolean(email.keywords.$answered);
   const draft = role === "drafts";
   const showRecipients = role === "sent" || draft;
   const people = showRecipients ? (email.to ?? []) : (email.from ?? []);
   const who = people.map(displayName).join(", ") || (showRecipients ? t`(no recipients)` : t`(unknown sender)`);
   const subject = email.subject?.trim() || t`(no subject)`;
   const date = listDate(email.receivedAt, locale);
-  const label = [unread ? t`Unread` : null, flagged ? t`Flagged` : null, who, subject, date, email.hasAttachment ? t`Has attachments` : null]
+  const label = [
+    unread ? t`Unread` : null,
+    flagged ? t`Flagged` : null,
+    answered ? t`Replied` : null,
+    who,
+    threadSize > 1 ? t`${threadSize} messages` : null,
+    subject,
+    date,
+    email.hasAttachment ? t`Has attachments` : null,
+  ]
     .filter(Boolean)
     .join(", ");
 
@@ -59,20 +99,41 @@ export const MessageRow = memo(function MessageRow({ email, optionId, index, cou
     </IconButton>
   );
 
+  const checkbox = (
+    <Checkbox
+      className="row-check"
+      size="small"
+      tabIndex={-1}
+      checked={selected}
+      onClick={(event) => {
+        event.stopPropagation();
+        onCheck(email.id, event);
+      }}
+      slotProps={{ input: { "aria-label": t`Select message from ${who}` } }}
+      sx={{ p: 0.5, m: compact ? 0 : "4px", color: c.onSurfaceVariant }}
+    />
+  );
+
   return (
     <Box
       id={optionId}
       role="option"
       aria-selected={selected}
+      aria-current={focused && !selected ? true : undefined}
       aria-setsize={count}
       aria-posinset={index + 1}
       aria-label={label}
-      onClick={() => onSelect(email.id)}
+      draggable
+      onDragStart={(event) => onDragStart(email.id, event)}
+      onDragEnd={onDragEnd}
+      onClick={(event) => onRowClick(email.id, event)}
+      onContextMenu={(event) => onContextMenu(email.id, event)}
+      data-email-id={email.id}
       sx={{
         position: "relative",
         display: "flex",
         alignItems: compact ? "center" : "flex-start",
-        gap: 1.5,
+        gap: compact ? 0.75 : 1.5,
         height: compact ? ROW_HEIGHT.compact : ROW_HEIGHT.comfortable,
         px: 1.5,
         py: compact ? 0.75 : 1.25,
@@ -84,13 +145,27 @@ export const MessageRow = memo(function MessageRow({ email, optionId, index, cou
         color: selected ? c.onSecondaryContainer : c.onSurface,
         "&:hover": { backgroundColor: selected ? c.secondaryContainer : alpha(c.onSurface, 0.06) },
         "&:hover .row-flag": { opacity: 1 },
+        // The avatar turns into a checkbox on hover, or always in checkbox mode.
+        "& .row-check": { display: checkboxes ? "inline-flex" : "none" },
+        "& .row-avatar": { display: checkboxes ? "none" : "flex" },
+        "&:hover .row-check": { display: "inline-flex" },
+        "&:hover .row-avatar": { display: "none" },
         "[role=listbox]:focus-visible &[aria-selected=true]": { outline: `2px solid ${c.primary}`, outlineOffset: -2 },
         "&::before": unread
           ? { content: '""', position: "absolute", insetInlineStart: 2, top: compact ? 14 : 16, bottom: compact ? 14 : 16, width: 3, borderRadius: 2, backgroundColor: c.primary }
           : undefined,
       }}
     >
-      {!compact && <SenderAvatar address={people[0]} size={36} />}
+      {compact ? (
+        checkbox
+      ) : (
+        <Box sx={{ width: 36, height: 36, flexShrink: 0, display: "grid", placeItems: "center" }}>
+          <Box className="row-avatar">
+            <SenderAvatar address={people[0]} size={36} />
+          </Box>
+          {checkbox}
+        </Box>
+      )}
       <Box sx={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: compact ? 0 : 0.25 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
           <Typography noWrap component="span" dir="auto" sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: unread ? 700 : 500, textAlign: "start" }}>
@@ -100,7 +175,13 @@ export const MessageRow = memo(function MessageRow({ email, optionId, index, cou
               </Box>
             )}
             {who}
+            {threadSize > 1 && (
+              <Box component="span" aria-hidden sx={{ marginInlineStart: 0.75, color: c.onSurfaceVariant, fontWeight: 600, fontSize: 12 }}>
+                {threadSize}
+              </Box>
+            )}
           </Typography>
+          {answered && <ReplyIcon aria-hidden sx={{ fontSize: 16, color: c.onSurfaceVariant, transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} />}
           {email.hasAttachment && <AttachFileIcon aria-hidden sx={{ fontSize: 16, color: c.onSurfaceVariant, transform: "rotate(45deg)" }} />}
           {flagButton}
           <Typography component="span" sx={{ fontSize: 12, whiteSpace: "nowrap", fontWeight: unread ? 700 : 400, color: unread ? c.primary : c.onSurfaceVariant }}>

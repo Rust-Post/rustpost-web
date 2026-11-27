@@ -78,3 +78,6 @@ export const MOCK_BLOBS: MockBlob[] = [
 ];
 
 export const MOCK_SESSION_COOKIE = "rm_mock_session";
+
+/** Dev-server path where the in-page mock stores uploaded bytes (mock mode only). */
+export const MOCK_UPLOAD_PATH = "/__mock/blobs/";

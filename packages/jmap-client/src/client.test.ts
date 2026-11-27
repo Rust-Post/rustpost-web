@@ -86,6 +86,7 @@ describe("JmapClient", () => {
     expect(JSON.parse(String(post?.init.body)).using).toEqual([
       "urn:ietf:params:jmap:core",
       "urn:ietf:params:jmap:mail",
+      "urn:ietf:params:jmap:submission",
     ]);
     expect(server.calls[0]?.init.credentials).toBe("same-origin");
   });
@@ -207,5 +208,80 @@ describe("startPolling", () => {
     stop();
     expect(listeners.size).toBe(0);
     vi.useRealTimers();
+  });
+});
+
+describe("webmail v2 requests", () => {
+  it("adds the submission capability only when Identity or EmailSubmission is called", async () => {
+    const usings: string[][] = [];
+    const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url === "/jmap/session") return json(session);
+      const body = JSON.parse(String(init.body)) as { using: string[]; methodCalls: [string, unknown, string][] };
+      usings.push(body.using);
+      return json({ sessionState: "s1", methodResponses: body.methodCalls.map(([name, , id]) => [name, { list: [] }, id]) });
+    });
+    const client = new JmapClient({ fetch });
+    await client.call("Mailbox/get", { accountId: "A1", ids: null });
+    await client.call("Identity/get", { accountId: "A1", ids: null });
+    const batch = client.batch();
+    batch.call("Email/set", { accountId: "A1", create: {} });
+    batch.call("EmailSubmission/set", { accountId: "A1", create: {} });
+    await batch.send();
+    expect(usings).toEqual([
+      ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+      ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"],
+      ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"],
+    ]);
+  });
+
+  it("reads the implicit Email/set answer of onSuccessUpdateEmail", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url === "/jmap/session") return json(session);
+      return json({
+        sessionState: "s1",
+        methodResponses: [
+          ["EmailSubmission/set", { created: { s1: { id: "S1" } } }, "c0"],
+          ["Email/set", { updated: { E9: null } }, "c0"],
+        ],
+      });
+    });
+    const client = new JmapClient({ fetch });
+    const batch = client.batch();
+    const submit = batch.call("EmailSubmission/set", { accountId: "A1", create: { s1: { identityId: "I1", emailId: "E9" } } });
+    const result = await batch.send();
+    expect(result.get(submit).created).toEqual({ s1: { id: "S1" } });
+    expect(result.implicit(submit, "Email/set")?.updated).toEqual({ E9: null });
+  });
+
+  it("uploads raw bytes with their type and the CSRF header", async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url === "/jmap/session") return json(session);
+      seen.push({ url, init });
+      return json({ accountId: "A1", blobId: "B7-2", type: "image/png", size: 3 }, 201);
+    });
+    const progress: number[] = [];
+    const client = new JmapClient({ fetch });
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" });
+    const answer = await client.upload(blob, "image/png", { onProgress: (loaded) => progress.push(loaded) });
+    expect(answer.blobId).toBe("B7-2");
+    expect(seen[0]!.url).toBe("/jmap/upload/A1/");
+    const headers = seen[0]!.init.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBe("image/png");
+    expect(headers["X-RustMail-Request"]).toBe("1");
+    expect(seen[0]!.init.body).toBe(blob);
+    expect(progress).toEqual([0, 3]);
+  });
+
+  it("turns a 413 upload answer into a problem", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url === "/jmap/session") return json(session);
+      return new Response(JSON.stringify({ code: "request.invalid", status: 413 }), {
+        status: 413,
+        headers: { "Content-Type": "application/problem+json" },
+      });
+    });
+    const client = new JmapClient({ fetch });
+    await expect(client.upload(new Blob(["x"]), "text/plain")).rejects.toMatchObject({ status: 413, code: "request.invalid" });
   });
 });

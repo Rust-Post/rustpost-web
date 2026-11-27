@@ -1,10 +1,36 @@
-import type { Email, EmailAddress, EmailBodyPart, Mailbox, MailboxRole } from "@rustmail/jmap-client";
+import type { Email, EmailAddress, EmailBodyPart, Identity, Mailbox, MailboxRole } from "@rustmail/jmap-client";
 import { MOCK_BLOBS } from "./blobs.ts";
 
 export const ACCOUNT_ID = "A7c2f9d1";
 export const ME: EmailAddress = { name: "Demo User", email: "demo@rustmail.test" };
 
-const MAILBOXES: [id: string, name: string, role: MailboxRole | null, sortOrder: number][] = [
+/** The demo user's addresses: the primary one first, then an alias. */
+export function identities(): Identity[] {
+  return [
+    {
+      id: "I1",
+      name: ME.name ?? "",
+      email: ME.email,
+      replyTo: null,
+      bcc: null,
+      textSignature: "Demo User\nRustMail demo · demo@rustmail.test",
+      htmlSignature: "<p><strong>Demo User</strong><br>RustMail demo · demo@rustmail.test</p>",
+      mayDelete: false,
+    },
+    {
+      id: "I2",
+      name: "RustMail Support",
+      email: "support@rustmail.test",
+      replyTo: null,
+      bcc: null,
+      textSignature: "",
+      htmlSignature: "",
+      mayDelete: false,
+    },
+  ];
+}
+
+const MAILBOXES: [id: string, name: string, role: MailboxRole | null, sortOrder: number, parentId?: string][] = [
   ["Mi1n8x", "INBOX", "inbox", 1],
   ["Ms3n7t", "Sent", "sent", 2],
   ["Md2r4f", "Drafts", "drafts", 3],
@@ -12,14 +38,15 @@ const MAILBOXES: [id: string, name: string, role: MailboxRole | null, sortOrder:
   ["Mj6k2p", "Junk", "junk", 5],
   ["Mt5r3h", "Trash", "trash", 6],
   ["Mp0r7y", "Proyectos", null, 10],
+  ["Mc1l3n", "Clientes", null, 10, "Mp0r7y"],
   ["Mr4c8t", "Receipts", null, 11],
 ];
 
 export function mailboxes(): Mailbox[] {
-  return MAILBOXES.map(([id, name, role, sortOrder]) => ({
+  return MAILBOXES.map(([id, name, role, sortOrder, parentId]) => ({
     id,
     name,
-    parentId: null,
+    parentId: parentId ?? null,
     role,
     sortOrder,
     totalEmails: 0,
@@ -33,15 +60,16 @@ export function mailboxes(): Mailbox[] {
       maySetSeen: true,
       maySetKeywords: true,
       mayCreateChild: true,
-      mayRename: true,
-      mayDelete: true,
+      // Special folders cannot be renamed, moved or deleted (webmail v2 contract).
+      mayRename: role === null,
+      mayDelete: role === null,
       maySubmit: true,
     },
     isSubscribed: true,
   }));
 }
 
-const box = (role: MailboxRole | "projects" | "receipts") =>
+const box = (role: MailboxRole | "projects" | "clients" | "receipts") =>
   ({
     inbox: "Mi1n8x",
     sent: "Ms3n7t",
@@ -50,6 +78,7 @@ const box = (role: MailboxRole | "projects" | "receipts") =>
     junk: "Mj6k2p",
     trash: "Mt5r3h",
     projects: "Mp0r7y",
+    clients: "Mc1l3n",
     receipts: "Mr4c8t",
   })[role];
 
@@ -250,6 +279,7 @@ const SPECS: Spec[] = [
   { mailbox: "projects", from: people.ana, subject: "Proyecto GAL: requisitos", ago: d(14), flagged: true, text: "Requisitos iniciales para la libreta global de direcciones:\n- Sincronización con LDAP\n- Búsqueda por nombre y departamento\n- Fotos de perfil" },
   { mailbox: "projects", from: people.lucia, subject: "Proyecto migración: calendario", ago: d(16), unread: true, text: "Propuesta de calendario: piloto en enero, migración completa en marzo." },
   { mailbox: "projects", from: people.daniel, subject: "Load testing results", ago: d(19), attachments: ["Bc4h2t"], text: "10k concurrent IMAP sessions on one node, 38% CPU. Chart attached." },
+  { mailbox: "clients", from: people.carmen, subject: "Reunión de seguimiento del proyecto municipal", ago: d(8, 11), text: "Les propongo vernos el martes a las 12:00 en el ayuntamiento para revisar el avance." },
   { mailbox: "receipts", from: people.shop, subject: "Factura del pedido #LA-20817", ago: d(45), attachments: ["Bx1a7f"], text: "Gracias por tu compra. Adjuntamos la factura." },
   { mailbox: "receipts", from: people.travel, subject: "Recibo de pago VMD-47002", ago: d(110), text: "Pago recibido: 412,00 €." },
   { mailbox: "receipts", from: { name: "Cloud Hosting", email: "billing@cloudhost.example" }, subject: "Your invoice for October", ago: d(36), attachments: ["Bx1a7f"], text: "Your invoice for October is attached. Amount due: $84.00." },

@@ -9,33 +9,12 @@ import { useEffect, useMemo, useState } from "react";
 import { cspNonce } from "../csp.ts";
 import { stripCid } from "../sanitize/css.ts";
 import { emailDocument, sanitizeEmailHtml } from "../sanitize/sanitizeHtml.ts";
+import { htmlOf, inlineParts, textOf } from "./body.ts";
 import { PlainTextBody } from "./PlainTextBody.tsx";
 
 const MAX_INLINE_BYTES = 5_000_000;
 const NO_INLINE = { ready: true, map: new Map<string, string>() };
 const PENDING = { ready: false, map: new Map<string, string>() };
-
-/** The HTML parts joined, or null when the message has no HTML body. */
-function htmlOf(email: Email): string | null {
-  const parts = email.htmlBody.filter((part) => part.type === "text/html" && part.partId && email.bodyValues[part.partId]);
-  if (parts.length === 0) return null;
-  return parts.map((part) => email.bodyValues[part.partId!]!.value).join("\n");
-}
-
-function textOf(email: Email): string {
-  return email.textBody
-    .filter((part) => part.type === "text/plain" && part.partId && email.bodyValues[part.partId])
-    .map((part) => email.bodyValues[part.partId!]!.value)
-    .join("\n\n");
-}
-
-/** Inline parts that the HTML references by Content-ID. */
-export function inlineParts(email: Email): EmailBodyPart[] {
-  const html = htmlOf(email) ?? "";
-  return [...email.attachments, ...email.htmlBody].filter(
-    (part) => part.cid && part.blobId && part.type.startsWith("image/") && html.toLowerCase().includes(stripCid(part.cid).toLowerCase()),
-  );
-}
 
 function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

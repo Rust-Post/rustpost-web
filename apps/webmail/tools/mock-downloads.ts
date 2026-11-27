@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
 import type { Plugin } from "vite";
-import { MOCK_BLOBS, MOCK_SESSION_COOKIE, type MockBlob } from "../src/mock/blobs.ts";
+import { MOCK_BLOBS, MOCK_SESSION_COOKIE, MOCK_UPLOAD_PATH, type MockBlob } from "../src/mock/blobs.ts";
 
 /**
  * Dev-server stand-in for `GET /jmap/download/...` in mock mode. Downloads are
@@ -10,23 +10,53 @@ import { MOCK_BLOBS, MOCK_SESSION_COOKIE, type MockBlob } from "../src/mock/blob
  * the download safety headers.
  */
 export function mockDownloads(): Plugin {
+  /** Bytes the in-page mock received as uploads, so downloads of them work. */
+  const uploaded = new Map<string, { type: string; body: Buffer }>();
   return {
     name: "rustmail:mock-downloads",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
+        const signedIn = (req.headers.cookie ?? "").split(/;\s*/).includes(`${MOCK_SESSION_COOKIE}=1`);
+        const store = (req.url ?? "").startsWith(MOCK_UPLOAD_PATH) ? decodeURIComponent((req.url ?? "").slice(MOCK_UPLOAD_PATH.length)) : null;
+        if (store !== null && req.method === "PUT") {
+          if (!signedIn) {
+            res.statusCode = 401;
+            res.end();
+            return;
+          }
+          const chunks: Buffer[] = [];
+          req.on("data", (data: Buffer) => chunks.push(data));
+          req.on("end", () => {
+            uploaded.set(store, { type: String(req.headers["content-type"] ?? "application/octet-stream"), body: Buffer.concat(chunks) });
+            res.statusCode = 204;
+            res.end();
+          });
+          return;
+        }
         const match = /^\/jmap\/download\/([^/]+)\/([^/]+)\/([^/?]+)/.exec(req.url ?? "");
         if (!match) {
           next();
           return;
         }
-        const cookies = req.headers.cookie ?? "";
-        if (!cookies.split(/;\s*/).includes(`${MOCK_SESSION_COOKIE}=1`)) {
+        if (!signedIn) {
           res.statusCode = 401;
           res.setHeader("Content-Type", "application/problem+json");
           res.end(JSON.stringify({ type: "about:blank", title: "Authentication required", status: 401, code: "auth.required" }));
           return;
         }
-        const blob = MOCK_BLOBS.find((candidate) => candidate.id === decodeURIComponent(match[2] ?? ""));
+        const blobId = decodeURIComponent(match[2] ?? "");
+        const upload = uploaded.get(blobId);
+        if (upload) {
+          const name = decodeURIComponent(match[3] ?? "attachment");
+          res.setHeader("Content-Type", new URL(req.url ?? "", "http://x").searchParams.get("type") ?? upload.type);
+          res.setHeader("Content-Length", upload.body.length);
+          res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);
+          res.setHeader("X-Content-Type-Options", "nosniff");
+          res.setHeader("Content-Security-Policy", "sandbox");
+          res.end(upload.body);
+          return;
+        }
+        const blob = MOCK_BLOBS.find((candidate) => candidate.id === blobId);
         if (!blob) {
           res.statusCode = 404;
           res.setHeader("Content-Type", "application/problem+json");

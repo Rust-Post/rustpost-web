@@ -1,0 +1,93 @@
+import { useLingui } from "@lingui/react/macro";
+import CloseIcon from "@mui/icons-material/Close";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
+import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
+import LinearProgress from "@mui/material/LinearProgress";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { fileSize } from "../mail/format.ts";
+import type { DraftAttachment } from "./draft.ts";
+
+function iconFor(type: string) {
+  if (type === "application/pdf") return PictureAsPdfOutlinedIcon;
+  if (type.startsWith("image/")) return ImageOutlinedIcon;
+  return InsertDriveFileOutlinedIcon;
+}
+
+/** Files attached to the message being written, with upload progress. */
+export function AttachmentList({ attachments, maxBytes, onRemove }: { attachments: DraftAttachment[]; maxBytes: number; onRemove: (key: string) => void }) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  const c = useTheme().m3;
+  const listed = attachments.filter((attachment) => !attachment.inline || attachment.status === "error");
+  if (listed.length === 0) return null;
+  const limit = fileSize(maxBytes, intlLocale(locale));
+  return (
+    <Box component="ul" aria-label={t`Attachments`} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", gap: 1 }}>
+      {listed.map((attachment) => {
+        const Icon = attachment.status === "error" ? ErrorOutlineIcon : iconFor(attachment.type);
+        const size = fileSize(attachment.size, intlLocale(locale));
+        const progress = attachment.size > 0 ? Math.round((attachment.loaded / attachment.size) * 100) : 0;
+        const name = attachment.name;
+        const statusText =
+          attachment.status === "uploading"
+            ? t`Uploading, ${progress}%`
+            : attachment.error === "tooLarge"
+              ? t`Larger than the ${limit} limit`
+              : attachment.status === "error"
+                ? t`Upload failed`
+                : size;
+        return (
+          <Box
+            component="li"
+            key={attachment.key}
+            aria-label={`${name}, ${statusText}`}
+            sx={{
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              width: 240,
+              maxWidth: "100%",
+              p: 0.75,
+              paddingInlineStart: 1,
+              borderRadius: 2,
+              overflow: "hidden",
+              border: `1px solid ${attachment.status === "error" ? c.error : c.outlineVariant}`,
+              backgroundColor: c.surfaceContainerLow,
+            }}
+          >
+            <Icon fontSize="small" sx={{ color: attachment.status === "error" ? c.error : c.onSurfaceVariant, flexShrink: 0 }} />
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="body2" noWrap sx={{ fontWeight: 600 }} dir="auto">
+                {name}
+              </Typography>
+              <Typography variant="caption" component="div" noWrap sx={{ color: attachment.status === "error" ? c.error : "text.secondary" }}>
+                {statusText}
+              </Typography>
+            </Box>
+            <Tooltip title={t`Remove ${name}`}>
+              <IconButton size="small" aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            {attachment.status === "uploading" && (
+              <LinearProgress
+                variant={attachment.loaded > 0 ? "determinate" : "indeterminate"}
+                value={progress}
+                aria-hidden
+                sx={{ position: "absolute", insetInline: 0, bottom: 0, height: 3 }}
+              />
+            )}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}

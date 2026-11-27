@@ -8,7 +8,7 @@ import InboxOutlinedIcon from "@mui/icons-material/InboxOutlined";
 import ReportGmailerrorredOutlinedIcon from "@mui/icons-material/ReportGmailerrorredOutlined";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
-import type { Mailbox, MailboxRole } from "@rustmail/jmap-client";
+import type { Id, Mailbox, MailboxRole } from "@rustmail/jmap-client";
 
 /** Special folders first, in the order people look for them. */
 const ROLE_ORDER: MailboxRole[] = ["inbox", "drafts", "sent", "archive", "junk", "trash"];
@@ -17,7 +17,7 @@ export const ROLE_LABELS: Record<MailboxRole, MessageDescriptor> = {
   inbox: msg`Inbox`,
   drafts: msg`Drafts`,
   sent: msg`Sent`,
-  archive: msg`Archive`,
+  archive: msg({ message: "Archive", context: "folder name" }),
   junk: msg`Junk`,
   trash: msg`Deleted`,
 };
@@ -35,18 +35,90 @@ export function folderIcon(mailbox: Pick<Mailbox, "role">): SvgIconComponent {
   return mailbox.role ? ROLE_ICONS[mailbox.role] : FolderOutlinedIcon;
 }
 
-export function sortMailboxes(mailboxes: Mailbox[], locale: string): Mailbox[] {
+function compareMailboxes(collator: Intl.Collator) {
   const rank = (mailbox: Mailbox) => {
     const index = mailbox.role ? ROLE_ORDER.indexOf(mailbox.role) : -1;
     return index === -1 ? ROLE_ORDER.length : index;
   };
+  return (a: Mailbox, b: Mailbox) => rank(a) - rank(b) || a.sortOrder - b.sortOrder || collator.compare(a.name, b.name);
+}
+
+export function sortMailboxes(mailboxes: Mailbox[], locale: string): Mailbox[] {
   const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
-  return [...mailboxes].sort(
-    (a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder || collator.compare(a.name, b.name),
-  );
+  return [...mailboxes].sort(compareMailboxes(collator));
 }
 
 /** Drafts show how many there are; other folders show unread messages. */
 export function folderBadge(mailbox: Mailbox): number {
   return mailbox.role === "drafts" ? mailbox.totalEmails : mailbox.unreadEmails;
 }
+
+export interface FolderNode {
+  mailbox: Mailbox;
+  depth: number;
+  children: FolderNode[];
+}
+
+/**
+ * The folder tree, siblings sorted (special folders first). A mailbox whose
+ * parent is missing shows at the top level rather than disappearing.
+ */
+export function folderTree(mailboxes: Mailbox[], locale: string): FolderNode[] {
+  const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
+  const byId = new Map(mailboxes.map((mailbox) => [mailbox.id, mailbox]));
+  const children = new Map<Id | null, Mailbox[]>();
+  for (const mailbox of mailboxes) {
+    const parent = mailbox.parentId && byId.has(mailbox.parentId) ? mailbox.parentId : null;
+    children.set(parent, [...(children.get(parent) ?? []), mailbox]);
+  }
+  const seen = new Set<Id>();
+  const build = (parent: Id | null, depth: number): FolderNode[] =>
+    (children.get(parent) ?? [])
+      .sort(compareMailboxes(collator))
+      .filter((mailbox) => !seen.has(mailbox.id) && seen.add(mailbox.id))
+      .map((mailbox) => ({ mailbox, depth, children: build(mailbox.id, depth + 1) }));
+  return build(null, 0);
+}
+
+/** The tree flattened in display order, skipping children of collapsed folders. */
+export function visibleFolders(tree: FolderNode[], collapsed: ReadonlySet<Id>): FolderNode[] {
+  const out: FolderNode[] = [];
+  const walk = (nodes: FolderNode[]) => {
+    for (const node of nodes) {
+      out.push(node);
+      if (!collapsed.has(node.mailbox.id)) walk(node.children);
+    }
+  };
+  walk(tree);
+  return out;
+}
+
+/** The ids of a folder and everything below it. */
+export function subtreeIds(mailboxes: Mailbox[], id: Id): Set<Id> {
+  const ids = new Set<Id>([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const mailbox of mailboxes) {
+      if (mailbox.parentId && ids.has(mailbox.parentId) && !ids.has(mailbox.id)) {
+        ids.add(mailbox.id);
+        grew = true;
+      }
+    }
+  }
+  return ids;
+}
+
+/** Names from the top folder down to this one, for search results and labels. */
+export function folderPath(mailboxes: Mailbox[], id: Id, name: (mailbox: Mailbox) => string): string[] {
+  const byId = new Map(mailboxes.map((mailbox) => [mailbox.id, mailbox]));
+  const path: string[] = [];
+  const seen = new Set<Id>();
+  for (let cursor = byId.get(id); cursor && !seen.has(cursor.id); cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined) {
+    seen.add(cursor.id);
+    path.unshift(name(cursor));
+  }
+  return path;
+}
+
+export { canDelete, canRename, folderNameProblem } from "./folderRules.ts";

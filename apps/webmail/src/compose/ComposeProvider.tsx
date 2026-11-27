@@ -1,0 +1,347 @@
+import { useLingui } from "@lingui/react/macro";
+import Box from "@mui/material/Box";
+import Dialog from "@mui/material/Dialog";
+import Paper from "@mui/material/Paper";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import type { Email, EmailAddress, EmailBodyPart, Id, Identity } from "@rustmail/jmap-client";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { inlineParts } from "../mail/body.ts";
+import { displayName, fullDate } from "../mail/format.ts";
+import { useMailState, type MailStore } from "../mail/store.ts";
+import { stripCid } from "../sanitize/css.ts";
+import { updateSettings, useSettings } from "../settings.ts";
+import { useToast } from "../shell/toasts.tsx";
+import { AddressBook, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
+import { Composer } from "./Composer.tsx";
+import { ComposeContext, type ComposeApi } from "./context.ts";
+import { DEFAULT_MAX_UPLOAD, DraftController, type DraftAttachment, type DraftFields } from "./draft.ts";
+import { forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
+import { initialBody, signatureBlock } from "./signature.ts";
+
+interface Session {
+  key: string;
+  controller: DraftController;
+  initialHtml: string;
+  minimized: boolean;
+  focus: "to" | "body";
+  /** Marked `$answered` or `$forwarded` once sent. */
+  original?: { id: Id; keyword: "$answered" | "$forwarded" };
+}
+
+const MAX_OPEN = 3;
+const DOCKED_WIDTH = 560;
+let sessionCounter = 0;
+
+/** Downloads a part through the page (same origin, cookie included). */
+async function fetchPart(store: MailStore, part: EmailBodyPart): Promise<Blob> {
+  const url = part.blobId ? store.downloadUrl(part.blobId, part.name, part.type) : null;
+  if (!url) throw new Error("no download url");
+  const response = await fetch(url, { credentials: "same-origin" });
+  if (!response.ok) throw new Error(`download failed: ${response.status}`);
+  const blob = await response.blob();
+  return blob.type === part.type ? blob : new Blob([blob], { type: part.type });
+}
+
+/** Composers for the whole mail module: docked windows, maximized, or full screen on phones. */
+export function ComposeProvider({ store, children, extraSources = [] }: { store: MailStore; children: ReactNode; extraSources?: AddressSource[] }) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const toast = useToast();
+  const settings = useSettings();
+  const identities = useMailState(store, (state) => state.identities);
+  const [sessions, setSessions] = useState<Session[]>([]);
+
+  const book = useMemo(
+    () =>
+      new AddressBook([
+        ...extraSources,
+        new SeenAddressSource(() => {
+          const state = store.getState();
+          const out: EmailAddress[] = [];
+          for (const email of Object.values(state.emails)) out.push(...(email.from ?? []), ...(email.to ?? []));
+          for (const entry of Object.values(state.messages)) out.push(...(entry.email?.cc ?? []), ...(entry.email?.replyTo ?? []));
+          const own = new Set(state.identities.map((identity) => identity.email.toLowerCase()));
+          return out.filter((address) => !own.has(address.email.toLowerCase()));
+        }),
+      ]),
+    [store, extraSources],
+  );
+
+  const environment = useCallback(
+    () => ({
+      client: store.client,
+      accountId: store.accountId,
+      mailbox: (role: "drafts" | "sent") => store.mailboxByRole(role)?.id,
+      identities: () => store.getState().identities,
+      maxUploadBytes:
+        Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
+      onSaved: () => store.touched(),
+    }),
+    [store],
+  );
+
+  const open = useCallback(
+    (fields: Partial<DraftFields> & { draftId?: Id | null }, html: string, focus: "to" | "body", original?: Session["original"], pending: Parameters<DraftController["addPending"]>[0] = []) => {
+      const controller = new DraftController(environment(), { ...fields, html });
+      if (pending.length > 0) controller.addPending(pending);
+      const session: Session = { key: `s${++sessionCounter}`, controller, initialHtml: html, minimized: false, focus, original };
+      setSessions((current) => {
+        // Older windows fold away so the new one has room.
+        const folded = current.map((other) => ({ ...other, minimized: true }));
+        return [...folded, session].slice(-MAX_OPEN);
+      });
+    },
+    [environment],
+  );
+
+  const loadIdentities = useCallback(async (): Promise<Identity[]> => {
+    try {
+      return await store.loadIdentities();
+    } catch (error) {
+      store.report(error);
+      return [];
+    }
+  }, [store]);
+
+  /** Fetches inline images for the editor and lists every part to carry over. */
+  const carryParts = useCallback(
+    async (email: Email, includeAttachments: boolean) => {
+      const inline = new Map<string, string>();
+      const pending: Parameters<DraftController["addPending"]>[0] = [];
+      const referenced = inlineParts(email);
+      await Promise.all(
+        referenced.map(async (part) => {
+          try {
+            const blob = await fetchPart(store, part);
+            const cid = stripCid(part.cid ?? "");
+            const previewUrl = URL.createObjectURL(blob);
+            inline.set(cid.toLowerCase(), previewUrl);
+            pending.push({ name: part.name ?? cid, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
+          } catch {
+            // The image is left out of the quote.
+          }
+        }),
+      );
+      if (includeAttachments) {
+        for (const part of email.attachments) {
+          if (referenced.includes(part)) continue;
+          pending.push({ name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part) });
+        }
+      }
+      return { inline, pending };
+    },
+    [store, t],
+  );
+
+  const api = useMemo<ComposeApi>(() => {
+    const signatureFor = (all: Identity[], identityId: Id | null) => signatureBlock(all.find((identity) => identity.id === identityId) ?? all[0]);
+    /** The identity a reply is sent from: the address the original was sent to, else the primary one. */
+    const identityFor = (all: Identity[], email: Email) => {
+      const addressed = [...(email.to ?? []), ...(email.cc ?? []), ...(email.bcc ?? [])].map((address) => address.email.toLowerCase());
+      return (all.find((identity) => addressed.includes(identity.email.toLowerCase())) ?? all[0])?.id ?? null;
+    };
+    const dateOf = (email: Email) => fullDate(email.sentAt ?? email.receivedAt, intlLocale(locale));
+    const list = (addresses: EmailAddress[] | null) => (addresses ?? []).map((address) => (address.name ? `${address.name} <${address.email}>` : address.email)).join(", ");
+
+    return {
+      newMessage: (to = []) => {
+        void loadIdentities().then((all) => {
+          const identityId = all[0]?.id ?? null;
+          open({ identityId, to: to.map(recipient) }, initialBody(signatureFor(all, identityId)), to.length > 0 ? "body" : "to");
+        });
+      },
+      reply: (id, all) => {
+        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(([identitiesList, email]) => {
+          if (!email) return;
+          const identityId = identityFor(identitiesList, email);
+          const { to, cc } = replyRecipients(email, identitiesList, all);
+          const who = displayName(email.from?.[0]) || t`(unknown sender)`;
+          const date = dateOf(email);
+          const quote = replyQuoteHtml(t`On ${date}, ${who} wrote:`, quotedBody(email));
+          open(
+            { identityId, to: to.map(recipient), cc: cc.map(recipient), subject: replySubject(email.subject), ...threadingHeaders(email) },
+            initialBody(signatureFor(identitiesList, identityId), quote),
+            "body",
+            { id, keyword: "$answered" },
+          );
+        });
+      },
+      forward: (id) => {
+        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, email]) => {
+          if (!email) return;
+          const identityId = identityFor(identitiesList, email);
+          const { inline, pending } = await carryParts(email, true);
+          const quote = forwardQuoteHtml(
+            t`---------- Forwarded message ----------`,
+            [
+              [t`From:`, list(email.from)],
+              [t`Date:`, dateOf(email)],
+              [t`Subject:`, email.subject ?? ""],
+              [t`To:`, list(email.to)],
+              [t`Cc:`, list(email.cc)],
+            ],
+            quotedBody(email, inline),
+          );
+          open(
+            { identityId, subject: forwardSubject(email.subject), ...threadingHeaders(email) },
+            initialBody(signatureFor(identitiesList, identityId), quote),
+            "to",
+            { id, keyword: "$forwarded" },
+            pending,
+          );
+        });
+      },
+      editDraft: (id) => {
+        const existing = sessions.find((session) => session.controller.getState().draftId === id);
+        if (existing) {
+          setSessions((current) => current.map((session) => ({ ...session, minimized: session.key !== existing.key })));
+          return;
+        }
+        store.forgetMessage(id);
+        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, email]) => {
+          if (!email) return;
+          const from = email.from?.[0]?.email.toLowerCase();
+          const identityId = identitiesList.find((identity) => identity.email.toLowerCase() === from)?.id ?? identitiesList[0]?.id ?? null;
+          const { inline, pending } = await carryParts(email, true);
+          open(
+            {
+              identityId,
+              draftId: id,
+              to: (email.to ?? []).map(recipient),
+              cc: (email.cc ?? []).map(recipient),
+              bcc: (email.bcc ?? []).map(recipient),
+              subject: email.subject ?? "",
+              inReplyTo: email.inReplyTo,
+              references: email.references,
+            },
+            quotedBody(email, inline) || initialBody(""),
+            (email.to ?? []).length > 0 ? "body" : "to",
+            undefined,
+            pending,
+          );
+        });
+      },
+    };
+  }, [loadIdentities, open, store, t, locale, carryParts, sessions]);
+
+  const remove = (key: string) =>
+    setSessions((current) => {
+      const session = current.find((candidate) => candidate.key === key);
+      session?.controller.releasePreviews();
+      return current.filter((candidate) => candidate.key !== key);
+    });
+
+  // One window open at a time; the others stay folded along the bottom.
+  const toggleMinimized = (key: string) =>
+    setSessions((current) => {
+      const opening = current.find((session) => session.key === key)?.minimized ?? false;
+      return current.map((session) => (session.key === key ? { ...session, minimized: !session.minimized } : opening ? { ...session, minimized: true } : session));
+    });
+
+  const maximized = settings.composeMode === "maximized";
+  const visible = sessions.filter((session) => !session.minimized);
+  const focused = visible[visible.length - 1];
+
+  const composer = (session: Session, mode: "docked" | "maximized" | "fullscreen") => (
+    <Composer
+      key={session.key}
+      titleId={`${session.key}-${mode}-title`}
+      controller={session.controller}
+      initialHtml={session.controller.getState().html || session.initialHtml}
+      identities={identities}
+      book={book}
+      mode={mode}
+      minimized={mode === "docked" ? session.minimized : false}
+      focus={session.focus}
+      onToggleMinimized={() => toggleMinimized(session.key)}
+      onToggleMaximized={() => updateSettings({ composeMode: maximized ? "docked" : "maximized" })}
+      onClosed={(outcome) => {
+        remove(session.key);
+        if (outcome === "saved") toast(t`Draft saved in Drafts`);
+        if (outcome === "discarded") toast(t`Draft discarded`);
+      }}
+      onSent={() => {
+        remove(session.key);
+        toast(t`Message sent`);
+        if (session.original) void store.markOriginal(session.original.id, session.original.keyword);
+        store.touched();
+        // The server sends through a queue: mail to oneself (or a colleague's
+        // shared folder) shows up a moment later, before the next poll.
+        for (const delay of [2000, 6000]) setTimeout(() => store.touched(), delay);
+      }}
+    />
+  );
+
+  // Docked windows sit along the bottom edge; on phones and when maximized,
+  // the newest open one fills a dialog and the others wait folded.
+  const dialogMode = narrow ? "fullscreen" : maximized ? "maximized" : null;
+  const docked = dialogMode ? sessions.filter((session) => session !== focused) : sessions;
+
+  return (
+    <ComposeContext value={api}>
+      {children}
+      {docked.length > 0 && (
+        <Box
+          sx={{
+            position: "fixed",
+            insetInlineEnd: { xs: 8, md: 24 },
+            bottom: 0,
+            zIndex: theme.zIndex.drawer,
+            display: "flex",
+            flexDirection: "row-reverse",
+            alignItems: "flex-end",
+            gap: 2,
+            pointerEvents: "none",
+            maxWidth: "calc(100vw - 16px)",
+          }}
+        >
+          {[...docked].reverse().map((session) => (
+            <Paper
+              key={session.key}
+              elevation={8}
+              sx={{
+                pointerEvents: "auto",
+                width: session.minimized || dialogMode ? 300 : DOCKED_WIDTH,
+                maxWidth: "100%",
+                height: session.minimized || dialogMode ? 48 : "min(640px, calc(100dvh - 96px))",
+                borderStartStartRadius: 16,
+                borderStartEndRadius: 16,
+                borderEndStartRadius: 0,
+                borderEndEndRadius: 0,
+                overflow: "hidden",
+              }}
+            >
+              {composer({ ...session, minimized: session.minimized || Boolean(dialogMode) }, "docked")}
+            </Paper>
+          ))}
+        </Box>
+      )}
+      {dialogMode && focused && (
+        <Dialog
+          open
+          fullScreen={dialogMode === "fullscreen"}
+          fullWidth
+          maxWidth="lg"
+          onClose={(_event, reason) => {
+            // Clicking outside must not lose a message being written.
+            if (reason !== "backdropClick") toggleMinimized(focused.key);
+          }}
+          aria-labelledby={`${focused.key}-${dialogMode}-title`}
+          slotProps={{
+            paper: {
+              sx: dialogMode === "fullscreen" ? { borderRadius: 0 } : { height: "88dvh", borderRadius: 4, overflow: "hidden" },
+            },
+          }}
+        >
+          {composer(focused, dialogMode)}
+        </Dialog>
+      )}
+    </ComposeContext>
+  );
+}
+
+export type { DraftAttachment };
