@@ -1,0 +1,27 @@
+{
+  "name": "@rustmail/ui",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@emotion/cache": "^11.14.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@lingui/core": "^5.9.5",
+    "@lingui/react": "^5.9.5",
+    "@material/material-color-utilities": "^0.4.0",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@mui/stylis-plugin-rtl": "^9.6.0",
+    "react": "^19.3.1",
+    "stylis": "^4.4.0"
+  },
+  "devDependencies": {
+    "@types/stylis": "^4.2.7"
+  }
+}
