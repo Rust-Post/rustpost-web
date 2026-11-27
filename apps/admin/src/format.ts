@@ -13,7 +13,9 @@ export function formatBytes(bytes: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     style: "unit",
     unit: UNITS[unit],
-    unitDisplay: "short",
+    // CLDR's short form for bytes is "byte" even when plural, so bytes use
+    // the long form ("0 bytes") and larger units the short one ("1.5 kB").
+    unitDisplay: unit === 0 ? "long" : "short",
     maximumFractionDigits: value < 10 && unit > 0 ? 1 : 0,
   }).format(value);
 }
