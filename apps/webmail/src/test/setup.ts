@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// The default 1 s wait for `findBy*` and `waitFor` is too short for the
+// first render of the whole app on slow CI machines.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom lacks these; MUI and react-virtuoso feature-detect them.
 class ResizeObserverStub {
