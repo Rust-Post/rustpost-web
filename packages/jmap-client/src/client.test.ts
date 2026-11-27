@@ -1,0 +1,211 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  AuthApi,
+  JmapClient,
+  MethodError,
+  NetworkError,
+  ProblemError,
+  expandUriTemplate,
+  startPolling,
+  type Session,
+} from "./index.ts";
+
+const session: Session = {
+  capabilities: { "urn:ietf:params:jmap:core": {}, "urn:ietf:params:jmap:mail": {} },
+  accounts: { A1: { name: "ana@example.org", isPersonal: true, isReadOnly: false, accountCapabilities: {} } },
+  primaryAccounts: { "urn:ietf:params:jmap:mail": "A1" },
+  username: "ana@example.org",
+  apiUrl: "/jmap/api",
+  downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
+  uploadUrl: "/jmap/upload/{accountId}/",
+  eventSourceUrl: "/jmap/eventsource?types={types}&closeafter={closeafter}&ping={ping}",
+  state: "s1",
+};
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+function fakeServer(api: (body: { methodCalls: [string, Record<string, unknown>, string][] }) => unknown) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
+    calls.push({ url, init });
+    if (url === "/jmap/session") return json(session);
+    if (url === "/jmap/api") return json(api(JSON.parse(String(init.body))));
+    return json({ code: "not_found", status: 404 }, 404);
+  });
+  return { fetch, calls };
+}
+
+describe("JmapClient", () => {
+  it("sends batched calls with result references and reads typed results", async () => {
+    const server = fakeServer(({ methodCalls }) => {
+      expect(methodCalls).toEqual([
+        ["Email/query", { accountId: "A1", filter: { inMailbox: "M1" }, limit: 2 }, "c0"],
+        [
+          "Email/get",
+          {
+            accountId: "A1",
+            "#ids": { resultOf: "c0", name: "Email/query", path: "/ids" },
+            properties: ["id", "subject"],
+          },
+          "c1",
+        ],
+      ]);
+      return {
+        sessionState: "s1",
+        methodResponses: [
+          ["Email/query", { accountId: "A1", ids: ["e1", "e2"], position: 0, queryState: "q1", canCalculateChanges: false }, "c0"],
+          ["Email/get", { accountId: "A1", state: "e9", list: [{ id: "e1", subject: "Hola" }, { id: "e2", subject: "Hi" }], notFound: [] }, "c1"],
+        ],
+      };
+    });
+    const client = new JmapClient({ fetch: server.fetch });
+    const batch = client.batch();
+    const query = batch.call("Email/query", { accountId: "A1", filter: { inMailbox: "M1" }, limit: 2 });
+    const get = batch.call("Email/get", { accountId: "A1", "#ids": query.ref("/ids"), properties: ["id", "subject"] });
+    const result = await batch.send();
+
+    expect(result.get(query).queryState).toBe("q1");
+    expect(result.get(get).list.map((email) => email.subject)).toEqual(["Hola", "Hi"]);
+  });
+
+  it("sends the CSRF header, JSON content type and same-origin credentials on POST", async () => {
+    const server = fakeServer(() => ({ sessionState: "s1", methodResponses: [["Identity/get", { accountId: "A1", state: "i", list: [], notFound: [] }, "c0"]] }));
+    const client = new JmapClient({ fetch: server.fetch });
+    await client.call("Identity/get", { accountId: "A1", ids: null });
+
+    const post = server.calls.find((call) => call.init.method === "POST");
+    expect(post?.init.credentials).toBe("same-origin");
+    const headers = post?.init.headers as Record<string, string>;
+    expect(headers["X-RustMail-Request"]).toBe("1");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(String(post?.init.body)).using).toEqual([
+      "urn:ietf:params:jmap:core",
+      "urn:ietf:params:jmap:mail",
+    ]);
+    expect(server.calls[0]?.init.credentials).toBe("same-origin");
+  });
+
+  it("throws a MethodError for an error invocation, without hiding the others", async () => {
+    const server = fakeServer(() => ({
+      sessionState: "s1",
+      methodResponses: [
+        ["error", { type: "unsupportedFilter", description: "hasKeyword" }, "c0"],
+        ["Mailbox/get", { accountId: "A1", state: "m1", list: [], notFound: [] }, "c1"],
+      ],
+    }));
+    const client = new JmapClient({ fetch: server.fetch });
+    const batch = client.batch();
+    const query = batch.call("Email/query", { accountId: "A1", filter: { inMailbox: "M1" } });
+    const mailboxes = batch.call("Mailbox/get", { accountId: "A1", ids: null });
+    const result = await batch.send();
+
+    expect(() => result.get(query)).toThrow(MethodError);
+    try {
+      result.get(query);
+    } catch (error) {
+      expect((error as MethodError).type).toBe("unsupportedFilter");
+      expect((error as MethodError).method).toBe("Email/query");
+    }
+    expect(result.get(mailboxes).state).toBe("m1");
+  });
+
+  it("turns problem documents into ProblemError with the stable code", async () => {
+    const fetch = vi.fn(async () =>
+      json({ type: "about:blank", title: "Authentication required", status: 401, code: "auth.required" }, 401, {
+        "Content-Type": "application/problem+json",
+      }),
+    );
+    const client = new JmapClient({ fetch });
+    await expect(client.session()).rejects.toMatchObject({ status: 401, code: "auth.required" });
+    await expect(client.session()).rejects.toBeInstanceOf(ProblemError);
+  });
+
+  it("derives a code from the status when the body is not a problem document", async () => {
+    const fetch = vi.fn(async () => new Response("oops", { status: 502 }));
+    const client = new JmapClient({ fetch });
+    await expect(client.session()).rejects.toMatchObject({ status: 502, code: "server.error" });
+  });
+
+  it("wraps transport failures in NetworkError", async () => {
+    const fetch = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const client = new JmapClient({ fetch });
+    await expect(client.session()).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("caches the session and finds the primary mail account", async () => {
+    const server = fakeServer(() => ({}));
+    const client = new JmapClient({ fetch: server.fetch });
+    expect(await client.accountId()).toBe("A1");
+    await client.session();
+    expect(server.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("expands the download URL template with percent-encoding", () => {
+    const client = new JmapClient({ fetch: vi.fn() });
+    expect(client.downloadUrl(session, "A1", "b/1", "Q3 report.pdf", "application/pdf")).toBe(
+      "/jmap/download/A1/b%2F1/Q3%20report.pdf?type=application%2Fpdf",
+    );
+    expect(expandUriTemplate("/x/{a}/{missing}", { a: "é" })).toBe("/x/%C3%A9/{missing}");
+  });
+});
+
+describe("AuthApi", () => {
+  it("logs in with the CSRF header and returns Me", async () => {
+    const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => {
+      expect((init.headers as Record<string, string>)["X-RustMail-Request"]).toBe("1");
+      expect(JSON.parse(String(init.body))).toEqual({ username: "ana", password: "pw" });
+      return json({ accountId: "A1", username: "ana", displayName: "Ana" });
+    });
+    const me = await new AuthApi({ fetch }).login("ana", "pw");
+    expect(me.displayName).toBe("Ana");
+  });
+
+  it("reports invalid credentials and rate limits with Retry-After", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json({ status: 401, code: "auth.invalid_credentials" }, 401))
+      .mockResolvedValueOnce(json({ status: 429, code: "auth.rate_limited" }, 429, { "Retry-After": "60" }));
+    const auth = new AuthApi({ fetch });
+    await expect(auth.login("ana", "bad")).rejects.toMatchObject({ code: "auth.invalid_credentials" });
+    await expect(auth.login("ana", "bad")).rejects.toMatchObject({ code: "auth.rate_limited", retryAfter: 60 });
+  });
+
+  it("accepts 204 on logout", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+    await expect(new AuthApi({ fetch }).logout()).resolves.toBeUndefined();
+  });
+});
+
+describe("startPolling", () => {
+  it("refreshes on the interval and on focus, never twice at once", async () => {
+    vi.useFakeTimers();
+    const listeners = new Map<string, () => void>();
+    const target = {
+      addEventListener: (name: string, fn: () => void) => void listeners.set(name, fn),
+      removeEventListener: (name: string) => void listeners.delete(name),
+    };
+    const doc = { ...target, visibilityState: "visible" };
+    let resolve: () => void = () => {};
+    const refresh = vi.fn(() => new Promise<void>((r) => (resolve = r)));
+    const stop = startPolling({ refresh, intervalMs: 30_000, target, doc });
+
+    vi.advanceTimersByTime(30_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    listeners.get("focus")?.();
+    listeners.get("focus")?.();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    resolve();
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+
+    stop();
+    expect(listeners.size).toBe(0);
+    vi.useRealTimers();
+  });
+});

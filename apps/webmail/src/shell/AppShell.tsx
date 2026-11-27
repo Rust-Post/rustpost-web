@@ -1,0 +1,74 @@
+import { useLingui } from "@lingui/react/macro";
+import Box from "@mui/material/Box";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { MODULES } from "./modules.ts";
+import { Rail } from "./Rail.tsx";
+import { SettingsSheet } from "./SettingsSheet.tsx";
+import { ShellContext, type ShellContextValue } from "./ShellContext.tsx";
+import { ShellSkeleton } from "./ShellSkeleton.tsx";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
+import { TopBar } from "./TopBar.tsx";
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
+
+export default function AppShell() {
+  const { t, i18n } = useLingui();
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const [active, setActive] = useState("mail");
+  const [searchText, setSearchText] = useState("");
+  const [searchPlaceholder, setSearchPlaceholder] = useState(t`Search`);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+      if (event.key === "?") {
+        event.preventDefault();
+        setHelpOpen(true);
+      } else if (event.key === "/") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const context = useMemo<ShellContextValue>(
+    () => ({
+      searchText,
+      setSearchText,
+      searchInputRef,
+      searchPlaceholder,
+      setSearchPlaceholder,
+      openHelp: () => setHelpOpen(true),
+    }),
+    [searchText, searchPlaceholder],
+  );
+
+  const activeModule = MODULES.find((module) => module.id === active);
+  const Module = activeModule?.component;
+
+  return (
+    <ShellContext value={context}>
+      <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
+        <TopBar onOpenSettings={() => setSettingsOpen(true)} />
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+          {!narrow && <Rail active={active} onSelect={setActive} />}
+          <Box component="main" aria-label={activeModule ? i18n._(activeModule.label) : undefined} sx={{ flex: 1, minWidth: 0, display: "flex" }}>
+            <Suspense fallback={<ShellSkeleton />}>{Module && <Module />}</Suspense>
+          </Box>
+        </Box>
+      </Box>
+      <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </ShellContext>
+  );
+}

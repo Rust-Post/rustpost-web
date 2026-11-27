@@ -1,25 +1,87 @@
 # RustMail Web
 
-The webmail and admin panel for RustMail (the `rustmail-server` repository), built with React and
-MUI. Both are static single-page apps: Node.js is only the build toolchain, and
-the RustMail server serves the built files.
+The webmail (and, later, the admin panel) for RustMail (the `rustmail-server`
+repository), built with React, MUI and Vite. Both are static single-page apps:
+Node.js is only the build toolchain, and the RustMail server serves the built
+files.
 
-**Early development.** Only the internationalisation base exists so far: locale
-selection, right-to-left detection, and a lint rule that rejects untranslated
-text.
+**Early development.** The webmail v1 reads mail: sign in, folders, a
+virtualized message list, a reading pane with safe HTML rendering, flags and
+read state. Sending, moving and deleting wait for the server and show as
+"coming soon".
+
+## Layout
+
+| Path | What |
+|---|---|
+| `apps/webmail` | The webmail SPA (Vite + React 19 + MUI 9 + Lingui) |
+| `packages/jmap-client` | Typed JMAP client: session, batched calls with result references, errors, polling, auth API |
+| `packages/i18n` | Locale resolution and text direction |
+| `locales/` | Lingui `.po` catalogs: `en` (source), `es` (complete), `ar` (partial), `pseudo` |
+
+The contract with the server is `docs/web-api.md` in the server repository.
 
 ## Development
 
+Requires Node.js 22.12 or later and npm.
+
 ```sh
 npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run i18n:extract   # update the catalogs in locales/
+npm run dev:mock   # webmail with an in-browser mock server, http://localhost:5173
+npm run dev        # webmail against a real server (see below)
 ```
 
-Every user-visible string must go through a translation catalog; ESLint fails
-the build otherwise.
+**Mock mode** (`npm run dev:mock`, or `VITE_MOCK=1`) answers the web API
+contract inside the browser with about 60 sample messages. Sign in as
+`demo@rustmail.test` with password `demo`. Attachments and inline images are
+served by a dev-server middleware that, like the real server, needs the session
+cookie. A new message arrives after about 75 seconds to show polling. The mock
+is compiled out of production builds (`npm run build` checks it).
+
+**Against a server**, `npm run dev` proxies `/api`, `/jmap` and `/.well-known`
+to `RUSTMAIL_DEV_SERVER` (default `https://localhost:8443`, self-signed
+certificates accepted). The proxy rewrites `Origin` to the server's own, so the
+CSRF origin check passes.
+
+In both modes the dev server sends `index.html` with the same
+Content-Security-Policy and a fresh nonce per response, as the server does, so
+CSP problems show up during development.
+
+## Checks
+
+```sh
+npm run lint         # ESLint: typescript-eslint, react-hooks, lingui/no-unlocalized-strings
+npm run typecheck
+npm test             # Vitest + Testing Library, and node:test for packages/i18n
+npm run i18n:check   # lingui extract, then fail if Spanish has untranslated messages
+npm run build        # production build to apps/webmail/dist, then checks the output
+npm run e2e          # Playwright smoke tests against the mock (npx playwright install chromium first)
+```
+
+`npm run build` also verifies the output against the server contract: the
+`__CSP_NONCE__` placeholders, no inline scripts, every asset under `/assets/`,
+no `eval`, and no mock code. Set `SCREENSHOT_DIR` to keep the e2e screenshots
+somewhere else than `apps/webmail/test-results/screens`.
+
+## Translations
+
+Every user-visible string must go through a Lingui catalog; ESLint fails
+otherwise. After changing text, run `npm run i18n:extract` and translate the
+new entries in `locales/*/messages.po`. Spanish must stay complete. Arabic
+covers the main interface and proves the right-to-left layout; untranslated
+entries stay empty and fall back to English until a native speaker translates
+and reviews them. The pseudo-locale is offered only in development builds.
+
+## Security notes
+
+HTML email is sanitized with DOMPurify (all rewrites happen in sanitizer
+hooks) and shown in an `<iframe sandbox="allow-popups
+allow-popups-to-escape-sandbox">` via `srcdoc`, never with `allow-scripts`.
+Remote images and remote CSS URLs are removed. The iframe also carries its own
+restrictive meta CSP (`img-src data:`). Inline `cid:` images are fetched by the
+page from the JMAP download URL and embedded as `data:` URLs, because the
+sandboxed frame has an opaque origin and the browser does not send the
+`SameSite=Strict` session cookie for its requests.
 
 ## License
 

@@ -1,0 +1,243 @@
+/**
+ * The subset of JMAP (RFC 8620 core, RFC 8621 mail) that the RustMail server
+ * implements in v1. See `docs/web-api.md` in the server repository.
+ */
+
+export type Id = string;
+export type UTCDate = string;
+
+export const CORE_CAPABILITY = "urn:ietf:params:jmap:core";
+export const MAIL_CAPABILITY = "urn:ietf:params:jmap:mail";
+
+export interface Account {
+  name: string;
+  isPersonal: boolean;
+  isReadOnly: boolean;
+  accountCapabilities: Record<string, unknown>;
+}
+
+export interface Session {
+  capabilities: Record<string, unknown>;
+  accounts: Record<Id, Account>;
+  primaryAccounts: Record<string, Id>;
+  username: string;
+  apiUrl: string;
+  downloadUrl: string;
+  uploadUrl: string;
+  eventSourceUrl: string;
+  state: string;
+}
+
+export type MailboxRole = "inbox" | "archive" | "drafts" | "junk" | "sent" | "trash";
+
+export interface MailboxRights {
+  mayReadItems: boolean;
+  mayAddItems: boolean;
+  mayRemoveItems: boolean;
+  maySetSeen: boolean;
+  maySetKeywords: boolean;
+  mayCreateChild: boolean;
+  mayRename: boolean;
+  mayDelete: boolean;
+  maySubmit: boolean;
+}
+
+export interface Mailbox {
+  id: Id;
+  name: string;
+  parentId: Id | null;
+  role: MailboxRole | null;
+  sortOrder: number;
+  totalEmails: number;
+  unreadEmails: number;
+  totalThreads: number;
+  unreadThreads: number;
+  myRights: MailboxRights;
+  isSubscribed: boolean;
+}
+
+export interface EmailAddress {
+  name: string | null;
+  email: string;
+}
+
+export interface EmailBodyPart {
+  partId: string | null;
+  blobId: Id | null;
+  size: number;
+  name: string | null;
+  type: string;
+  charset: string | null;
+  disposition: string | null;
+  cid: string | null;
+}
+
+export interface EmailBodyValue {
+  value: string;
+  isEncodingProblem: boolean;
+  isTruncated: boolean;
+}
+
+export type Keyword = "$seen" | "$answered" | "$flagged" | "$draft" | (string & {});
+
+export interface Email {
+  id: Id;
+  blobId: Id;
+  threadId: Id;
+  mailboxIds: Record<Id, true>;
+  keywords: Partial<Record<Keyword, true>>;
+  size: number;
+  receivedAt: UTCDate;
+  messageId: string[] | null;
+  inReplyTo: string[] | null;
+  references: string[] | null;
+  sender: EmailAddress[] | null;
+  from: EmailAddress[] | null;
+  to: EmailAddress[] | null;
+  cc: EmailAddress[] | null;
+  bcc: EmailAddress[] | null;
+  replyTo: EmailAddress[] | null;
+  subject: string | null;
+  sentAt: UTCDate | null;
+  hasAttachment: boolean;
+  preview: string;
+  textBody: EmailBodyPart[];
+  htmlBody: EmailBodyPart[];
+  attachments: EmailBodyPart[];
+  bodyValues: Record<string, EmailBodyValue>;
+}
+
+export type EmailProperty = keyof Email;
+
+export interface Thread {
+  id: Id;
+  emailIds: Id[];
+}
+
+export interface Identity {
+  id: Id;
+  name: string;
+  email: string;
+  replyTo: EmailAddress[] | null;
+  bcc: EmailAddress[] | null;
+  textSignature: string;
+  htmlSignature: string;
+  mayDelete: boolean;
+}
+
+/** RFC 8620 §3.7. */
+export interface ResultReference {
+  resultOf: string;
+  name: string;
+  path: string;
+}
+
+export interface GetArgs<P extends string = string> {
+  accountId: Id;
+  ids?: Id[] | null;
+  "#ids"?: ResultReference;
+  properties?: P[];
+}
+
+export interface GetResponse<T> {
+  accountId: Id;
+  state: string;
+  list: T[];
+  notFound: Id[];
+}
+
+export interface EmailGetArgs extends GetArgs<EmailProperty> {
+  bodyProperties?: (keyof EmailBodyPart)[];
+  fetchTextBodyValues?: boolean;
+  fetchHTMLBodyValues?: boolean;
+  fetchAllBodyValues?: boolean;
+  maxBodyValueBytes?: number;
+}
+
+export interface EmailFilter {
+  inMailbox: Id;
+  text?: string;
+}
+
+export interface Comparator {
+  property: string;
+  isAscending?: boolean;
+}
+
+export interface EmailQueryArgs {
+  accountId: Id;
+  filter: EmailFilter;
+  sort?: Comparator[];
+  position?: number;
+  limit?: number;
+  calculateTotal?: boolean;
+}
+
+export interface QueryResponse {
+  accountId: Id;
+  queryState: string;
+  canCalculateChanges: boolean;
+  position: number;
+  ids: Id[];
+  total?: number;
+}
+
+/** `update` values are whole objects or patches such as `"keywords/$seen": true`. */
+export type PatchObject = Record<string, unknown>;
+
+export interface SetArgs {
+  accountId: Id;
+  ifInState?: string | null;
+  create?: Record<Id, unknown>;
+  update?: Record<Id, PatchObject>;
+  destroy?: Id[];
+}
+
+export interface SetError {
+  type: string;
+  description?: string;
+  properties?: string[];
+}
+
+export interface SetResponse<T> {
+  accountId: Id;
+  oldState: string | null;
+  newState: string;
+  created: Record<Id, T> | null;
+  updated: Record<Id, Partial<T> | null> | null;
+  destroyed: Id[] | null;
+  notCreated: Record<Id, SetError> | null;
+  notUpdated: Record<Id, SetError> | null;
+  notDestroyed: Record<Id, SetError> | null;
+}
+
+/** Argument and response types per method name. */
+export interface MethodMap {
+  "Mailbox/get": { args: GetArgs<keyof Mailbox>; response: GetResponse<Mailbox> };
+  "Email/query": { args: EmailQueryArgs; response: QueryResponse };
+  "Email/get": { args: EmailGetArgs; response: GetResponse<Email> };
+  "Email/set": { args: SetArgs; response: SetResponse<Email> };
+  "Thread/get": { args: GetArgs<keyof Thread>; response: GetResponse<Thread> };
+  "Identity/get": { args: GetArgs<keyof Identity>; response: GetResponse<Identity> };
+}
+
+export type MethodName = keyof MethodMap;
+
+export type Invocation = [name: string, args: Record<string, unknown>, callId: string];
+
+export interface JmapRequest {
+  using: string[];
+  methodCalls: Invocation[];
+}
+
+export interface JmapResponse {
+  methodResponses: Invocation[];
+  sessionState: string;
+}
+
+/** The `Me` document of `/api/auth/me` and `/api/auth/login`. */
+export interface Me {
+  accountId: Id;
+  username: string;
+  displayName: string;
+}

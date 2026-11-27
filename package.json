@@ -11,19 +11,33 @@
     "packages/*"
   ],
   "scripts": {
-    "lint": "eslint apps packages",
+    "lint": "eslint apps packages && node scripts/check-lint-guard.mjs",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "i18n:extract": "lingui extract"
+    "i18n:extract": "lingui extract",
+    "build": "npm run build -w @rustmail/webmail",
+    "dev": "npm run dev -w @rustmail/webmail",
+    "dev:mock": "npm run dev:mock -w @rustmail/webmail",
+    "e2e": "npm run e2e -w @rustmail/webmail",
+    "i18n:check": "lingui extract && node scripts/check-i18n.mjs"
   },
   "devDependencies": {
     "@lingui/cli": "^5.9.5",
     "@lingui/conf": "^5.9.5",
+    "@lingui/format-po": "^5.9.5",
+    "@playwright/test": "^1.65.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
     "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "eslint": "^9.39.5",
     "eslint-plugin-lingui": "^0.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jsdom": "^28.1.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,0 +1,87 @@
+import { isAuthRequired, type Me } from "@rustmail/jmap-client";
+import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
+import { auth } from "../api.ts";
+import { LoginPage } from "./LoginPage.tsx";
+import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
+
+const AppShell = lazy(() => import("../shell/AppShell.tsx"));
+
+interface SessionValue {
+  me: Me;
+  signOut: () => Promise<void>;
+  /** Call when any request answers `auth.required`. */
+  expire: () => void;
+}
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+export function useSession(): SessionValue {
+  const value = use(SessionContext);
+  if (!value) throw new Error("useSession outside AuthGate");
+  return value;
+}
+
+/** Reports an error and returns true if it means the session is gone. */
+export function useAuthLost(): (error: unknown) => boolean {
+  const { expire } = useSession();
+  return useCallback(
+    (error: unknown) => {
+      if (isAuthRequired(error)) {
+        expire();
+        return true;
+      }
+      return false;
+    },
+    [expire],
+  );
+}
+
+type State =
+  | { status: "loading" }
+  | { status: "anonymous"; expired: boolean }
+  | { status: "signed-in"; me: Me };
+
+export function AuthGate() {
+  const [state, setState] = useState<State>({ status: "loading" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    auth
+      .me(controller.signal)
+      .then((me) => setState({ status: "signed-in", me }))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setState({ status: "anonymous", expired: false });
+        void error;
+      });
+    return () => controller.abort();
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await auth.logout();
+    } finally {
+      setState({ status: "anonymous", expired: false });
+    }
+  }, []);
+  const expire = useCallback(() => setState({ status: "anonymous", expired: true }), []);
+
+  const me = state.status === "signed-in" ? state.me : null;
+  const value = useMemo(() => (me ? { me, signOut, expire } : null), [me, signOut, expire]);
+
+  if (state.status === "loading") return <ShellSkeleton />;
+  if (state.status === "anonymous" || !value) {
+    return (
+      <LoginPage
+        expired={state.status === "anonymous" && state.expired}
+        onSignedIn={(signedIn) => setState({ status: "signed-in", me: signedIn })}
+      />
+    );
+  }
+  return (
+    <SessionContext value={value}>
+      <Suspense fallback={<ShellSkeleton />}>
+        <AppShell />
+      </Suspense>
+    </SessionContext>
+  );
+}

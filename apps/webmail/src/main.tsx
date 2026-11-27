@@ -1,0 +1,21 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App.tsx";
+
+async function boot() {
+  if (__RUSTMAIL_MOCK__) {
+    // Dev-only: the constant is false in production builds, so this import
+    // and the whole mock are removed from the bundle.
+    const { installMock } = await import("./mock/install.ts");
+    installMock();
+  }
+  const root = document.getElementById("root");
+  if (!root) throw new Error("Missing #root");
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+
+void boot();

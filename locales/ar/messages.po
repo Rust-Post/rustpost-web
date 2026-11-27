@@ -6,7 +6,516 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
 "Language: ar\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
 
-#: apps/webmail/src/Welcome.tsx:6
-msgid "Welcome to RustMail"
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "(no recipients)"
+msgstr "(بدون مستلمين)"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "(no subject)"
+msgstr "(بدون موضوع)"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "(unknown sender)"
+msgstr "(مرسل غير معروف)"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "[Draft]"
+msgstr "[مسودة]"
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "{badge, plural, one {# draft} other {# drafts}}"
 msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "{badge, plural, one {# unread message} other {# unread messages}}"
+msgstr "{badge, plural, zero {لا توجد رسائل غير مقروءة} one {رسالة واحدة غير مقروءة} two {رسالتان غير مقروءتين} few {# رسائل غير مقروءة} many {# رسالة غير مقروءة} other {# رسالة غير مقروءة}}"
+
+#: apps/webmail/src/shell/ComingSoon.tsx
+#: apps/webmail/src/shell/Rail.tsx
+msgid "{label}: coming soon"
+msgstr "{label}: قريبًا"
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "+{hidden} more"
+msgstr ""
+
+#: apps/webmail/src/auth/problems.ts
+msgid "A security check blocked the request. Reload the page and try again."
+msgstr ""
+
+#. placeholder {0}: me.displayName
+#: apps/webmail/src/shell/AccountMenu.tsx
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Account: {0}"
+msgstr "الحساب: {0}"
+
+#: apps/webmail/src/shell/Rail.tsx
+msgid "Apps"
+msgstr "التطبيقات"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/folders.tsx
+msgid "Archive"
+msgstr "أرشفة"
+
+#: apps/webmail/src/mail/Attachments.tsx
+msgid "Attachments"
+msgstr "المرفقات"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Back"
+msgstr "رجوع"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Bottom"
+msgstr "أسفل"
+
+#: apps/webmail/src/auth/problems.ts
+msgid "Can't reach the server. Check your connection and try again."
+msgstr ""
+
+#: apps/webmail/src/auth/problems.ts
+msgid "Can't reach the server. Retrying in a moment."
+msgstr ""
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Cc:"
+msgstr "نسخة إلى:"
+
+#: apps/webmail/src/shell/TopBar.tsx
+msgid "Clear search"
+msgstr "مسح البحث"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close"
+msgstr "إغلاق"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Close settings"
+msgstr "إغلاق الإعدادات"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close the message or clear the search"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Comfortable"
+msgstr "مريحة"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/shell/ComingSoon.tsx
+#: apps/webmail/src/shell/ComingSoon.tsx
+#: apps/webmail/src/shell/Rail.tsx
+msgid "Coming soon"
+msgstr "قريبًا"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Compact"
+msgstr "مضغوطة"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Dark"
+msgstr "داكن"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Delete"
+msgstr "حذف"
+
+#: apps/webmail/src/mail/folders.tsx
+msgid "Deleted"
+msgstr "المحذوفات"
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Demo mode: sign in as <0>{username}</0> with password <1>{password}</1>."
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Density"
+msgstr "الكثافة"
+
+#: apps/webmail/src/shell/toasts.tsx
+msgid "Dismiss"
+msgstr "تجاهل"
+
+#: apps/webmail/src/mail/Attachments.tsx
+msgid "Download {name}, {size}"
+msgstr "تنزيل {name}، {size}"
+
+#: apps/webmail/src/mail/folders.tsx
+msgid "Drafts"
+msgstr "المسودات"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Enter"
+msgstr ""
+
+#: apps/webmail/src/auth/problems.ts
+msgid "Enter your username and password."
+msgstr "أدخل اسم المستخدم وكلمة المرور."
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Esc"
+msgstr ""
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Flag"
+msgstr "وضع علامة"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Flag or unflag"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageRow.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Flagged"
+msgstr "عليه علامة"
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Folder management is coming soon."
+msgstr "ستتوفر إدارة المجلدات قريبًا."
+
+#: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Folders"
+msgstr "المجلدات"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Forward"
+msgstr "إعادة توجيه"
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Free software under the GNU AGPL."
+msgstr "برنامج حر بموجب رخصة GNU AGPL."
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Has attachments"
+msgstr "تحتوي على مرفقات"
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Hide password"
+msgstr "إخفاء كلمة المرور"
+
+#: apps/webmail/src/mail/folders.tsx
+msgid "Inbox"
+msgstr "البريد الوارد"
+
+#: apps/webmail/src/mail/folders.tsx
+msgid "Junk"
+msgstr "البريد العشوائي"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/TopBar.tsx
+#: apps/webmail/src/shell/TopBar.tsx
+msgid "Keyboard shortcuts"
+msgstr "اختصارات لوحة المفاتيح"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Language"
+msgstr "اللغة"
+
+#. placeholder {0}: languageName(locale)
+#: apps/webmail/src/shell/LanguageMenu.tsx
+msgid "Language: {0}"
+msgstr "اللغة: {0}"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Layout"
+msgstr "التخطيط"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Light"
+msgstr "فاتح"
+
+#: apps/webmail/src/shell/ShellSkeleton.tsx
+msgid "Loading"
+msgstr "جارٍ التحميل"
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "Loading folders"
+msgstr "جارٍ تحميل المجلدات"
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Loading message"
+msgstr "جارٍ تحميل الرسالة"
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "Loading messages"
+msgstr "جارٍ تحميل الرسائل"
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "Loading more messages"
+msgstr ""
+
+#: apps/webmail/src/shell/modules.ts
+msgid "Mail"
+msgstr "البريد"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Mark as read"
+msgstr "تعليم كمقروءة"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Mark as read or unread"
+msgstr ""
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Mark as unread"
+msgstr "تعليم كغير مقروءة"
+
+#: apps/webmail/src/mail/MessageBody.tsx
+msgid "Message body"
+msgstr "نص الرسالة"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Message commands"
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Messages in {currentName}"
+msgstr "الرسائل في {currentName}"
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "Messages in this folder will show up here."
+msgstr "ستظهر رسائل هذا المجلد هنا."
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "More actions"
+msgstr "إجراءات أخرى"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Move"
+msgstr "نقل"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Move in the message list"
+msgstr ""
+
+#: apps/webmail/src/mail/FolderPane.tsx
+msgid "New message"
+msgstr "رسالة جديدة"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Next message"
+msgstr "الرسالة التالية"
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "No results for “{search}”"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "Nothing here"
+msgstr "لا يوجد شيء هنا"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Off"
+msgstr "إيقاف"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Open the selected message"
+msgstr ""
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Password"
+msgstr "كلمة المرور"
+
+#: apps/webmail/src/shell/modules.ts
+msgid "People"
+msgstr "الأشخاص"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Previous message"
+msgstr "الرسالة السابقة"
+
+#: apps/webmail/src/shell/LanguageMenu.tsx
+msgid "Pseudo-locale (testing)"
+msgstr ""
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Reading pane"
+msgstr "جزء القراءة"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Reading pane at the bottom"
+msgstr ""
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Reading pane off"
+msgstr ""
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Reading pane on the right"
+msgstr ""
+
+#: apps/webmail/src/mail/MessageBody.tsx
+msgid "Remote images were blocked to protect your privacy."
+msgstr "تم حظر الصور الخارجية لحماية خصوصيتك."
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Reply"
+msgstr "رد"
+
+#: apps/webmail/src/mail/CommandBar.tsx
+msgid "Reply all"
+msgstr "رد على الكل"
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Resize the folder pane"
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Resize the message list"
+msgstr ""
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Results in {currentName}"
+msgstr "النتائج في {currentName}"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Right"
+msgstr "يمين"
+
+#: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/shell/AppShell.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Search"
+msgstr "بحث"
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "Search {currentName}"
+msgstr "البحث في {currentName}"
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Select a message to read it"
+msgstr "اختر رسالة لقراءتها"
+
+#: apps/webmail/src/mail/folders.tsx
+msgid "Sent"
+msgstr "المرسلة"
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/shell/TopBar.tsx
+#: apps/webmail/src/shell/TopBar.tsx
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Show keyboard shortcuts"
+msgstr ""
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Show password"
+msgstr "إظهار كلمة المرور"
+
+#: apps/webmail/src/auth/LoginPage.tsx
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Sign in"
+msgstr "تسجيل الدخول"
+
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Sign out"
+msgstr "تسجيل الخروج"
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Signing in…"
+msgstr "جارٍ تسجيل الدخول…"
+
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
+msgid "Something went wrong. Try again."
+msgstr "حدث خطأ ما. حاول مرة أخرى."
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "System"
+msgstr "النظام"
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "The messages could not be loaded. They will be retried automatically."
+msgstr ""
+
+#: apps/webmail/src/auth/problems.ts
+msgid "The server had a problem. Try again later."
+msgstr ""
+
+#: apps/webmail/src/auth/problems.ts
+msgid "The username or password is incorrect."
+msgstr "اسم المستخدم أو كلمة المرور غير صحيحة."
+
+#: apps/webmail/src/shell/SettingsSheet.tsx
+msgid "Theme"
+msgstr "المظهر"
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "This message could not be opened."
+msgstr ""
+
+#: apps/webmail/src/mail/MessageBody.tsx
+msgid "This message has no text."
+msgstr "لا تحتوي هذه الرسالة على نص."
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Tip: press <0>j</0> and <1>k</1> to move between messages, and <2>?</2> for all shortcuts."
+msgstr ""
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "To:"
+msgstr "إلى:"
+
+#: apps/webmail/src/auth/problems.ts
+msgid "Too many requests. Wait a moment and try again."
+msgstr ""
+
+#: apps/webmail/src/auth/problems.ts
+msgid "Too many sign-in attempts. Wait a few minutes and try again."
+msgstr ""
+
+#: apps/webmail/src/mail/MessageList.tsx
+msgid "Try other words, or search a different folder."
+msgstr ""
+
+#: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Unflag"
+msgstr "إزالة العلامة"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Unread"
+msgstr "غير مقروءة"
+
+#: apps/webmail/src/mail/Attachments.tsx
+msgid "Untitled attachment"
+msgstr "مرفق بدون اسم"
+
+#: apps/webmail/src/shell/Splitter.tsx
+msgid "Use the arrow keys to resize"
+msgstr ""
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Use your email address and password."
+msgstr "استخدم عنوان بريدك الإلكتروني وكلمة المرور."
+
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "Username"
+msgstr "اسم المستخدم"
+
+#: apps/webmail/src/auth/LoginPage.tsx
+#: apps/webmail/src/auth/problems.ts
+msgid "Your session has ended. Sign in again."
+msgstr "انتهت جلستك. سجّل الدخول مرة أخرى."
