@@ -25,7 +25,7 @@ export const Signature = TiptapNode.create({
   content: "block+",
   defining: true,
   parseHTML: () => [{ tag: "div[data-signature]" }],
-  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-signature": "", class: "rm-signature" }), 0],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-signature": "", class: "rp-signature" }), 0],
 });
 
 /**

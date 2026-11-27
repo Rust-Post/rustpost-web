@@ -23,7 +23,7 @@ export interface MockServerOptions {
   now?: () => number;
 }
 
-const SESSION_KEY = "rustmail.mock.admin.session";
+const SESSION_KEY = "rustpost.mock.admin.session";
 const STARTED_SECONDS_AGO = 3 * 86_400 + 7 * 3600 + 42 * 60;
 
 type Json = Record<string, unknown>;
@@ -106,8 +106,8 @@ export class MockAdminServer {
     const headers = new Headers(init.headers);
     let body: Json = {};
     if (method !== "GET") {
-      if (headers.get("X-RustMail-Request") !== "1") {
-        return problem(403, "csrf.missing_header", "Missing X-RustMail-Request header");
+      if (headers.get("X-RustPost-Request") !== "1") {
+        return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
       }
       if (method === "POST" || method === "PATCH") {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
@@ -135,7 +135,7 @@ export class MockAdminServer {
 
     if (!pathname.startsWith("/api/admin/")) return problem(404, "not_found", "Not found");
     if (pathname === "/api/admin/openapi.json" && method === "GET") {
-      return json({ openapi: "3.1.0", info: { title: "RustMail admin API (mock)", version: SERVER_VERSION } });
+      return json({ openapi: "3.1.0", info: { title: "RustPost admin API (mock)", version: SERVER_VERSION } });
     }
     const me = this.#me();
     if (!me) return this.#authRequired();

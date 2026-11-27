@@ -1,4 +1,4 @@
-import type { Mailbox } from "@rustmail/jmap-client";
+import type { Mailbox } from "@rustpost/jmap-client";
 
 /** Special folders cannot be renamed, moved or deleted (webmail v2 contract). */
 export function canRename(mailbox: Mailbox): boolean {

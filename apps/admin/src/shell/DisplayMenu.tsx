@@ -11,7 +11,7 @@ import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
-import type { Density, ThemeMode } from "@rustmail/ui";
+import type { Density, ThemeMode } from "@rustpost/ui";
 import { useId, useState } from "react";
 import { updateSettings, useSettings } from "../settings.ts";
 

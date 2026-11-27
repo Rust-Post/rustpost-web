@@ -25,7 +25,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import type { Identity } from "@rustmail/jmap-client";
+import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { jmap } from "../api.ts";

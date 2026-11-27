@@ -1,4 +1,4 @@
-import type { EmailAddress } from "@rustmail/jmap-client";
+import type { EmailAddress } from "@rustpost/jmap-client";
 
 /**
  * A practical address check: one `@`, a dotted domain, no spaces or angle

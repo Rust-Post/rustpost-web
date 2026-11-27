@@ -22,7 +22,7 @@ describe("helpers", () => {
     expect(fileSize(48_213, "en")).toBe("47 kB");
     expect(fileSize(1_284_330, "es")).toBe("1,2 MB");
     expect(initials({ name: "Lucía Fernández", email: "x" })).toBe("LF");
-    expect(initials({ name: null, email: "ops@rustmail.test" })).toBe("O");
+    expect(initials({ name: null, email: "ops@rustpost.test" })).toBe("O");
   });
 
   it("puts special folders first in a fixed order, then the rest by name", () => {

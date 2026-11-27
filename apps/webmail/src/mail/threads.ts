@@ -1,4 +1,4 @@
-import type { Id } from "@rustmail/jmap-client";
+import type { Id } from "@rustpost/jmap-client";
 import type { ListEmail } from "./store.ts";
 
 /** The rows of the message list: one per email, or one per thread in conversation view. */

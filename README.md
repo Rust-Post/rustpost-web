@@ -1,8 +1,8 @@
-# RustMail Web
+# RustPost Web
 
-The webmail and the admin console for RustMail (the `rustmail-server`
+The webmail and the admin console for RustPost (the `rustpost-server`
 repository), built with React, MUI and Vite. Both are static single-page apps:
-Node.js is only the build toolchain, and the RustMail server serves the built
+Node.js is only the build toolchain, and the RustPost server serves the built
 files.
 
 **Early development.** The webmail v1 reads mail: sign in, folders, a
@@ -40,28 +40,28 @@ npm run dev        # webmail against a real server (see below)
 
 **Mock mode** (`npm run dev:mock`, or `VITE_MOCK=1`) answers the web API
 contract inside the browser with about 60 sample messages. Sign in as
-`demo@rustmail.test` with password `demo`. Attachments and inline images are
+`demo@rustpost.test` with password `demo`. Attachments and inline images are
 served by a dev-server middleware that, like the real server, needs the session
 cookie. A new message arrives after about 75 seconds to show polling. The mock
 is compiled out of production builds (`npm run build` checks it).
 
 **Against a server**, `npm run dev` proxies `/api`, `/jmap` and `/.well-known`
-to `RUSTMAIL_DEV_SERVER` (default `https://localhost:8443`, self-signed
+to `RUSTPOST_DEV_SERVER` (default `https://localhost:8443`, self-signed
 certificates accepted). The proxy rewrites `Origin` to the server's own, so the
 CSRF origin check passes.
 
 ### Admin console
 
 ```sh
-npm run dev:admin:mock   # or: npm run dev:mock -w @rustmail/admin → http://localhost:5175/admin/
-npm run dev:admin        # against a real server, proxying /api to RUSTMAIL_DEV_SERVER
-npm run build -w @rustmail/admin   # apps/admin/dist, to the server's admin_root
+npm run dev:admin:mock   # or: npm run dev:mock -w @rustpost/admin → http://localhost:5175/admin/
+npm run dev:admin        # against a real server, proxying /api to RUSTPOST_DEV_SERVER
+npm run build -w @rustpost/admin   # apps/admin/dist, to the server's admin_root
 npm run e2e:admin        # Playwright smoke tests against the mock
 ```
 
 The admin mock implements the whole admin contract in the browser: 3 domains,
 40 users, aliases, mixed admin roles and one disabled user. Sign in as
-`admin@rustmail.test` / `admin` (server admin), `lucia@example.org` / `demo`
+`admin@rustpost.test` / `admin` (server admin), `lucia@example.org` / `demo`
 (domain admin of example.org) or `ana@example.org` / `demo` (no admin role:
 shows the "no access" page). "Open webmail" links to `/` (override with
 `VITE_WEBMAIL_URL`).

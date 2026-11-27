@@ -13,13 +13,13 @@ describe("conversation view", () => {
     expect(rows.size("a")).toBe(1);
     renderApp({ signedIn: true });
     const list = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    expect(JSON.parse(localStorage.getItem("rustmail.settings") ?? "{}").conversationView).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem("rustpost.settings") ?? "{}").conversationView).toBeUndefined();
     expect(within(list).getAllByRole("option").length).toBeGreaterThan(20);
   });
 
   it("groups by threadId when the server has real threads and shows the thread together", async () => {
     const user = userEvent.setup();
-    localStorage.setItem("rustmail.settings", JSON.stringify({ conversationView: true }));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ conversationView: true }));
     const { server } = renderApp({ signedIn: true });
     server.mutateEmails((emails) => emails.map((email) => (email.subject?.includes("Planning the offsite") ? { ...email, threadId: "Toffsite" } : email)));
     const list = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
@@ -45,7 +45,7 @@ describe("conversation view", () => {
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("tab", { name: "Mail" }));
     await user.click(within(dialog).getByRole("switch", { name: "Conversation view" }));
-    expect(JSON.parse(localStorage.getItem("rustmail.settings") ?? "{}").conversationView).toBe(true);
+    expect(JSON.parse(localStorage.getItem("rustpost.settings") ?? "{}").conversationView).toBe(true);
   });
 
   it("edits a signature with Identity/set", async () => {
@@ -55,7 +55,7 @@ describe("conversation view", () => {
     await user.click(screen.getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("tab", { name: "Signatures" }));
-    const editor = (await within(dialog).findByRole("textbox", { name: "Signature for demo@rustmail.test" })) as HTMLElement & {
+    const editor = (await within(dialog).findByRole("textbox", { name: "Signature for demo@rustpost.test" })) as HTMLElement & {
       editor: { commands: { setContent: (html: string) => void } };
     };
     editor.editor.commands.setContent("<p><em>Saludos</em>, Demo</p>");

@@ -140,7 +140,7 @@ export function RichEditor({ initialHtml, label, placeholder, onChange, onImages
           "& .ProseMirror a": { color: c.primary },
           "& .ProseMirror img": { maxWidth: "100%", height: "auto", borderRadius: 1 },
           "& .ProseMirror img.ProseMirror-selectednode": { outline: `2px solid ${c.primary}` },
-          "& .ProseMirror .rm-signature": { color: c.onSurfaceVariant, mt: 1 },
+          "& .ProseMirror .rp-signature": { color: c.onSurfaceVariant, mt: 1 },
           "& .ProseMirror p.is-editor-empty:first-of-type::before": {
             content: "attr(data-placeholder)",
             color: c.onSurfaceVariant,

@@ -21,12 +21,12 @@ function watchConsole(page: Page): string[] {
 }
 
 async function settings(page: Page, value: Record<string, unknown>) {
-  await page.addInitScript((json) => localStorage.setItem("rustmail.admin.settings", json), JSON.stringify(value));
+  await page.addInitScript((json) => localStorage.setItem("rustpost.admin.settings", json), JSON.stringify(value));
 }
 
 const EN = { username: "Username", password: "Password", submit: "Sign in" };
 
-async function signIn(page: Page, username = "admin@rustmail.test", password = "admin", labels = EN) {
+async function signIn(page: Page, username = "admin@rustpost.test", password = "admin", labels = EN) {
   await page.goto("./");
   await page.getByLabel(labels.username).fill(username);
   await page.getByLabel(labels.password, { exact: true }).fill(password);
@@ -152,7 +152,7 @@ test("Spanish interface", async ({ page }) => {
   await page.goto("./");
   await expect(page.getByRole("heading", { name: "Inicia sesión en la consola de administración" })).toBeVisible();
   await shot(page, "14-login-es");
-  await signIn(page, "admin@rustmail.test", "admin", { username: "Usuario", password: "Contraseña", submit: "Iniciar sesión" });
+  await signIn(page, "admin@rustpost.test", "admin", { username: "Usuario", password: "Contraseña", submit: "Iniciar sesión" });
   await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
   await expect(page.getByText("192.707")).toBeVisible();
   await page.goto("./users");
@@ -162,7 +162,7 @@ test("Spanish interface", async ({ page }) => {
 
 test("Arabic interface is right to left", async ({ page }) => {
   await settings(page, { locale: "ar" });
-  await signIn(page, "admin@rustmail.test", "admin", { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول" });
+  await signIn(page, "admin@rustpost.test", "admin", { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول" });
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "نظرة عامة" })).toBeVisible();
   // The navigation is on the right in RTL.

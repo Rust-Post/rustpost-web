@@ -32,7 +32,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/rustmail-web
+          images: ghcr.io/${{ github.repository_owner }}/rustpost-web
           tags: |
             type=edge,branch=main
             type=semver,pattern={{version}}
@@ -52,4 +52,4 @@ jobs:
           cache-to: type=gha,mode=max
       - uses: sigstore/cosign-installer@v3
       - name: Sign the image
-        run: cosign sign --yes "ghcr.io/${{ github.repository_owner }}/rustmail-web@${{ steps.build.outputs.digest }}"
+        run: cosign sign --yes "ghcr.io/${{ github.repository_owner }}/rustpost-web@${{ steps.build.outputs.digest }}"

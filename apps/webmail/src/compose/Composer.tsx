@@ -16,7 +16,7 @@ import Select from "@mui/material/Select";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import type { Identity } from "@rustmail/jmap-client";
+import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";

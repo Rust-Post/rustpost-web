@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { NameMark } from "@rustmail/ui";
+import { NameMark } from "@rustpost/ui";
 import { useLinkProps } from "../router.tsx";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { DisplayMenu } from "./DisplayMenu.tsx";
@@ -26,7 +26,7 @@ export function TopBar({ onOpenNav }: { onOpenNav?: () => void }) {
       <Box
         component="a"
         {...link({ page: "overview" })}
-        aria-label={t`RustMail Admin: overview`}
+        aria-label={t`RustPost Admin: overview`}
         sx={{ textDecoration: "none", color: "inherit", borderRadius: 2, px: 1, py: 0.5, minWidth: 0 }}
       >
         <NameMark size={30} suffix={t`Admin`} />

@@ -25,14 +25,14 @@ export interface MockAlias {
   userId: string;
 }
 
-export const SERVER_HOSTNAME = "mail.rustmail.test";
+export const SERVER_HOSTNAME = "mail.rustpost.test";
 export const SERVER_VERSION = "0.4.0-dev";
 
 const MiB = 1024 * 1024;
 const GiB = 1024 * MiB;
 
 export const DOMAINS: MockDomain[] = [
-  { name: "rustmail.test", createdAt: "2026-03-02T09:14:00Z" },
+  { name: "rustpost.test", createdAt: "2026-03-02T09:14:00Z" },
   { name: "example.org", createdAt: "2026-05-14T16:40:00Z" },
   { name: "acme.example", createdAt: "2026-09-30T11:05:00Z" },
 ];
@@ -43,11 +43,11 @@ const SERVER_ADMIN: Grant = { role: "server_admin", scope: "*" };
 const domainAdmin = (scope: string): Grant => ({ role: "domain_admin", scope });
 
 const SEEDS: Seed[] = [
-  ["admin", "rustmail.test", "Alex Moreno", { grants: [SERVER_ADMIN], password: ADMIN_PASSWORD, quotaBytes: null }],
-  ["priya", "rustmail.test", "Priya Natarajan", { grants: [SERVER_ADMIN, domainAdmin("acme.example")] }],
-  ["ops", "rustmail.test", "Operations", { quotaBytes: 2 * GiB }],
-  ["backup", "rustmail.test", "Backup reports", { lastLoginAt: null }],
-  ["jonas", "rustmail.test", "Jonas Lindqvist"],
+  ["admin", "rustpost.test", "Alex Moreno", { grants: [SERVER_ADMIN], password: ADMIN_PASSWORD, quotaBytes: null }],
+  ["priya", "rustpost.test", "Priya Natarajan", { grants: [SERVER_ADMIN, domainAdmin("acme.example")] }],
+  ["ops", "rustpost.test", "Operations", { quotaBytes: 2 * GiB }],
+  ["backup", "rustpost.test", "Backup reports", { lastLoginAt: null }],
+  ["jonas", "rustpost.test", "Jonas Lindqvist"],
   ["lucia", "example.org", "Lucía Fernández", { grants: [domainAdmin("example.org")] }],
   ["ana", "example.org", "Ana Souza"],
   ["bruno", "example.org", "Bruno Costa"],
@@ -127,9 +127,9 @@ export function buildUsers(now: number): MockUser[] {
 export function buildAliases(users: MockUser[]): MockAlias[] {
   const id = (address: string) => users.find((user) => user.address === address)?.id ?? "";
   return [
-    ["postmaster@rustmail.test", "admin@rustmail.test"],
-    ["abuse@rustmail.test", "admin@rustmail.test"],
-    ["alerts@rustmail.test", "ops@rustmail.test"],
+    ["postmaster@rustpost.test", "admin@rustpost.test"],
+    ["abuse@rustpost.test", "admin@rustpost.test"],
+    ["alerts@rustpost.test", "ops@rustpost.test"],
     ["sales@example.org", "lucia@example.org"],
     ["hello@example.org", "lucia@example.org"],
     ["info@example.org", "ana@example.org"],

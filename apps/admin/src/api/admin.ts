@@ -1,4 +1,4 @@
-import { AuthApi } from "@rustmail/jmap-client";
+import { AuthApi } from "@rustpost/jmap-client";
 import { request } from "./http.ts";
 import type {
   AdminMe,

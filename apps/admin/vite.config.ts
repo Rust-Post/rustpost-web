@@ -14,7 +14,7 @@ export default defineConfig(({ mode, command }) => {
   if (mock && command === "build") {
     throw new Error("Mock mode is for the dev server only; it must never be built.");
   }
-  const target = process.env.RUSTMAIL_DEV_SERVER ?? "https://localhost:8443";
+  const target = process.env.RUSTPOST_DEV_SERVER ?? "https://localhost:8443";
   const proxy: ProxyOptions = {
     target,
     changeOrigin: true,
@@ -30,7 +30,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     base: BASE,
     define: {
-      __RUSTMAIL_MOCK__: JSON.stringify(mock),
+      __RUSTPOST_MOCK__: JSON.stringify(mock),
     },
     plugins: [
       babel({

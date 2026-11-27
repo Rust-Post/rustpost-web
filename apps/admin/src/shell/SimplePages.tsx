@@ -3,7 +3,7 @@ import ConstructionOutlinedIcon from "@mui/icons-material/ConstructionOutlined";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import Button from "@mui/material/Button";
 import Paper from "@mui/material/Paper";
-import { EmptyState, PageHeader } from "@rustmail/ui";
+import { EmptyState, PageHeader } from "@rustpost/ui";
 import { useLinkProps } from "../router.tsx";
 import { Surface } from "../components/Surface.tsx";
 

@@ -8,7 +8,7 @@ import InboxOutlinedIcon from "@mui/icons-material/InboxOutlined";
 import ReportGmailerrorredOutlinedIcon from "@mui/icons-material/ReportGmailerrorredOutlined";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
-import type { Id, Mailbox, MailboxRole } from "@rustmail/jmap-client";
+import type { Id, Mailbox, MailboxRole } from "@rustpost/jmap-client";
 
 /** Special folders first, in the order people look for them. */
 const ROLE_ORDER: MailboxRole[] = ["inbox", "drafts", "sent", "archive", "junk", "trash"];

@@ -12,7 +12,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { CopyButton, MONO_STACK } from "@rustmail/ui";
+import { CopyButton, MONO_STACK } from "@rustpost/ui";
 import type { DnsRecord } from "../api/types.ts";
 import { useToast } from "../shell/toasts.tsx";
 

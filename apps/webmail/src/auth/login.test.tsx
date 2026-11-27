@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { NetworkError, ProblemError } from "@rustmail/jmap-client";
+import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,16 +19,16 @@ describe("login", () => {
   it("shows the translated message for a wrong password and keeps the username", async () => {
     const user = userEvent.setup();
     renderApp();
-    await signIn(user, "demo@rustmail.test", "nope");
+    await signIn(user, "demo@rustpost.test", "nope");
     expect(await screen.findByRole("alert")).toHaveTextContent("The username or password is incorrect.");
-    expect(screen.getByLabelText("Username")).toHaveValue("demo@rustmail.test");
+    expect(screen.getByLabelText("Username")).toHaveValue("demo@rustpost.test");
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });
 
   it("maps the rate limit code", async () => {
     const user = userEvent.setup();
     renderApp();
-    for (let attempt = 0; attempt < 6; attempt++) await signIn(user, "demo@rustmail.test", `bad${attempt}`);
+    for (let attempt = 0; attempt < 6; attempt++) await signIn(user, "demo@rustpost.test", `bad${attempt}`);
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many sign-in attempts");
   });
 
@@ -43,12 +43,12 @@ describe("login", () => {
   it("signs in and opens the inbox, sending the CSRF header", async () => {
     const user = userEvent.setup();
     const { fetchMock } = renderApp();
-    await signIn(user, "demo@rustmail.test", "demo");
+    await signIn(user, "demo@rustpost.test", "demo");
     expect(await screen.findByRole("tree", { name: "Folders" })).toBeInTheDocument();
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts.length).toBeGreaterThan(0);
     for (const [, init] of posts) {
-      expect(new Headers(init?.headers).get("X-RustMail-Request")).toBe("1");
+      expect(new Headers(init?.headers).get("X-RustPost-Request")).toBe("1");
       expect(init?.credentials).toBe("same-origin");
     }
   });

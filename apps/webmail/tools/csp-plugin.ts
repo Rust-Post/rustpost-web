@@ -4,7 +4,7 @@ import path from "node:path";
 import type { ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 
-/** The policy the RustMail server sends with `index.html` (docs/web-api.md). */
+/** The policy the RustPost server sends with `index.html` (docs/web-api.md). */
 export function contentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
@@ -44,7 +44,7 @@ function sendHtml(res: ServerResponse, html: string, placeholder: string) {
  */
 export function devCsp(placeholder: string): Plugin {
   return {
-    name: "rustmail:dev-csp",
+    name: "rustpost:dev-csp",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");

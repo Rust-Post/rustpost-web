@@ -788,8 +788,8 @@ msgid "Running for"
 msgstr "يعمل منذ"
 
 #: apps/admin/src/shell/TopBar.tsx
-msgid "RustMail Admin: overview"
-msgstr "إدارة RustMail: نظرة عامة"
+msgid "RustPost Admin: overview"
+msgstr "إدارة RustPost: نظرة عامة"
 
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Same as the system"

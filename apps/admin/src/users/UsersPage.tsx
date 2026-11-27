@@ -14,7 +14,7 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { EmptyState, PageHeader } from "@rustmail/ui";
+import { EmptyState, PageHeader } from "@rustpost/ui";
 import { useState } from "react";
 import { adminApi } from "../api/admin.ts";
 import { useSession } from "../auth/session.tsx";

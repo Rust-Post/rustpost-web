@@ -1,4 +1,4 @@
-import { isAuthRequired, type Me } from "@rustmail/jmap-client";
+import { isAuthRequired, type Me } from "@rustpost/jmap-client";
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { auth } from "../api.ts";
 import { LoginPage } from "./LoginPage.tsx";

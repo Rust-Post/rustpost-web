@@ -4,7 +4,7 @@ import { bodyRows, renderApp } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const ADMIN = "admin@rustmail.test";
+const ADMIN = "admin@rustpost.test";
 
 describe("users list", () => {
   it("pages through the users with the server's cursors", async () => {
@@ -22,7 +22,7 @@ describe("users list", () => {
 
     await user.click(screen.getByRole("button", { name: "Previous page" }));
     expect(await screen.findByText("1–25 of 40")).toBeInTheDocument();
-    expect(within(bodyRows("Users")[0]!).getByText("admin@rustmail.test")).toBeInTheDocument();
+    expect(within(bodyRows("Users")[0]!).getByText("admin@rustpost.test")).toBeInTheDocument();
   });
 
   it("searches by name or address, and filters by domain", async () => {
@@ -101,7 +101,7 @@ describe("user detail", () => {
     expect(screen.getByText("ana@example.org is disabled.")).toBeInTheDocument();
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ disabled: true });
-    expect(new Headers(patch?.[1]?.headers).get("X-RustMail-Request")).toBe("1");
+    expect(new Headers(patch?.[1]?.headers).get("X-RustPost-Request")).toBe("1");
 
     await user.click(await screen.findByRole("button", { name: "Enable account" }));
     expect(await screen.findByText("This account is active")).toBeInTheDocument();

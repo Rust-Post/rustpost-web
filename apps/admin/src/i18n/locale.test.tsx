@@ -16,7 +16,7 @@ describe("locale", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Español" }));
     expect(await screen.findByRole("heading", { name: "Inicia sesión en la consola de administración" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("es");
-    expect(JSON.parse(localStorage.getItem("rustmail.admin.settings") ?? "{}").locale).toBe("es");
+    expect(JSON.parse(localStorage.getItem("rustpost.admin.settings") ?? "{}").locale).toBe("es");
 
     await user.click(screen.getByRole("button", { name: /Idioma/ }));
     await user.click(await screen.findByRole("menuitem", { name: "العربية" }));
@@ -26,14 +26,14 @@ describe("locale", () => {
   });
 
   it("formats numbers for the language and mirrors the layout in Arabic", async () => {
-    renderApp({ signedInAs: "admin@rustmail.test", locale: "es" });
+    renderApp({ signedInAs: "admin@rustpost.test", locale: "es" });
     expect(await screen.findByRole("heading", { name: "Resumen" })).toBeInTheDocument();
     expect(await screen.findByText("192.707")).toBeInTheDocument();
     expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Usuarios" })).toBeInTheDocument();
   });
 
   it("renders the console in Arabic, right to left", async () => {
-    renderApp({ signedInAs: "admin@rustmail.test", locale: "ar", path: "/users" });
+    renderApp({ signedInAs: "admin@rustpost.test", locale: "ar", path: "/users" });
     await waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
     expect(await screen.findByRole("heading", { name: "المستخدمون" })).toBeInTheDocument();
     // The pager's arrows follow the reading direction.
@@ -41,7 +41,7 @@ describe("locale", () => {
   });
 
   it("resolves the user choice first, then the browser languages", async () => {
-    localStorage.setItem("rustmail.admin.settings", JSON.stringify({ locale: "ar" }));
+    localStorage.setItem("rustpost.admin.settings", JSON.stringify({ locale: "ar" }));
     vi.stubGlobal("navigator", { languages: ["es-MX", "en"] });
     const { reloadSettings } = await import("../settings.ts");
     reloadSettings();

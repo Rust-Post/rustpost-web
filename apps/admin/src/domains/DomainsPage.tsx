@@ -14,7 +14,7 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
-import { EmptyState, PageHeader } from "@rustmail/ui";
+import { EmptyState, PageHeader } from "@rustpost/ui";
 import { useMemo, useState } from "react";
 import { adminApi } from "../api/admin.ts";
 import type { Domain } from "../api/types.ts";

@@ -1,8 +1,8 @@
-import type { Email, EmailAddress, EmailBodyPart, Identity, Mailbox, MailboxRole } from "@rustmail/jmap-client";
+import type { Email, EmailAddress, EmailBodyPart, Identity, Mailbox, MailboxRole } from "@rustpost/jmap-client";
 import { MOCK_BLOBS } from "./blobs.ts";
 
 export const ACCOUNT_ID = "A7c2f9d1";
-export const ME: EmailAddress = { name: "Demo User", email: "demo@rustmail.test" };
+export const ME: EmailAddress = { name: "Demo User", email: "demo@rustpost.test" };
 
 /** The demo user's addresses: the primary one first, then an alias. */
 export function identities(): Identity[] {
@@ -13,14 +13,14 @@ export function identities(): Identity[] {
       email: ME.email,
       replyTo: null,
       bcc: null,
-      textSignature: "Demo User\nRustMail demo · demo@rustmail.test",
-      htmlSignature: "<p><strong>Demo User</strong><br>RustMail demo · demo@rustmail.test</p>",
+      textSignature: "Demo User\nRustPost demo · demo@rustpost.test",
+      htmlSignature: "<p><strong>Demo User</strong><br>RustPost demo · demo@rustpost.test</p>",
       mayDelete: false,
     },
     {
       id: "I2",
-      name: "RustMail Support",
-      email: "support@rustmail.test",
+      name: "RustPost Support",
+      email: "support@rustpost.test",
       replyTo: null,
       bcc: null,
       textSignature: "",
@@ -91,7 +91,7 @@ const people = {
   carmen: { name: "Carmen Ruiz", email: "carmen.ruiz@ayto-valencia.es" },
   sofia: { name: "Sofía Herrera", email: "sofia@cafe-la-esquina.mx" },
   daniel: { name: "Daniel Okafor", email: "daniel.okafor@tailspin.dev" },
-  ops: { name: "RustMail Ops", email: "ops@rustmail.test" },
+  ops: { name: "RustPost Ops", email: "ops@rustpost.test" },
   github: { name: "Forge Notifications", email: "notifications@forge.example" },
   news: { name: "The Rust Weekly", email: "newsletter@rustweekly.example" },
   travel: { name: "Viajes Mediterráneo", email: "reservas@viajesmed.example" },
@@ -206,7 +206,7 @@ function phishingHtml(): string {
 const SPECS: Spec[] = [
   // Inbox: today
   { mailbox: "inbox", from: people.lucia, cc: [people.ana], subject: "Revisión del contrato de hosting 2027", ago: 12, unread: true, flagged: true, attachments: ["Bx1a7f"], text: "Hola,\n\nTe adjunto la factura de noviembre y el borrador del contrato para 2027. ¿Podemos revisarlo el jueves a las 10:00?\n\nLos cambios principales:\n- Ampliamos el almacenamiento a 4 TB.\n- El SLA pasa a 99,95 %.\n- Precio congelado durante 12 meses.\n\nUn saludo,\nLucía" },
-  { mailbox: "inbox", from: people.github, subject: "[rustmail/server] Fix IMAP IDLE timeout handling (#482)", ago: 38, unread: true, text: "Kenji Watanabe pushed 2 commits.\n\n  a1f9c3e  Reset IDLE timer on any client activity\n  7bd2e10  Add regression test for 29-minute timeout\n\nView it on the forge: https://forge.example/rustmail/server/pull/482\n\nYou are receiving this because you were mentioned." },
+  { mailbox: "inbox", from: people.github, subject: "[rustpost/server] Fix IMAP IDLE timeout handling (#482)", ago: 38, unread: true, text: "Kenji Watanabe pushed 2 commits.\n\n  a1f9c3e  Reset IDLE timer on any client activity\n  7bd2e10  Add regression test for 29-minute timeout\n\nView it on the forge: https://forge.example/rustpost/server/pull/482\n\nYou are receiving this because you were mentioned." },
   { mailbox: "inbox", from: people.news, subject: "Issue 612: async closures, faster builds and mail at scale", ago: 95, unread: true, html: newsletterHtml() },
   { mailbox: "inbox", from: people.priya, to: [ME, people.daniel], subject: "Q3 report: numbers for the board", ago: m(3), flagged: true, attachments: ["Bq3r9c", "Bc4h2t"], text: "Hi both,\n\nAttached is the Q3 report with the traffic chart. Highlights:\n\n• Revenue up 18% quarter over quarter\n• Churn down to 2.1%\n• Support tickets per customer down a third\n\nCan you sanity-check the chart before Friday? The board deck locks on Monday.\n\nThanks,\nPriya" },
   { mailbox: "inbox", from: people.marco, subject: "Re: Re: Re: Planning the offsite in Valencia", ago: m(5), unread: true, attachments: ["Bp7o1s"], text: "Great, so it's settled: Thursday to Sunday. I booked the hotel by the beach (see the photo from last year).\n\nOn Fri, 21 Nov, Emma Thompson wrote:\n> Thursday works for me if we can finish by Sunday lunch.\n>\n> On Thu, 20 Nov, Marco Rossi wrote:\n>> What about the first weekend of December?\n" },
@@ -221,11 +221,11 @@ const SPECS: Spec[] = [
   { mailbox: "inbox", from: people.sofia, subject: "¿Café el viernes?", ago: d(3, 12), unread: true, text: "¡Hola! Estoy en Madrid el viernes por la tarde. ¿Te apetece un café en la esquina de siempre? 😊\n\nSofía" },
   { mailbox: "inbox", from: people.kenji, subject: "Benchmarks for the new blob store", ago: d(4), attachments: ["Bc4h2t"], text: "Ran the blob store benchmarks on the test box: p99 write latency went from 41 ms to 12 ms with the new chunker. Chart attached.\n\nKenji" },
   { mailbox: "inbox", from: people.bank, subject: "Su extracto de noviembre ya está disponible", ago: d(5), text: "Estimado cliente:\n\nSu extracto mensual ya está disponible en la banca en línea. Por su seguridad, nunca le pediremos sus claves por correo electrónico.\n\nBanco Horizonte" },
-  { mailbox: "inbox", from: people.ops, subject: "Weekly deliverability report", ago: d(6), text: "Messages delivered: 182,331\nBounced: 0.4%\nMarked as spam: 0.02%\n\nDKIM, SPF and DMARC: all passing.\n\n— RustMail Ops" },
+  { mailbox: "inbox", from: people.ops, subject: "Weekly deliverability report", ago: d(6), text: "Messages delivered: 182,331\nBounced: 0.4%\nMarked as spam: 0.02%\n\nDKIM, SPF and DMARC: all passing.\n\n— RustPost Ops" },
   // Older this year
   { mailbox: "inbox", from: people.ana, subject: "Fotos de la cena de equipo", ago: d(9), attachments: ["Bp7o1s"], text: "¡Qué buena noche! Os paso la foto de grupo. Si alguien quiere el original en alta resolución, que me avise." },
   { mailbox: "inbox", from: people.priya, subject: "Re: Hiring plan for the platform team", ago: d(12), text: "Agreed on two backend roles first. I'll draft the job posts this week.\n\nPriya" },
-  { mailbox: "inbox", from: people.github, subject: "[rustmail/web] Release v0.1.0-alpha.3", ago: d(15), text: "A new release is available: v0.1.0-alpha.3\n\nhttps://forge.example/rustmail/web/releases/v0.1.0-alpha.3" },
+  { mailbox: "inbox", from: people.github, subject: "[rustpost/web] Release v0.1.0-alpha.3", ago: d(15), text: "A new release is available: v0.1.0-alpha.3\n\nhttps://forge.example/rustpost/web/releases/v0.1.0-alpha.3" },
   { mailbox: "inbox", from: people.emma, subject: "Conference talk accepted!", ago: d(18), flagged: true, text: "Our talk on scaling JMAP got accepted for the spring conference in London. Time to write slides…\n\nEmma" },
   { mailbox: "inbox", from: people.marco, subject: "Planning the offsite in Valencia", ago: d(22), text: "What about the first weekend of December? Valencia should still be warm-ish.\n\nMarco" },
   { mailbox: "inbox", from: people.javier, subject: "Renovación de certificados TLS", ago: d(30), text: "Los certificados de mail.ejemplo.es se renovaron automáticamente. Caducan el 23 de febrero." },
@@ -269,7 +269,7 @@ const SPECS: Spec[] = [
   { mailbox: "junk", from: { name: "Pharmacy Online", email: "deals@pills.example" }, subject: "Discount meds, no prescription", ago: d(6, 4), text: "Best prices online." },
 
   // Trash
-  { mailbox: "trash", from: people.github, subject: "[rustmail/server] CI failed on main", ago: d(3, 8), text: "Build #1182 failed: clippy warnings in rm-imap." },
+  { mailbox: "trash", from: people.github, subject: "[rustpost/server] CI failed on main", ago: d(3, 8), text: "Build #1182 failed: clippy warnings in rp-imap." },
   { mailbox: "trash", from: people.news, subject: "Issue 610: zero-copy parsing", ago: d(40), html: newsletterHtml().replace("Issue 612", "Issue 610") },
   { mailbox: "trash", from: people.shop, subject: "Últimos días: 20 % en novela negra", ago: d(12), text: "Solo hasta el domingo." },
   { mailbox: "trash", from: people.hr, subject: "Reminder: benefits enrolment", ago: d(25), text: "Enrolment closes next Friday." },
@@ -376,7 +376,7 @@ export function buildEmails(now = Date.now()): Email[] {
       keywords,
       size: (spec.html ?? spec.text ?? "").length + attachments.reduce((sum, a) => sum + a.size, 0) + 800,
       receivedAt: receivedAt.toISOString(),
-      messageId: [`${id}@mock.rustmail.test`],
+      messageId: [`${id}@mock.rustpost.test`],
       inReplyTo: null,
       references: null,
       sender: null,
@@ -414,7 +414,7 @@ export function arrivingEmail(now = Date.now()): Email {
     bodyValues: {
       "1": {
         value:
-          "The webmail asks the server for changes every 30 seconds and when the window regains focus. It compares the state strings and only redraws what changed.\n\n— RustMail Ops",
+          "The webmail asks the server for changes every 30 seconds and when the window regains focus. It compares the state strings and only redraws what changed.\n\n— RustPost Ops",
         isEncodingProblem: false,
         isTruncated: false,
       },

@@ -24,7 +24,7 @@ const files = await readdir(path.join(dist, "assets"));
 for (const file of files) {
   if (!/\.(js|css)$/.test(file)) continue;
   const text = await readFile(path.join(dist, "assets", file), "utf8");
-  for (const marker of ["demo@rustmail.test", "rustmail.mock", "rm_mock_session", "installMock"]) {
+  for (const marker of ["demo@rustpost.test", "rustpost.mock", "rp_mock_session", "installMock"]) {
     if (text.includes(marker)) failures.push(`mock code in ${file} (${marker})`);
   }
   if (/\beval\(|new Function\(/.test(text)) failures.push(`eval or new Function in ${file}`);

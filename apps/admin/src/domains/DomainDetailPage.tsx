@@ -11,7 +11,7 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Skeleton from "@mui/material/Skeleton";
 import { useTheme } from "@mui/material/styles";
-import { CopyButton, PageHeader } from "@rustmail/ui";
+import { CopyButton, PageHeader } from "@rustpost/ui";
 import { useState } from "react";
 import { adminApi } from "../api/admin.ts";
 import { useSession } from "../auth/session.tsx";

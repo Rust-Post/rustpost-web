@@ -1,4 +1,4 @@
-import type { Email, EmailBodyPart } from "@rustmail/jmap-client";
+import type { Email, EmailBodyPart } from "@rustpost/jmap-client";
 import { stripCid } from "../sanitize/css.ts";
 
 /** The HTML parts joined, or null when the message has no HTML body. */

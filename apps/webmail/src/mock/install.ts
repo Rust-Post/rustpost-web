@@ -3,7 +3,7 @@ import { MockServer } from "./server.ts";
 
 /**
  * Replaces `window.fetch` with one that answers the web API from an
- * in-memory mock. Only imported when `__RUSTMAIL_MOCK__` is true, so
+ * in-memory mock. Only imported when `__RUSTPOST_MOCK__` is true, so
  * production builds do not contain it.
  */
 export function installMock(): MockServer {
@@ -33,6 +33,6 @@ export function installMock(): MockServer {
     }
     return answer ?? realFetch(input, init);
   };
-  console.info("[rustmail] mock mode: sign in as demo@rustmail.test / demo");
+  console.info("[rustpost] mock mode: sign in as demo@rustpost.test / demo");
   return server;
 }

@@ -17,7 +17,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Id, Mailbox } from "@rustmail/jmap-client";
+import type { Id, Mailbox } from "@rustpost/jmap-client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { updateSettings, useSettings, type ReadingPane } from "../settings.ts";
 import { useMessageCommands, type MessageCommand } from "./MessageMenu.tsx";

@@ -1,4 +1,4 @@
-import { MethodError } from "@rustmail/jmap-client";
+import { MethodError } from "@rustpost/jmap-client";
 import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID } from "./data.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
@@ -73,7 +73,7 @@ describe("mock server: webmail v2 contract", () => {
     const { server } = mockClient();
     const answer = await server.handle("/jmap/api", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-RustMail-Request": "1" },
+      headers: { "Content-Type": "application/json", "X-RustPost-Request": "1" },
       body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"], methodCalls: [["Identity/get", { accountId }, "c0"]] }),
     });
     const body = (await answer!.json()) as { methodResponses: [string, { type: string }, string][] };
@@ -92,8 +92,8 @@ describe("mock server: webmail v2 contract", () => {
         d1: {
           mailboxIds: { [MAILBOX.drafts]: true },
           keywords: { $draft: true, $seen: true },
-          from: [{ name: "Demo User", email: "demo@rustmail.test" }],
-          to: [{ name: null, email: "demo@rustmail.test" }],
+          from: [{ name: "Demo User", email: "demo@rustpost.test" }],
+          to: [{ name: null, email: "demo@rustpost.test" }],
           bcc: [{ name: null, email: "hidden@example.org" }],
           subject: "Hello",
           htmlBody: [{ partId: "html", type: "text/html" }],
@@ -142,10 +142,10 @@ describe("mock server: webmail v2 contract", () => {
       const handle = batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
       return (await batch.send()).get(handle).notCreated?.s1?.type;
     };
-    expect(await submit("support@rustmail.test", ["a@example.org"])).toBe("forbiddenFrom");
-    expect(await submit("demo@rustmail.test", [])).toBe("noRecipients");
-    expect(await submit("demo@rustmail.test", Array.from({ length: 101 }, (_, n) => `r${n}@example.org`))).toBe("tooManyRecipients");
-    expect(await submit("demo@rustmail.test", ["a@example.org"], { canSend: false })).toBe("forbiddenToSend");
+    expect(await submit("support@rustpost.test", ["a@example.org"])).toBe("forbiddenFrom");
+    expect(await submit("demo@rustpost.test", [])).toBe("noRecipients");
+    expect(await submit("demo@rustpost.test", Array.from({ length: 101 }, (_, n) => `r${n}@example.org`))).toBe("tooManyRecipients");
+    expect(await submit("demo@rustpost.test", ["a@example.org"], { canSend: false })).toBe("forbiddenToSend");
   });
 
   it("refuses drafts from addresses that are not the user's", async () => {
@@ -186,8 +186,8 @@ describe("mock server: webmail v2 contract", () => {
         create: {
           d1: {
             mailboxIds: { [MAILBOX.drafts]: true },
-            from: [{ name: null, email: "demo@rustmail.test" }],
-            to: [{ name: null, email: "demo@rustmail.test" }],
+            from: [{ name: null, email: "demo@rustpost.test" }],
+            to: [{ name: null, email: "demo@rustpost.test" }],
             subject: "Queued",
             textBody: [{ partId: "t", type: "text/plain" }],
             bodyValues: { t: { value: "x" } },
@@ -210,7 +210,7 @@ describe("mock server: webmail v2 contract", () => {
     const response = await client.call("Identity/set", {
       accountId,
       update: { I2: { htmlSignature: "<p>Support</p>", textSignature: "Support" } },
-      create: { x: { email: "new@rustmail.test" } },
+      create: { x: { email: "new@rustpost.test" } },
     });
     expect(response.updated).toEqual({ I2: null });
     expect(response.notCreated?.x?.type).toBe("forbidden");

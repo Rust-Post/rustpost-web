@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 /** True only in `npm run dev:mock`; production builds compile the mock away. */
-declare const __RUSTMAIL_MOCK__: boolean;
+declare const __RUSTPOST_MOCK__: boolean;
 
 interface ImportMetaEnv {
   /** Where "Open webmail" points; the server root by default. */

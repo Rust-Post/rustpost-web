@@ -6,7 +6,7 @@ import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { EmailAddress } from "@rustmail/jmap-client";
+import type { EmailAddress } from "@rustpost/jmap-client";
 import { useEffect, useId, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { SenderAvatar } from "../mail/SenderAvatar.tsx";
 import { dedupeAddresses, formatAddress, parseAddresses, recipient, type AddressBook, type Recipient } from "./addresses.ts";

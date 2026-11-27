@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { SetError } from "@rustmail/jmap-client";
+import type { SetError } from "@rustpost/jmap-client";
 
 /** Translated text for a refused `Mailbox/set` (create, rename, move, delete). */
 export function folderErrorMessage(error: SetError): MessageDescriptor {

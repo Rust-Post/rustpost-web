@@ -103,7 +103,7 @@ describe("folders", () => {
     projects.focus();
     await user.keyboard("{ArrowLeft}");
     await waitFor(() => expect(screen.queryByRole("treeitem", { name: "Clientes" })).not.toBeInTheDocument());
-    expect(JSON.parse(localStorage.getItem("rustmail.settings") ?? "{}").collapsedFolders).toEqual([MAILBOX.projects]);
+    expect(JSON.parse(localStorage.getItem("rustpost.settings") ?? "{}").collapsedFolders).toEqual([MAILBOX.projects]);
     await user.keyboard("{ArrowRight}");
     expect(await screen.findByRole("treeitem", { name: "Clientes" })).toBeInTheDocument();
   });

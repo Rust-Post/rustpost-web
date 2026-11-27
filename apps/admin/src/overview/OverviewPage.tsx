@@ -13,7 +13,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { SvgIconComponent } from "@mui/icons-material";
-import { PageHeader } from "@rustmail/ui";
+import { PageHeader } from "@rustpost/ui";
 import type { ReactNode } from "react";
 import { adminApi } from "../api/admin.ts";
 import { useSession } from "../auth/session.tsx";

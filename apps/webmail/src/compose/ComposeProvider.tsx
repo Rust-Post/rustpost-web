@@ -4,7 +4,7 @@ import Dialog from "@mui/material/Dialog";
 import Paper from "@mui/material/Paper";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import type { Email, EmailAddress, EmailBodyPart, Id, Identity } from "@rustmail/jmap-client";
+import type { Email, EmailAddress, EmailBodyPart, Id, Identity } from "@rustpost/jmap-client";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { inlineParts } from "../mail/body.ts";

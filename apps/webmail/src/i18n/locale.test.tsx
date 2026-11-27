@@ -18,7 +18,7 @@ describe("locale", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Español" }));
     expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("es");
-    expect(JSON.parse(localStorage.getItem("rustmail.settings") ?? "{}").locale).toBe("es");
+    expect(JSON.parse(localStorage.getItem("rustpost.settings") ?? "{}").locale).toBe("es");
 
     await user.click(screen.getByRole("button", { name: /Idioma/ }));
     await user.click(await screen.findByRole("menuitem", { name: "العربية" }));
@@ -28,7 +28,7 @@ describe("locale", () => {
   });
 
   it("resolves the user choice first, then the browser languages", () => {
-    localStorage.setItem("rustmail.settings", JSON.stringify({ locale: "ar" }));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ locale: "ar" }));
     vi.stubGlobal("navigator", { languages: ["es-MX", "en"] });
     return import("../settings.ts").then(({ reloadSettings }) => {
       reloadSettings();

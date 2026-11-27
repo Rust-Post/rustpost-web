@@ -1,4 +1,4 @@
-import type { Identity } from "@rustmail/jmap-client";
+import type { Identity } from "@rustpost/jmap-client";
 import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
@@ -68,7 +68,7 @@ describe("DraftController", () => {
     expect(create).toMatchObject({
       mailboxIds: { [MAILBOX.drafts]: true },
       keywords: { $draft: true, $seen: true },
-      from: [{ name: "Demo User", email: "demo@rustmail.test" }],
+      from: [{ name: "Demo User", email: "demo@rustpost.test" }],
       to: [{ name: null, email: "ana@example.org" }],
       subject: "Plan",
       htmlBody: [{ partId: "html", type: "text/html" }],
@@ -101,7 +101,7 @@ describe("DraftController", () => {
 
   it("sends in one request with onSuccessUpdateEmail and the submission capability", async () => {
     const { controller, server } = setup();
-    controller.update({ to: [recipient({ name: "Demo", email: "demo@rustmail.test" })], subject: "Ping", html: "<p>Hi</p>" });
+    controller.update({ to: [recipient({ name: "Demo", email: "demo@rustpost.test" })], subject: "Ping", html: "<p>Hi</p>" });
     await controller.save();
     const draftId = controller.getState().draftId!;
     controller.update({ html: "<p>Hi again</p>" });

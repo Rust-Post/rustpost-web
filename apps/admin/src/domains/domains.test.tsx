@@ -5,7 +5,7 @@ import { zoneFile } from "./zone.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const ADMIN = "admin@rustmail.test";
+const ADMIN = "admin@rustpost.test";
 
 describe("domains", () => {
   it("lists domains with their counts", async () => {
@@ -53,7 +53,7 @@ describe("domains", () => {
     expect(screen.getByText("Mail delivery", { selector: "dt" })).toBeInTheDocument();
 
     await user.click(within(table).getByRole("button", { name: "Copy value of MX record new.example." }));
-    expect(writeText).toHaveBeenLastCalledWith("10 mail.rustmail.test.");
+    expect(writeText).toHaveBeenLastCalledWith("10 mail.rustpost.test.");
     await user.click(screen.getByRole("button", { name: "Copy all as zone file" }));
     expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('_dmarc.new.example.'));
 

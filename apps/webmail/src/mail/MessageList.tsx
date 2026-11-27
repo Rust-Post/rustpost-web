@@ -7,7 +7,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Mailbox } from "@rustmail/jmap-client";
+import type { Mailbox } from "@rustpost/jmap-client";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";

@@ -7,7 +7,7 @@ import type {
   Mailbox,
   ResultReference,
   Session,
-} from "@rustmail/jmap-client";
+} from "@rustpost/jmap-client";
 import { MOCK_BLOBS, MOCK_SESSION_COOKIE } from "./blobs.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
 import {
@@ -48,7 +48,7 @@ export interface MockServerOptions {
 
 const USERNAME = DEMO_USERNAME;
 const PASSWORD = DEMO_PASSWORD;
-const SIGNED_IN_KEY = "rustmail.mock.signedIn";
+const SIGNED_IN_KEY = "rustpost.mock.signedIn";
 const SUBMISSION = "urn:ietf:params:jmap:submission";
 export const MAX_UPLOAD_BYTES = 50_000_000;
 const MAX_RECIPIENTS = 100;
@@ -218,8 +218,8 @@ export class MockServer {
     this.#maybeDeliver();
 
     const headers = new Headers(init.headers);
-    if (method === "POST" && headers.get("X-RustMail-Request") !== "1") {
-      return problem(403, "csrf.missing_header", "Missing X-RustMail-Request header");
+    if (method === "POST" && headers.get("X-RustPost-Request") !== "1") {
+      return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
     }
     const upload = /^\/jmap\/upload\/([^/]+)\/?$/.exec(pathname);
     if (upload && method === "POST") {
@@ -743,7 +743,7 @@ export class MockServer {
       keywords,
       size: text.length + attachments.reduce((sum, part) => sum + part.size, 0) + 600,
       receivedAt: now,
-      messageId: [`${id}.${this.#counter}@rustmail.test`],
+      messageId: [`${id}.${this.#counter}@rustpost.test`],
       inReplyTo: (object.inReplyTo as string[] | null | undefined) ?? null,
       references: (object.references as string[] | null | undefined) ?? null,
       sender: null,

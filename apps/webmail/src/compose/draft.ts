@@ -1,4 +1,4 @@
-import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type SetError } from "@rustmail/jmap-client";
+import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type SetError } from "@rustpost/jmap-client";
 import { htmlDocument, htmlToText, isBlankHtml, prepareEmailHtml } from "./html.ts";
 
 export interface DraftAttachment {
@@ -85,7 +85,7 @@ const nextKey = () => `a${++keyCounter}`;
 /** A Content-ID for an inline image: unique, and only characters every client accepts. */
 export function newContentId(): string {
   const random = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-  return `${random.replace(/[^a-zA-Z0-9]/g, "").slice(0, 24)}@rustmail`;
+  return `${random.replace(/[^a-zA-Z0-9]/g, "").slice(0, 24)}@rustpost`;
 }
 
 /**

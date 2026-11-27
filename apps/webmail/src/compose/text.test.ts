@@ -1,4 +1,4 @@
-import type { Email } from "@rustmail/jmap-client";
+import type { Email } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import { AddressBook, parseAddresses, SeenAddressSource } from "./addresses.ts";
 import { normalizeLink } from "./extensions.ts";
@@ -40,9 +40,9 @@ describe("plain-text alternative", () => {
   });
 
   it("points inline images at their parts and drops local-only previews", () => {
-    const { html, cids } = prepareEmailHtml('<p><img src="blob:x/1" data-cid="a1@rustmail"><img src="blob:x/2"></p>');
-    expect(html).toBe('<p><img src="cid:a1@rustmail"></p>');
-    expect([...cids]).toEqual(["a1@rustmail"]);
+    const { html, cids } = prepareEmailHtml('<p><img src="blob:x/1" data-cid="a1@rustpost"><img src="blob:x/2"></p>');
+    expect(html).toBe('<p><img src="cid:a1@rustpost"></p>');
+    expect([...cids]).toEqual(["a1@rustpost"]);
   });
 
   it("normalizes links and refuses dangerous schemes", () => {
@@ -67,11 +67,11 @@ const original: Email = {
   sender: null,
   from: [{ name: "Marco", email: "marco@example.org" }],
   to: [
-    { name: "Demo", email: "DEMO@rustmail.test" },
+    { name: "Demo", email: "DEMO@rustpost.test" },
     { name: "Emma", email: "emma@example.org" },
   ],
   cc: [
-    { name: null, email: "support@rustmail.test" },
+    { name: null, email: "support@rustpost.test" },
     { name: "Kenji", email: "kenji@example.org" },
     { name: "Emma again", email: "emma@example.org" },
   ],
@@ -94,7 +94,7 @@ const original: Email = {
   },
 };
 
-const own = [{ email: "demo@rustmail.test" }, { email: "support@rustmail.test" }];
+const own = [{ email: "demo@rustpost.test" }, { email: "support@rustpost.test" }];
 
 describe("reply and forward", () => {
   it("adds Re: and Fwd: without stacking prefixes", () => {

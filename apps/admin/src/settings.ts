@@ -1,4 +1,4 @@
-import type { Density, ThemeMode } from "@rustmail/ui";
+import type { Density, ThemeMode } from "@rustpost/ui";
 import { useSyncExternalStore } from "react";
 
 export interface Settings {
@@ -8,7 +8,7 @@ export interface Settings {
   density: Density;
 }
 
-export const STORAGE_KEY = "rustmail.admin.settings";
+export const STORAGE_KEY = "rustpost.admin.settings";
 
 export const DEFAULT_SETTINGS: Settings = { locale: null, theme: "system", density: "comfortable" };
 

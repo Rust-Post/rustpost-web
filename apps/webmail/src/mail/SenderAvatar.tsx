@@ -1,6 +1,6 @@
 import Avatar from "@mui/material/Avatar";
 import { useTheme } from "@mui/material/styles";
-import type { EmailAddress } from "@rustmail/jmap-client";
+import type { EmailAddress } from "@rustpost/jmap-client";
 import { hashIndex, initials } from "./format.ts";
 
 export function SenderAvatar({ address, size = 36 }: { address: EmailAddress | null | undefined; size?: number }) {

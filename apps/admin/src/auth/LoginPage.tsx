@@ -13,8 +13,8 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Me } from "@rustmail/jmap-client";
-import { Mark, PRODUCT_NAME } from "@rustmail/ui";
+import type { Me } from "@rustpost/jmap-client";
+import { Mark, PRODUCT_NAME } from "@rustpost/ui";
 import { msg } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { auth } from "../api/admin.ts";
@@ -205,7 +205,7 @@ export function LoginPage({ onSignedIn, expired }: { onSignedIn: (me: Me) => Pro
           {busy ? t`Signing in…` : t`Sign in`}
         </Button>
       </Box>
-      {__RUSTMAIL_MOCK__ && <DemoHint />}
+      {__RUSTPOST_MOCK__ && <DemoHint />}
     </AuthLayout>
   );
 }

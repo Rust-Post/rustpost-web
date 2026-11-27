@@ -1,4 +1,4 @@
-import { ThemeRoot } from "@rustmail/ui";
+import { ThemeRoot } from "@rustpost/ui";
 import { AuthGate } from "./auth/session.tsx";
 import { LocaleProvider, useLocale } from "./i18n/i18n.tsx";
 import { useSettings } from "./settings.ts";

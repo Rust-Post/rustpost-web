@@ -8,7 +8,7 @@ import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import type { MailboxRole } from "@rustmail/jmap-client";
+import type { MailboxRole } from "@rustpost/jmap-client";
 import { memo, type DragEvent, type MouseEvent } from "react";
 import { displayName, listDate } from "./format.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";

@@ -4,7 +4,7 @@ import { bodyRows, problem, renderApp } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const ADMIN = "admin@rustmail.test";
+const ADMIN = "admin@rustpost.test";
 
 describe("aliases", () => {
   it("creates an alias for a user picked by search", async () => {
@@ -36,9 +36,9 @@ describe("aliases", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add an alias" });
     await user.type(within(dialog).getByLabelText("Alias"), "admin");
     await user.click(within(dialog).getByRole("combobox", { name: "Domain" }));
-    await user.click(await screen.findByRole("option", { name: "rustmail.test" }));
+    await user.click(await screen.findByRole("option", { name: "rustpost.test" }));
     await user.type(within(dialog).getByRole("combobox", { name: "Delivers to" }), "jonas");
-    await user.click(await screen.findByRole("option", { name: /jonas@rustmail\.test/ }));
+    await user.click(await screen.findByRole("option", { name: /jonas@rustpost\.test/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add alias" }));
     expect(await within(dialog).findByText("Already used by a user or an alias.")).toBeInTheDocument();
   });

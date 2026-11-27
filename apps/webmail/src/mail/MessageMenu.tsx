@@ -20,7 +20,7 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Id, Mailbox } from "@rustmail/jmap-client";
+import type { Id, Mailbox } from "@rustpost/jmap-client";
 import type { ReactNode } from "react";
 import { useCompose } from "../compose/context.ts";
 import { useMailActions } from "./actions.tsx";

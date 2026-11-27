@@ -25,12 +25,12 @@ function watchConsole(page: Page): string[] {
 }
 
 async function settings(page: Page, value: Record<string, unknown>) {
-  await page.addInitScript((json) => localStorage.setItem("rustmail.settings", json), JSON.stringify(value));
+  await page.addInitScript((json) => localStorage.setItem("rustpost.settings", json), JSON.stringify(value));
 }
 
 async function signIn(page: Page, labels = { username: "Username", password: "Password", submit: "Sign in" }) {
   await page.goto("/");
-  await page.getByLabel(labels.username).fill("demo@rustmail.test");
+  await page.getByLabel(labels.username).fill("demo@rustpost.test");
   await page.getByLabel(labels.password, { exact: true }).fill("demo");
   await page.getByRole("button", { name: labels.submit, exact: true }).click();
   await expect(page.getByRole("listbox")).toBeVisible();
@@ -42,7 +42,7 @@ test("login page, wrong password, sign in and read an HTML newsletter safely", a
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await shot(page, "01-login");
 
-  await page.getByLabel("Username").fill("demo@rustmail.test");
+  await page.getByLabel("Username").fill("demo@rustpost.test");
   await page.getByLabel("Password", { exact: true }).fill("wrong");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("The username or password is incorrect.");
@@ -171,9 +171,9 @@ test("compose and send a message to the demo user and see it arrive", async ({ p
   const window = composer(page);
   await expect(window).toBeVisible();
   const to = window.getByRole("combobox", { name: "To" });
-  await to.fill("demo@rustmail.test");
+  await to.fill("demo@rustpost.test");
   await to.press("Enter");
-  await expect(window.getByRole("button", { name: "Demo User <demo@rustmail.test>" }).or(window.getByLabel("demo@rustmail.test"))).toBeVisible();
+  await expect(window.getByRole("button", { name: "Demo User <demo@rustpost.test>" }).or(window.getByLabel("demo@rustpost.test"))).toBeVisible();
   await window.getByRole("textbox", { name: "Subject" }).fill("Smoke test: hello from the composer");
   const body = window.getByRole("textbox", { name: "Message body" });
   await body.click({ position: { x: 24, y: 8 } });
@@ -197,7 +197,7 @@ test("compose and send a message to the demo user and see it arrive", async ({ p
   const frame = page.frameLocator('iframe[title="Message body"]');
   await expect(frame.getByText("Bold works too.")).toBeVisible();
   await expect(frame.locator("strong", { hasText: "Bold works too." })).toHaveText("Bold works too.");
-  await expect(frame.locator("[data-signature]")).toContainText("RustMail demo");
+  await expect(frame.locator("[data-signature]")).toContainText("RustPost demo");
 
   await page.getByRole("treeitem", { name: /Sent/ }).click();
   await expect(page.getByRole("option", { name: /Smoke test: hello from the composer/ })).toBeVisible();
@@ -215,7 +215,7 @@ test("reply quotes the original and sets the subject", async ({ page }) => {
   const body = window.getByRole("textbox", { name: "Message body" });
   await expect(body.locator("blockquote")).toContainText("Great, so it's settled");
   await expect(body).toContainText("Marco Rossi wrote:");
-  await expect(body.locator("[data-signature]")).toContainText("RustMail demo");
+  await expect(body.locator("[data-signature]")).toContainText("RustPost demo");
   await page.keyboard.type("Sounds great, see you there!");
   await shot(page, "v2-03-reply-with-quote");
   await window.getByRole("button", { name: "Discard draft" }).click();

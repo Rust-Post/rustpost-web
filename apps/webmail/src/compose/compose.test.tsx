@@ -22,7 +22,7 @@ describe("composer", () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true });
     const root = await openNew(user);
-    expect(within(root).getByRole("textbox", { name: "Message body" })).toHaveTextContent("RustMail demo · demo@rustmail.test");
+    expect(within(root).getByRole("textbox", { name: "Message body" })).toHaveTextContent("RustPost demo · demo@rustpost.test");
     await user.click(within(root).getByRole("button", { name: "Send" }));
     expect(await within(root).findByText("Add at least one recipient.")).toBeInTheDocument();
 
@@ -54,7 +54,7 @@ describe("composer", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     const root = await openNew(user);
-    await user.type(within(root).getByRole("combobox", { name: "To" }), "demo@rustmail.test{Enter}");
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "demo@rustpost.test{Enter}");
     await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Hello from the test");
     act(() => {
       editorOf(root).commands.setContent("<p>Hi <strong>me</strong></p>");
@@ -127,7 +127,7 @@ describe("composer", () => {
     expect(within(root).getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Revisión del contrato de hosting 2027");
     expect(within(root).getByRole("button", { name: "Lucía Fernández <lucia.fernandez@acme-iberia.es>" })).toBeInTheDocument();
     expect(within(root).getByRole("button", { name: "Ana López <ana.lopez@acme-iberia.es>" })).toBeInTheDocument();
-    expect(within(root).queryByRole("button", { name: /demo@rustmail\.test/ })).not.toBeInTheDocument();
+    expect(within(root).queryByRole("button", { name: /demo@rustpost\.test/ })).not.toBeInTheDocument();
     const body = within(root).getByRole("textbox", { name: "Message body" });
     expect(body.querySelector("blockquote")).toHaveTextContent("Te adjunto la factura de noviembre");
     expect(body).toHaveTextContent(/Lucía Fernández wrote:/);
@@ -168,7 +168,7 @@ describe("composer", () => {
     const body = within(root).getByRole("textbox", { name: "Message body" });
     expect(body.querySelector("[data-signature]")).toHaveTextContent("Demo User");
     await user.click(within(root).getByRole("combobox", { name: "From" }));
-    await user.click(await screen.findByRole("option", { name: /RustMail Support/ }));
+    await user.click(await screen.findByRole("option", { name: /RustPost Support/ }));
     await waitFor(() => expect(body.querySelector("[data-signature]")).toBeNull());
   });
 

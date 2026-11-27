@@ -1,5 +1,5 @@
 /**
- * The subset of JMAP (RFC 8620 core, RFC 8621 mail) that the RustMail server
+ * The subset of JMAP (RFC 8620 core, RFC 8621 mail) that the RustPost server
  * implements in v1. See `docs/web-api.md` in the server repository.
  */
 

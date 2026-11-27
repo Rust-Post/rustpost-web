@@ -7,7 +7,7 @@ import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { EmailBodyPart } from "@rustmail/jmap-client";
+import type { EmailBodyPart } from "@rustpost/jmap-client";
 import { useLocale, intlLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "./format.ts";
 

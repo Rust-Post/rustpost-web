@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 
 async function boot() {
-  if (__RUSTMAIL_MOCK__) {
+  if (__RUSTPOST_MOCK__) {
     // Dev-only: the constant is false in production builds, so this import
     // and the whole mock are removed from the bundle.
     const { installMock } = await import("./mock/install.ts");

@@ -1,4 +1,4 @@
-import { isAuthRequired, ProblemError, type Me } from "@rustmail/jmap-client";
+import { isAuthRequired, ProblemError, type Me } from "@rustpost/jmap-client";
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { adminApi, auth } from "../api/admin.ts";
 import type { AdminMe } from "../api/types.ts";

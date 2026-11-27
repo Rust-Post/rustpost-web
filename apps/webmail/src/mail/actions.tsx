@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import Typography from "@mui/material/Typography";
-import type { Id, Mailbox } from "@rustmail/jmap-client";
+import type { Id, Mailbox } from "@rustpost/jmap-client";
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useToast } from "../shell/toasts.tsx";
 import { ConfirmDialog, DialogError, FolderNameDialog } from "./Dialogs.tsx";

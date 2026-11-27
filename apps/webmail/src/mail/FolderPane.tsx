@@ -21,7 +21,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import type { Id, Mailbox } from "@rustmail/jmap-client";
+import type { Id, Mailbox } from "@rustpost/jmap-client";
 import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useSession } from "../auth/session.tsx";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";

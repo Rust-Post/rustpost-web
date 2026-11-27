@@ -1,5 +1,5 @@
 {
-  "name": "rustmail-web",
+  "name": "rustpost-web",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -15,13 +15,13 @@
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "i18n:extract": "lingui extract",
-    "build": "npm run build -w @rustmail/webmail && npm run build -w @rustmail/admin",
-    "dev": "npm run dev -w @rustmail/webmail",
-    "dev:mock": "npm run dev:mock -w @rustmail/webmail",
-    "dev:admin": "npm run dev -w @rustmail/admin",
-    "dev:admin:mock": "npm run dev:mock -w @rustmail/admin",
-    "e2e": "npm run e2e -w @rustmail/webmail && npm run e2e -w @rustmail/admin",
-    "e2e:admin": "npm run e2e -w @rustmail/admin",
+    "build": "npm run build -w @rustpost/webmail && npm run build -w @rustpost/admin",
+    "dev": "npm run dev -w @rustpost/webmail",
+    "dev:mock": "npm run dev:mock -w @rustpost/webmail",
+    "dev:admin": "npm run dev -w @rustpost/admin",
+    "dev:admin:mock": "npm run dev:mock -w @rustpost/admin",
+    "e2e": "npm run e2e -w @rustpost/webmail && npm run e2e -w @rustpost/admin",
+    "e2e:admin": "npm run e2e -w @rustpost/admin",
     "i18n:check": "lingui extract && node scripts/check-i18n.mjs"
   },
   "devDependencies": {

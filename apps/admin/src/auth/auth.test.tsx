@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { NetworkError, ProblemError } from "@rustmail/jmap-client";
+import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FIELD_MESSAGES, PROBLEM_MESSAGES, formErrors, problemMessage } from "../api/problems.ts";
@@ -11,7 +11,7 @@ describe("sign-in and authorization", () => {
   it("shows the translated message for a wrong password", async () => {
     const { user } = renderApp();
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
-    await signIn(user, "admin@rustmail.test", "wrong");
+    await signIn(user, "admin@rustpost.test", "wrong");
     expect(await screen.findByRole("alert")).toHaveTextContent("The username or password is incorrect.");
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });
@@ -25,14 +25,14 @@ describe("sign-in and authorization", () => {
 
   it("signs an admin in to the overview, with the CSRF header on POST", async () => {
     const { user, fetchMock } = renderApp();
-    await signIn(user, "admin@rustmail.test", "admin");
+    await signIn(user, "admin@rustpost.test", "admin");
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     expect(await screen.findByText("192,707")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts.length).toBeGreaterThan(0);
     for (const [, init] of posts) {
-      expect(new Headers(init?.headers).get("X-RustMail-Request")).toBe("1");
+      expect(new Headers(init?.headers).get("X-RustPost-Request")).toBe("1");
       expect(init?.credentials).toBe("same-origin");
     }
   });
@@ -54,7 +54,7 @@ describe("sign-in and authorization", () => {
   });
 
   it("opens the console directly with a valid session, and signs out from the account menu", async () => {
-    const { user } = renderApp({ signedInAs: "admin@rustmail.test" });
+    const { user } = renderApp({ signedInAs: "admin@rustpost.test" });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
     expect(screen.getByRole("menuitem", { name: "Open webmail" })).toHaveAttribute("href", "/");
@@ -65,7 +65,7 @@ describe("sign-in and authorization", () => {
   it("returns to the login page when the session expires", async () => {
     let expired = false;
     const { user } = renderApp({
-      signedInAs: "admin@rustmail.test",
+      signedInAs: "admin@rustpost.test",
       intercept: (url) =>
         expired && url.includes("/api/admin/")
           ? new Response(JSON.stringify({ code: "auth.required", status: 401 }), {

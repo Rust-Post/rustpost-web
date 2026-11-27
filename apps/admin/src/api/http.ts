@@ -1,4 +1,4 @@
-import { CSRF_HEADER, NetworkError, ProblemError, type ProblemDocument } from "@rustmail/jmap-client";
+import { CSRF_HEADER, NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import type { FieldError } from "./types.ts";
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";

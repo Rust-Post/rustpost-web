@@ -1,8 +1,8 @@
 import type { DragEvent } from "react";
 
 /** Drag payloads. Custom types keep drops from other apps (files, text) out. */
-export const EMAILS_TYPE = "application/x-rustmail-emails";
-export const MAILBOX_TYPE = "application/x-rustmail-mailbox";
+export const EMAILS_TYPE = "application/x-rustpost-emails";
+export const MAILBOX_TYPE = "application/x-rustpost-mailbox";
 
 /**
  * What is being dragged. `dataTransfer.getData` is empty during `dragover`

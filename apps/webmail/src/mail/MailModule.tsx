@@ -12,7 +12,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { startPolling, type Mailbox } from "@rustmail/jmap-client";
+import { startPolling, type Mailbox } from "@rustpost/jmap-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { jmap } from "../api.ts";
 import { requestErrorMessage } from "../auth/problems.ts";

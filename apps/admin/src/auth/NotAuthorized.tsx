@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Me } from "@rustmail/jmap-client";
+import type { Me } from "@rustpost/jmap-client";
 import { WEBMAIL_URL } from "../links.ts";
 import { AuthLayout } from "./LoginPage.tsx";
 

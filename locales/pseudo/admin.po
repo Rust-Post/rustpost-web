@@ -788,7 +788,7 @@ msgid "Running for"
 msgstr ""
 
 #: apps/admin/src/shell/TopBar.tsx
-msgid "RustMail Admin: overview"
+msgid "RustPost Admin: overview"
 msgstr ""
 
 #: apps/admin/src/shell/DisplayMenu.tsx

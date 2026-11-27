@@ -11,7 +11,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import type { Id, Mailbox } from "@rustmail/jmap-client";
+import type { Id, Mailbox } from "@rustpost/jmap-client";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale } from "../i18n/i18n.tsx";
 import { folderIcon, folderPath, folderTree, visibleFolders } from "./folders.tsx";

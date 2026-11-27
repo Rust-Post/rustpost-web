@@ -1,6 +1,6 @@
 import { i18n, type Messages } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { SUPPORTED_LOCALES, direction, resolveLocale } from "@rustmail/i18n";
+import { SUPPORTED_LOCALES, direction, resolveLocale } from "@rustpost/i18n";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSettings, updateSettings } from "../settings.ts";
 

@@ -118,7 +118,7 @@ export class Batch {
 }
 
 /**
- * A small JMAP client for the RustMail server. Every POST carries the CSRF
+ * A small JMAP client for the RustPost server. Every POST carries the CSRF
  * header and sends cookies only to the same origin.
  */
 export class JmapClient {

@@ -15,7 +15,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Email, EmailAddress, EmailBodyPart, MailboxRole } from "@rustmail/jmap-client";
+import type { Email, EmailAddress, EmailBodyPart, MailboxRole } from "@rustpost/jmap-client";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useCompose } from "../compose/context.ts";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";

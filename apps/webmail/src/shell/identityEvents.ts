@@ -1,4 +1,4 @@
-import type { Identity } from "@rustmail/jmap-client";
+import type { Identity } from "@rustpost/jmap-client";
 
 /**
  * Settings and the mail module load identities separately; when a signature

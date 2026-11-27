@@ -1,9 +1,9 @@
-import { JmapClient } from "@rustmail/jmap-client";
+import { JmapClient } from "@rustpost/jmap-client";
 import { MockServer, type MockServerOptions } from "../mock/server.ts";
 
 /** A signed-in mock server and a JMAP client that talks to it in-process. */
 export function mockClient(options: MockServerOptions = {}) {
-  const storage = new Map<string, string>([["rustmail.mock.signedIn", "1"]]);
+  const storage = new Map<string, string>([["rustpost.mock.signedIn", "1"]]);
   const server = new MockServer({
     serveSampleBlobs: true,
     ...options,

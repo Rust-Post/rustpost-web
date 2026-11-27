@@ -3,7 +3,7 @@ import { NetworkError, ProblemError, type ProblemDocument } from "./errors.ts";
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** The CSRF header that every state-changing request carries. */
-export const CSRF_HEADER = "X-RustMail-Request";
+export const CSRF_HEADER = "X-RustPost-Request";
 
 export interface HttpOptions {
   /** Defaults to the global `fetch`, looked up at call time (so mocks can replace it). */

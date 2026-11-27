@@ -3,7 +3,7 @@ import { MockAdminServer } from "./server.ts";
 
 /**
  * Replaces `window.fetch` with one that answers the admin API from an
- * in-memory mock. Only imported when `__RUSTMAIL_MOCK__` is true, so
+ * in-memory mock. Only imported when `__RUSTPOST_MOCK__` is true, so
  * production builds do not contain it.
  */
 export function installMock(): MockAdminServer {
@@ -20,6 +20,6 @@ export function installMock(): MockAdminServer {
     const answer = await server.handle(url, init);
     return answer ?? realFetch(input, init);
   };
-  console.info(`[rustmail] admin mock mode: sign in as ${ADMIN_USERNAME} / ${ADMIN_PASSWORD}`);
+  console.info(`[rustpost] admin mock mode: sign in as ${ADMIN_USERNAME} / ${ADMIN_PASSWORD}`);
   return server;
 }

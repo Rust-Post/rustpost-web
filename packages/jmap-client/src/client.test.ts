@@ -81,7 +81,7 @@ describe("JmapClient", () => {
     const post = server.calls.find((call) => call.init.method === "POST");
     expect(post?.init.credentials).toBe("same-origin");
     const headers = post?.init.headers as Record<string, string>;
-    expect(headers["X-RustMail-Request"]).toBe("1");
+    expect(headers["X-RustPost-Request"]).toBe("1");
     expect(headers["Content-Type"]).toBe("application/json");
     expect(JSON.parse(String(post?.init.body)).using).toEqual([
       "urn:ietf:params:jmap:core",
@@ -160,7 +160,7 @@ describe("JmapClient", () => {
 describe("AuthApi", () => {
   it("logs in with the CSRF header and returns Me", async () => {
     const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => {
-      expect((init.headers as Record<string, string>)["X-RustMail-Request"]).toBe("1");
+      expect((init.headers as Record<string, string>)["X-RustPost-Request"]).toBe("1");
       expect(JSON.parse(String(init.body))).toEqual({ username: "ana", password: "pw" });
       return json({ accountId: "A1", username: "ana", displayName: "Ana" });
     });
@@ -268,7 +268,7 @@ describe("webmail v2 requests", () => {
     expect(seen[0]!.url).toBe("/jmap/upload/A1/");
     const headers = seen[0]!.init.headers as Record<string, string>;
     expect(headers["Content-Type"]).toBe("image/png");
-    expect(headers["X-RustMail-Request"]).toBe("1");
+    expect(headers["X-RustPost-Request"]).toBe("1");
     expect(seen[0]!.init.body).toBe(blob);
     expect(progress).toEqual([0, 3]);
   });

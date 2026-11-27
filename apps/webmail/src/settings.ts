@@ -21,7 +21,7 @@ export interface Settings {
   composeMode: "docked" | "maximized";
 }
 
-const STORAGE_KEY = "rustmail.settings";
+const STORAGE_KEY = "rustpost.settings";
 
 export const DEFAULT_SETTINGS: Settings = {
   locale: null,

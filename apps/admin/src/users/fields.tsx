@@ -11,7 +11,7 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { CopyButton } from "@rustmail/ui";
+import { CopyButton } from "@rustpost/ui";
 import { useId, useState } from "react";
 import { generatePassword, passwordStrength } from "./password.ts";
 

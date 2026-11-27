@@ -10,7 +10,7 @@ import {
   type PatchObject,
   type Session,
   type SetError,
-} from "@rustmail/jmap-client";
+} from "@rustpost/jmap-client";
 import { useSyncExternalStore } from "react";
 
 export const LIST_PROPERTIES = [

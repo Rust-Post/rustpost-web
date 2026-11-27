@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Email, EmailBodyPart } from "@rustmail/jmap-client";
+import type { Email, EmailBodyPart } from "@rustpost/jmap-client";
 import { useEffect, useMemo, useState } from "react";
 import { cspNonce } from "../csp.ts";
 import { stripCid } from "../sanitize/css.ts";

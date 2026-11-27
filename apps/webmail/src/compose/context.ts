@@ -1,4 +1,4 @@
-import type { EmailAddress, Id } from "@rustmail/jmap-client";
+import type { EmailAddress, Id } from "@rustpost/jmap-client";
 import { createContext, use } from "react";
 
 /** Opens composers. Provided by `ComposeProvider` inside the mail module. */

@@ -69,7 +69,7 @@ describe("role-aware interface", () => {
     const { server } = renderApp({ signedInAs: DOMAIN_ADMIN, path: "/users" });
     await screen.findByText("1–20 of 20");
     const status = async (method: string, path: string, body?: unknown) =>
-      (await server.handle(path, { method, headers: { "X-RustMail-Request": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }))!.status;
+      (await server.handle(path, { method, headers: { "X-RustPost-Request": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }))!.status;
     expect(await status("GET", "/api/admin/users/nope")).toBe(404);
     expect(await status("GET", "/api/admin/users/0193a4c2-7a01-7025-8083-00009e3779b1")).toBe(403);
     expect(await status("GET", "/api/admin/domains/nope.example")).toBe(404);
@@ -82,7 +82,7 @@ describe("role-aware interface", () => {
   });
 
   it("gives a server admin grant editing and domain management", async () => {
-    renderApp({ signedInAs: "priya@rustmail.test", path: "/domains" });
+    renderApp({ signedInAs: "priya@rustpost.test", path: "/domains" });
     expect(await screen.findByRole("button", { name: "Add domain" })).toBeInTheDocument();
     await waitFor(() => expect(bodyRows("Domains")).toHaveLength(3));
   });

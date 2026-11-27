@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 5176);
 
-/** Smoke tests against the mock dev server (`npm run e2e -w @rustmail/admin`). */
+/** Smoke tests against the mock dev server (`npm run e2e -w @rustpost/admin`). */
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,

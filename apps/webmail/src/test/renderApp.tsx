@@ -8,7 +8,7 @@ import { reloadSettings } from "../settings.ts";
 /** Renders the whole app against the in-process mock server. */
 export function renderApp({ signedIn = false, locale, server: serverOptions = {} }: { signedIn?: boolean; locale?: string; server?: MockServerOptions } = {}) {
   const storage = new Map<string, string>();
-  if (signedIn) storage.set("rustmail.mock.signedIn", "1");
+  if (signedIn) storage.set("rustpost.mock.signedIn", "1");
   const server = new MockServer({
     serveSampleBlobs: true,
     ...serverOptions,

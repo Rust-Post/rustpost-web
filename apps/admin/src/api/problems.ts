@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { NetworkError, ProblemError } from "@rustmail/jmap-client";
+import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { fieldErrors } from "./http.ts";
 
 /**

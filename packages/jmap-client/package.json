@@ -1,5 +1,5 @@
 {
-  "name": "@rustmail/jmap-client",
+  "name": "@rustpost/jmap-client",
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-or-later",

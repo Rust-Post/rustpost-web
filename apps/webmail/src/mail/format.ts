@@ -1,4 +1,4 @@
-import type { EmailAddress } from "@rustmail/jmap-client";
+import type { EmailAddress } from "@rustpost/jmap-client";
 
 const DAY = 86_400_000;
 

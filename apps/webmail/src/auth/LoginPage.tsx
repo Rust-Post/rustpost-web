@@ -12,7 +12,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { MessageDescriptor } from "@lingui/core";
-import { ProblemError, type Me } from "@rustmail/jmap-client";
+import { ProblemError, type Me } from "@rustpost/jmap-client";
 import { useRef, useState, type FormEvent } from "react";
 import { auth } from "../api.ts";
 import { Mark } from "../brand/Mark.tsx";
@@ -163,7 +163,7 @@ export function LoginPage({ onSignedIn, expired }: { onSignedIn: (me: Me) => voi
               {busy ? t`Signing in…` : t`Sign in`}
             </Button>
           </Box>
-          {__RUSTMAIL_MOCK__ && <DemoHint />}
+          {__RUSTPOST_MOCK__ && <DemoHint />}
         </Paper>
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", pb: 3 }}>

@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { NetworkError, ProblemError } from "@rustmail/jmap-client";
+import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 
 /** Translated text for a failed login, from the stable problem code. */
 export function loginErrorMessage(error: unknown): MessageDescriptor {

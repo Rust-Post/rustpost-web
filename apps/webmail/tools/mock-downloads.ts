@@ -13,7 +13,7 @@ export function mockDownloads(): Plugin {
   /** Bytes the in-page mock received as uploads, so downloads of them work. */
   const uploaded = new Map<string, { type: string; body: Buffer }>();
   return {
-    name: "rustmail:mock-downloads",
+    name: "rustpost:mock-downloads",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const signedIn = (req.headers.cookie ?? "").split(/;\s*/).includes(`${MOCK_SESSION_COOKIE}=1`);

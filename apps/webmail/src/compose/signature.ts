@@ -1,4 +1,4 @@
-import type { Identity } from "@rustmail/jmap-client";
+import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { sanitizeEmailHtml } from "../sanitize/sanitizeHtml.ts";
 import { isBlankHtml, textToHtml } from "./html.ts";

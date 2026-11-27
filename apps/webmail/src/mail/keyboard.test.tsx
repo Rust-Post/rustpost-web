@@ -42,7 +42,7 @@ describe("keyboard navigation", () => {
 
   it("supports arrow keys in the focused list and opens with Enter when the pane is off", async () => {
     const user = userEvent.setup();
-    localStorage.setItem("rustmail.settings", JSON.stringify({ readingPane: "off" }));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ readingPane: "off" }));
     renderApp({ signedIn: true });
     const list = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await within(list).findAllByRole("option");

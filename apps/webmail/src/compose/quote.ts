@@ -1,4 +1,4 @@
-import type { Email, EmailAddress, Identity } from "@rustmail/jmap-client";
+import type { Email, EmailAddress, Identity } from "@rustpost/jmap-client";
 import { htmlOf, textOf } from "../mail/body.ts";
 import { escapeHtml, sanitizeEmailHtml } from "../sanitize/sanitizeHtml.ts";
 import { dedupeAddresses } from "./addresses.ts";
@@ -37,7 +37,7 @@ export function threadingHeaders(original: Pick<Email, "messageId" | "references
 }
 
 const lower = (address: EmailAddress) => address.email.toLowerCase();
-const CID_MARKER = "data:image/png;rm-cid,";
+const CID_MARKER = "data:image/png;rp-cid,";
 
 /**
  * Recipients of a reply. Reply goes to Reply-To (or From); reply all adds the
