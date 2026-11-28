@@ -63,14 +63,16 @@ test("login, overview, domains and DNS records", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("table", { name: "Domains" }).getByRole("link", { name: "example.org", exact: true }).click();
-  await expect(page.getByRole("table", { name: "DNS records" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Required for mail" })).toBeVisible();
   await expect(page.getByText("_dmarc.example.org.")).toBeVisible();
+  await expect(page.getByText("1 of 4 required records are correct")).toBeVisible();
+  await expect(page.getByRole("list", { name: "DKIM keys" }).getByText("rsa-20260901", { exact: true })).toBeVisible();
   await shot(page, "05-dns-records");
   await shot(page, "05b-dns-records-full", true);
 
   // Deep links work on reload: the dev server serves index.html under /admin/.
   await page.reload();
-  await expect(page.getByRole("table", { name: "DNS records" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Required for mail" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -143,7 +145,7 @@ test("dark theme", async ({ page }) => {
   await expect(page.getByText("192,707")).toBeVisible();
   await shot(page, "12-dark-overview");
   await page.goto("./domains/example.org");
-  await expect(page.getByRole("table", { name: "DNS records" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Required for mail" })).toBeVisible();
   await shot(page, "13-dark-dns");
 });
 
@@ -186,7 +188,7 @@ test("mobile: navigation drawer, users and DNS records", async ({ page }) => {
   await expect(page.getByText("1–25 of 40")).toBeVisible();
   await shot(page, "20-mobile-users");
   await page.goto("./domains/example.org");
-  await expect(page.getByRole("list", { name: "DNS records" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Required for mail" })).toBeVisible();
   await shot(page, "21-mobile-dns");
   await page.goto("./users");
   await page.getByRole("button", { name: "Add user" }).click();

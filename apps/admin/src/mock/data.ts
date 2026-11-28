@@ -140,22 +140,3 @@ export function buildAliases(users: MockUser[]): MockAlias[] {
     ["k.watanabe@acme.example", "kenji@acme.example"],
   ].map(([address, owner]) => ({ address: address ?? "", userId: id(owner ?? "") }));
 }
-
-export function dnsRecords(domain: string) {
-  return [
-    { type: "MX", name: `${domain}.`, value: `10 ${SERVER_HOSTNAME}.`, purpose: "mx", required: true },
-    { type: "TXT", name: `${domain}.`, value: "v=spf1 mx -all", purpose: "spf", required: true },
-    {
-      type: "TXT",
-      name: `_dmarc.${domain}.`,
-      value: `v=DMARC1; p=quarantine; rua=mailto:postmaster@${domain}`,
-      purpose: "dmarc",
-      required: true,
-    },
-    { type: "CNAME", name: `autoconfig.${domain}.`, value: `${SERVER_HOSTNAME}.`, purpose: "autoconfig", required: false },
-    { type: "CNAME", name: `autodiscover.${domain}.`, value: `${SERVER_HOSTNAME}.`, purpose: "autoconfig", required: false },
-    { type: "SRV", name: `_submissions._tcp.${domain}.`, value: `0 1 465 ${SERVER_HOSTNAME}.`, purpose: "srv", required: false },
-    { type: "SRV", name: `_imaps._tcp.${domain}.`, value: `0 1 993 ${SERVER_HOSTNAME}.`, purpose: "srv", required: false },
-    { type: "SRV", name: `_autodiscover._tcp.${domain}.`, value: `0 1 443 ${SERVER_HOSTNAME}.`, purpose: "srv", required: false },
-  ];
-}

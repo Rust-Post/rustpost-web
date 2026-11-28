@@ -3,6 +3,9 @@ import { request } from "./http.ts";
 import type {
   AdminMe,
   Alias,
+  DkimAlgorithm,
+  DkimKey,
+  DnsCheck,
   DnsRecord,
   Domain,
   ListQuery,
@@ -42,6 +45,15 @@ export const adminApi = {
   deleteDomain: (name: string) => request<void>("DELETE", `/api/admin/domains/${enc(name)}`),
   dns: (name: string, signal?: AbortSignal) =>
     request<DnsRecord[] | Page<DnsRecord>>("GET", `/api/admin/domains/${enc(name)}/dns`, undefined, signal).then((answer) => asPage(answer).items),
+  dnsCheck: (name: string, signal?: AbortSignal) =>
+    request<DnsCheck>("GET", `/api/admin/domains/${enc(name)}/dns/check`, undefined, signal),
+  dkimKeys: (name: string, signal?: AbortSignal) =>
+    request<DkimKey[] | Page<DkimKey>>("GET", `/api/admin/domains/${enc(name)}/dkim`, undefined, signal).then((answer) => asPage(answer).items),
+  createDkimKey: (name: string, algorithm: DkimAlgorithm) =>
+    request<DkimKey>("POST", `/api/admin/domains/${enc(name)}/dkim`, { algorithm }),
+  activateDkimKey: (name: string, selector: string, force = false) =>
+    request<DkimKey>("POST", `/api/admin/domains/${enc(name)}/dkim/${enc(selector)}/activate`, force ? { force: true } : {}),
+  deleteDkimKey: (name: string, selector: string) => request<void>("DELETE", `/api/admin/domains/${enc(name)}/dkim/${enc(selector)}`),
 
   users: (params: ListQuery = {}, signal?: AbortSignal) =>
     request<Page<User>>("GET", `/api/admin/users${query(params)}`, undefined, signal),

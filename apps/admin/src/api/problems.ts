@@ -31,6 +31,10 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "value.invalid": msg`Some of the values aren't in the expected format.`,
   "grant.invalid": msg`One of the admin roles isn't valid.`,
   "user.unknown": msg`That user no longer exists.`,
+  "dkim.pending_exists": msg`There is already a pending key of this kind. Activate or delete it before creating another one.`,
+  "dkim.not_published": msg`The key's record isn't in DNS yet, so it can't be activated.`,
+  "dkim.not_pending": msg`This key isn't pending any more. Reload the page to see its current state.`,
+  "dkim.active": msg`This is the key mail is signed with, so it can't be deleted. Activate another key first.`,
 };
 
 /** Text for a field error code, shown under the form field. */

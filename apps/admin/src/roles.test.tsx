@@ -21,7 +21,7 @@ describe("role-aware interface", () => {
 
   it("lets a domain admin see their DNS records but not other domains", async () => {
     const { user } = renderApp({ signedInAs: DOMAIN_ADMIN, path: "/domains/example.org" });
-    expect(await screen.findByRole("table", { name: "DNS records" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Required for mail" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete domain" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Overview" }));
     expect(await screen.findByText(/These numbers cover the domains you manage/)).toBeInTheDocument();

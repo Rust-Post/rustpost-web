@@ -47,9 +47,12 @@ describe("domains", () => {
     await user.type(within(dialog).getByLabelText("Domain name"), "New.Example.");
     await user.click(within(dialog).getByRole("button", { name: "Add domain" }));
     expect(await screen.findByRole("heading", { name: "new.example" })).toBeInTheDocument();
-    const table = await screen.findByRole("table", { name: "DNS records" });
+    // Nothing is published for a new domain: every record is missing.
+    const table = await screen.findByRole("list", { name: "Required for mail" });
     expect(within(table).getByText("_dmarc.new.example.")).toBeInTheDocument();
-    expect(within(table).getAllByText("Required")).toHaveLength(3);
+    expect(within(table).getAllByText("Required")).toHaveLength(4);
+    expect(within(table).getAllByText("Missing")).toHaveLength(5);
+    expect(screen.getByText("0 of 4 required records are correct")).toBeInTheDocument();
     expect(screen.getByText("Mail delivery", { selector: "dt" })).toBeInTheDocument();
 
     await user.click(within(table).getByRole("button", { name: "Copy value of MX record new.example." }));

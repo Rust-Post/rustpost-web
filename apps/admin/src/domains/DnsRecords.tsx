@@ -44,9 +44,15 @@ export const PURPOSES: Record<string, { label: MessageDescriptor; description: M
   },
 };
 
-const mono = { fontFamily: MONO_STACK, fontSize: 13, overflowWrap: "anywhere" as const };
+/** Purposes of the checks about the server itself. */
+export const SERVER_PURPOSES: Record<string, MessageDescriptor> = {
+  host: msg`Server address`,
+  ptr: msg`Reverse DNS`,
+};
 
-function RequiredBadge({ required }: { required: boolean }) {
+export const mono = { fontFamily: MONO_STACK, fontSize: 13, overflowWrap: "anywhere" as const };
+
+export function RequiredBadge({ required }: { required: boolean }) {
   const { t } = useLingui();
   return required ? (
     <Chip size="small" color="primary" label={t`Required`} sx={{ fontWeight: 600 }} />
@@ -55,7 +61,7 @@ function RequiredBadge({ required }: { required: boolean }) {
   );
 }
 
-function CopyCell({ value, label }: { value: string; label: string }) {
+export function CopyCell({ value, label }: { value: string; label: string }) {
   const { t } = useLingui();
   const toast = useToast();
   return <CopyButton value={value} label={label} onFailed={() => toast(t`Couldn't copy. Select the text and copy it by hand.`)} />;

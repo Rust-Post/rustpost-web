@@ -10,9 +10,9 @@ virtualized message list, a reading pane with safe HTML rendering, flags and
 read state. Sending, moving and deleting wait for the server and show as
 "coming soon".
 
-The admin console (served under `/admin/`) manages domains and their DNS
-records, users (passwords, quota, disabling, aliases, admin roles) and
-aliases. Server admins see everything; domain admins see only their domains.
+The admin console (served under `/admin/`) manages domains, checks their DNS
+records live and rotates their DKIM keys, and manages users (passwords,
+quota, disabling, aliases, admin roles) and aliases. Server admins see everything; domain admins see only their domains.
 
 ## Layout
 
@@ -63,7 +63,13 @@ The admin mock implements the whole admin contract in the browser: 3 domains,
 40 users, aliases, mixed admin roles and one disabled user. Sign in as
 `admin@rustpost.test` / `admin` (server admin), `lucia@example.org` / `demo`
 (domain admin of example.org) or `ana@example.org` / `demo` (no admin role:
-shows the "no access" page). "Open webmail" links to `/` (override with
+shows the "no access" page). The mock also plays DNS: `rustpost.test` has
+every record right, `example.org` a steady mix of warnings, missing records
+and a failed lookup, and `acme.example` shows other problems on every "Check
+again", so that all statuses and explanations come up; a domain you add has
+nothing published. A DKIM key you create is missing on the first check and
+found from the second one on, so activating it right away shows the "not in
+DNS yet" path. "Open webmail" links to `/` (override with
 `VITE_WEBMAIL_URL`).
 
 In all modes the dev server sends `index.html` with the same

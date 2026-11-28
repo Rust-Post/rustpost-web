@@ -3,13 +3,16 @@ import { plural } from "@lingui/core/macro";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Skeleton from "@mui/material/Skeleton";
+import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { CopyButton, PageHeader } from "@rustpost/ui";
 import { useState } from "react";
@@ -24,6 +27,8 @@ import { navigate, useLinkProps } from "../router.tsx";
 import { NotFoundPage } from "../shell/SimplePages.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import { DeleteDomainDialog } from "./DeleteDomainDialog.tsx";
+import { DkimKeys } from "./DkimKeys.tsx";
+import { CheckedRecords, DnsSummary, groupRecords } from "./DnsCheck.tsx";
 import { DnsExplanations, DnsRecordsTable } from "./DnsRecords.tsx";
 import { useDomains } from "./DomainsContext.tsx";
 import { zoneFile } from "./zone.ts";
@@ -37,14 +42,20 @@ export function DomainDetailPage({ name }: { name: string }) {
   const rtl = useTheme().direction === "rtl";
   const domains = useDomains();
   const [deleting, setDeleting] = useState(false);
-  const dns = useLoad((signal) => adminApi.dns(name, signal), `dns:${name}`);
+  const check = useLoad((signal) => adminApi.dnsCheck(name, signal), `check:${name}`);
+  // Without a check (an older server, a failure), the records still show.
+  const checkFailed = Boolean(check.error) && !check.data;
+  const plain = useLoad(async (signal) => (checkFailed ? adminApi.dns(name, signal) : null), `dns:${name}:${checkFailed}`);
   const domain = can.serverAdmin ? domains.domains?.find((candidate) => candidate.name === name) : undefined;
 
   if (!can.manages(name)) return <NotFoundPage />;
 
   const BackIcon = rtl ? ArrowForwardIcon : ArrowBackIcon;
-  const records = dns.data ?? [];
+  const checked = check.data;
+  const records = checked?.records ?? plain.data ?? [];
   const requiredCount = records.filter((record) => record.required).length;
+  const groups = groupRecords(checked?.records ?? []);
+  const loading = (check.loading && !checked) || (checkFailed && plain.loading);
 
   return (
     <>
@@ -84,32 +95,66 @@ export function DomainDetailPage({ name }: { name: string }) {
           )
         }
       />
-      {dns.error ? <LoadError error={dns.error} onRetry={dns.reload} /> : null}
+      {check.error ? <LoadError error={check.error} onRetry={check.reload} /> : null}
       <Surface
         title={t`DNS records`}
         description={
           <Trans>
-            Publish these records at the DNS provider of {name}. The required ones make mail delivery work; the others
-            help mail apps set themselves up. Changes can take a few hours to spread.
+            Publish these records at the DNS provider of {name}. Each one is looked up live and compared with what
+            this server needs. Changes can take a few hours to spread.
           </Trans>
         }
         actions={
-          records.length > 0 && (
-            <CopyButton
-              value={zoneFile(name, records)}
-              text={t`Copy all as zone file`}
-              onCopied={() => toast(t`Zone file copied. Paste it into your DNS provider's import, or add the records one by one.`)}
-              onFailed={() => toast(t`Couldn't copy. Select the text and copy it by hand.`)}
-            />
-          )
+          <>
+            {records.length > 0 && (
+              <CopyButton
+                value={zoneFile(name, records)}
+                text={t`Copy all as zone file`}
+                onCopied={() => toast(t`Zone file copied. Paste it into your DNS provider's import, or add the records one by one.`)}
+                onFailed={() => toast(t`Couldn't copy. Select the text and copy it by hand.`)}
+              />
+            )}
+            <Button
+              variant="outlined"
+              startIcon={check.loading ? <CircularProgress size={16} color="inherit" /> : <RefreshIcon />}
+              disabled={check.loading}
+              onClick={check.reload}
+            >
+              {check.loading ? <Trans>Checking…</Trans> : <Trans>Check again</Trans>}
+            </Button>
+          </>
         }
       >
-        {dns.loading && !dns.data ? (
-          <Box sx={{ px: 3, pb: 2 }}>
+        {loading ? (
+          <Box sx={{ px: 3, pb: 2 }} role="status" aria-label={t`Checking the DNS records…`}>
             {Array.from({ length: 5 }, (_, index) => (
               <Skeleton key={index} height={44} />
             ))}
           </Box>
+        ) : checked ? (
+          <>
+            <Box sx={{ px: { xs: 2, sm: 3 }, pb: 1 }}>
+              <DnsSummary check={checked} />
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                <Trans>
+                  Names end with a dot: they are complete names, so don't add the domain again if your provider asks
+                  only for the part before it.
+                </Trans>
+              </Typography>
+            </Box>
+            <CheckedRecords
+              title={t`Required for mail`}
+              description={<Trans>Where mail for the domain goes, and the proof that mail from it is genuine.</Trans>}
+              records={groups.mail}
+              busy={check.loading}
+            />
+            <CheckedRecords
+              title={t`Optional: setup for mail apps`}
+              description={<Trans>These let mail apps find the server settings from just an address. Mail works without them.</Trans>}
+              records={groups.optional}
+              busy={check.loading}
+            />
+          </>
         ) : (
           <>
             {records.length > 0 && (
@@ -126,6 +171,20 @@ export function DomainDetailPage({ name }: { name: string }) {
           </>
         )}
       </Surface>
+      {can.serverAdmin && <DkimKeys domain={name} checked={checked?.records ?? null} onChanged={check.reload} />}
+      {checked && checked.server.length > 0 && (
+        <Surface
+          title={t`The mail server itself`}
+          description={
+            <Trans>
+              These checks are about this server's own name and addresses, not about {name}. They are the same for
+              every domain, and the server's operator fixes them, usually with the hosting company.
+            </Trans>
+          }
+        >
+          <CheckedRecords title={t`Server checks`} records={checked.server} server busy={check.loading} />
+        </Surface>
+      )}
       {records.length > 0 && (
         <Surface title={t`What these records do`} padded>
           <DnsExplanations records={records} />

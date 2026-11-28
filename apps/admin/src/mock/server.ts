@@ -4,11 +4,11 @@ import {
   SERVER_VERSION,
   buildAliases,
   buildUsers,
-  dnsRecords,
   type MockAlias,
   type MockDomain,
   type MockUser,
 } from "./data.ts";
+import { MockDns, type DkimFailure } from "./dns.ts";
 
 /**
  * An in-memory implementation of the admin API contract
@@ -74,6 +74,7 @@ export class MockAdminServer {
   #failures = 0;
   #options: MockServerOptions;
   #seq = 100;
+  #dns = new MockDns(DOMAINS);
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
@@ -101,6 +102,9 @@ export class MockAdminServer {
     if (!pathname.startsWith("/api/")) return null;
     const [min, max] = this.#options.latency ?? [0, 0];
     if (max > 0) await new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
+    // Like the network: a request aborted meanwhile never reaches the server
+    // (React's development double-mount would otherwise count as two checks).
+    if (init.signal?.aborted) throw new DOMException("The request was aborted", "AbortError");
 
     const method = (init.method ?? "GET").toUpperCase();
     const headers = new Headers(init.headers);
@@ -152,10 +156,10 @@ export class MockAdminServer {
     if (route === "/overview" && method === "GET") return json(this.#overview(actor));
 
     if (collection === "domains") {
-      if (key && sub === "dns" && method === "GET") {
-        if (!this.#domain(key)) return problem(404, "not_found", "Unknown domain");
-        if (!actor.manages(key)) return this.#forbidden();
-        return json(dnsRecords(key));
+      if (key && (sub === "dns" || sub === "dkim")) {
+        const target = this.#domain(key);
+        if (!target) return problem(404, "not_found", "Unknown domain");
+        return this.#dnsRoute(actor, target, method, segments.slice(2), body);
       }
       const domain = key ? this.#domain(key) : undefined;
       if (key && !domain) return problem(404, "not_found", "Unknown domain");
@@ -333,7 +337,40 @@ export class MockAdminServer {
       return problem(409, "domain.not_empty", "The domain still has users or aliases", { users: view.users, aliases: view.aliases });
     }
     this.#domains = this.#domains.filter((candidate) => candidate !== domain);
+    this.#dns.forget(domain.name);
     return noContent();
+  }
+
+  /** `.../dns`, `.../dns/check` and the DKIM keys under `.../dkim`. */
+  #dnsRoute(actor: Actor, domain: MockDomain, method: string, [section, selector, action, ...rest]: string[], body: Json): Response {
+    const notFound = () => problem(404, "not_found", "Not found");
+    if (section === "dns") {
+      if (method !== "GET" || action) return notFound();
+      if (!actor.manages(domain.name)) return this.#forbidden();
+      if (!selector) return json(this.#dns.records(domain));
+      return selector === "check" ? json(this.#dns.check(domain, this.#now())) : notFound();
+    }
+    if (!actor.serverAdmin) return this.#forbidden();
+    if (rest.length > 0) return notFound();
+    const answer = (result: object | null | DkimFailure, status = 200): Response => {
+      if (result === "not_found") return problem(404, "not_found", "Unknown DKIM key");
+      if (typeof result === "string") return problem(409, result, "The DKIM key is not in the state this needs");
+      return result ? json(result, status) : noContent();
+    };
+    if (!selector) {
+      if (method === "GET") return json(this.#dns.keys(domain));
+      if (method !== "POST") return notFound();
+      if (body.algorithm !== "rsa" && body.algorithm !== "ed25519") {
+        return invalid([{ field: "algorithm", code: body.algorithm === undefined ? "value.required" : "value.invalid" }]);
+      }
+      return answer(this.#dns.createKey(domain, body.algorithm, this.#now()), 201);
+    }
+    if (action === "activate" && method === "POST") {
+      if (body.force !== undefined && typeof body.force !== "boolean") return invalid([{ field: "force", code: "value.invalid" }]);
+      return answer(this.#dns.activateKey(domain, selector, body.force === true, this.#now()));
+    }
+    if (!action && method === "DELETE") return answer(this.#dns.deleteKey(domain, selector));
+    return notFound();
   }
 
   #addressErrors(address: string, field = "address"): FieldError[] {

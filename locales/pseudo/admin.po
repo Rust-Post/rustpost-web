@@ -33,6 +33,21 @@ msgstr ""
 msgid "{0} created."
 msgstr ""
 
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "{0} created. Publish its record, then activate it."
+msgstr ""
+
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "{0} deleted. You can remove its record from DNS."
+msgstr ""
+
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "{0} is now active. Outgoing mail is signed with it."
+msgstr ""
+
 #. placeholder {0}: alias.address
 #. placeholder {1}: alias.userAddress
 #: apps/admin/src/aliases/AliasesPage.tsx
@@ -72,6 +87,10 @@ msgstr ""
 msgid "{first}–{last} of {all}"
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "{forcingSelector} isn't in DNS yet"
+msgstr ""
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "{name} deleted."
 msgstr ""
@@ -82,6 +101,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "{requiredCount} of these records are required. Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "{total, plural, one {{ok} of # required record is correct} other {{ok} of # required records are correct}}"
 msgstr ""
 
 #: apps/admin/src/users/UserBits.tsx
@@ -115,7 +138,25 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Activate"
+msgstr ""
+
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Activate {0}"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Activate anyway"
+msgstr ""
+
 #: apps/admin/src/users/UserBits.tsx
+msgid "Active"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgctxt "DKIM key"
 msgid "Active"
 msgstr ""
 
@@ -245,9 +286,30 @@ msgstr ""
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 #: apps/admin/src/domains/AddDomainDialog.tsx
+#: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: packages/ui/src/components/ConfirmDialog.tsx
 msgid "Cancel"
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Check again"
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Checked <0>{relative}</0>"
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Checked <0>just now</0>"
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Checking the DNS records…"
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Checking…"
 msgstr ""
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
@@ -290,6 +352,7 @@ msgstr ""
 
 #. placeholder {0}: record.type
 #. placeholder {1}: record.name
+#: apps/admin/src/domains/DnsCheck.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Copy name of {0} record {1}"
@@ -299,11 +362,30 @@ msgstr ""
 msgid "Copy password"
 msgstr ""
 
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Copy record name of key {0}"
+msgstr ""
+
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Copy record value of key {0}"
+msgstr ""
+
 #. placeholder {0}: record.type
 #. placeholder {1}: record.name
+#: apps/admin/src/domains/DnsCheck.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Copy value of {0} record {1}"
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Correct"
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Couldn't check"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -311,16 +393,42 @@ msgstr ""
 msgid "Couldn't copy. Select the text and copy it by hand."
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Create a DKIM key"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Create key"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Create new key"
+msgstr ""
+
 #. placeholder {0}: formatDate(user.createdAt, intl)
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Created {0}"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Created {created}, activated {activated}."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Created {created}, not activated yet."
 msgstr ""
 
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Dark"
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Delete"
+msgstr ""
+
 #. placeholder {0}: domain.name
+#. placeholder {0}: key.selector
+#: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Delete {0}"
@@ -337,6 +445,14 @@ msgstr ""
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Delete domain"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Delete key"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Delete key {deletingSelector}?"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -381,6 +497,7 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/shell/toasts.tsx
 msgid "Dismiss"
 msgstr ""
@@ -392,6 +509,11 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Display name saved."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "DKIM keys"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -408,6 +530,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "DMARC tells receivers what to do with mail that fails the SPF or DKIM checks, and where to send reports."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "DNS has no such record. Add it at your DNS provider with the name and value shown here."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -448,6 +574,10 @@ msgstr ""
 #: apps/admin/src/overview/OverviewPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Domains"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Ed25519"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -492,12 +622,20 @@ msgstr ""
 msgid "Enter your username and password."
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Every receiver understands it. This is the key a domain must have."
+msgstr ""
+
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Everyone with a mailbox in the domains you manage."
 msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Everyone with a mailbox on this server."
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Expected"
 msgstr ""
 
 #: apps/admin/src/aliases/AliasesPage.tsx
@@ -510,6 +648,10 @@ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "Fill in the required fields."
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Found in DNS"
 msgstr ""
 
 #: apps/admin/src/auth/LoginPage.tsx
@@ -545,12 +687,24 @@ msgstr ""
 msgid "Hide password"
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "It no longer exists. Someone may have deleted it."
 msgstr ""
 
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 msgid "It still has {usersText} and {aliasesText}. A domain can only be deleted when nothing uses it, so no mail is lost by accident. Delete those users and aliases first, then try again."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Its record in DNS:"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Kind of key"
 msgstr ""
 
 #. placeholder {0}: languageName(locale)
@@ -586,6 +740,10 @@ msgstr ""
 msgid "Mail delivery"
 msgstr ""
 
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Mail for this domain won't work reliably until the records marked below are fixed."
+msgstr ""
+
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 msgid "Mail sent to the alias arrives in the chosen user's mailbox. The user can't sign in with it."
 msgstr ""
@@ -594,8 +752,16 @@ msgstr ""
 msgid "Mail sent to this address will be rejected. The user's mailbox and their other addresses stay as they are."
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Mail that was signed with this key stops verifying once its record is gone. If the key was retired less than a week ago, wait a little longer. Afterwards, remove its record from DNS too."
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Mail to any of these addresses arrives in this mailbox."
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Mail works, but the records marked below could protect the domain better."
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx
@@ -614,13 +780,27 @@ msgstr ""
 msgid "Messages stored"
 msgstr ""
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Missing"
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+#: apps/admin/src/domains/DnsCheck.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Name"
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Needs attention"
 msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
@@ -633,6 +813,10 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "New password set. {address} is signed out of other web sessions."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Newer, with a much shorter record. Some receivers ignore it, so use it next to an RSA key, not instead of one."
 msgstr ""
 
 #: apps/admin/src/components/Pager.tsx
@@ -652,12 +836,20 @@ msgstr ""
 msgid "No aliases yet"
 msgstr ""
 
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "No answer"
+msgstr ""
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "No domains match your search"
 msgstr ""
 
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "No domains yet"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "No longer signs mail. Keep its record for about a week so mail already sent still verifies, then delete the key and the record."
 msgstr ""
 
 #: apps/admin/src/aliases/UserPicker.tsx
@@ -670,6 +862,14 @@ msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
 msgid "No users yet"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Not used yet. Publish its record, check that DNS has it, then activate it."
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Nothing"
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -697,6 +897,22 @@ msgstr ""
 msgid "Open webmail"
 msgstr ""
 
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Optional: setup for mail apps"
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Other mail servers can deliver to this domain and trust the mail it sends."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Outgoing mail is signed with the active key of each kind. To replace a key, create a new one, publish its record and activate it once the check finds it. Delete the retired key about a week later, so mail already sent still verifies."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Outgoing mail is signed with this key."
+msgstr ""
+
 #: apps/admin/src/overview/OverviewPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Overview"
@@ -709,6 +925,10 @@ msgstr ""
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Password"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Pending"
 msgstr ""
 
 #: apps/admin/src/components/Pager.tsx
@@ -733,7 +953,7 @@ msgid "Pseudo-locale (testing)"
 msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
-msgid "Publish these records at the DNS provider of {name}. The required ones make mail delivery work; the others help mail apps set themselves up. Changes can take a few hours to spread."
+msgid "Publish these records at the DNS provider of {name}. Each one is looked up live and compared with what this server needs. Changes can take a few hours to spread."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -750,6 +970,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Recommended"
+msgstr ""
+
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Recommended value"
 msgstr ""
 
 #. placeholder {0}: alias.address
@@ -775,12 +999,28 @@ msgstr ""
 msgid "Required"
 msgstr ""
 
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Required for mail"
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Reset password"
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Retired"
+msgstr ""
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Reverse DNS"
+msgstr ""
+
 #: apps/admin/src/components/Pager.tsx
 msgid "Rows per page"
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "RSA"
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx
@@ -835,12 +1075,20 @@ msgstr ""
 msgid "Server"
 msgstr ""
 
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Server address"
+msgstr ""
+
 #: apps/admin/src/users/grants.tsx
 msgid "Server admin"
 msgstr ""
 
 #: apps/admin/src/users/grants.tsx
 msgid "Server administrator"
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Server checks"
 msgstr ""
 
 #: apps/admin/src/shell/SimplePages.tsx
@@ -917,6 +1165,10 @@ msgstr ""
 msgid "Some of the values aren't valid. Check the form and try again."
 msgstr ""
 
+#: apps/admin/src/domains/DnsCheck.tsx
+msgid "Some records couldn't be checked. Check again in a moment."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "Something went wrong. Try again."
 msgstr ""
@@ -962,6 +1214,22 @@ msgstr ""
 msgid "The address may be mistyped, or the item was deleted."
 msgstr ""
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The DNS lookup failed. The domain's name servers may be unreachable or misconfigured. Check again; if it keeps failing, look at the name servers set at the domain's registrar."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The DNS lookup took too long. This is usually temporary: check again in a moment."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The domain has MX records, but none of them points to this server, so its mail is delivered somewhere else. Replace them with the recommended value."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "The domain still has users or aliases. Delete or move them first."
 msgstr ""
@@ -974,20 +1242,88 @@ msgstr ""
 msgid "The domains you manage. A server administrator adds and removes domains."
 msgstr ""
 
+#: apps/admin/src/api/problems.ts
+msgid "The key's record isn't in DNS yet, so it can't be activated."
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "The mail server itself"
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The policy is \"p=none\": receivers only send reports and still deliver forged mail. That is fine while you watch the reports; change it to \"p=quarantine\" or \"p=reject\" once your real mail passes."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The primary address is the sign-in name. It can't be removed; delete or disable the user instead."
 msgstr ""
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record at this name isn't a valid DMARC policy: it has to start with \"v=DMARC1\" and contain \"p=\". Replace it with the recommended value."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record doesn't name this server directly. It may still allow it through \"include:\" or \"redirect=\", which this check doesn't follow. Make sure the included record covers this server, or add \"mx\" to this one."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record ends in \"?all\" or has no \"all\" at all, so it says nothing about other senders and doesn't protect the domain against forged mail. End it with \"-all\"."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record ends in \"+all\", which allows anyone on the internet to send mail as this domain. Change it to \"-all\"."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record ends in \"~all\", which only asks receivers to be suspicious of other senders. It works, but \"-all\" protects the domain better against forged mail. Change \"~all\" to \"-all\" once every server that sends your mail is listed."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record exists, but its value is different. Change it to the value shown here."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record has an empty \"p=\", which tells receivers the key was withdrawn, so signatures made with it fail. Replace its value with the one shown here."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record has no \"rua\" address, so nobody gets the reports that show who sends mail as this domain. Add \"rua=mailto:\" with an address someone reads."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record holds a different key from the one this server signs with, so receivers reject the signatures. Replace its value with the one shown here."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr ""
 
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "The server looked for this key's record in DNS and didn't find it, so the key was not activated. Publish the record shown for this key first. A new record can take a few hours to appear: if you just added it, wait and check again."
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The server records the quota but doesn't enforce it yet: mail keeps arriving above it."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The server reported a problem this version of the console can't explain. Compare what DNS answered with the expected value."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The server reported a status this version of the console doesn't know. Reload the page to get the latest console."
 msgstr ""
 
 #: apps/admin/src/domains/AddDomainDialog.tsx
@@ -996,6 +1332,14 @@ msgstr ""
 
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 msgid "The server will stop accepting mail for this domain. Its DNS records can then be removed."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The SPF record doesn't allow this server to send mail for the domain, so its mail can be rejected or land in spam. Add \"mx\" to the record, or replace it with the recommended value."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -1019,6 +1363,26 @@ msgstr ""
 msgid "Theme and density"
 msgstr ""
 
+#: apps/admin/src/api/problems.ts
+msgid "There is already a pending key of this kind. Activate or delete it before creating another one."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "There is more than one DMARC record. Receivers ignore them all. Keep a single one."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "There is more than one SPF record (TXT records that start with v=spf1). Receivers treat that as an error and ignore them all. Merge them into a single record."
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "These checks are about this server's own name and addresses, not about {name}. They are the same for every domain, and the server's operator fixes them, usually with the hosting company."
+msgstr ""
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "These let mail apps find the server settings from just an address. Mail works without them."
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
 msgstr ""
@@ -1031,8 +1395,16 @@ msgstr ""
 msgid "This account is disabled"
 msgstr ""
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "This address has no reverse DNS. Many receivers reject mail from such a server. Ask whoever provides the server's IP address, usually the hosting company, to set the PTR record to the name shown here."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "This address is already used by a user or an alias."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "This address resolves back to a different name. Many receivers reject mail from a server whose reverse DNS doesn't match its name. Ask whoever provides the server's IP address, usually the hosting company, to set the PTR record to the name shown here."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -1053,6 +1425,10 @@ msgid "This is a primary address"
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
+msgid "This is the key mail is signed with, so it can't be deleted. Activate another key first."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
 msgid "This is the user's primary address, not an alias, so it can't be removed."
 msgstr ""
 
@@ -1061,11 +1437,23 @@ msgid "This is your own account. You can't remove your own server administrator 
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
+msgid "This key isn't pending any more. Reload the page to see its current state."
+msgstr ""
+
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "This key was never used to sign mail. If you already published its record, remove it from DNS too."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
 msgid "This server doesn't host that domain. Add the domain first."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "This server doesn't host this domain."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "This server is listed, but another MX record has a lower number, and mail goes to the lowest number first. Give this server's MX record the lowest number, or remove the others."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -1120,6 +1508,10 @@ msgstr ""
 msgid "Unit"
 msgstr ""
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Unknown status"
+msgstr ""
+
 #: apps/admin/src/users/fields.tsx
 msgid "Unlimited"
 msgstr ""
@@ -1163,6 +1555,11 @@ msgstr ""
 msgid "Value"
 msgstr ""
 
+#. placeholder {0}: key.record.type
+#: apps/admin/src/domains/DkimKeys.tsx
+msgid "Value ({0} record)"
+msgstr ""
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Version"
 msgstr ""
@@ -1183,8 +1580,16 @@ msgstr ""
 msgid "What these records do"
 msgstr ""
 
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Where mail for the domain goes, and the proof that mail from it is genuine."
+msgstr ""
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
+msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Wrong value"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
