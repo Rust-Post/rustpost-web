@@ -72,7 +72,7 @@ export function describeRule(rule: RecurrenceRule, start: LocalDateTime, locale:
   let text: string;
   switch (rule.frequency) {
     case "daily":
-      text = plural(interval, { one: "Daily", other: "Every # days" });
+      text = plural(interval, { one: "Every day", other: "Every # days" });
       break;
     case "weekly": {
       const on = days.length > 0 ? list(days, locale) : weekdayName(WEEKDAYS[dayOfWeek(start)]!, locale);

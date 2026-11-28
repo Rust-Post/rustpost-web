@@ -144,13 +144,13 @@ export const EventBlock = forwardRef<HTMLButtonElement, Props>(function EventBlo
       sx={[{ ...common, ...look.sx, flexDirection: roomy ? "column" : "row", alignItems: roomy ? "stretch" : "center", gap: roomy ? 0 : 0.5, px: 0.5, py: roomy ? 0.25 : 0, height }, ...(Array.isArray(sx) ? sx : [sx])]}
       {...rest}
     >
-      <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.25, minWidth: 0, flex: roomy ? "none" : "0 1 auto", maxWidth: roomy ? undefined : "75%" }}>
+      <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.25, minWidth: 0, flex: roomy ? "none" : "0 1 auto", maxWidth: roomy || height < 26 ? undefined : "75%" }}>
         <Box component="span" sx={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: roomy && height > 56 ? "normal" : "nowrap", flex: 1, minWidth: 0, ...strike }} dir="auto">
           {title}
         </Box>
         {roomy && icons}
       </Box>
-      {time && (
+      {time && height >= 26 && (
         <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: 0.9, ...strike, flex: roomy ? "none" : "1 1 0", minWidth: 0 }}>
           {time}
         </Box>

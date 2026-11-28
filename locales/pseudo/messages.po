@@ -32,6 +32,14 @@ msgstr ""
 msgid "(no subject)"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/mail/InvitationBanner.tsx
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "(no title)"
+msgstr ""
+
 #: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/MessageRow.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -43,9 +51,39 @@ msgstr ""
 msgid "[Draft]"
 msgstr ""
 
+#. placeholder {0}: minutes / 1440
+#: apps/webmail/src/calendar/labels.ts
+msgid "{0, plural, one {# day before} other {# days before}}"
+msgstr ""
+
+#. placeholder {0}: all.length
+#: apps/webmail/src/calendar/MonthView.tsx
+msgid "{0, plural, one {# event} other {# events}}"
+msgstr ""
+
+#. placeholder {0}: minutes / 60
+#: apps/webmail/src/calendar/labels.ts
+msgid "{0, plural, one {# hour before} other {# hours before}}"
+msgstr ""
+
 #. placeholder {0}: thread.length
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "{0, plural, one {# message} other {# messages}}"
+msgstr ""
+
+#. placeholder {0}: -minutes
+#: apps/webmail/src/calendar/labels.ts
+msgid "{0, plural, one {# minute after the start} other {# minutes after the start}}"
+msgstr ""
+
+#. placeholder {0}: busyNow.length
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "{0, plural, one {# of {total} attendees is busy at this time} other {# of {total} attendees are busy at this time}}"
+msgstr ""
+
+#. placeholder {0}: minutes / 10080
+#: apps/webmail/src/calendar/labels.ts
+msgid "{0, plural, one {# week before} other {# weeks before}}"
 msgstr ""
 
 #. placeholder {0}: dialog.ids.length
@@ -68,6 +106,11 @@ msgstr ""
 msgid "{0, plural, one {This folder still contains # message. Delete the folder and its message permanently?} other {This folder still contains # messages. Delete the folder and its messages permanently?}}"
 msgstr ""
 
+#. placeholder {0}: dayLabels[index]
+#: apps/webmail/src/calendar/TimeGrid.tsx
+msgid "{0}, all day"
+msgstr ""
+
 #. placeholder {0}: address.email
 #: apps/webmail/src/compose/RecipientField.tsx
 msgid "{0}, not a valid address"
@@ -79,6 +122,18 @@ msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# unread message} other {# unread messages}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{calendar} calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "{calendarName} ({ownerName})"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr ""
 
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -110,20 +165,200 @@ msgstr ""
 msgid "{count, plural, one {Message permanently deleted} other {# messages permanently deleted}}"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "{count, plural, one {Send a cancellation to # attendee?} other {Send cancellations to # attendees?}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "{count, plural, one {Send an invitation to # attendee?} other {Send invitations to # attendees?}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{day} to {last}, all day"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{day}, {start} to {end}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{day}, {start} to {last}, {end}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{day}, all day"
+msgstr ""
+
+#: apps/webmail/src/calendar/MiniMonth.tsx
+msgid "{dayName}, has events"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{daysBefore, plural, one {# day before at {time}} other {# days before at {time}}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{from} – {to}"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "{from} – {to} in {zone}"
+msgstr ""
+
+#: apps/webmail/src/calendar/QuickCreate.tsx
+msgid "{from} to {to}, all day"
+msgstr ""
+
+#: apps/webmail/src/calendar/TimeGrid.tsx
+msgid "{hidden, plural, one {# more event} other {# more events}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/MonthView.tsx
+msgid "{hidden, plural, one {+# more} other {+# more}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{interval, plural, one {Every day} other {Every # days}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{interval, plural, one {Every hour} other {Every # hours}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{interval, plural, one {Every minute} other {Every # minutes}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{interval, plural, one {Monthly on {on}} other {Every # months on {on}}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{interval, plural, one {Weekly on {on}} other {Every # weeks on {on}}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{interval, plural, one {Yearly on {date}} other {Every # years on {date}}}"
+msgstr ""
+
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{minutes, plural, one {# minute before} other {# minutes before}}"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "{name} accepted."
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "{name} answered."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{name} created"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "{name} declined."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{name} deleted"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{name} removed from your list"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "{name} tentatively accepted."
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "{name}: free all day"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "{name}: no information"
 msgstr ""
 
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "{selectionCount, plural, one {# selected} other {# selected}}"
 msgstr ""
 
+#: apps/webmail/src/calendar/labels.ts
+msgid "{start} – {end}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{start} – {endDay} {end}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{text}, until {until}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "{text}, with more conditions"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "{threadSize} messages"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{title} created"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{title} deleted"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{title} moved"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{title} moved to {day}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "{title} moved to {day}, {time}"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "{unknown, plural, one {# has no information} other {# have no information}}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "{viewName}: {rangeLabel}"
+msgstr ""
+
+#: apps/webmail/src/calendar/TimeGrid.tsx
+msgid "+{hidden}"
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "+{hidden} more"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "12-hour"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "24-hour"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "3 days"
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -132,6 +367,25 @@ msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Accept"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Accepted"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Access"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Access for {personName}"
 msgstr ""
 
 #. placeholder {0}: me.displayName
@@ -145,6 +399,10 @@ msgstr ""
 msgid "Actions for {0}"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Add a CalDAV account in your phone's or computer's calendar app with these details and your password."
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Add a subject"
 msgstr ""
@@ -152,6 +410,23 @@ msgstr ""
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/errors.ts
 msgid "Add at least one recipient."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Add calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Add people"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Add reminder"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Added to new events that have a time. All-day events get none."
 msgstr ""
 
 #. placeholder {0}: identity.email
@@ -171,14 +446,44 @@ msgstr ""
 msgid "Admin console"
 msgstr ""
 
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "After"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Agenda"
+msgstr ""
+
+#: apps/webmail/src/calendar/QuickCreate.tsx
+msgid "all day"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/calendar/TimeGrid.tsx
+msgid "All day"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "All events"
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Answered tentative"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Apply"
 msgstr ""
 
+#: apps/webmail/src/shell/ModuleMenu.tsx
+#: apps/webmail/src/shell/ModuleMenu.tsx
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Apps"
 msgstr ""
@@ -191,6 +496,18 @@ msgstr ""
 #: apps/webmail/src/mail/folders.tsx
 msgctxt "folder name"
 msgid "Archive"
+msgstr ""
+
+#: apps/webmail/src/calendar/TimeGrid.tsx
+msgid "Arrow keys move through days and half hours, Enter creates or opens, Tab goes through the day's events"
+msgstr ""
+
+#: apps/webmail/src/calendar/MonthView.tsx
+msgid "Arrow keys move through days, Enter creates an event, Tab goes through the day's events"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "At the start"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -207,6 +524,41 @@ msgstr ""
 msgid "Attachments"
 msgstr ""
 
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Attendees"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Attendees can only be invited from your own calendars."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Attendees get an email saying the event was cancelled, and it is marked cancelled in their calendars."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Attendees get an email with the event, and people on this server see it in their calendars."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Automatic"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Availability"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Availability could not be loaded."
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Availability on {dayName}"
+msgstr ""
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MailModule.tsx
@@ -218,6 +570,10 @@ msgstr ""
 msgid "Bcc"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Blue"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Bold"
 msgstr ""
@@ -226,8 +582,51 @@ msgstr ""
 msgid "Bottom"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Brown"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Bulleted list"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Busy"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "busy {from} to {to}"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/shell/modules.ts
+#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Calendar commands"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Calendars"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Calendars and views"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Can edit"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Can view"
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
@@ -238,10 +637,21 @@ msgstr ""
 msgid "Can't reach the server. Retrying in a moment."
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/QuickCreate.tsx
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/MoveDialog.tsx
 msgid "Cancel"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "cancelled"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -252,6 +662,18 @@ msgstr ""
 #: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Cc:"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Change"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Change a recurring event"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Change when the event ends"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
@@ -268,6 +690,10 @@ msgstr ""
 msgid "Clear selection"
 msgstr ""
 
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close"
 msgstr ""
@@ -277,11 +703,26 @@ msgid "Close settings"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close the event, or cancel a drag"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close the message, clear the selection or the search"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Collapse {name}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Colour"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Colour of {name}"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
@@ -296,6 +737,11 @@ msgstr ""
 msgid "Compact"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Connect a device"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Conversation view"
 msgstr ""
@@ -304,8 +750,54 @@ msgstr ""
 msgid "Conversations"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Copied"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Copied to the clipboard."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Copy"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Copy {label}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
 msgid "Create"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Create an event on a slot, or open the event"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "Custom reminder"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Custom repeat"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Custom rule: {ruleText}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Custom…"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Cyan"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Daily"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
@@ -316,16 +808,104 @@ msgstr ""
 msgid "Date:"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Day"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "day {day}"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Day, work week, week, month view"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "days"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Days of the week"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Decline"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "Decline and remove"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Decline and remove “{title}”?"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "declined"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Declined"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Declined events"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Default"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Default calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Default reminder"
+msgstr ""
+
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Del"
 msgstr ""
 
+#: apps/webmail/src/calendar/labels.ts
+msgid "Delegated"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Delete “{name}”?"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Delete “{title}”?"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Delete a recurring event"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Delete calendar"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
@@ -339,6 +919,10 @@ msgstr ""
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Delete permanently"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Delete the event"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -362,6 +946,10 @@ msgstr ""
 msgid "Density"
 msgstr ""
 
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Description"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Discard"
 msgstr ""
@@ -382,6 +970,19 @@ msgstr ""
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Dock"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Does not repeat"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Don't send"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Done"
 msgstr ""
 
 #: apps/webmail/src/mail/Attachments.tsx
@@ -413,9 +1014,22 @@ msgstr ""
 msgid "Drop files to attach them"
 msgstr ""
 
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "Edit"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Edit draft"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Edit event"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Edit the event"
 msgstr ""
 
 #. placeholder {0}: folderName(dialog.mailbox)
@@ -428,6 +1042,24 @@ msgstr ""
 msgid "Empty folder"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "End"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "End date"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "End time"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Ends"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Enter"
 msgstr ""
@@ -436,16 +1068,45 @@ msgstr ""
 msgid "Enter a folder name."
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Enter a name."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 msgid "Enter your username and password."
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Esc"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Event created"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Event deleted"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Event saved"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Every"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "every {every}"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
 msgid "Every message in this folder will be deleted permanently. You can't undo this."
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Every weekday"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
@@ -458,6 +1119,18 @@ msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Extend the selection"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "first"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "First day"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "First day of the week"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageMenu.tsx
@@ -473,6 +1146,11 @@ msgstr ""
 #: apps/webmail/src/mail/ReadingPane.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Flagged"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/fields.tsx
+msgid "Floating time (no time zone)"
 msgstr ""
 
 #. placeholder {0}: folderName(mailbox)
@@ -518,6 +1196,14 @@ msgstr ""
 msgid "Forward"
 msgstr ""
 
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "fourth"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Free"
+msgstr ""
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Free software under the GNU AGPL."
 msgstr ""
@@ -534,12 +1220,36 @@ msgstr ""
 msgid "General"
 msgstr ""
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Go through the events of the day"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Go to today"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Green"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Group messages that belong to the same conversation into one row, and show them together when you open it."
 msgstr ""
 
+#: apps/webmail/src/calendar/labels.ts
+msgid "has a reminder"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Has attachments"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Hex colour"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Hide month"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -550,12 +1260,28 @@ msgstr ""
 msgid "image.png"
 msgstr ""
 
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "In your time zone: {displayTimes}"
+msgstr ""
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Inbox"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Indigo"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Insert a link"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Interval"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Invitation: {title}"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
@@ -586,6 +1312,14 @@ msgstr ""
 msgid "Larger than the {limit} limit"
 msgstr ""
 
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "last"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Last day"
+msgstr ""
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "Layout"
@@ -608,6 +1342,18 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Loading availability…"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Loading calendars"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Loading events"
+msgstr ""
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Loading folders"
 msgstr ""
@@ -624,9 +1370,21 @@ msgstr ""
 msgid "Loading more messages"
 msgstr ""
 
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Loading the invitation"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Location"
+msgstr ""
+
 #: apps/webmail/src/shell/modules.ts
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Mail"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Make default"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
@@ -681,14 +1439,46 @@ msgstr ""
 msgid "Messages in this folder will show up here."
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Midnight"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Minimize"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Monday"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Month"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Monthly on {on}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Monthly on day {dayNumber}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Monthly on the {nth} {weekday}"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "months"
+msgstr ""
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "More actions"
+msgstr ""
+
+#: apps/webmail/src/calendar/QuickCreate.tsx
+msgid "More options"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
@@ -706,6 +1496,14 @@ msgid "Move in the message list"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Move the event by 15 minutes or a day"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Move through days and half hours"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Move to a folder"
 msgstr ""
 
@@ -713,16 +1511,48 @@ msgstr ""
 msgid "Move to…"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Move undone"
+msgstr ""
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Move…"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "My calendars"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Name"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Name or address"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Navigate"
 msgstr ""
 
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Never"
+msgstr ""
+
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "New"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "New calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New event"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
@@ -747,16 +1577,57 @@ msgstr ""
 msgid "New subfolder"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Next"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Next free time"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Next message"
+msgstr ""
+
+#: apps/webmail/src/calendar/MiniMonth.tsx
+msgid "Next month"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Next period"
+msgstr ""
+
+#: apps/webmail/src/calendar/AgendaView.tsx
+msgid "No events"
 msgstr ""
 
 #: apps/webmail/src/mail/MoveDialog.tsx
 msgid "No folders match."
 msgstr ""
 
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "No information"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "No results for “{search}”"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "None"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Not allowed: {description}"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "not answered"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "Not answered"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageMenu.tsx
@@ -767,16 +1638,52 @@ msgstr ""
 msgid "Nothing here"
 msgstr ""
 
+#: apps/webmail/src/calendar/AgendaView.tsx
+msgid "Nothing planned"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Occurrences"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Ochre"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Off"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "OK"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Olive"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "On"
+msgstr ""
+
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "On {date}, {who} wrote:"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "On the day at {time}"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Only people with an account on this server can be added."
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Only you can see this calendar."
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -787,8 +1694,30 @@ msgstr ""
 msgid "Open the selected message"
 msgstr ""
 
+#. placeholder {0}: menu.calendar.calendar.name
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Options for {0}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Options for {name}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Orange"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Organize"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "organizer"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Organizer: {organizerName}"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -799,16 +1728,70 @@ msgstr ""
 msgid "People"
 msgstr ""
 
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "People on this server only."
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "People who can edit can create, change and delete events, except events with attendees and private events, which only you can change."
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "People with access"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Person"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Pink"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Previous"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Previous message"
+msgstr ""
+
+#: apps/webmail/src/calendar/MiniMonth.tsx
+msgid "Previous month"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Previous period"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "private"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/labels.ts
+msgid "Private"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "Proposed time"
 msgstr ""
 
 #: apps/webmail/src/shell/LanguageMenu.tsx
 msgid "Pseudo-locale (testing)"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Purple"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Quote"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Read-only"
 msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
@@ -827,8 +1810,25 @@ msgstr ""
 msgid "Reading pane on the right"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Red"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Redo"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Reminder"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Reminders"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Reminders are saved with the event for your phone and desktop calendar apps; the web app does not alert you."
 msgstr ""
 
 #: apps/webmail/src/mail/MessageBody.tsx
@@ -840,13 +1840,44 @@ msgstr ""
 msgid "Remove {name}"
 msgstr ""
 
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Remove access"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Remove access for {personName}"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Remove from calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Remove from list"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Remove link"
 msgstr ""
 
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Remove reminder"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Removed from your calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Rename"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Rename calendar"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
@@ -855,6 +1886,24 @@ msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Rename the folder"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Repeat"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "repeats"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Repeats"
+msgstr ""
+
+#. placeholder {0}: rule.text
+#: apps/webmail/src/calendar/labels.ts
+msgid "repeats: {0}"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageRow.tsx
@@ -875,6 +1924,10 @@ msgstr ""
 msgid "Reply all"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Resize the calendar pane"
+msgstr ""
+
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Resize the folder pane"
 msgstr ""
@@ -888,12 +1941,31 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
+#. placeholder {0}: search.text
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Results for “{0}”"
+msgstr ""
+
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Results in {currentName}"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Retry"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Right"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Saturday"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/QuickCreate.tsx
+msgid "Save"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -924,9 +1996,25 @@ msgstr ""
 msgid "Search {currentName}"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Search events"
+msgstr ""
+
 #: apps/webmail/src/mail/MoveDialog.tsx
 #: apps/webmail/src/mail/MoveDialog.tsx
 msgid "Search folders"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Search results"
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Searching"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "second"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -955,6 +2043,7 @@ msgstr ""
 msgid "Select or unselect the message"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Send"
 msgstr ""
@@ -979,6 +2068,10 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Server address"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 #: apps/webmail/src/shell/TopBar.tsx
 #: apps/webmail/src/shell/TopBar.tsx
@@ -989,12 +2082,32 @@ msgstr ""
 msgid "Settings sections"
 msgstr ""
 
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "Share “{name}”"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Share…"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Shift+F10 opens the actions menu"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Shift+F10 opens the folder menu"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "Show {name}"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Show as"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Show events I declined, struck through"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -1006,8 +2119,20 @@ msgstr ""
 msgid "Show message from {0}, {date}"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Show month"
+msgstr ""
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Show password"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+msgid "shown as free"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Shown on a lighter background, and where the day view opens."
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -1044,6 +2169,14 @@ msgstr ""
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Some details were refused: {fields}."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "Some details were refused."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 msgid "Something went wrong. Try again."
@@ -1055,6 +2188,18 @@ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "Special folders can't be renamed, moved or deleted."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Start"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Start date"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Start time"
 msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
@@ -1070,8 +2215,64 @@ msgstr ""
 msgid "Subject:"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Sunday"
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "System"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Tab"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Teal"
+msgstr ""
+
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/calendar/labels.ts
+msgid "tentative"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/calendar/labels.ts
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Tentative"
+msgstr ""
+
+#: apps/webmail/src/calendar/FreeBusyGrid.tsx
+msgid "tentative {from} to {to}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "the {nth} {weekday}"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "The calendar could not be loaded."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "The calendar shows every time in this zone. Automatic follows this device ({browserZone})."
+msgstr ""
+
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "The change could not be saved. Try again."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "The change was refused ({type})."
+msgstr ""
+
+#. placeholder {0}: failure.setError.description ?? failure.setError.type
+#: apps/webmail/src/calendar/ShareDialog.tsx
+msgid "The change was refused: {0}"
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -1098,6 +2299,22 @@ msgstr ""
 msgid "The Drafts folder is missing, so the message can't be prepared."
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "The event is deleted here and on your devices."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "The event is too large."
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "The event must end after it starts."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "The event no longer exists."
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The folder can't be moved there."
 msgstr ""
@@ -1109,6 +2326,14 @@ msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
 msgid "The folder will be deleted. You can't undo this."
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "the last day"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "The last day can't be before the first one."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -1125,6 +2350,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "The messages could not be loaded. They will be retried automatically."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "The organizer is told you declined, and the event is removed from your calendar."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -1155,6 +2384,30 @@ msgstr ""
 msgid "There is no address to send from."
 msgstr ""
 
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "third"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "This and following events"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "This answer is for an event you don't organize."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "This calendar is full."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "This event"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "This event was cancelled."
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "This folder has subfolders. Delete or move them first."
 msgstr ""
@@ -1165,6 +2418,18 @@ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "This folder still contains messages."
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "This invitation is not addressed to you."
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "This invitation was updated: showing the latest."
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "This is a private event. Only its time is shown."
 msgstr ""
 
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -1179,8 +2444,45 @@ msgstr ""
 msgid "This message has too many recipients. The limit is 100."
 msgstr ""
 
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "This message is in Junk; move it to respond."
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "This rule was made in another app and can't be edited here. Keep it, or pick another option to replace it."
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "This sender could not be verified. Answer only if you expected this invitation."
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/TimeGrid.tsx
+msgid "Time"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Time format"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Time zone"
+msgstr ""
+
+#. placeholder {0}: zoneLabel(zone, prefs.locale, startInstant)
+#: apps/webmail/src/calendar/EventEditor.tsx
+msgid "Time zone: {0}"
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Tip: press <0>j</0> and <1>k</1> to move between messages, and <2>?</2> for all shortcuts."
+msgstr ""
+
+#: apps/webmail/src/calendar/EventEditor.tsx
+#: apps/webmail/src/calendar/QuickCreate.tsx
+msgid "Title"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -1190,6 +2492,12 @@ msgstr ""
 #: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "To:"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Today"
 msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
@@ -1212,6 +2520,7 @@ msgstr ""
 msgid "Underline"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/compose/Editor.tsx
 #: apps/webmail/src/mail/actions.tsx
 msgid "Undo"
@@ -1222,12 +2531,24 @@ msgstr ""
 msgid "Unflag"
 msgstr ""
 
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "Unit"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Unread"
 msgstr ""
 
+#: apps/webmail/src/calendar/labels.ts
+msgid "Until {end}"
+msgstr ""
+
 #: apps/webmail/src/mail/Attachments.tsx
 msgid "Untitled attachment"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Update my calendar"
 msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx
@@ -1246,16 +2567,65 @@ msgstr ""
 msgid "Use the commands above, drag the messages to a folder, or right-click for more."
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "Use the form #RRGGBB."
+msgstr ""
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Use your email address and password."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarDialogs.tsx
+msgid "User name"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Username"
 msgstr ""
 
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "View"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "View in calendar"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarList.tsx
+msgid "View only"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Wait until the attachments finish uploading."
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Week"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Weekly on {on}"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Weekly on {weekday}"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "weeks"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "Will you attend?"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarCommandBar.tsx
+msgid "Work week"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarSettings.tsx
+msgid "Working hours"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -1268,6 +2638,19 @@ msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Write your message"
+msgstr ""
+
+#: apps/webmail/src/calendar/recurrence.ts
+#: apps/webmail/src/calendar/recurrence.ts
+msgid "Yearly on {date}"
+msgstr ""
+
+#: apps/webmail/src/calendar/RecurrenceField.tsx
+msgid "years"
+msgstr ""
+
+#: apps/webmail/src/calendar/CalendarModule.tsx
+msgid "You are not allowed to make this change."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -1283,6 +2666,10 @@ msgstr ""
 msgid "You have reached the folder limit."
 msgstr ""
 
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "You have something else then: {names}."
+msgstr ""
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Your account has no sending addresses."
 msgstr ""
@@ -1293,6 +2680,30 @@ msgstr ""
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Your addresses could not be loaded. Try again later."
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "Your answer"
+msgstr ""
+
+#: apps/webmail/src/calendar/EventPopover.tsx
+msgid "Your answer: {answer}"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Your answer: {answered}"
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Your calendar already shows it as cancelled."
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Your calendar already shows this answer."
+msgstr ""
+
+#: apps/webmail/src/mail/InvitationBanner.tsx
+msgid "Your calendar is updated"
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts

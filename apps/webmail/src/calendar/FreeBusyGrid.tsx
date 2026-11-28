@@ -7,6 +7,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import type { BusyPeriod } from "@rustpost/jmap-client";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { hatchPattern } from "./colors.ts";
+import { VISUALLY_HIDDEN } from "./styles.ts";
 import { inlineKeys } from "./drag.ts";
 import { formatHour, formatTime, longDay } from "./format.ts";
 import type { CalendarPrefs } from "./locale.ts";
@@ -211,7 +212,7 @@ export function FreeBusyGrid({
                 {t`Person`}
               </Box>
               <Box component="th" scope={COL} sx={{ width: slots * SLOT_WIDTH, p: 0, position: "relative", height: 24 }}>
-                <Box component="span" sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+                <Box component="span" sx={VISUALLY_HIDDEN}>
                   {t`Availability`}
                 </Box>
                 <Box aria-hidden sx={{ display: "flex" }}>

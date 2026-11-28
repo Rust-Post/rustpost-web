@@ -213,9 +213,11 @@ export function EventEditor({
           <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
             <TextField type="date" size="small" label={draft.allDay ? t`First day` : t`Start date`} value={startDate} onChange={(event) => setStartDate(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
             {!draft.allDay && <TimeField label={t`Start time`} value={minutesOf(draft.start)} onChange={setStartTime} prefs={prefs} />}
-            <Typography aria-hidden color="text.secondary">
-              –
-            </Typography>
+            {!narrow && (
+              <Typography aria-hidden color="text.secondary">
+                –
+              </Typography>
+            )}
             <TextField type="date" size="small" label={draft.allDay ? t`Last day` : t`End date`} value={endDate} onChange={(event) => setEndDate(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
             {!draft.allDay && <TimeField label={t`End time`} value={minutesOf(draft.end)} onChange={setEndTime} prefs={prefs} />}
           </Box>
