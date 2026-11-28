@@ -9,7 +9,7 @@ export interface MockBlob {
   type: string;
   /** Approximate; the UI only displays it. */
   size: number;
-  kind: "pdf" | "png";
+  kind: "pdf" | "png" | "ics";
   /** For PNGs: picture size and colours of the generated image. */
   width?: number;
   height?: number;
@@ -74,6 +74,13 @@ export const MOCK_BLOBS: MockBlob[] = [
     width: 560,
     height: 200,
     colors: ["#265c4b", "#9ad1b9"],
+  },
+  {
+    id: "Bics01",
+    name: "invite.ics",
+    type: "text/calendar",
+    size: 1_200,
+    kind: "ics",
   },
 ];
 

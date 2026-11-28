@@ -1,3 +1,9 @@
+import {
+  CALENDARS_CAPABILITY,
+  PRINCIPALS_CAPABILITY,
+  RUSTPOST_CALENDARS_CAPABILITY,
+  type CalendarAccountCapability,
+} from "./calendar.ts";
 import { MethodError } from "./errors.ts";
 import { Http, type HttpOptions } from "./http.ts";
 import {
@@ -84,14 +90,41 @@ export class BatchResult {
 
 /**
  * The capabilities a request needs: core and mail always, submission when it
- * calls `Identity/*` or `EmailSubmission/*` (the server refuses those without it).
+ * calls `Identity/*` or `EmailSubmission/*` (the server refuses those without
+ * it), and the calendar capabilities for the calendar methods (calendar.md 5.1).
  */
 export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
-  if (methodCalls.some(([name]) => name.startsWith("Identity/") || name.startsWith("EmailSubmission/"))) {
-    using.push(SUBMISSION_CAPABILITY);
-  }
+  const calls = (...prefixes: string[]) => methodCalls.some(([name]) => prefixes.some((prefix) => name.startsWith(prefix)));
+  if (calls("Identity/", "EmailSubmission/")) using.push(SUBMISSION_CAPABILITY);
+  if (calls("Calendar/", "CalendarEvent/", "ParticipantIdentity/")) using.push(CALENDARS_CAPABILITY);
+  if (calls("Principal/")) using.push(PRINCIPALS_CAPABILITY);
+  if (calls("FreeBusy/", "CalendarInvite/")) using.push(RUSTPOST_CALENDARS_CAPABILITY);
   return using;
+}
+
+/** An account of the session that holds calendars: the own one or one a sharer opened to the user. */
+export interface CalendarAccount {
+  id: Id;
+  /** The owner's login. */
+  name: string;
+  isPersonal: boolean;
+  isReadOnly: boolean;
+  capability: CalendarAccountCapability;
+}
+
+/**
+ * The accounts with calendars, the user's own first, then one per user who
+ * shares calendars with them (calendar.md 5.1), by name.
+ */
+export function calendarAccounts(session: Session): CalendarAccount[] {
+  const own = session.primaryAccounts[CALENDARS_CAPABILITY];
+  return Object.entries(session.accounts)
+    .flatMap(([id, account]) => {
+      const capability = account.accountCapabilities[CALENDARS_CAPABILITY] as CalendarAccountCapability | undefined;
+      return capability ? [{ id, name: account.name, isPersonal: account.isPersonal, isReadOnly: account.isReadOnly, capability }] : [];
+    })
+    .sort((a, b) => Number(b.id === own) - Number(a.id === own) || Number(b.isPersonal) - Number(a.isPersonal) || a.name.localeCompare(b.name));
 }
 
 export class Batch {

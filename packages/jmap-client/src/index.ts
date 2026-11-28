@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export * from "./calendar.ts";
 export * from "./errors.ts";
 export { Http, CSRF_HEADER, type FetchLike, type HttpOptions, type UploadOptions } from "./http.ts";
 export {
@@ -6,7 +7,9 @@ export {
   BatchResult,
   CallHandle,
   JmapClient,
+  calendarAccounts,
   capabilitiesFor,
+  type CalendarAccount,
   expandUriTemplate,
   type JmapClientOptions,
 } from "./client.ts";

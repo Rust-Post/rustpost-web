@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   AuthApi,
+  CALENDARS_CAPABILITY,
   JmapClient,
   MethodError,
   NetworkError,
+  PRINCIPALS_CAPABILITY,
   ProblemError,
+  RUSTPOST_CALENDARS_CAPABILITY,
+  calendarAccounts,
+  capabilitiesFor,
   expandUriTemplate,
   startPolling,
   type Session,
@@ -283,5 +288,37 @@ describe("webmail v2 requests", () => {
     });
     const client = new JmapClient({ fetch });
     await expect(client.upload(new Blob(["x"]), "text/plain")).rejects.toMatchObject({ status: 413, code: "request.invalid" });
+  });
+});
+
+describe("calendar requests", () => {
+  it("adds the calendar capabilities each method family needs", () => {
+    const call = (name: string): [string, Record<string, unknown>, string] => [name, {}, "c0"];
+    const base = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
+    expect(capabilitiesFor([call("Calendar/get"), call("CalendarEvent/query")])).toEqual([...base, CALENDARS_CAPABILITY]);
+    expect(capabilitiesFor([call("ParticipantIdentity/get")])).toEqual([...base, CALENDARS_CAPABILITY]);
+    expect(capabilitiesFor([call("Principal/query")])).toEqual([...base, PRINCIPALS_CAPABILITY]);
+    expect(capabilitiesFor([call("FreeBusy/get")])).toEqual([...base, RUSTPOST_CALENDARS_CAPABILITY]);
+    expect(capabilitiesFor([call("CalendarInvite/get"), call("Email/get")])).toEqual([...base, RUSTPOST_CALENDARS_CAPABILITY]);
+    expect(capabilitiesFor([call("Email/get")])).toEqual(base);
+  });
+
+  it("lists the own calendar account first, then the sharers by name", () => {
+    const capability = { mayCreateCalendar: false };
+    const shared: Session = {
+      ...session,
+      accounts: {
+        S2: { name: "marco@example.org", isPersonal: false, isReadOnly: true, accountCapabilities: { [CALENDARS_CAPABILITY]: capability } },
+        A1: { name: "ana@example.org", isPersonal: true, isReadOnly: false, accountCapabilities: { [CALENDARS_CAPABILITY]: { mayCreateCalendar: true } } },
+        S1: { name: "bo@example.org", isPersonal: false, isReadOnly: false, accountCapabilities: { [CALENDARS_CAPABILITY]: capability } },
+        M9: { name: "mail-only", isPersonal: false, isReadOnly: false, accountCapabilities: {} },
+      },
+      primaryAccounts: { [CALENDARS_CAPABILITY]: "A1" },
+    };
+    expect(calendarAccounts(shared).map((account) => [account.id, account.isReadOnly])).toEqual([
+      ["A1", false],
+      ["S1", false],
+      ["S2", true],
+    ]);
   });
 });

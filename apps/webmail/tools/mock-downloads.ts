@@ -64,7 +64,7 @@ export function mockDownloads(): Plugin {
           return;
         }
         const type = new URL(req.url ?? "", "http://x").searchParams.get("type") ?? blob.type;
-        const body = blob.kind === "pdf" ? pdf(blob) : png(blob);
+        const body = blob.kind === "pdf" ? pdf(blob) : blob.kind === "ics" ? ics() : png(blob);
         res.setHeader("Content-Type", type);
         res.setHeader("Content-Length", body.length);
         res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(blob.name)}`);
@@ -162,4 +162,23 @@ function pdf(blob: MockBlob): Buffer {
   body += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(body, "latin1");
+}
+
+/** A sample iTIP request, for the invitation attachment of the mock emails. */
+function ics(): Buffer {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//RustPost//Mock//EN",
+    "METHOD:REQUEST",
+    "BEGIN:VEVENT",
+    "UID:sample@mock.rustpost.test",
+    "DTSTAMP:20261201T090000Z",
+    "DTSTART:20261201T100000Z",
+    "DTEND:20261201T110000Z",
+    "SUMMARY:Sample invitation",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return Buffer.from(`${lines.join("\r\n")}\r\n`, "utf8");
 }

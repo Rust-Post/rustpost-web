@@ -9,6 +9,7 @@ import type {
   Session,
 } from "@rustpost/jmap-client";
 import { MOCK_BLOBS, MOCK_SESSION_COOKIE } from "./blobs.ts";
+import { CALENDARS, MockCalendar, PRINCIPALS, RUSTPOST_CALENDARS } from "./calendar.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
 import {
   ACCOUNT_ID,
@@ -44,6 +45,8 @@ export interface MockServerOptions {
    * browser the dev-server middleware generates real files instead.
    */
   serveSampleBlobs?: boolean;
+  /** The zone the sample calendar events are written in (the browser's by default). */
+  calendarZone?: string;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -53,6 +56,8 @@ const SUBMISSION = "urn:ietf:params:jmap:submission";
 export const MAX_UPLOAD_BYTES = 50_000_000;
 const MAX_RECIPIENTS = 100;
 const MAX_KEYWORDS = 30;
+/** "1-<n>": n is the calendar share state (calendar.md 5.1). */
+const SESSION_STATE = "1-1";
 
 type Json = Record<string, unknown>;
 type SetError = { type: string; description?: string; properties?: string[]; notFound?: string[] };
@@ -160,6 +165,7 @@ export class MockServer {
   #options: MockServerOptions;
   #arrived = false;
   #startedAt: number;
+  readonly calendar: MockCalendar;
   /** Every JMAP request body, in order, for tests. */
   readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
 
@@ -167,8 +173,16 @@ export class MockServer {
     this.#options = options;
     const now = options.now?.() ?? Date.now();
     this.#startedAt = now;
-    this.#emails = buildEmails(now);
     this.#mailboxes = buildMailboxes();
+    this.calendar = new MockCalendar({
+      now: () => this.#now(),
+      zone: options.calendarZone,
+      mailboxRole: (emailId) => {
+        const email = this.#emails.find((candidate) => candidate.id === emailId);
+        return this.#mailboxes.find((mailbox) => email?.mailboxIds[mailbox.id])?.role ?? null;
+      },
+    });
+    this.#emails = [...buildEmails(now), ...this.calendar.emails()];
     this.#identities = buildIdentities();
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
@@ -329,26 +343,33 @@ export class MockServer {
         "urn:ietf:params:jmap:core": { maxSizeUpload: MAX_UPLOAD_BYTES, maxCallsInRequest: 16, maxObjectsInGet: 256 },
         "urn:ietf:params:jmap:mail": { mayCreateTopLevelMailbox: true },
         [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} },
+        [CALENDARS]: {},
+        [PRINCIPALS]: {},
+        [RUSTPOST_CALENDARS]: {},
       },
       accounts: {
         [ACCOUNT_ID]: {
           name: USERNAME,
           isPersonal: true,
           isReadOnly: false,
-          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} } },
+          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities() },
         },
+        ...this.calendar.sharedAccounts(),
       },
       primaryAccounts: {
         "urn:ietf:params:jmap:core": ACCOUNT_ID,
         "urn:ietf:params:jmap:mail": ACCOUNT_ID,
         [SUBMISSION]: ACCOUNT_ID,
+        [CALENDARS]: ACCOUNT_ID,
+        [PRINCIPALS]: ACCOUNT_ID,
+        [RUSTPOST_CALENDARS]: ACCOUNT_ID,
       },
       username: USERNAME,
       apiUrl: "/jmap/api",
       downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
       uploadUrl: "/jmap/upload/{accountId}/",
       eventSourceUrl: "/jmap/eventsource?types={types}&closeafter={closeafter}&ping={ping}",
-      state: "session-1",
+      state: SESSION_STATE,
     };
   }
 
@@ -375,7 +396,7 @@ export class MockServer {
           throw new Error("unknownMethod");
         }
         const args = this.#resolveReferences(rawArgs, responses);
-        for (const [responseName, response] of this.#call(name, args, created)) {
+        for (const [responseName, response] of this.#call(name, args, created, using)) {
           responses.push([responseName, response, callId]);
         }
       } catch (error) {
@@ -383,7 +404,7 @@ export class MockServer {
         responses.push(["error", { type }, callId]);
       }
     }
-    return { methodResponses: responses, sessionState: "session-1" };
+    return { methodResponses: responses, sessionState: SESSION_STATE };
   }
 
   #resolveReferences(args: Json, responses: [string, Json, string][]): Json {
@@ -412,7 +433,8 @@ export class MockServer {
     return Object.fromEntries(properties.filter((p): p is string => typeof p === "string" && p in object).map((p) => [p, (object as Json)[p]])) as Partial<T>;
   }
 
-  #call(name: string, args: Json, created: Map<string, string>): [string, Json][] {
+  #call(name: string, args: Json, created: Map<string, string>, using: string[]): [string, Json][] {
+    if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
     if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
     const state = String(this.#state);
     switch (name) {

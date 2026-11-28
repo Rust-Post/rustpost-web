@@ -1,7 +1,25 @@
 /**
  * The subset of JMAP (RFC 8620 core, RFC 8621 mail) that the RustPost server
- * implements in v1. See `docs/web-api.md` in the server repository.
+ * implements in v1. See `docs/web-api.md` in the server repository; the
+ * calendar part is in `calendar.ts`.
  */
+import type {
+  Calendar,
+  CalendarEvent,
+  CalendarEventGetArgs,
+  CalendarEventQueryArgs,
+  CalendarEventSetArgs,
+  CalendarInviteActArgs,
+  CalendarInviteActResponse,
+  CalendarInviteGetArgs,
+  CalendarInviteGetResponse,
+  CalendarSetArgs,
+  FreeBusyGetArgs,
+  FreeBusyGetResponse,
+  ParticipantIdentity,
+  Principal,
+  PrincipalQueryArgs,
+} from "./calendar.ts";
 
 export type Id = string;
 export type UTCDate = string;
@@ -274,6 +292,17 @@ export interface MethodMap {
   "Identity/set": { args: SetArgs; response: SetResponse<Identity> };
   "EmailSubmission/get": { args: GetArgs<keyof EmailSubmission>; response: GetResponse<EmailSubmission> };
   "EmailSubmission/set": { args: EmailSubmissionSetArgs; response: SetResponse<EmailSubmission> };
+  "Calendar/get": { args: GetArgs<keyof Calendar>; response: GetResponse<Calendar> };
+  "Calendar/set": { args: CalendarSetArgs; response: SetResponse<Calendar> };
+  "CalendarEvent/query": { args: CalendarEventQueryArgs; response: QueryResponse };
+  "CalendarEvent/get": { args: CalendarEventGetArgs; response: GetResponse<CalendarEvent> };
+  "CalendarEvent/set": { args: CalendarEventSetArgs; response: SetResponse<CalendarEvent> };
+  "ParticipantIdentity/get": { args: GetArgs<keyof ParticipantIdentity>; response: GetResponse<ParticipantIdentity> };
+  "Principal/get": { args: GetArgs<keyof Principal>; response: GetResponse<Principal> };
+  "Principal/query": { args: PrincipalQueryArgs; response: QueryResponse };
+  "FreeBusy/get": { args: FreeBusyGetArgs; response: FreeBusyGetResponse };
+  "CalendarInvite/get": { args: CalendarInviteGetArgs; response: CalendarInviteGetResponse };
+  "CalendarInvite/act": { args: CalendarInviteActArgs; response: CalendarInviteActResponse };
 }
 
 export type MethodName = keyof MethodMap;

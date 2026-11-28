@@ -3,6 +3,9 @@ import { useSyncExternalStore } from "react";
 export type ThemeMode = "light" | "dark" | "system";
 export type Density = "comfortable" | "compact";
 export type ReadingPane = "right" | "bottom" | "off";
+export type CalendarView = "day" | "workweek" | "week" | "month" | "agenda" | "threeday";
+export type WeekStart = "auto" | "saturday" | "sunday" | "monday";
+export type HourCycle = "auto" | "h12" | "h23";
 
 export interface Settings {
   /** Explicit language choice; null follows the browser. */
@@ -19,6 +22,21 @@ export interface Settings {
   collapsedFolders: string[];
   /** Composer size on wide screens. */
   composeMode: "docked" | "maximized";
+  /** The calendar's last view (phones keep theirs apart: agenda by default). */
+  calendarView: CalendarView;
+  calendarPaneWidth: number;
+  weekStart: WeekStart;
+  hourCycle: HourCycle;
+  /** IANA zone the calendar shows times in; null follows the browser. */
+  displayTimeZone: string | null;
+  /** Minutes after midnight. */
+  workingHours: { start: number; end: number };
+  /** Show events the user declined, struck through. */
+  showDeclined: boolean;
+  /** Reminder for new timed events, in minutes before; null for none. */
+  defaultReminderMinutes: number | null;
+  /** Attendee addresses typed in the event editor, most recent first. */
+  calendarRecentAddresses: string[];
 }
 
 const STORAGE_KEY = "rustpost.settings";
@@ -34,6 +52,15 @@ export const DEFAULT_SETTINGS: Settings = {
   conversationView: false,
   collapsedFolders: [],
   composeMode: "docked",
+  calendarView: "week",
+  calendarPaneWidth: 264,
+  weekStart: "auto",
+  hourCycle: "auto",
+  displayTimeZone: null,
+  workingHours: { start: 8 * 60, end: 18 * 60 },
+  showDeclined: false,
+  defaultReminderMinutes: 15,
+  calendarRecentAddresses: [],
 };
 
 function load(): Settings {
