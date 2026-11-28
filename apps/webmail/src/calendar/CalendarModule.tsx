@@ -69,7 +69,8 @@ import { EventBlock } from "./EventBlock.tsx";
 
 const DESKTOP_VIEWS: CalendarView[] = ["day", "workweek", "week", "month"];
 const PHONE_VIEWS: CalendarView[] = ["agenda", "day", "threeday", "month"];
-const UNDO_MS = 5000;
+/** How long a moved event can be undone before the change is sent. Tests raise it. */
+export const undoWindow = { ms: 5000 };
 const WEEK = "week" as const;
 const DEFAULT_DAV_URL = "/dav/";
 
@@ -605,10 +606,10 @@ export default function CalendarModule() {
         pending.current = null;
         void sendNow();
       }
-    }, UNDO_MS);
+    }, undoWindow.ms);
     pending.current = { timer, send: sendNow };
     toast(t`${title} moved`, {
-      duration: UNDO_MS,
+      duration: undoWindow.ms,
       action: {
         label: t`Undo`,
         onClick: () => {

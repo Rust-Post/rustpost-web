@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { undoWindow } from "./CalendarModule.tsx";
 import { ANA } from "../mock/calendarData.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
@@ -174,6 +175,13 @@ describe("creating, editing and deleting", () => {
   });
 
   it("moves an event with Alt+Arrow and undoes it", async () => {
+    // The undo window must outlast a slow test runner between the move and
+    // the click on Undo.
+    const window = undoWindow.ms;
+    undoWindow.ms = 120_000;
+    onTestFinished(() => {
+      undoWindow.ms = window;
+    });
     const { user, server } = setup();
     await openCalendar(user);
     const sprint = event(/^Sprint demo/);

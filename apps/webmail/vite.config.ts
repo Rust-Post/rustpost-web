@@ -63,9 +63,9 @@ export default defineConfig(({ mode, command }) => {
       setupFiles: ["./src/test/setup.ts"],
       include: ["src/**/*.test.{ts,tsx}"],
       css: false,
-      // Full user flows (compose, send, organize) take about 5 s on shared CI
+      // Full user flows (compose, send, organize, calendar) take 5-20 s on shared CI
       // runners; waitFor already allows 10 s, so the test limit must be above it.
-      testTimeout: 30_000,
+      testTimeout: 60_000,
       // Its ESM build uses extensionless imports that Node cannot resolve.
       server: { deps: { inline: ["@material/material-color-utilities"] } },
     },
