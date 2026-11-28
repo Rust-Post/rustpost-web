@@ -8,6 +8,7 @@ import {
   type MockDomain,
   type MockUser,
 } from "./data.ts";
+import { MockAntispam } from "./antispam.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 
 /**
@@ -75,9 +76,11 @@ export class MockAdminServer {
   #options: MockServerOptions;
   #seq = 100;
   #dns = new MockDns(DOMAINS);
+  #antispam: MockAntispam;
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
+    this.#antispam = new MockAntispam(() => this.#now());
     this.#users = buildUsers(this.#now());
     this.#aliases = buildAliases(this.#users);
     this.#session = options.storage?.getItem(SESSION_KEY) ?? null;
@@ -156,6 +159,15 @@ export class MockAdminServer {
       return json({ accountId: me.id, username: me.address, displayName: me.displayName, grants: me.grants });
     }
     if (route === "/overview" && method === "GET") return json(this.#overview(actor));
+
+    if (collection === "antispam") {
+      // The whole section is for server admins.
+      if (!actor.serverAdmin) return this.#forbidden();
+      const answer = this.#antispam.handle(method, segments.slice(1), body, searchParams);
+      if (answer.errors) return invalid(answer.errors);
+      if (answer.status === 404) return problem(404, "not_found", "Not found");
+      return answer.status === 204 ? noContent() : json(answer.body, answer.status);
+    }
 
     if (collection === "domains") {
       if (key && (sub === "dns" || sub === "dkim")) {

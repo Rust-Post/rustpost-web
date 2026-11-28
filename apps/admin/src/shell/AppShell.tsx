@@ -7,6 +7,7 @@ import { DomainsProvider } from "../domains/DomainsContext.tsx";
 import { DomainDetailPage } from "../domains/DomainDetailPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { AliasesPage } from "../aliases/AliasesPage.tsx";
+import { AntispamPage } from "../antispam/AntispamPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
 import { useRoute, type Route } from "../router.tsx";
 import { UserDetailPage } from "../users/UserDetailPage.tsx";
@@ -29,6 +30,8 @@ function Page({ route }: { route: Route }) {
       return <UserDetailPage id={route.id} />;
     case "aliases":
       return <AliasesPage initialDomain={route.domain} />;
+    case "antispam":
+      return <AntispamPage section={route.section} />;
     case "settings":
       return <SettingsPage />;
     default:

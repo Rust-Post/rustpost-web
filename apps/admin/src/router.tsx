@@ -11,8 +11,12 @@ export type Route =
   | { page: "users"; domain?: string }
   | { page: "user"; id: string }
   | { page: "aliases"; domain?: string }
+  | { page: "antispam"; section?: AntispamSection }
   | { page: "settings" }
   | { page: "not-found" };
+
+/** The parts of the Antispam area after "General", each with its own path. */
+export type AntispamSection = "blocklists" | "senders";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -39,6 +43,10 @@ export function parseRoute(location: string): Route {
   if (first === "domains") return second ? { page: "domain", name: second } : { page: "domains" };
   if (first === "users") return second ? { page: "user", id: second } : { page: "users", domain };
   if (first === "aliases" && !second) return { page: "aliases", domain };
+  if (first === "antispam") {
+    if (!second) return { page: "antispam" };
+    return second === "blocklists" || second === "senders" ? { page: "antispam", section: second } : { page: "not-found" };
+  }
   if (first === "settings" && !second) return { page: "settings" };
   return { page: "not-found" };
 }
@@ -53,6 +61,8 @@ export function pathFor(route: Route): string {
       return `/users/${encodeURIComponent(route.id)}`;
     case "not-found":
       return "/";
+    case "antispam":
+      return route.section ? `/antispam/${route.section}` : "/antispam";
     case "users":
     case "aliases":
       return route.domain ? `/${route.page}?domain=${encodeURIComponent(route.domain)}` : `/${route.page}`;

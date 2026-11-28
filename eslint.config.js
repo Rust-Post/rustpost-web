@@ -110,6 +110,7 @@ export default tseslint.config(
       "apps/admin/src/mock/**",
       "apps/admin/src/i18n/i18n.tsx",
       "apps/admin/src/api/admin.ts",
+      "apps/admin/src/api/antispam.ts",
       "apps/admin/src/api/http.ts",
       "apps/admin/src/api/types.ts",
       "apps/admin/src/settings.ts",

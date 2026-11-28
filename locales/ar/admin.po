@@ -23,6 +23,13 @@ msgstr "{0, plural, zero {لا توجد أسماء بديلة} one {اسم بد�
 msgid "{0, plural, one {# user} other {# users}}"
 msgstr "{0, plural, zero {لا يوجد مستخدمون} one {مستخدم واحد} two {مستخدمان} few {# مستخدمين} many {# مستخدمًا} other {# مستخدم}}"
 
+#. placeholder {0}: preset.name
+#. placeholder {0}: saved.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "{0} added. It is off: test it, then enable it."
+msgstr "تمت إضافة {0}. هي معطّلة: اختبرها ثم فعّلها."
+
 #. placeholder {0}: domain.name
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "{0} added. Publish its DNS records next."
@@ -48,11 +55,41 @@ msgstr "تم حذف {0}. يمكنك إزالة سجله من DNS."
 msgid "{0} is now active. Outgoing mail is signed with it."
 msgstr "أصبح {0} نشطًا. يُوقَّع البريد الصادر به."
 
+#. placeholder {0}: entry.value
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "{0} is now allowed."
+msgstr "أصبح {0} مسموحًا به."
+
+#. placeholder {0}: entry.value
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "{0} is now blocked."
+msgstr "أصبح {0} محظورًا."
+
+#. placeholder {0}: list.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "{0} is off."
+msgstr "{0} معطّلة."
+
+#. placeholder {0}: list.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "{0} is on. It is used from now on."
+msgstr "{0} مفعّلة. تُستخدم من الآن."
+
 #. placeholder {0}: alias.address
 #. placeholder {1}: alias.userAddress
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "{0} now delivers to {1}."
 msgstr "يُسلَّم بريد {0} الآن إلى {1}."
+
+#. placeholder {0}: list.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "{0} removed."
+msgstr "تمت إزالة {0}."
+
+#. placeholder {0}: saved.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "{0} saved."
+msgstr "تم حفظ {0}."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "{address} deleted."
@@ -99,6 +136,10 @@ msgstr "تم حذف {name}."
 msgid "{name} isn't empty"
 msgstr "{name} ليس فارغًا"
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "{removingValue} removed."
+msgstr "تمت إزالة {removingValue}."
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "{requiredCount} of these records are required. Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
 msgstr "{requiredCount} من هذه السجلات مطلوبة. تنتهي الأسماء بنقطة لأنها أسماء كاملة، فلا تُضف النطاق مرة أخرى إذا طلب مزوّدك الجزء الذي يسبقه فقط."
@@ -123,10 +164,42 @@ msgstr "تم استخدام {usedText}، بلا حصة"
 msgid "{users, plural, one {# user} other {# users}}"
 msgstr "{users, plural, zero {لا يوجد مستخدمون} one {مستخدم واحد} two {مستخدمان} few {# مستخدمين} many {# مستخدمًا} other {# مستخدم}}"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "A blocklist answers with an address in 127.0.0.0/8 that says why a sender is listed. With no rows, every answer counts as a listing. With rows, only answers inside one of them count, so you can leave out the parts of a list you don't want to act on."
+msgstr "تجيب قائمة الحظر بعنوان ضمن 127.0.0.0/8 يبيّن سبب إدراج المرسل. بلا صفوف، تُحتسب كل إجابة إدراجًا. ومع الصفوف، لا تُحتسب إلا الإجابات الواقعة ضمن أحدها، فيمكنك استثناء أجزاء القائمة التي لا تريد التصرّف بناءً عليها."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "A DNS blocklist (RBL or DNSBL) is a list of servers or domains known for sending spam, kept by a third party. When another server delivers mail, this server asks each enabled blocklist about it. A blocklist that doesn't answer, or refuses the question, never blocks mail. Read a blocklist's terms of use before you enable it: most are free only for small volumes."
+msgstr "قائمة الحظر عبر DNS (RBL أو DNSBL) هي قائمة بخوادم أو نطاقات معروفة بإرسال البريد المزعج، يديرها طرف ثالث. عندما يسلّم خادم آخر بريدًا، يسأل هذا الخادم كل قائمة حظر مفعّلة عنه. القائمة التي لا تجيب، أو ترفض السؤال، لا تحظر أي بريد. اقرأ شروط استخدام القائمة قبل تفعيلها: معظمها مجاني للأحجام الصغيرة فقط."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "A domain, such as example.org. Its subdomains are included."
+msgstr "نطاق، مثل example.org. ويشمل نطاقاته الفرعية."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "A key is 10 to 63 letters and digits, without dots or spaces."
+msgstr "يتكوّن المفتاح من 10 إلى 63 حرفًا ورقمًا، بلا نقاط أو مسافات."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "A message that reaches this score is accepted and delivered to the recipient's Junk folder instead of the inbox. Lower it to catch more spam, raise it if good mail lands in Junk."
+msgstr "الرسالة التي تبلغ هذه الدرجة تُقبل وتُسلَّم إلى مجلد البريد العشوائي لدى المستلم بدلًا من صندوق الوارد. اخفضها لالتقاط مزيد من البريد المزعج، وارفعها إذا وصل بريد سليم إلى البريد العشوائي."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "A message that reaches this score is refused: nothing is delivered and the sending server is told so, which lets a real sender find out. It can't be lower than the score for Junk."
+msgstr "الرسالة التي تبلغ هذه الدرجة تُرفض: لا يُسلَّم شيء ويُبلَّغ الخادم المرسل بذلك، فيعلم المرسل الحقيقي بالأمر. لا يمكن أن تكون أقل من درجة البريد العشوائي."
+
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "منع فحص أمني الطلب. أعد تحميل الصفحة وحاول مرة أخرى."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "A signal this version of the console doesn't know. Reload the page to get the latest console."
+msgstr "إشارة لا تعرفها هذه النسخة من اللوحة. أعد تحميل الصفحة للحصول على أحدث نسخة."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "A working blocklist lists this entry."
+msgstr "قائمة الحظر السليمة تدرج هذا الإدخال."
 
 #: apps/admin/src/shell/AccountMenu.tsx
 #: apps/admin/src/shell/AccountMenu.tsx
@@ -134,6 +207,8 @@ msgid "Account: {name}"
 msgstr "الحساب: {name}"
 
 #: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Actions"
 msgstr "الإجراءات"
@@ -160,6 +235,10 @@ msgctxt "DKIM key"
 msgid "Active"
 msgstr "نشط"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Add a custom blocklist"
+msgstr "إضافة قائمة حظر مخصّصة"
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Add a domain"
@@ -168,6 +247,10 @@ msgstr "إضافة نطاق"
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Add a domain first."
 msgstr "أضف نطاقًا أولًا."
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Add a return code"
+msgstr "إضافة رمز إجابة"
 
 #: apps/admin/src/overview/OverviewPage.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -185,10 +268,19 @@ msgstr "إضافة اسم بديل"
 msgid "Add an alias"
 msgstr "إضافة اسم بديل"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Add blocklist"
+msgstr "إضافة قائمة حظر"
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add domain"
 msgstr "إضافة نطاق"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Add one from the list of well-known blocklists, or enter the zone of another one. A new blocklist is off until you enable it."
+msgstr "أضف واحدة من قوائم الحظر المعروفة، أو أدخل منطقة قائمة أخرى. القائمة الجديدة معطّلة إلى أن تفعّلها."
 
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add the first domain to start receiving mail for it."
@@ -197,6 +289,10 @@ msgstr "أضف النطاق الأول لتبدأ في استقبال البري
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Add the first user to give them a mailbox."
 msgstr "أضف المستخدم الأول لتمنحه صندوق بريد."
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Add to the score"
+msgstr "الإضافة إلى الدرجة"
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UsersPage.tsx
@@ -212,6 +308,7 @@ msgstr "تاريخ الإضافة"
 msgid "Added {0}"
 msgstr "أُضيف في {0}"
 
+#: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Address"
 msgstr "العنوان"
@@ -220,6 +317,14 @@ msgstr "العنوان"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Addresses"
 msgstr "العناوين"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Adds {weight} to the score of mail from listed servers."
+msgstr "تضيف {weight} إلى درجة البريد الوارد من الخوادم المدرجة."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Adds {weight} to the score of mail whose sender domain or server name is listed."
+msgstr "تضيف {weight} إلى درجة البريد الذي أُدرج نطاق مرسله أو اسم خادمه."
 
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/shell/TopBar.tsx
@@ -260,13 +365,60 @@ msgstr "الأسماء البديلة"
 msgid "All domains"
 msgstr "كل النطاقات"
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Allow a sender"
+msgstr "السماح بمرسل"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Allow sender"
+msgstr "السماح بالمرسل"
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Allowed and blocked senders"
+msgstr "المرسلون المسموح بهم والمحظورون"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Allowed senders"
+msgstr "المرسلون المسموح بهم"
+
 #: apps/admin/src/api/problems.ts
 msgid "Already used by a user or an alias."
 msgstr "يستخدمه مستخدم أو اسم بديل بالفعل."
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Also check IPv6 clients"
+msgstr "فحص عملاء IPv6 أيضًا"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "An alias is an extra address for a mailbox, for example sales@ delivering to Ana."
 msgstr "الاسم البديل عنوان إضافي لصندوق بريد، مثل sales@ الذي يُسلّم إلى آنا."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "An allowed address or domain only counts when the message proves it really comes from that domain: SPF passes for the sender the delivering server names, or a DKIM signature of the domain in the From line verifies. Anyone can write any sender address on a message, so without that proof the entry is ignored and the message is filtered like any other. Otherwise forging an allowed sender would be a way around the filter."
+msgstr "العنوان أو النطاق المسموح به لا يُعتدّ به إلا إذا أثبتت الرسالة أنها صادرة فعلًا من ذلك النطاق: أن ينجح SPF للمرسل الذي يسمّيه الخادم المسلِّم، أو أن يصحّ توقيع DKIM لنطاق سطر «من». يستطيع أي شخص كتابة أي عنوان مرسل على الرسالة، ولذلك يُتجاهل الإدخال بلا هذا الإثبات وتُفلتر الرسالة كغيرها. ولولا ذلك لكان تزوير مرسل مسموح به طريقة للالتفاف على الفلتر."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Answer doesn't count"
+msgstr "الإجابة لا تُحتسب"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Answer: {answers}"
+msgstr "الإجابة: {answers}"
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Antispam"
+msgstr "مكافحة البريد المزعج"
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Antispam sections"
+msgstr "أقسام مكافحة البريد المزعج"
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Antispam settings saved. They apply from now on."
+msgstr "تم حفظ إعدادات مكافحة البريد المزعج. تُطبَّق من الآن."
 
 #: apps/admin/src/users/fields.tsx
 msgid "At least 10 characters. Longer is stronger; a few random words work well."
@@ -280,11 +432,36 @@ msgstr "يتيح autoconfig وautodiscover لتطبيقات البريد مثل 
 msgid "Automatic setup"
 msgstr "الإعداد التلقائي"
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Block a sender"
+msgstr "حظر مرسل"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Block sender"
+msgstr "حظر المرسل"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Blocked senders"
+msgstr "المرسلون المحظورون"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Blocklists"
+msgstr "قوائم الحظر"
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Blocklists (RBL)"
+msgstr "قوائم الحظر (RBL)"
+
 #: apps/admin/src/api/problems.ts
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى."
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/domains/AddDomainDialog.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -418,9 +595,21 @@ msgstr "أُنشئ في {created} وفُعّل في {activated}."
 msgid "Created {created}, not activated yet."
 msgstr "أُنشئ في {created} ولم يُفعَّل بعد."
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Custom blocklist…"
+msgstr "قائمة حظر مخصّصة…"
+
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Dark"
 msgstr "داكن"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Data Query Service key"
+msgstr "مفتاح Data Query Service"
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Default"
+msgstr "الافتراضي"
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Delete"
@@ -468,6 +657,26 @@ msgstr "حذف المستخدم والبريد"
 msgid "Deletes the account, its aliases and all of its mail. This can't be undone."
 msgstr "يحذف الحساب وأسماءه البديلة وكل بريده. لا يمكن التراجع عن ذلك."
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Deliver it to the Junk folder"
+msgstr "تسليمه إلى مجلد البريد العشوائي"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Deliver to Junk"
+msgstr "التسليم إلى البريد العشوائي"
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Deliver to Junk at a score of"
+msgstr "التسليم إلى البريد العشوائي عند درجة"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Delivers mail from listed servers to Junk."
+msgstr "تسلّم بريد الخوادم المدرجة إلى البريد العشوائي."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Delivers mail whose sender domain or server name is listed to Junk."
+msgstr "تسلّم إلى البريد العشوائي البريد الذي أُدرج نطاق مرسله أو اسم خادمه."
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "Delivers to"
@@ -493,10 +702,16 @@ msgstr "تعطيل {address}؟"
 msgid "Disable account"
 msgstr "تعطيل الحساب"
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
 #: apps/admin/src/users/UserBits.tsx
 msgid "Disabled"
 msgstr "معطّل"
 
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Discard changes"
+msgstr "تجاهل التغييرات"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/shell/toasts.tsx
 msgid "Dismiss"
@@ -548,6 +763,11 @@ msgstr "سجلات DNS"
 msgid "DNS records for {0}"
 msgstr "سجلات DNS لـ {0}"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "DNS zone"
+msgstr "منطقة DNS"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/components/ListToolbar.tsx
 #: apps/admin/src/components/ListToolbar.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
@@ -576,13 +796,49 @@ msgstr "اسم النطاق"
 msgid "Domains"
 msgstr "النطاقات"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Domains: the sender's domain and the name the server introduces itself with are looked up"
+msgstr "النطاقات: يُبحث عن نطاق المرسل وعن الاسم الذي يعرّف به الخادم نفسه"
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Each signal that applies to a message adds its weight to the message's score. These two numbers say what happens at which score."
+msgstr "كل إشارة تنطبق على رسالة تضيف وزنها إلى درجة الرسالة. يحدّد هذان الرقمان ما يحدث عند كل درجة."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Ed25519"
 msgstr "Ed25519"
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Edit"
+msgstr "تعديل"
+
+#. placeholder {0}: blocklist.name
+#. placeholder {0}: list.name
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Edit {0}"
+msgstr "تعديل {0}"
+
+#. placeholder {0}: list.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Enable {0}"
+msgstr "تفعيل {0}"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Enable {riskyName} anyway?"
+msgstr "هل تريد تفعيل {riskyName} على أي حال؟"
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Enable account"
 msgstr "تفعيل الحساب"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Enable anyway"
+msgstr "التفعيل على أي حال"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Enabled"
+msgstr "مفعّلة"
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -599,10 +855,23 @@ msgstr "أدخل اسم نطاق مثل example.org."
 msgid "Enter a domain name."
 msgstr "أدخل اسم نطاق."
 
+#: apps/admin/src/antispam/text.tsx
+msgid "Enter a number above 0, up to 1000."
+msgstr "أدخل رقمًا أكبر من 0 وحتى 1000."
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/text.tsx
+msgid "Enter a number from 0 to 100."
+msgstr "أدخل رقمًا من 0 إلى 100."
+
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Enter a number, or leave it empty for unlimited."
 msgstr "أدخل رقمًا، أو اتركه فارغًا لحصة غير محدودة."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Enter a number, such as 5 or 2.5."
+msgstr "أدخل رقمًا، مثل 5 أو 2.5."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -614,13 +883,42 @@ msgstr "أدخل كلمة مرور أو أنشئ واحدة."
 msgid "Enter a valid address, such as name@example.org."
 msgstr "أدخل عنوانًا صالحًا، مثل name@example.org."
 
+#: apps/admin/src/antispam/text.tsx
+msgid "Enter an address between 127.0.0.1 and 127.255.254.255."
+msgstr "أدخل عنوانًا بين 127.0.0.1 و127.255.254.255."
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Enter an address such as 127.0.0.2, or remove this row."
+msgstr "أدخل عنوانًا مثل 127.0.0.2 أو أزل هذا الصف."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
+msgstr "أدخل عنوان IP أو شبكة، مثل 192.0.2.7 أو 192.0.2.0/24."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Enter an IP address, a domain or an e-mail address."
+msgstr "أدخل عنوان IP أو نطاقًا أو عنوان بريد إلكتروني."
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/text.tsx
+msgid "Enter the blocklist's DNS zone, such as bl.example.org."
+msgstr "أدخل منطقة DNS لقائمة الحظر، مثل bl.example.org."
+
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Enter the part before the @."
 msgstr "أدخل الجزء الذي يسبق @."
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Enter the sender."
+msgstr "أدخل المرسل."
+
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Enter your username and password."
 msgstr "أدخل اسم المستخدم وكلمة المرور."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Every message from another server is checked against the sender's SPF, DKIM and DMARC records, the blocklists and your lists of senders, and gets a score. Mail your own users send is never filtered."
+msgstr "كل رسالة من خادم آخر تُفحص وفق سجلات SPF وDKIM وDMARC للمرسل وقوائم الحظر وقوائم المرسلين لديك، وتحصل على درجة. البريد الذي يرسله مستخدموك لا يُفلتر أبدًا."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Every receiver understands it. This is the key a domain must have."
@@ -650,6 +948,10 @@ msgstr "مقبولة. بضعة أحرف إضافية تجعلها أقوى بك�
 msgid "Fill in the required fields."
 msgstr "املأ الحقول المطلوبة."
 
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Filtering"
+msgstr "الفلترة"
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Found in DNS"
 msgstr "الموجود في DNS"
@@ -657,6 +959,10 @@ msgstr "الموجود في DNS"
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Free software under the GNU AGPL."
 msgstr "برنامج حر بموجب رخصة GNU AGPL."
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "From"
+msgstr "من"
 
 #: apps/admin/src/users/grants.tsx
 msgid "Full access: every domain, user and alias, and the admin roles of others."
@@ -666,9 +972,17 @@ msgstr "وصول كامل: كل النطاقات والمستخدمين والأ
 msgid "GB"
 msgstr "غ.ب"
 
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "General"
+msgstr "عام"
+
 #: apps/admin/src/users/fields.tsx
 msgid "Generate"
 msgstr "إنشاء"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Give the blocklist a name."
+msgstr "أعطِ قائمة الحظر اسمًا."
 
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
@@ -687,21 +1001,69 @@ msgstr "لم يسجّل الدخول بعد."
 msgid "Hide password"
 msgstr "إخفاء كلمة المرور"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "How the blocklist is called in this console."
+msgstr "اسم قائمة الحظر في هذه اللوحة."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "How these lists are used"
+msgstr "كيف تُستخدم هذه القوائم"
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "How this server verifies and filters the mail it receives. Changes apply right away, without a restart."
+msgstr "كيف يتحقق هذا الخادم من البريد الذي يستقبله ويفلتره. تُطبَّق التغييرات فورًا، بلا إعادة تشغيل."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr "إذا فعّلته على أي حال فسيُوقَّع البريد بمفتاح لا تستطيع الخوادم المستقبِلة العثور عليه، وقد يُرفض أو يُصنَّف بريدًا مزعجًا إلى أن يُنشر السجل."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "IP address or network"
+msgstr "عنوان IP أو شبكة"
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "IP address, domain or e-mail address"
+msgstr "عنوان IP أو نطاق أو عنوان بريد إلكتروني"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "IP addresses: the address of the server that delivers the mail is looked up"
+msgstr "عناوين IP: يُبحث عن عنوان الخادم الذي يسلّم البريد"
+
+#: apps/admin/src/antispam/text.tsx
+msgid "IPv4 only"
+msgstr "IPv4 فقط"
 
 #: apps/admin/src/api/problems.ts
 msgid "It no longer exists. Someone may have deleted it."
 msgstr "لم يعد موجودًا. ربما حذفه أحدهم."
 
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "It raises the score of mail from it."
+msgstr "ترفع درجة بريده."
+
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 msgid "It still has {usersText} and {aliasesText}. A domain can only be deleted when nothing uses it, so no mail is lost by accident. Delete those users and aliases first, then try again."
 msgstr "لا يزال يضم {usersText} و{aliasesText}. لا يمكن حذف النطاق إلا عندما لا يستخدمه شيء، حتى لا يضيع بريد عن طريق الخطأ. احذف هؤلاء المستخدمين والأسماء البديلة أولًا، ثم حاول مرة أخرى."
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Its last test found that this zone lists every address, which a real blocklist never does. Enabled, it would treat all mail as coming from a listed server."
+msgstr "أظهر آخر اختبار لها أن هذه المنطقة تدرج كل العناوين، وهذا ما لا تفعله قائمة حظر حقيقية أبدًا. إن فُعّلت فستعامل كل البريد كأنه وارد من خادم مدرج."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Its mail is"
+msgstr "مصير بريده"
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Its record in DNS:"
 msgstr "سجله في DNS:"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Kind"
+msgstr "النوع"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Kind of entry"
+msgstr "نوع الإدخال"
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Kind of key"
@@ -712,6 +1074,10 @@ msgstr "نوع المفتاح"
 msgid "Language: {0}"
 msgstr "اللغة: {0}"
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Last seen {checked}, while filtering mail."
+msgstr "آخر رصد {checked}، أثناء فلترة البريد."
+
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Last sign-in"
 msgstr "آخر تسجيل دخول"
@@ -721,6 +1087,10 @@ msgstr "آخر تسجيل دخول"
 msgid "Last signed in {0}."
 msgstr "آخر تسجيل دخول: {0}."
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Last tested {checked}."
+msgstr "آخر اختبار: {checked}."
+
 #: apps/admin/src/users/fields.tsx
 msgid "Leave empty for unlimited."
 msgstr "اتركه فارغًا لحصة غير محدودة."
@@ -729,12 +1099,32 @@ msgstr "اتركه فارغًا لحصة غير محدودة."
 msgid "Light"
 msgstr "فاتح"
 
+#: apps/admin/src/antispam/text.tsx
+msgid "Listed"
+msgstr "مدرج"
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Lists everything"
+msgstr "تدرج كل شيء"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Loading"
 msgstr "جارٍ التحميل"
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Look up"
+msgstr "بحث"
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Look up an address"
+msgstr "البحث عن عنوان"
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Lookup results"
+msgstr "نتائج البحث"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Mail delivery"
@@ -743,6 +1133,26 @@ msgstr "تسليم البريد"
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail for this domain won't work reliably until the records marked below are fixed."
 msgstr "لن يعمل بريد هذا النطاق بصورة موثوقة إلى أن تُصحَّح السجلات المشار إليها أدناه."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Mail from it goes to Junk."
+msgstr "بريده يذهب إلى البريد العشوائي."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Mail from it is refused."
+msgstr "بريده يُرفض."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Mail from this address skips the blocklists and the score, whoever it claims to be from. Allow only servers you trust, such as your own relays."
+msgstr "البريد الوارد من هذا العنوان يتخطّى قوائم الحظر والدرجة، أيًّا كان من يدّعي أنه مرسله. اسمح فقط بالخوادم التي تثق بها، مثل خوادم الترحيل الخاصة بك."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Mail from this sender goes through the filter again, like everyone else's."
+msgstr "بريد هذا المرسل يمرّ بالفلتر من جديد، كبريد الجميع."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Mail from this sender is no longer blocked; the filter decides about it."
+msgstr "بريد هذا المرسل لم يعد محظورًا؛ الفلتر هو من يقرّر بشأنه."
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 msgid "Mail sent to the alias arrives in the chosen user's mailbox. The user can't sign in with it."
@@ -776,6 +1186,10 @@ msgstr "يدير مستخدمي هذه النطاقات وأسماءها الب�
 msgid "MB"
 msgstr "م.ب"
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Meaning"
+msgstr "المعنى"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Messages stored"
 msgstr "الرسائل المخزّنة"
@@ -788,6 +1202,7 @@ msgstr "مفقود"
 msgid "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
 msgstr "يخبر MX خوادم البريد الأخرى بمكان تسليم بريد النطاق. ومن دونه لا يستطيع أحد مراسلتك."
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DnsCheck.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -836,9 +1251,27 @@ msgstr "لا توجد أسماء بديلة مطابقة"
 msgid "No aliases yet"
 msgstr "لا توجد أسماء بديلة بعد"
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "No allowed senders. Mail from everyone goes through the filter."
+msgstr "لا مرسلين مسموحًا بهم. بريد الجميع يمرّ بالفلتر."
+
+#: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/antispam/text.tsx
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "No answer"
 msgstr "لا إجابة"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "No blocked senders."
+msgstr "لا مرسلين محظورين."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "No blocklist may list this entry."
+msgstr "لا يجوز لأي قائمة حظر أن تدرج هذا الإدخال."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "No blocklists yet"
+msgstr "لا توجد قوائم حظر بعد"
 
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "No domains match your search"
@@ -864,13 +1297,49 @@ msgstr "لا يوجد مستخدمون مطابقون"
 msgid "No users yet"
 msgstr "لا يوجد مستخدمون بعد"
 
+#: apps/admin/src/antispam/text.tsx
+msgid "Nobody has tested this blocklist yet. Test it before you enable it."
+msgstr "لم يختبر أحد قائمة الحظر هذه بعد. اختبرها قبل تفعيلها."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "None of your enabled blocklists checks domains. Add a domain blocklist, such as Spamhaus DBL, to check them."
+msgstr "لا تفحص أي من قوائم الحظر المفعّلة لديك النطاقات. أضف قائمة حظر للنطاقات، مثل Spamhaus DBL، لفحصها."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "None of your enabled blocklists checks this kind of address."
+msgstr "لا تفحص أي من قوائم الحظر المفعّلة لديك هذا النوع من العناوين."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Not a blocklist"
+msgstr "ليست قائمة حظر"
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Not listed"
+msgstr "غير مدرج"
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Not tested"
+msgstr "لم تُختبر"
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Not used yet. Publish its record, check that DNS has it, then activate it."
 msgstr "غير مستخدَم بعد. انشر سجله وتحقّق من وجوده في DNS ثم فعّله."
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Note"
+msgstr "ملاحظة"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Note (optional)"
+msgstr "ملاحظة (اختيارية)"
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Nothing"
 msgstr "لا شيء"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "One e-mail address, such as name@example.org."
+msgstr "عنوان بريد إلكتروني واحد، مثل name@example.org."
 
 #: apps/admin/src/api/problems.ts
 msgid "One of the admin roles isn't valid."
@@ -900,6 +1369,10 @@ msgstr "فتح بريد الويب"
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Optional: setup for mail apps"
 msgstr "اختياري: إعداد تطبيقات البريد"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Optional. Spamhaus gives you this key when you register for its Data Query Service. With it, queries go to your own zone under {dqsZone} and work through any DNS resolver, also a public one. Leave it empty to use the public zone."
+msgstr "اختياري. تمنحك Spamhaus هذا المفتاح عند التسجيل في خدمة Data Query Service. به تذهب الاستعلامات إلى منطقتك الخاصة تحت {dqsZone} وتعمل عبر أي محلّل DNS، حتى العام. اتركه فارغًا لاستخدام المنطقة العامة."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Other mail servers can deliver to this domain and trust the mail it sends."
@@ -960,6 +1433,10 @@ msgstr "انشر هذه السجلات لدى مزوّد DNS الخاص بـ {na
 msgid "Purpose"
 msgstr "الغرض"
 
+#: apps/admin/src/antispam/text.tsx
+msgid "Query refused"
+msgstr "رُفض الاستعلام"
+
 #: apps/admin/src/users/fields.tsx
 msgid "Quota"
 msgstr "الحصة"
@@ -976,9 +1453,46 @@ msgstr "مستحسن"
 msgid "Recommended value"
 msgstr "القيمة الموصى بها"
 
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Refuse at a score of"
+msgstr "الرفض عند درجة"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Refuse it: nothing is delivered and the sending server is told"
+msgstr "رفضه: لا يُسلَّم شيء ويُبلَّغ الخادم المرسل"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Refuse the mail"
+msgstr "رفض البريد"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Refused"
+msgstr "مرفوض"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Refuses mail from listed servers."
+msgstr "ترفض بريد الخوادم المدرجة."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Refuses mail whose sender domain or server name is listed."
+msgstr "ترفض البريد الذي أُدرج نطاق مرسله أو اسم خادمه."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Refuses this server"
+msgstr "ترفض هذا الخادم"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Remove"
+msgstr "إزالة"
+
 #. placeholder {0}: alias.address
+#. placeholder {0}: entry.value
+#. placeholder {0}: list.name
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Remove {0}"
 msgstr "إزالة {0}"
 
@@ -991,9 +1505,30 @@ msgstr "إزالة {address}؟"
 msgid "Remove {alias}"
 msgstr "إزالة {alias}"
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Remove {deletingName}?"
+msgstr "هل تريد إزالة {deletingName}؟"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Remove {removingValue}?"
+msgstr "هل تريد إزالة {removingValue}؟"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "Remove alias"
 msgstr "إزالة الاسم البديل"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Remove blocklist"
+msgstr "إزالة قائمة الحظر"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Remove entry"
+msgstr "إزالة الإدخال"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Remove rule {number}"
+msgstr "إزالة القاعدة {number}"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Required"
@@ -1003,13 +1538,31 @@ msgstr "مطلوب"
 msgid "Required for mail"
 msgstr "مطلوبة للبريد"
 
+#. placeholder {0}: signal.name
+#: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Reset {0} to its default, {standard}"
+msgstr "إعادة {0} إلى قيمتها الافتراضية، {standard}"
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Reset all to default"
+msgstr "إعادة الكل إلى القيم الافتراضية"
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Reset password"
 msgstr "إعادة تعيين كلمة المرور"
 
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Results for <0>{looked}</0>"
+msgstr "نتائج <0>{looked}</0>"
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Retired"
 msgstr "متقاعد"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Return codes"
+msgstr "رموز الإجابة"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Reverse DNS"
@@ -1022,6 +1575,18 @@ msgstr "صفوف في الصفحة"
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "RSA"
 msgstr "RSA"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Rule {number}: first address"
+msgstr "القاعدة {number}: العنوان الأول"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Rule {number}: last address"
+msgstr "القاعدة {number}: العنوان الأخير"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Rule {number}: meaning"
+msgstr "القاعدة {number}: المعنى"
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Running for"
@@ -1038,6 +1603,11 @@ msgstr "مثل النظام"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save"
 msgstr "حفظ"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Save changes"
+msgstr "حفظ التغييرات"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save quota"
@@ -1067,9 +1637,22 @@ msgstr "ابحث عن المستخدم الذي يستلم صندوق بريده
 msgid "Searching…"
 msgstr "جارٍ البحث…"
 
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "See which of your enabled blocklists has an IP address or a domain, and what its answer means. Useful when a sender says their mail was refused."
+msgstr "اعرف أيًّا من قوائم الحظر المفعّلة لديك تدرج عنوان IP أو نطاقًا، وما معنى إجابتها. مفيد عندما يقول مرسل إن بريده رُفض."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Sender"
+msgstr "المرسل"
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Sender policy (SPF)"
 msgstr "سياسة المرسلين (SPF)"
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Sent to Junk"
+msgstr "أُرسل إلى البريد العشوائي"
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Server"
@@ -1153,6 +1736,15 @@ msgstr "تسجيل الخروج"
 msgid "Sign-in"
 msgstr "تسجيل الدخول"
 
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Signal"
+msgstr "الإشارة"
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Signals"
+msgstr "الإشارات"
+
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Signing in…"
 msgstr "جارٍ تسجيل الدخول…"
@@ -1206,6 +1798,23 @@ msgstr "التخزين المستخدم"
 msgid "Strong password."
 msgstr "كلمة مرور قوية."
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Test"
+msgstr "اختبار"
+
+#. placeholder {0}: list.name
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Test {0}"
+msgstr "اختبار {0}"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Test result of {name}"
+msgstr "نتيجة اختبار {name}"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Test result: {label}"
+msgstr "نتيجة الاختبار: {label}"
+
 #: apps/admin/src/api/problems.ts
 msgid "That user no longer exists."
 msgstr "لم يعد ذلك المستخدم موجودًا."
@@ -1213,6 +1822,46 @@ msgstr "لم يعد ذلك المستخدم موجودًا."
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "The address may be mistyped, or the item was deleted."
 msgstr "ربما كُتب العنوان خطأً، أو حُذف العنصر."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "The address of the delivering server, or a network in CIDR notation such as 192.0.2.0/24."
+msgstr "عنوان الخادم المسلِّم، أو شبكة بصيغة CIDR مثل 192.0.2.0/24."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "The blocklist answered {answers}, but none of its return-code rules covers that answer, so it doesn't count as a listing."
+msgstr "أجابت قائمة الحظر بـ {answers}، لكن لا تغطّي أي من قواعد رموز الإجابة فيها تلك الإجابة، فلا تُحتسب إدراجًا."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist answered its test entries as expected."
+msgstr "أجابت قائمة الحظر عن إدخالات الاختبار كما هو متوقع."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist answered that the zone name is mistyped (127.255.255.252). Check the zone, and the Data Query Service key if you use one. Until this is fixed the blocklist lists nobody, so it protects nothing."
+msgstr "أجابت قائمة الحظر بأن اسم المنطقة مكتوب خطأً (127.255.255.252). راجع المنطقة، ومفتاح Data Query Service إن كنت تستخدمه. إلى أن يُصحَّح ذلك لا تدرج القائمة أحدًا، فلا تحمي شيئًا."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist answered that this server sends too many queries (127.255.255.255). Until this is fixed it lists nobody, so it protects nothing. Use a Data Query Service key, or ask the blocklist's operator for a plan that fits your volume."
+msgstr "أجابت قائمة الحظر بأن هذا الخادم يرسل استعلامات أكثر من اللازم (127.255.255.255). إلى أن يُصحَّح ذلك لا تدرج أحدًا، فلا تحمي شيئًا. استخدم مفتاح Data Query Service، أو اطلب من مشغّل القائمة خطة تناسب حجم استخدامك."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist did not answer in time. It may be down, a firewall may block DNS, or it ignores servers it does not know: Barracuda, for example, only answers resolvers whose address you have registered with them. While it does not answer it lists nobody; mail is never refused because of that."
+msgstr "لم تجب قائمة الحظر في الوقت المحدد. قد تكون متوقفة، أو قد يحجب جدار ناري DNS، أو أنها تتجاهل الخوادم التي لا تعرفها: Barracuda مثلًا لا تجيب إلا المحلّلات التي سجّلت عنوانها لديها. ما دامت لا تجيب فهي لا تدرج أحدًا؛ ولا يُرفض أي بريد بسبب ذلك."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "The blocklist didn't answer in time, so nothing is known. Mail is not refused because of that."
+msgstr "لم تجب قائمة الحظر في الوقت المحدد، فلا يُعرف شيء. ولا يُرفض البريد بسبب ذلك."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist refused the query because it came through a public DNS resolver, such as a cloud provider's or 8.8.8.8 (it answered 127.255.255.254). It is not a listing: until this is fixed the blocklist lists nobody, so it protects nothing. Either get a Data Query Service key from Spamhaus and enter it here, or run your own recursive resolver (Unbound, for example) on this server and name it under \"nameservers\" in the [antispam] section of the server's configuration file."
+msgstr "رفضت قائمة الحظر الاستعلام لأنه وصل عبر محلّل DNS عام، كمحلّل مزوّد سحابي أو 8.8.8.8 (أجابت بـ 127.255.255.254). هذا ليس إدراجًا: إلى أن يُصحَّح ذلك لا تدرج القائمة أحدًا، فلا تحمي شيئًا. احصل على مفتاح Data Query Service من Spamhaus وأدخله هنا، أو شغّل محلّلًا تكراريًا خاصًا بك (Unbound مثلًا) على هذا الخادم واذكره تحت \"nameservers\" في قسم [antispam] من ملف إعدادات الخادم."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist refuses queries from this server's DNS resolver. It is not a listing: until this is fixed the blocklist lists nobody, so it protects nothing. Use a Data Query Service key if the blocklist offers one, or run your own recursive resolver on this server."
+msgstr "ترفض قائمة الحظر استعلامات محلّل DNS الخاص بهذا الخادم. هذا ليس إدراجًا: إلى أن يُصحَّح ذلك لا تدرج القائمة أحدًا، فلا تحمي شيئًا. استخدم مفتاح Data Query Service إن كانت القائمة توفّره، أو شغّل محلّلًا تكراريًا خاصًا بك على هذا الخادم."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
+msgstr "تعمل قائمة الحظر مع عناوين IPv4، لكن إدخال اختبار IPv6 فيها غير مدرج، فلا بيانات IPv6 لديها. عدّلها وأوقف \"فحص عملاء IPv6 أيضًا\"."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
@@ -1234,6 +1883,10 @@ msgstr "للنطاق سجلات MX لكن لا يشير أيٌّ منها إلى
 msgid "The domain still has users or aliases. Delete or move them first."
 msgstr "لا يزال النطاق يضم مستخدمين أو أسماء بديلة. احذفها أو انقلها أولًا."
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "The domain the blocklist is queried under. Its operator's documentation names it."
+msgstr "النطاق الذي تُستعلم قائمة الحظر تحته. تذكره وثائق مشغّلها."
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "The domains this server receives mail for. Each one needs a few DNS records."
 msgstr "النطاقات التي يستقبل هذا الخادم بريدها. يحتاج كل منها إلى بضعة سجلات DNS."
@@ -1241,6 +1894,10 @@ msgstr "النطاقات التي يستقبل هذا الخادم بريدها.
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "The domains you manage. A server administrator adds and removes domains."
 msgstr "النطاقات التي تديرها. يضيف مسؤول الخادم النطاقات ويزيلها."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The end of the range can't be below its start."
+msgstr "لا يمكن أن تكون نهاية المجال أقل من بدايته."
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
@@ -1253,6 +1910,30 @@ msgstr "خادم البريد نفسه"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
 msgstr "سيُحذف صندوق البريد وكل رسائله وأسماؤه البديلة نهائيًا. للاحتفاظ بالبريد مع منع تسجيل الدخول، عطّل الحساب بدلًا من ذلك."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The message fails the DMARC check of the domain in its From address."
+msgstr "الرسالة لا تجتاز فحص DMARC لنطاق عنوان «من» فيها."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The message has no Date header."
+msgstr "الرسالة بلا ترويسة Date."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The message has no DKIM signature that verifies."
+msgstr "الرسالة بلا توقيع DKIM صحيح."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The message has no From header."
+msgstr "الرسالة بلا ترويسة From."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The message has no Message-ID header."
+msgstr "الرسالة بلا ترويسة Message-ID."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The name the sending server introduced itself with does not exist in DNS."
+msgstr "الاسم الذي عرّف به الخادم المرسل نفسه غير موجود في DNS."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
@@ -1306,6 +1987,38 @@ msgstr "يحتوي السجل على مفتاح غير الذي يوقّع به 
 msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
 msgstr "السجل يعمل لكنه قابل للتحسين. قارن ما أجاب به DNS بالقيمة الموصى بها."
 
+#: apps/admin/src/antispam/text.tsx
+msgid "The score for refusing can't be lower than the score for Junk."
+msgstr "لا يمكن أن تكون درجة الرفض أقل من درجة البريد العشوائي."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The sender's SPF record says this server may not send for the domain."
+msgstr "سجل SPF للمرسل يقول إن هذا الخادم لا يحق له الإرسال باسم النطاق."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The sender's SPF record says this server probably may not send for the domain."
+msgstr "سجل SPF للمرسل يقول إن هذا الخادم على الأرجح لا يحق له الإرسال باسم النطاق."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The sending server introduced itself with an IP address instead of a name."
+msgstr "عرّف الخادم المرسل نفسه بعنوان IP بدلًا من اسم."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The sending server or its domain is on a blocklist whose action is \"Deliver to Junk\". Blocklists set to \"Add to the score\" use their own weight instead."
+msgstr "الخادم المرسل أو نطاقه مدرج في قائمة حظر إجراؤها \"التسليم إلى البريد العشوائي\". أما القوائم المضبوطة على \"الإضافة إلى الدرجة\" فتستخدم وزنها الخاص."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The sending server's address has no reverse DNS name that points back to it."
+msgstr "عنوان الخادم المرسل بلا اسم DNS عكسي يشير إليه."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The server doesn't know this blocklist."
+msgstr "الخادم لا يعرف قائمة الحظر هذه."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The server doesn't know this signal."
+msgstr "الخادم لا يعرف هذه الإشارة."
+
 #: apps/admin/src/api/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr "واجه الخادم مشكلة. حاول مرة أخرى لاحقًا."
@@ -1322,9 +2035,18 @@ msgstr "يسجّل الخادم الحصة لكنه لا يفرضها بعد: ي
 msgid "The server reported a problem this version of the console can't explain. Compare what DNS answered with the expected value."
 msgstr "أبلغ الخادم عن مشكلة لا تستطيع هذه النسخة من لوحة التحكم شرحها. قارن ما أجاب به DNS بالقيمة المتوقَّعة."
 
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "The server reported a result this version of the console doesn't know."
+msgstr "أبلغ الخادم عن نتيجة لا تعرفها هذه النسخة من اللوحة."
+
+#: apps/admin/src/antispam/text.tsx
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The server reported a status this version of the console doesn't know. Reload the page to get the latest console."
 msgstr "أبلغ الخادم عن حالة لا تعرفها هذه النسخة من لوحة التحكم. أعد تحميل الصفحة للحصول على أحدث نسخة."
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "The server stops asking this blocklist at once. You can add it again later."
+msgstr "يتوقف الخادم عن سؤال قائمة الحظر هذه فورًا. يمكنك إضافتها من جديد لاحقًا."
 
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "The server will accept mail for this domain. Then publish the DNS records it shows you."
@@ -1354,6 +2076,22 @@ msgstr "يسجّل المستخدم الدخول إلى بريد الويب وت
 msgid "The username or password is incorrect."
 msgstr "اسم المستخدم أو كلمة المرور غير صحيحة."
 
+#: apps/admin/src/antispam/text.tsx
+msgid "The zone does not list 127.0.0.2, the test entry every blocklist must have. The zone name is probably wrong, or this is not a blocklist."
+msgstr "المنطقة لا تدرج 127.0.0.2، وهو إدخال الاختبار الذي يجب أن يوجد في كل قائمة حظر. على الأرجح اسم المنطقة خاطئ، أو أنها ليست قائمة حظر."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
+msgstr "المنطقة تدرج 127.0.0.1، وهو ما لا يجوز لأي قائمة حظر إدراجه. على الأرجح أنها نطاق مركون أو ذو سجل شامل. إن فعّلتها مع الإجراء \"رفض\" فسترفض كل البريد. أبقِها معطّلة."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Their mail is delivered to the inbox without blocklists or a score. SPF, DKIM and DMARC are still checked and recorded in the message's headers."
+msgstr "بريدهم يُسلَّم إلى صندوق الوارد بلا قوائم حظر ولا درجة. ويستمر فحص SPF وDKIM وDMARC وتسجيله في ترويسات الرسالة."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Their mail is refused or delivered to Junk, whatever else is true about it. No proof is needed to block."
+msgstr "بريدهم يُرفض أو يُسلَّم إلى البريد العشوائي مهما كان غير ذلك. الحظر لا يحتاج إلى إثبات."
+
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Theme"
 msgstr "المظهر"
@@ -1362,6 +2100,10 @@ msgstr "المظهر"
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Theme and density"
 msgstr "المظهر والكثافة"
+
+#: apps/admin/src/antispam/text.tsx
+msgid "There is already a blocklist with this zone."
+msgstr "توجد قائمة حظر بهذه المنطقة من قبل."
 
 #: apps/admin/src/api/problems.ts
 msgid "There is already a pending key of this kind. Activate or delete it before creating another one."
@@ -1382,6 +2124,14 @@ msgstr "تتعلق هذه الفحوص باسم هذا الخادم وعناوي
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "These let mail apps find the server settings from just an address. Mail works without them."
 msgstr "تتيح لتطبيقات البريد العثور على إعدادات الخادم من العنوان وحده. البريد يعمل من دونها."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "These values come from the server's configuration file. The first time you save anything in Antispam, they are copied to the database, where every server of a cluster reads them, and the [antispam] section of the file is no longer used."
+msgstr "هذه القيم مصدرها ملف إعدادات الخادم. عند أول حفظ لأي شيء في مكافحة البريد المزعج تُنسخ إلى قاعدة البيانات، حيث يقرؤها كل خادم في العنقود، ولا يعود قسم [antispam] في الملف مستخدمًا."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "They are checked before anything else, in this order: allowed IP addresses, blocked IP addresses, allowed addresses and domains, blocked addresses and domains. The first entry that matches decides, and the rest of the filter only sees mail that matches none."
+msgstr "تُفحص قبل أي شيء آخر، بهذا الترتيب: عناوين IP المسموح بها، عناوين IP المحظورة، العناوين والنطاقات المسموح بها، العناوين والنطاقات المحظورة. أول إدخال مطابق هو الذي يقرّر، ولا يرى باقي الفلتر إلا البريد الذي لا يطابق أيًّا منها."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
@@ -1410,6 +2160,22 @@ msgstr "يُحَلّ هذا العنوان عكسيًا إلى اسم مختلف
 #: apps/admin/src/api/problems.ts
 msgid "This admin role isn't valid for that scope."
 msgstr "دور الإدارة هذا غير صالح لهذا النطاق."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "This blocklist doesn't list it."
+msgstr "قائمة الحظر هذه لا تدرجه."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "This blocklist has no Data Query Service."
+msgstr "قائمة الحظر هذه بلا خدمة Data Query Service."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "This blocklist lists it (it answered {answers})."
+msgstr "قائمة الحظر هذه تدرجه (أجابت بـ {answers})."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "This blocklist lists it as {meanings} (it answered {answers})."
+msgstr "قائمة الحظر هذه تدرجه بوصفه {meanings} (أجابت بـ {answers})."
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
@@ -1444,6 +2210,10 @@ msgstr "لم يعد هذا المفتاح قيد الانتظار. أعد تحم
 msgid "This key was never used to sign mail. If you already published its record, remove it from DNS too."
 msgstr "لم يُستخدَم هذا المفتاح لتوقيع البريد قط. إذا كنت قد نشرت سجله فأزله من DNS أيضًا."
 
+#: apps/admin/src/antispam/text.tsx
+msgid "This sender is already on the allowed or the blocked list."
+msgstr "هذا المرسل موجود من قبل في قائمة المسموح بهم أو المحظورين."
+
 #: apps/admin/src/api/problems.ts
 msgid "This server doesn't host that domain. Add the domain first."
 msgstr "لا يستضيف هذا الخادم ذلك النطاق. أضف النطاق أولًا."
@@ -1473,6 +2243,14 @@ msgstr "هذه القيمة غير صالحة."
 msgid "This would leave you or the server without a server administrator. Ask another server administrator to do it."
 msgstr "سيؤدي هذا إلى بقائك أو بقاء الخادم بلا مسؤول خادم. اطلب ذلك من مسؤول خادم آخر."
 
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Thresholds"
+msgstr "العتبات"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "To (optional)"
+msgstr "إلى (اختياري)"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "To stop mail to it, disable or delete the user."
 msgstr "لإيقاف البريد إليه، عطّل المستخدم أو احذفه."
@@ -1496,6 +2274,10 @@ msgstr "إعادة المحاولة"
 msgid "Try another search or domain."
 msgstr "جرّب بحثًا أو نطاقًا آخر."
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
+msgstr "فعّل هذا فقط إذا كانت لدى قائمة الحظر بيانات IPv6؛ الاختبار يخبرك."
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Type"
 msgstr "النوع"
@@ -1508,6 +2290,7 @@ msgstr "اكتب {requireText} للتأكيد"
 msgid "Unit"
 msgstr "الوحدة"
 
+#: apps/admin/src/antispam/text.tsx
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Unknown status"
 msgstr "حالة غير معروفة"
@@ -1550,6 +2333,10 @@ msgstr "المستخدمون"
 msgid "Users' primary addresses aren't listed here and can't be removed: they are how users sign in. To stop mail to one, disable or delete that user."
 msgstr "لا تظهر العناوين الرئيسية للمستخدمين هنا ولا يمكن إزالتها، فهي ما يسجّلون الدخول به. لإيقاف البريد إلى أحدها، عطّل ذلك المستخدم أو احذفه."
 
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "Uses a Data Query Service key."
+msgstr "تستخدم مفتاح Data Query Service."
+
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Value"
@@ -1560,6 +2347,10 @@ msgstr "القيمة"
 msgid "Value ({0} record)"
 msgstr "القيمة (سجل {0})"
 
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Verify and filter the mail this server receives"
+msgstr "التحقق من البريد الذي يستقبله هذا الخادم وفلترته"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Version"
 msgstr "الإصدار"
@@ -1567,6 +2358,16 @@ msgstr "الإصدار"
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Webmail"
 msgstr "بريد الويب"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Weight"
+msgstr "الوزن"
+
+#. placeholder {0}: signal.name
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "Weight of {0}"
+msgstr "وزن {0}"
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Welcome back, {name}. Here is how this server is doing."
@@ -1576,17 +2377,53 @@ msgstr "مرحبًا بعودتك يا {name}. إليك حال هذا الخاد
 msgid "Welcome back, {name}. These numbers cover the domains you manage."
 msgstr "مرحبًا بعودتك يا {name}. تشمل هذه الأرقام النطاقات التي تديرها."
 
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "What a listing adds to the message's score, from 0 to 100."
+msgstr "ما يضيفه الإدراج إلى درجة الرسالة، من 0 إلى 100."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "What counts against a message, and how much. A weight of 0 turns a signal off. The names are the ones the X-Spam-Status header of each message lists."
+msgstr "ما يُحتسب ضد الرسالة، وبأي قدر. الوزن 0 يوقف الإشارة. الأسماء هي التي تسردها ترويسة X-Spam-Status في كل رسالة."
+
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "What happens to its mail"
+msgstr "ما يحدث لبريده"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "What it lists"
+msgstr "ما الذي تدرجه"
+
+#: apps/admin/src/antispam/BlocklistsPanel.tsx
+msgid "What the test asked"
+msgstr "ما سأل عنه الاختبار"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "What these records do"
 msgstr "وظيفة هذه السجلات"
+
+#: apps/admin/src/antispam/BlocklistDialog.tsx
+msgid "When a sender is listed"
+msgstr "عندما يكون المرسل مدرجًا"
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Where mail for the domain goes, and the proof that mail from it is genuine."
 msgstr "وجهة بريد النطاق، والدليل على أن البريد الصادر عنه أصلي."
 
+#: apps/admin/src/antispam/SendersPanel.tsx
+msgid "Why this entry exists, for whoever reads the list later."
+msgstr "سبب وجود هذا الإدخال، لمن يقرأ القائمة لاحقًا."
+
+#: apps/admin/src/antispam/GeneralPanel.tsx
+msgid "With the filter off, all mail for your users is delivered to their inbox: nothing is verified, scored, sent to Junk or refused, and the blocklists and sender lists are not used."
+msgstr "عند إيقاف الفلتر يُسلَّم كل بريد مستخدميك إلى صندوق الوارد: لا يُتحقق من شيء ولا يُمنح درجة ولا يُرسل إلى البريد العشوائي ولا يُرفض، ولا تُستخدم قوائم الحظر ولا قوائم المرسلين."
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
 msgstr "من دون \"www\" أو \"mail\"، مثل example.org."
+
+#: apps/admin/src/antispam/text.tsx
+msgid "Works"
+msgstr "تعمل"
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Wrong value"
@@ -1611,6 +2448,22 @@ msgstr "أنت مسجّل الدخول باسم <0>{username}</0>، وهو حس�
 #: apps/admin/src/api/problems.ts
 msgid "Your admin role doesn't allow this."
 msgstr "لا يسمح دورك الإداري بذلك."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Your allowed senders include {value}: its mail skips the blocklists and the score when SPF or DKIM proves it really comes from there."
+msgstr "المرسلون المسموح بهم لديك يشملون {value}: يتخطّى بريده قوائم الحظر والدرجة عندما يثبت SPF أو DKIM أنه صادر فعلًا من هناك."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Your allowed senders include {value}: mail from this address skips the blocklists and the score."
+msgstr "المرسلون المسموح بهم لديك يشملون {value}: البريد الوارد من هذا العنوان يتخطّى قوائم الحظر والدرجة."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Your blocked senders include {value}: its mail goes to Junk."
+msgstr "المرسلون المحظورون لديك يشملون {value}: بريده يذهب إلى البريد العشوائي."
+
+#: apps/admin/src/antispam/LookupTool.tsx
+msgid "Your blocked senders include {value}: its mail is refused."
+msgstr "المرسلون المحظورون لديك يشملون {value}: بريده يُرفض."
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Your domains"

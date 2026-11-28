@@ -5,6 +5,7 @@ import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
@@ -14,6 +15,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import type { SvgIconComponent } from "@mui/icons-material";
 import type { MouseEvent, ReactNode } from "react";
+import { useSession } from "../auth/session.tsx";
 import { WEBMAIL_URL } from "../links.ts";
 import { useLinkProps, type Route } from "../router.tsx";
 
@@ -31,12 +33,15 @@ export const NAV_WIDTH = 264;
 export function NavList({ current, onNavigate }: { current: Route; onNavigate?: () => void }) {
   const { t } = useLingui();
   const link = useLinkProps();
+  const { can } = useSession();
   const items: Item[] = [
     { route: { page: "overview" }, pages: ["overview"], label: t`Overview`, icon: DashboardOutlinedIcon },
     { route: { page: "domains" }, pages: ["domains", "domain"], label: t`Domains`, icon: DnsOutlinedIcon },
     { route: { page: "users" }, pages: ["users", "user"], label: t`Users`, icon: PeopleOutlineIcon },
     { route: { page: "aliases" }, pages: ["aliases"], label: t`Aliases`, icon: AlternateEmailIcon },
   ];
+  // The inbound filter is the server's, so only server admins see it.
+  if (can.serverAdmin) items.push({ route: { page: "antispam" }, pages: ["antispam"], label: t`Antispam`, icon: ShieldOutlinedIcon });
   const pill = { borderRadius: 999, minHeight: 48, mb: 0.5, px: 2 };
 
   const entry = (item: Item, extra?: ReactNode) => {

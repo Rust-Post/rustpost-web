@@ -12,7 +12,11 @@ read state. Sending, moving and deleting wait for the server and show as
 
 The admin console (served under `/admin/`) manages domains, checks their DNS
 records live and rotates their DKIM keys, and manages users (passwords,
-quota, disabling, aliases, admin roles) and aliases. Server admins see everything; domain admins see only their domains.
+quota, disabling, aliases, admin roles) and aliases. Server admins also
+configure the inbound filter under "Antispam": the switch, thresholds and
+signal weights, DNS blocklists (presets for well-known lists, a test that
+explains a refused resolver, and a lookup tool), and allowed and blocked
+senders. Server admins see everything; domain admins see only their domains.
 
 ## Layout
 
@@ -69,7 +73,12 @@ and a failed lookup, and `acme.example` shows other problems on every "Check
 again", so that all statuses and explanations come up; a domain you add has
 nothing published. A DKIM key you create is missing on the first check and
 found from the second one on, so activating it right away shows the "not in
-DNS yet" path. "Open webmail" links to `/` (override with
+DNS yet" path. For Antispam the mock plays the blocklists' DNS as a server
+behind a public resolver sees it: Spamhaus refuses the query (127.255.255.254)
+until the blocklist has a Data Query Service key, Barracuda never answers, a
+custom zone containing `wild`, `missing`, `slow` or `v4only` misbehaves in
+that way, and the lookup tool lists addresses ending in `.66` and the domain
+`spam.example`. "Open webmail" links to `/` (override with
 `VITE_WEBMAIL_URL`).
 
 In all modes the dev server sends `index.html` with the same
