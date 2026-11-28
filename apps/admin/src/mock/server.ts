@@ -113,7 +113,9 @@ export class MockAdminServer {
       if (headers.get("X-RustPost-Request") !== "1") {
         return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
       }
-      if (method === "POST" || method === "PATCH") {
+      // `activate` may come without a body; everything else needs JSON.
+      const bodiless = init.body == null && /\/dkim\/[^/]+\/activate$/.test(pathname);
+      if ((method === "POST" || method === "PATCH") && !bodiless) {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
           return problem(400, "request.invalid", "Expected a JSON body");
         }

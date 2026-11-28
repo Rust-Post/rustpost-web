@@ -46,7 +46,7 @@ describe("DNS check", () => {
       "MX example.org.",
       "TXT example.org.",
       "TXT rsa-20260901._domainkey.example.org.",
-      "TXT ed25519-20260514._domainkey.example.org.",
+      "TXT ed-20260514._domainkey.example.org.",
       "TXT _dmarc.example.org.",
     ]);
 
@@ -61,7 +61,7 @@ describe("DNS check", () => {
     const rsa = item(mail, "rsa-20260901._domainkey.example.org.");
     expect(within(rsa).getByText("Correct")).toBeInTheDocument();
     expect(within(rsa).queryByRole("note")).not.toBeInTheDocument();
-    const ed = item(mail, "ed25519-20260514._domainkey.example.org.");
+    const ed = item(mail, "ed-20260514._domainkey.example.org.");
     expect(within(ed).getByText("Missing")).toBeInTheDocument();
     expect(within(ed).getByText("Recommended")).toBeInTheDocument();
     expect(within(ed).getByText("Nothing")).toBeInTheDocument();
@@ -91,6 +91,11 @@ describe("DNS check", () => {
     expect(within(reverse).getByText("Wrong value")).toBeInTheDocument();
     expect(within(reverse).getByText("Expected")).toBeInTheDocument();
     expect(within(reverse).getByRole("note")).toHaveTextContent("This address resolves back to a different name.");
+    // Any address will do for the server's name: no expected value, nothing to copy.
+    const address = item(list, "192.0.2.25");
+    expect(within(address).queryByText("Expected")).not.toBeInTheDocument();
+    expect(within(address).getAllByRole("button")).toHaveLength(1);
+    expect(within(address).getByRole("button", { name: "Copy name of A record mail.rustpost.test." })).toBeInTheDocument();
     // The domain's summary does not count the server's records.
     expect(screen.getByText("1 of 4 required records are correct")).toBeInTheDocument();
   });
@@ -234,6 +239,26 @@ describe("DNS mock", () => {
     expect((await server.handle("/api/admin/domains/example.org/dkim"))!.status).toBe(403);
     expect((await server.handle("/api/admin/domains/acme.example/dns/check"))!.status).toBe(403);
   });
+
+  it("numbers a second key of the day and activates without a request body", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+    const post = (path: string, body?: unknown) =>
+      server.handle(`/api/admin/domains/example.org/dkim${path}`, {
+        method: "POST",
+        headers: { "X-RustPost-Request": "1", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const selectorOf = async (response: Response | null) => ((await response!.json()) as { selector: string }).selector;
+    expect(await selectorOf(await post("", { algorithm: "ed25519" }))).toBe(`ed-${today}`);
+    expect((await post(`/ed-${today}/activate`))!.status).toBe(409);
+    expect((await post(`/ed-${today}/activate`, { force: true }))!.status).toBe(200);
+    expect(await selectorOf(await post("", { algorithm: "ed25519" }))).toBe(`ed-${today}-2`);
+    const invalid = await post("", { algorithm: "dsa" });
+    expect(invalid!.status).toBe(422);
+    expect(((await invalid!.json()) as { errors: unknown }).errors).toEqual([{ field: "algorithm", code: "value.invalid" }]);
+  });
 });
 
 describe("DKIM keys", () => {
@@ -262,21 +287,21 @@ describe("DKIM keys", () => {
     expect(within(retired).getByText("Retired")).toBeInTheDocument();
     expect(within(retired).getByRole("button", { name: "Delete rsa-20260514" })).toBeInTheDocument();
     expect(within(retired).queryByRole("button", { name: /Activate/ })).not.toBeInTheDocument();
-    expect(within(item(list, "ed25519-20260514")).getByText("Ed25519")).toBeInTheDocument();
-    expect(within(item(list, "ed25519-20260514")).getByText("Missing")).toBeInTheDocument();
+    expect(within(item(list, "ed-20260514")).getByText("Ed25519")).toBeInTheDocument();
+    expect(within(item(list, "ed-20260514")).getByText("Missing")).toBeInTheDocument();
   });
 
   it("rotates a key: create, activate despite 409 with force, delete the retired one", async () => {
     const { user, fetchMock, requests } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
     const list = await screen.findByRole("list", { name: "DKIM keys" });
-    await within(list).findByText("ed25519-20260514");
+    await within(list).findByText("ed-20260514");
 
     await user.click(screen.getByRole("button", { name: "Create new key" }));
     const dialog = await screen.findByRole("dialog", { name: "Create a DKIM key" });
     expect(within(dialog).getByRole("radio", { name: /^RSA/ })).toBeChecked();
     await user.click(within(dialog).getByRole("radio", { name: /Ed25519/ }));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
-    const selector = `ed25519-${today}`;
+    const selector = `ed-${today}`;
     expect(await screen.findByText(`${selector} created. Publish its record, then activate it.`)).toBeInTheDocument();
     const created = fetchMock.mock.calls.find(([input, init]) => String(input).endsWith("/domains/example.org/dkim") && init?.method === "POST")!;
     expect(JSON.parse(String(created[1]!.body))).toEqual({ algorithm: "ed25519" });
@@ -314,16 +339,16 @@ describe("DKIM keys", () => {
     expect(await screen.findByText(`${selector} is now active. Outgoing mail is signed with it.`)).toBeInTheDocument();
     expect(activations()).toEqual([{}, { force: true }]);
     await waitFor(() => expect(within(item(list, selector)).getByText("Active")).toBeInTheDocument());
-    const old = item(list, "ed25519-20260514");
+    const old = item(list, "ed-20260514");
     expect(within(old).getByText("Retired")).toBeInTheDocument();
 
-    await user.click(await within(old).findByRole("button", { name: "Delete ed25519-20260514" }));
-    const deletion = await screen.findByRole("dialog", { name: "Delete key ed25519-20260514?" });
+    await user.click(await within(old).findByRole("button", { name: "Delete ed-20260514" }));
+    const deletion = await screen.findByRole("dialog", { name: "Delete key ed-20260514?" });
     expect(deletion).toHaveTextContent("Mail that was signed with this key stops verifying once its record is gone.");
     await user.click(within(deletion).getByRole("button", { name: "Delete key" }));
-    expect(await screen.findByText("ed25519-20260514 deleted. You can remove its record from DNS.")).toBeInTheDocument();
-    await waitFor(() => expect(within(list).queryByText("ed25519-20260514")).not.toBeInTheDocument());
-    expect(requests()).toContain("DELETE /api/admin/domains/example.org/dkim/ed25519-20260514");
+    expect(await screen.findByText("ed-20260514 deleted. You can remove its record from DNS.")).toBeInTheDocument();
+    await waitFor(() => expect(within(list).queryByText("ed-20260514")).not.toBeInTheDocument());
+    expect(requests()).toContain("DELETE /api/admin/domains/example.org/dkim/ed-20260514");
   });
 
   it("activates a published key without asking, and deletes a pending one", async () => {

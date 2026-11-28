@@ -148,9 +148,12 @@ function CheckedRecord({ record, server }: { record: DnsRecordCheck; server: boo
         <Field label={<Trans>Name</Trans>}>
           <CopyableValue value={record.name} label={t`Copy name of ${record.type} record ${record.name}`} />
         </Field>
-        <Field label={server ? <Trans>Expected</Trans> : <Trans>Recommended value</Trans>}>
-          <CopyableValue value={record.value} label={t`Copy value of ${record.type} record ${record.name}`} />
-        </Field>
+        {/* Some checks expect no particular value (the server's address: any will do). */}
+        {record.value !== "" && (
+          <Field label={server ? <Trans>Expected</Trans> : <Trans>Recommended value</Trans>}>
+            <CopyableValue value={record.value} label={t`Copy value of ${record.type} record ${record.name}`} />
+          </Field>
+        )}
       </Box>
       <Box sx={{ mt: 1 }}>
         <Field label={<Trans>Found in DNS</Trans>}>

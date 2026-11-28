@@ -128,6 +128,9 @@ function publicKey(algorithm: MockKey["algorithm"], seed: string): string {
     : `${fakeBase64(seed, 43)}=`;
 }
 
+/** Selectors are `rsa-YYYYMMDD` and `ed-YYYYMMDD`. */
+const PREFIX = { rsa: "rsa", ed25519: "ed" } as const;
+
 const isoSeconds = (time: number) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
 const dayStamp = (iso: string) => iso.slice(0, 10).replaceAll("-", "");
 
@@ -152,7 +155,7 @@ export class MockDns {
     let keys = this.#keys.get(domain.name);
     if (!keys) {
       const key = (algorithm: MockKey["algorithm"], state: MockKey["state"], createdAt: string, activatedAt: string | null): MockKey => {
-        const selector = `${algorithm}-${dayStamp(createdAt)}`;
+        const selector = `${PREFIX[algorithm]}-${dayStamp(createdAt)}`;
         return { selector, algorithm, state, createdAt, activatedAt, publicKey: publicKey(algorithm, `${domain.name}/${selector}`), seeded: true, published: false, seen: false };
       };
       const created = domain.createdAt;
@@ -242,11 +245,10 @@ export class MockDns {
     const keys = this.#keysOf(domain);
     if (keys.some((key) => key.algorithm === algorithm && key.state === "pending")) return "dkim.pending_exists";
     const createdAt = isoSeconds(now);
-    let selector = `${algorithm}-${dayStamp(createdAt)}`;
-    // A second key on the same day gets a letter: rsa-20261127b.
-    for (let letter = 98; keys.some((key) => key.selector === selector); letter += 1) {
-      selector = `${algorithm}-${dayStamp(createdAt)}${String.fromCharCode(letter)}`;
-    }
+    const base = `${PREFIX[algorithm]}-${dayStamp(createdAt)}`;
+    let selector = base;
+    // A second key on the same day gets a number: rsa-20261127-2.
+    for (let count = 2; keys.some((key) => key.selector === selector); count += 1) selector = `${base}-${count}`;
     const key: MockKey = {
       selector,
       algorithm,
@@ -290,8 +292,9 @@ export class MockDns {
 function serverChecks(): DnsRecordCheck[] {
   const v6Reverse = "5.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa.";
   return [
-    { type: "A", name: HOST, value: SERVER_IPV4, purpose: "host", required: true, ...out("ok", [SERVER_IPV4]) },
-    { type: "AAAA", name: HOST, value: SERVER_IPV6, purpose: "host", required: true, ...out("ok", [SERVER_IPV6]) },
+    // Any address will do, so `host` entries recommend no value.
+    { type: "A", name: HOST, value: "", purpose: "host", required: true, ...out("ok", [SERVER_IPV4]) },
+    { type: "AAAA", name: HOST, value: "", purpose: "host", required: true, ...out("ok", [SERVER_IPV6]) },
     { type: "PTR", name: "25.2.0.192.in-addr.arpa.", value: HOST, purpose: "ptr", required: true, ...out("ok", [HOST]) },
     {
       type: "PTR",
