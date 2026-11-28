@@ -24,15 +24,29 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: docker/setup-buildx-action@v3
+      # GHCR names must be lowercase; the organization is Rust-Post.
+      - name: Lowercase owner for GHCR
+        run: echo "GHCR_OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # ECR Public, through the role from the infra repository (OIDC, no keys).
+      # Its API lives in us-east-1 only.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        with:
+          registry-type: public
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/rustpost-web
+          images: |
+            ${{ vars.ECR_PUBLIC_REGISTRY }}/rustpost-web
+            ghcr.io/${{ env.GHCR_OWNER }}/rustpost-web
           tags: |
             type=edge,branch=main
             type=semver,pattern={{version}}
@@ -52,4 +66,8 @@ jobs:
           cache-to: type=gha,mode=max
       - uses: sigstore/cosign-installer@v3
       - name: Sign the image
-        run: cosign sign --yes "ghcr.io/${{ github.repository_owner }}/rustpost-web@${{ steps.build.outputs.digest }}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${{ vars.ECR_PUBLIC_REGISTRY }}/rustpost-web@$DIGEST"
+          cosign sign --yes "ghcr.io/${{ env.GHCR_OWNER }}/rustpost-web@$DIGEST"
