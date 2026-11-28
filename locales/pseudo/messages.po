@@ -163,6 +163,14 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
+#: apps/webmail/src/shell/Rail.tsx
+msgid "Admin"
+msgstr ""
+
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Admin console"
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr ""

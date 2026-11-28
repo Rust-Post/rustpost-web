@@ -163,6 +163,14 @@ msgstr "Se añade a los mensajes nuevos, respuestas y reenvíos que se envían d
 msgid "Address"
 msgstr "Dirección"
 
+#: apps/webmail/src/shell/Rail.tsx
+msgid "Admin"
+msgstr "Admin"
+
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Admin console"
+msgstr "Consola de administración"
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "Un adjunto ya no está disponible. Quítalo y vuelve a adjuntarlo."

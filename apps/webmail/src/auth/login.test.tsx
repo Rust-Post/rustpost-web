@@ -53,6 +53,16 @@ describe("login", () => {
     }
   });
 
+  it("links to the admin console when the account has an admin role", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await signIn(user, "demo@rustpost.test", "demo");
+    await screen.findByRole("tree", { name: "Folders" });
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin/");
+    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    expect(await screen.findByRole("menuitem", { name: "Admin console" })).toHaveAttribute("href", "/admin/");
+  });
+
   it("maps every contract code to its own text", () => {
     const text = (error: unknown) => i18n._(loginErrorMessage(error));
     const codes = ["auth.invalid_credentials", "auth.rate_limited", "csrf.missing_header", "request.invalid", "server.error"];

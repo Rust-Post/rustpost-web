@@ -163,6 +163,14 @@ msgstr "Added to new messages, replies and forwards sent from {0}."
 msgid "Address"
 msgstr "Address"
 
+#: apps/webmail/src/shell/Rail.tsx
+msgid "Admin"
+msgstr "Admin"
+
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Admin console"
+msgstr "Admin console"
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "An attachment is no longer available. Remove it and attach it again."

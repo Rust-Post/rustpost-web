@@ -163,6 +163,14 @@ msgstr "يُضاف إلى الرسائل الجديدة والردود وإعا�
 msgid "Address"
 msgstr "العنوان"
 
+#: apps/webmail/src/shell/Rail.tsx
+msgid "Admin"
+msgstr "الإدارة"
+
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Admin console"
+msgstr "لوحة الإدارة"
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "أحد المرفقات لم يعد متاحًا. أزله ثم أرفقه مرة أخرى."

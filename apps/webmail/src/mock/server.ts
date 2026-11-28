@@ -295,7 +295,7 @@ export class MockServer {
   }
 
   #me() {
-    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name };
+    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true };
   }
 
   #setSignedIn(value: boolean) {

@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -13,6 +14,7 @@ import { useTheme } from "@mui/material/styles";
 import { useId, useState } from "react";
 import { useSession } from "../auth/session.tsx";
 import { initials } from "../mail/format.ts";
+import { ADMIN_URL } from "./admin.ts";
 
 export function AccountMenu() {
   const { t } = useLingui();
@@ -59,6 +61,14 @@ export function AccountMenu() {
           </Box>
         </Box>
         <Divider />
+        {me.admin && (
+          <MenuItem component="a" href={ADMIN_URL}>
+            <ListItemIcon>
+              <AdminPanelSettingsIcon fontSize="small" />
+            </ListItemIcon>
+            {t`Admin console`}
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             setAnchor(null);

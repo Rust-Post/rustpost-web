@@ -295,4 +295,6 @@ export interface Me {
   accountId: Id;
   username: string;
   displayName: string;
+  /** The account holds an admin role; the console is at `/admin/`. Absent on older servers. */
+  admin?: boolean;
 }
