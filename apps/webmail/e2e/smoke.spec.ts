@@ -227,6 +227,9 @@ test("reply quotes the original and sets the subject", async ({ page }) => {
 test("move a message to a folder by drag and drop, then undo", async ({ page }) => {
   await signIn(page);
   const row = page.getByRole("option", { name: /Lunch & learn/ });
+  // Invitations from the calendar mock push the message down the list.
+  await page.getByRole("listbox").hover();
+  await page.mouse.wheel(0, 500);
   await row.dragTo(page.getByRole("treeitem", { name: /^Archive/ }));
   await expect(page.getByText("Message moved to Archive")).toBeVisible();
   await expect(page.getByRole("option", { name: /Lunch & learn/ })).toHaveCount(0);
