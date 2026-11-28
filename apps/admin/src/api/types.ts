@@ -76,6 +76,18 @@ export interface DkimKey {
   record: DnsRecord;
 }
 
+/** What the directory (global address list) shows of a user (contacts.md 6.1). */
+export interface UserDirectory {
+  /** Hidden users are left out of the directory; they still receive mail and sign in. */
+  hidden: boolean;
+  givenName: string | null;
+  surname: string | null;
+  title: string | null;
+  department: string | null;
+  workPhone: string | null;
+  mobilePhone: string | null;
+}
+
 export interface User {
   id: string;
   address: string;
@@ -88,6 +100,7 @@ export interface User {
   grants: Grant[];
   createdAt: string;
   lastLoginAt: string | null;
+  directory: UserDirectory;
 }
 
 export interface Alias {
@@ -107,6 +120,8 @@ export interface ListQuery {
   domain?: string;
   limit?: number;
   cursor?: string | null;
+  /** Users: only those hidden from, or shown in, the directory. */
+  directory?: "hidden" | "visible";
 }
 
 export interface NewUser {
@@ -115,6 +130,7 @@ export interface NewUser {
   password: string;
   quotaBytes?: number | null;
   grants?: Grant[];
+  directory?: Partial<UserDirectory>;
 }
 
 export interface UserPatch {
@@ -123,6 +139,8 @@ export interface UserPatch {
   disabled?: boolean;
   quotaBytes?: number | null;
   grants?: Grant[];
+  /** Fields left out keep their value; null or "" clears a text field. */
+  directory?: Partial<UserDirectory>;
 }
 
 /** One entry of a 422 `request.invalid` problem. */

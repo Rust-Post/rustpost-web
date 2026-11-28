@@ -1,9 +1,10 @@
-import type { Alias, Domain, FieldError, Grant, User } from "../api/types.ts";
+import type { Alias, Domain, FieldError, Grant, User, UserDirectory } from "../api/types.ts";
 import {
   DOMAINS,
   SERVER_VERSION,
   buildAliases,
   buildUsers,
+  emptyDirectory,
   type MockAlias,
   type MockDomain,
   type MockUser,
@@ -199,9 +200,14 @@ export class MockAdminServer {
     if (collection === "users") {
       if (!key && method === "GET") {
         const domain = searchParams.get("domain");
+        const directory = searchParams.get("directory");
+        if (directory !== null && directory !== "hidden" && directory !== "visible") {
+          return invalid([{ field: "directory", code: "value.invalid" }]);
+        }
         const users = this.#users
           .filter((user) => actor.manages(domainOf(user.address)))
           .filter((user) => !domain || domainOf(user.address) === domain.toLowerCase())
+          .filter((user) => !directory || user.directory.hidden === (directory === "hidden"))
           .map((user) => this.#userView(user));
         return this.#list(users, searchParams, (user) => `${user.address} ${user.displayName} ${user.aliases.join(" ")}`);
       }
@@ -310,7 +316,48 @@ export class MockAdminServer {
       grants: user.grants.map((grant) => ({ ...grant })),
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
+      directory: { ...user.directory },
     };
+  }
+
+  /**
+   * Validates a `directory` object (contacts.md 6.1): left-out fields keep
+   * their value, null or "" clears a text field. Answers the merged entry, or
+   * the field errors.
+   */
+  #directory(current: UserDirectory, value: unknown): UserDirectory | FieldError[] {
+    if (value === undefined) return current;
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return [{ field: "directory", code: "value.invalid" }];
+    const input = value as Json;
+    const errors: FieldError[] = [];
+    const next: UserDirectory = { ...current };
+    if (input.hidden !== undefined) {
+      if (typeof input.hidden === "boolean") next.hidden = input.hidden;
+      else errors.push({ field: "directory.hidden", code: "value.invalid" });
+    }
+    for (const field of ["givenName", "surname", "title", "department", "workPhone", "mobilePhone"] as const) {
+      const raw = input[field];
+      if (raw === undefined) continue;
+      if (raw === null || raw === "") {
+        next[field] = null;
+        continue;
+      }
+      if (typeof raw !== "string") {
+        errors.push({ field: `directory.${field}`, code: "value.invalid" });
+        continue;
+      }
+      const text = raw.trim();
+      const phone = field === "workPhone" || field === "mobilePhone";
+      if (phone) {
+        if ([...text].length > 40 || !/^[0-9 +()\-./]*$/.test(text)) errors.push({ field: `directory.${field}`, code: "phone.invalid" });
+        else next[field] = text || null;
+      } else if ([...text].length > 100 || /\p{Cc}/u.test(raw)) {
+        errors.push({ field: `directory.${field}`, code: "value.invalid" });
+      } else {
+        next[field] = text || null;
+      }
+    }
+    return errors.length > 0 ? errors : next;
   }
 
   #aliasView(alias: MockAlias): Alias {
@@ -460,7 +507,9 @@ export class MockAdminServer {
     if (quota !== undefined && quota !== null && !(typeof quota === "number" && Number.isInteger(quota) && quota >= 0)) {
       errors.push({ field: "quotaBytes", code: "value.invalid" });
     }
-    if (errors.length > 0) return invalid(errors);
+    const directory = this.#directory(emptyDirectory(), body.directory);
+    if (Array.isArray(directory)) errors.push(...directory);
+    if (errors.length > 0 || Array.isArray(directory)) return invalid(errors);
     this.#seq += 1;
     const user: MockUser = {
       id: `0193b7d0-${this.#seq.toString(16).padStart(4, "0")}-7000-8000-${Date.now().toString(16).padStart(12, "0").slice(-12)}`,
@@ -474,6 +523,7 @@ export class MockAdminServer {
       grants,
       createdAt: new Date(this.#now()).toISOString().replace(/\.\d{3}Z$/, "Z"),
       lastLoginAt: null,
+      directory,
     };
     this.#users.push(user);
     return json(this.#userView(user), 201);
@@ -499,7 +549,9 @@ export class MockAdminServer {
       if (parsed.some((entry) => "field" in entry)) errors.push(...(parsed as FieldError[]));
       else grants = parsed as Grant[];
     }
-    if (errors.length > 0) return invalid(errors);
+    const directory = this.#directory(user.directory, body.directory);
+    if (Array.isArray(directory)) errors.push(...directory);
+    if (errors.length > 0 || Array.isArray(directory)) return invalid(errors);
     if (grants && !actor.serverAdmin) {
       // Grants sent back unchanged are not a change.
       const key = (list: Grant[]) => list.map((grant) => `${grant.role}:${grant.scope}`).sort().join(",");
@@ -520,6 +572,7 @@ export class MockAdminServer {
     if (typeof body.disabled === "boolean") user.disabled = body.disabled;
     if (quota !== undefined) user.quotaBytes = quota as number | null;
     if (grants) user.grants = grants;
+    user.directory = directory;
     return json(this.#userView(user));
   }
 

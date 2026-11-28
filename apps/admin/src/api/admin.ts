@@ -22,6 +22,7 @@ function query(params: ListQuery): string {
   if (params.domain) search.set("domain", params.domain);
   if (params.limit) search.set("limit", String(params.limit));
   if (params.cursor) search.set("cursor", params.cursor);
+  if (params.directory) search.set("directory", params.directory);
   const text = search.toString();
   return text ? `?${text}` : "";
 }

@@ -1,4 +1,4 @@
-import type { Grant } from "../api/types.ts";
+import type { Grant, UserDirectory } from "../api/types.ts";
 import { ADMIN_PASSWORD, DEMO_PASSWORD } from "./credentials.ts";
 
 export interface MockDomain {
@@ -18,6 +18,7 @@ export interface MockUser {
   grants: Grant[];
   createdAt: string;
   lastLoginAt: string | null;
+  directory: UserDirectory;
 }
 
 export interface MockAlias {
@@ -85,6 +86,23 @@ const SEEDS: Seed[] = [
   ["sofia", "acme.example", "Sofia Andersson", { quotaBytes: 5 * GiB }],
 ];
 
+/** An entry with nothing filled in, shown in the directory. */
+export function emptyDirectory(): UserDirectory {
+  return { hidden: false, givenName: null, surname: null, title: null, department: null, workPhone: null, mobilePhone: null };
+}
+
+/** Directory details administrators filled in (contacts.md 6.1); everyone else is shown with nothing extra. */
+const DIRECTORY: Record<string, Partial<UserDirectory>> = {
+  "admin@rustpost.test": { givenName: "Alex", surname: "Moreno", title: "IT administrator", department: "IT", workPhone: "+34 910 000 100" },
+  "ops@rustpost.test": { hidden: true },
+  "backup@rustpost.test": { hidden: true },
+  "jonas@rustpost.test": { givenName: "Jonas", surname: "Lindqvist", title: "Site reliability engineer", department: "Operations", workPhone: "+46 8 123 456 00", mobilePhone: "+46 70 123 45 67" },
+  "lucia@example.org": { givenName: "Lucía", surname: "Fernández", title: "Account manager", department: "Sales", workPhone: "+34 910 000 000", mobilePhone: "+34 600 000 000" },
+  "farah@example.org": { givenName: "Farah", surname: "Haddad", title: "Designer", department: "Product" },
+  "kenji@acme.example": { givenName: "Kenji", surname: "Watanabe", title: "Office manager", department: "Administration", workPhone: "+81 3-1234-5678" },
+  "tomas.weber@example.org": { hidden: true },
+};
+
 /** A deterministic pseudo-random number in [0, 1) for seed index `n`. */
 function noise(n: number, salt: number): number {
   const x = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453;
@@ -119,6 +137,7 @@ export function buildUsers(now: number): MockUser[] {
       grants: [],
       createdAt: new Date(Date.parse(created) + n * 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
       lastLoginAt: isoDaysAgo(now, Math.floor(30 * noise(n, 3))),
+      directory: { ...emptyDirectory(), ...DIRECTORY[`${local}@${domain}`] },
       ...extra,
     };
   });

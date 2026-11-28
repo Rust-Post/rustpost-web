@@ -31,6 +31,7 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "value.invalid": msg`Some of the values aren't in the expected format.`,
   "grant.invalid": msg`One of the admin roles isn't valid.`,
   "user.unknown": msg`That user no longer exists.`,
+  "phone.invalid": msg`A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters.`,
   "dkim.pending_exists": msg`There is already a pending key of this kind. Activate or delete it before creating another one.`,
   "dkim.not_published": msg`The key's record isn't in DNS yet, so it can't be activated.`,
   "dkim.not_pending": msg`This key isn't pending any more. Reload the page to see its current state.`,
@@ -50,6 +51,7 @@ export const FIELD_MESSAGES: Record<string, MessageDescriptor> = {
   "value.invalid": msg`This value isn't valid.`,
   "grant.invalid": msg`This admin role isn't valid for that scope.`,
   "user.unknown": msg`This user no longer exists. Choose another one.`,
+  "phone.invalid": msg`Use digits, spaces and + ( ) - . / only, at most 40 characters.`,
 };
 
 const FALLBACK = msg`Something went wrong. Try again.`;
@@ -78,8 +80,9 @@ export function formErrors(
   const result: Record<string, MessageDescriptor> = {};
   let unplaced = false;
   for (const entry of fieldErrors(error)) {
-    // Nested names such as `grants[0].role` belong to their top-level field.
-    const field = entry.field.split(/[[.]/)[0] ?? entry.field;
+    // A form can name a nested field (`directory.workPhone`); otherwise nested
+    // names such as `grants[0].role` belong to their top-level field.
+    const field = fields.includes(entry.field) ? entry.field : (entry.field.split(/[[.]/)[0] ?? entry.field);
     if (fields.includes(field)) result[field] ??= fieldMessage(entry.code);
     else unplaced = true;
   }
