@@ -25,6 +25,7 @@
     "@mui/stylis-plugin-rtl": "^9.6.0",
     "@rustpost/i18n": "0.1.0",
     "@rustpost/jmap-client": "0.1.0",
+    "@rustpost/ui": "0.1.0",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-image": "^3.35.1",
     "@tiptap/extensions": "^3.35.1",

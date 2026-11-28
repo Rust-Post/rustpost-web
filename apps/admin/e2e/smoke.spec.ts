@@ -195,3 +195,20 @@ test("mobile: navigation drawer, users and DNS records", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Add a user" })).toBeVisible();
   await shot(page, "22-mobile-create-user");
 });
+
+test("icons and the web manifest are served under /admin/ and pass the CSP", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("./");
+  await expect(page.getByRole("img", { name: "RustPost" })).toBeVisible();
+  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute("href");
+  expect(manifestHref).toBe("/admin/site.webmanifest");
+  const manifest = await (await page.request.get(manifestHref!)).json();
+  expect(manifest).toMatchObject({ name: "RustPost Admin", start_url: "/admin/", scope: "/admin/" });
+  for (const href of [
+    ...(await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))),
+    ...manifest.icons.map((icon: { src: string }) => `/admin/${icon.src}`),
+  ]) {
+    expect((await page.request.get(href)).status(), href).toBe(200);
+  }
+  expect(errors).toEqual([]);
+});

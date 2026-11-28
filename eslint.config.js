@@ -26,7 +26,7 @@ export default tseslint.config(
           ignoreNames: [
             { regex: { pattern: "className|^aria-(?!label$|description$|valuetext$|roledescription$)|^data-" } },
             // Styling and identifiers, never shown as text.
-            { regex: { pattern: "^(sx|style|component|role|id|key|type|href|src|target|rel|name|value|autoComplete|inputMode|enterKeyHint|htmlFor|edge|variant|color|size|fontSize|severity|margin|placement|anchorOrigin|transformOrigin|vertical|horizontal|position|orientation|tabIndex|sandbox|loading|referrerPolicy|lang|dir|code|behavior|credentials|autoCapitalize|sensitivity|anchor|maxWidth|align|underline|cacheKey|page|tone|titleId|anchorReference|iconPosition|transform|block|composeMode|dialogMode|\\w+Key)$" } },
+            { regex: { pattern: "^(sx|style|component|role|id|key|type|href|src|srcSet|sizes|target|rel|name|value|autoComplete|inputMode|enterKeyHint|htmlFor|edge|variant|color|size|fontSize|severity|margin|placement|anchorOrigin|transformOrigin|vertical|horizontal|position|orientation|tabIndex|sandbox|loading|referrerPolicy|lang|dir|code|behavior|credentials|autoCapitalize|sensitivity|anchor|maxWidth|align|underline|cacheKey|page|tone|titleId|anchorReference|iconPosition|transform|block|composeMode|dialogMode|\\w+Key)$" } },
             // UPPER_CASE constants hold keys, URLs and identifiers.
             { regex: { pattern: "^[A-Z0-9_]+$" } },
           ],

@@ -41,6 +41,11 @@ export default defineConfig(({ mode, command }) => {
       devCsp(NONCE_PLACEHOLDER),
       ...(mock ? [mockDownloads()] : []),
     ],
+    resolve: {
+      // The brand comes from packages/ui, linked source: make sure it shares
+      // the app's React, Emotion and MUI instances (one context each).
+      dedupe: ["react", "react-dom", "@emotion/react", "@mui/material"],
+    },
     html: { cspNonce: NONCE_PLACEHOLDER },
     build: {
       outDir: "dist",

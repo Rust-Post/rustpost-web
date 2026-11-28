@@ -6,7 +6,14 @@
     <!-- Vite adds the csp-nonce meta tag and script nonces (html.cspNonce). -->
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
-    <link rel="icon" type="image/svg+xml" href="/src/brand/mark.svg" />
+    <!-- Icons and manifest live in public/; Vite prefixes the base. -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!-- The page background (surfaceContainer) of each scheme; brand.test.ts checks it. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fceae4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#271e1a" />
     <title>RustPost</title>
   </head>
   <body>

@@ -14,7 +14,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { Me } from "@rustpost/jmap-client";
-import { Mark, PRODUCT_NAME } from "@rustpost/ui";
+import { BrandLogo } from "@rustpost/ui";
 import { msg } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { auth } from "../api/admin.ts";
@@ -45,6 +45,7 @@ function DemoHint() {
 export function AuthLayout({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const c = theme.m3;
+  const dark = theme.palette.mode === "dark";
   return (
     <Box
       component="main"
@@ -71,33 +72,37 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             borderRadius: "28px",
             backgroundColor: c.surfaceContainerLowest,
             border: `1px solid ${c.outlineVariant}`,
-            boxShadow: `0 24px 60px -24px ${theme.palette.mode === "dark" ? "#000" : c.primary}40`,
+            boxShadow: `0 24px 60px -24px ${dark ? "#000" : c.primary}40`,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 4 }}>
-            <Mark size={40} />
-            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-              <Typography component="span" sx={{ fontWeight: 700, fontSize: 24, letterSpacing: "-0.02em" }}>
-                {PRODUCT_NAME}
-              </Typography>
-              <Box
-                component="span"
-                sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                  px: 1,
-                  py: 0.25,
-                  borderRadius: 2,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  backgroundColor: c.tertiaryContainer,
-                  color: c.onTertiaryContainer,
-                }}
-              >
-                <AdminPanelSettingsOutlinedIcon sx={{ fontSize: 14 }} />
-                <Trans>Admin</Trans>
-              </Box>
+          {/* The logo is wide (light theme): the badge goes under it; next to the name mark otherwise. */}
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: dark ? "row" : "column",
+              alignItems: dark ? "center" : "flex-start",
+              gap: 1.5,
+              mb: 4,
+            }}
+          >
+            <BrandLogo />
+            <Box
+              component="span"
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 0.5,
+                px: 1,
+                py: 0.25,
+                borderRadius: 2,
+                fontSize: 12,
+                fontWeight: 700,
+                backgroundColor: c.tertiaryContainer,
+                color: c.onTertiaryContainer,
+              }}
+            >
+              <AdminPanelSettingsOutlinedIcon sx={{ fontSize: 14 }} />
+              <Trans>Admin</Trans>
             </Box>
           </Box>
           {children}

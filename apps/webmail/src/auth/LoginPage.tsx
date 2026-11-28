@@ -15,8 +15,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { ProblemError, type Me } from "@rustpost/jmap-client";
 import { useRef, useState, type FormEvent } from "react";
 import { auth } from "../api.ts";
-import { Mark } from "../brand/Mark.tsx";
-import { PRODUCT_NAME } from "../brand/brand.ts";
+import { BrandLogo } from "../brand/Mark.tsx";
 import { LanguageMenu } from "../shell/LanguageMenu.tsx";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "../mock/credentials.ts";
 import { loginErrorMessage } from "./problems.ts";
@@ -93,11 +92,8 @@ export function LoginPage({ onSignedIn, expired }: { onSignedIn: (me: Me) => voi
             boxShadow: `0 24px 60px -24px ${theme.palette.mode === "dark" ? "#000" : c.primary}40`,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 4 }}>
-            <Mark size={40} />
-            <Typography component="span" sx={{ fontWeight: 700, fontSize: 24, letterSpacing: "-0.02em" }}>
-              {PRODUCT_NAME}
-            </Typography>
+          <Box sx={{ mb: 4 }}>
+            <BrandLogo />
           </Box>
           <Typography variant="h1" sx={{ fontSize: 28, mb: 1 }}>
             <Trans>Sign in</Trans>

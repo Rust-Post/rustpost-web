@@ -314,3 +314,20 @@ test("Spanish interface with a bulk selection", async ({ page }) => {
   await expect(page.getByText("2 seleccionados")).toBeVisible();
   await shot(page, "v2-09-spanish-selection");
 });
+
+test("icons and the web manifest are served and pass the CSP", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "RustPost" })).toBeVisible();
+  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute("href");
+  expect(manifestHref).toBe("/site.webmanifest");
+  const manifest = await (await page.request.get(manifestHref!)).json();
+  expect(manifest).toMatchObject({ name: "RustPost", start_url: "/", scope: "/" });
+  for (const href of [
+    ...(await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))),
+    ...manifest.icons.map((icon: { src: string }) => `/${icon.src}`),
+  ]) {
+    expect((await page.request.get(href)).status(), href).toBe(200);
+  }
+  expect(errors).toEqual([]);
+});

@@ -1,5 +1,3 @@
-// Product name: a working name and a proper noun, never translated.
-export const PRODUCT_NAME = "RustPost";
-
-/** Seed of the tonal palette: a warm rust. */
-export const BRAND_SEED = "#a6482a";
+// The brand comes from packages/ui, shared with the admin console, so the
+// name, colours and seed have a single source.
+export { BRAND_SEED, PRODUCT_NAME } from "@rustpost/ui/brand";

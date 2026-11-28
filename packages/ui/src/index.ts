@@ -2,8 +2,7 @@ export { createAppTheme, FONT_STACK, MONO_STACK, type Density, type ThemeMode } 
 export { m3Colors, avatarPalette, type M3Colors } from "./theme/m3.ts";
 export { ThemeRoot, emotionCaches, useDarkMode } from "./theme/ThemeRoot.tsx";
 export { cspNonce } from "./theme/csp.ts";
-export { BRAND_SEED, PRODUCT_NAME } from "./brand/brand.ts";
-export { Mark, NameMark } from "./brand/Mark.tsx";
+export * from "./brand/index.ts";
 export { PageHeader } from "./components/PageHeader.tsx";
 export { EmptyState } from "./components/EmptyState.tsx";
 export { ConfirmDialog } from "./components/ConfirmDialog.tsx";

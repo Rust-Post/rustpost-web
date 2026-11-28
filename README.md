@@ -33,7 +33,7 @@ Logs page).
 |---|---|
 | `apps/webmail` | The webmail SPA (Vite + React 19 + MUI 9 + Lingui) |
 | `apps/admin` | The admin console SPA, built with `base: "/admin/"` |
-| `packages/ui` | Shared design: Material 3 tonal theme, Emotion cache with CSP nonce and RTL, name mark, page header, empty state, confirm dialog, copy button (used by the console; the webmail moves to it later) |
+| `packages/ui` | Shared design: Material 3 tonal theme, Emotion cache with CSP nonce and RTL, brand (logo, name mark), page header, empty state, confirm dialog, copy button (used by the console; the webmail uses only the brand, from `@rustpost/ui/brand`, and moves to the rest later) |
 | `packages/jmap-client` | Typed JMAP client: session, batched calls with result references, errors, polling, auth API |
 | `packages/i18n` | Locale resolution and text direction |
 | `locales/` | Lingui `.po` catalogs, `messages.po` (webmail) and `admin.po` (console): `en` (source), `es` (complete), `ar` (partial for the webmail, complete for the console), `pseudo` |
@@ -118,6 +118,25 @@ npm run e2e          # Playwright smoke tests of both apps against their mocks (
 no `eval`, and no mock code (the console's assets live under `/admin/assets/`).
 Set `SCREENSHOT_DIR` to keep the e2e screenshots somewhere else than
 `apps/*/test-results/screens`.
+
+## Brand
+
+The owner's artwork, used as supplied (never redrawn or vectorized):
+
+- `apps/*/public/`: `favicon.ico`, `icon-32.png`, `icon-192.png` and
+  `icon-512.png` as supplied; `apple-touch-icon.png` and `icon-maskable-*.png`
+  are the same icons flattened on white (iOS and maskable icons need an
+  opaque background; the crab sits well inside the maskable safe zone). Each
+  app has its own `site.webmanifest`, scoped to `/` or `/admin/`.
+- `packages/ui/src/brand/`: `crab-64.png` and `crab-128.png` are `icon-1024.png`
+  with its transparent padding cropped (`magick icon-1024.png -crop
+  512x512+256+256 -resize 64x64`); `logo-480.png` and `logo-960.png` are the
+  logo trimmed to its content, whitened (`-white-threshold 98.5%`), resized and
+  reduced to 128 colours. The full logo has an opaque white background, so it
+  only appears on the light sign-in card; elsewhere the crab sits next to the
+  name set in text.
+- Colours (`brand.ts`): orange `#ba4403` and navy `#111d30` sampled from the
+  wordmark; the orange also seeds the Material 3 palette.
 
 ## Translations
 
