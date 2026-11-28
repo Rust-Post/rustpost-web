@@ -8,8 +8,10 @@ import { DomainDetailPage } from "../domains/DomainDetailPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { AliasesPage } from "../aliases/AliasesPage.tsx";
 import { AntispamPage } from "../antispam/AntispamPage.tsx";
+import { LogsPage } from "../logs/LogsPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
 import { useRoute, type Route } from "../router.tsx";
+import { TrackingPage } from "../tracking/TrackingPage.tsx";
 import { UserDetailPage } from "../users/UserDetailPage.tsx";
 import { UsersPage } from "../users/UsersPage.tsx";
 import { NotFoundPage, SettingsPage } from "./SimplePages.tsx";
@@ -32,6 +34,10 @@ function Page({ route }: { route: Route }) {
       return <AliasesPage initialDomain={route.domain} />;
     case "antispam":
       return <AntispamPage section={route.section} />;
+    case "tracking":
+      return <TrackingPage search={route.search ?? ""} />;
+    case "logs":
+      return <LogsPage />;
     case "settings":
       return <SettingsPage />;
     default:
@@ -45,7 +51,8 @@ export default function AppShell() {
   const route = useRoute();
   const [navOpen, setNavOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
-  const routeKey = JSON.stringify(route);
+  // The tracking search lives in the URL; changing it is not a new page.
+  const routeKey = JSON.stringify({ ...route, search: undefined });
 
   // A new page starts at the top, and focus moves to it for screen readers.
   useEffect(() => {

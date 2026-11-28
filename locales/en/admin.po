@@ -23,6 +23,16 @@ msgstr "{0, plural, one {# alias} other {# aliases}}"
 msgid "{0, plural, one {# user} other {# users}}"
 msgstr "{0, plural, one {# user} other {# users}}"
 
+#. placeholder {0}: list.items.length
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "{0, plural, one {Showing the newest message. There are more.} other {Showing the {count} newest messages. There are more.}}"
+msgstr "{0, plural, one {Showing the newest message. There are more.} other {Showing the {count} newest messages. There are more.}}"
+
+#. placeholder {0}: list.items.length
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "{0, plural, one {Showing the only message that matches.} other {Showing all {count} messages that match.}}"
+msgstr "{0, plural, one {Showing the only message that matches.} other {Showing all {count} messages that match.}}"
+
 #. placeholder {0}: preset.name
 #. placeholder {0}: saved.name
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
@@ -120,6 +130,10 @@ msgstr "{aliases, plural, one {# alias} other {# aliases}}"
 msgid "{deleted} deleted."
 msgstr "{deleted} deleted."
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "{extra, plural, one {and # more} other {and # more}}"
+msgstr "{extra, plural, one {and # more} other {and # more}}"
+
 #: apps/admin/src/components/Pager.tsx
 msgid "{first}–{last} of {all}"
 msgstr "{first}–{last} of {all}"
@@ -144,6 +158,14 @@ msgstr "{removingValue} removed."
 msgid "{requiredCount} of these records are required. Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
 msgstr "{requiredCount} of these records are required. Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "{score} points"
+msgstr "{score} points"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "{shown} lines shown"
+msgstr "{shown} lines shown"
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "{total, plural, one {{ok} of # required record is correct} other {{ok} of # required records are correct}}"
 msgstr "{total, plural, one {{ok} of # required record is correct} other {{ok} of # required records are correct}}"
@@ -163,6 +185,14 @@ msgstr "{usedText} used, no quota"
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 msgid "{users, plural, one {# user} other {# users}}"
 msgstr "{users, plural, one {# user} other {# users}}"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "<0>{helo}</0> (<1>{ip}</1>), encrypted with TLS"
+msgstr "<0>{helo}</0> (<1>{ip}</1>), encrypted with TLS"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "<0>{helo}</0> (<1>{ip}</1>), not encrypted"
+msgstr "<0>{helo}</0> (<1>{ip}</1>), not encrypted"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "A blocklist answers with an address in 127.0.0.0/8 that says why a sender is listed. With no rows, every answer counts as a listing. With rows, only answers inside one of them count, so you can leave out the parts of a list you don't want to act on."
@@ -365,6 +395,10 @@ msgstr "Aliases"
 msgid "All domains"
 msgstr "All domains"
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "All levels"
+msgstr "All levels"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Allow a sender"
@@ -420,9 +454,21 @@ msgstr "Antispam sections"
 msgid "Antispam settings saved. They apply from now on."
 msgstr "Antispam settings saved. They apply from now on."
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Any outcome"
+msgstr "Any outcome"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Arrived through"
+msgstr "Arrived through"
+
 #: apps/admin/src/users/fields.tsx
 msgid "At least 10 characters. Longer is stronger; a few random words work well."
 msgstr "At least 10 characters. Longer is stronger; a few random words work well."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "At least one recipient waits for another delivery attempt."
+msgstr "At least one recipient waits for another delivery attempt."
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Autoconfig and autodiscover let mail apps such as Thunderbird and Outlook find the server settings from just an address."
@@ -446,6 +492,10 @@ msgstr "Block sender"
 msgid "Blocked senders"
 msgstr "Blocked senders"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Blocklist"
+msgstr "Blocklist"
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Blocklists"
@@ -454,6 +504,14 @@ msgstr "Blocklists"
 #: apps/admin/src/antispam/AntispamPage.tsx
 msgid "Blocklists (RBL)"
 msgstr "Blocklists (RBL)"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Both directions"
+msgstr "Both directions"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Bounced"
+msgstr "Bounced"
 
 #: apps/admin/src/api/problems.ts
 msgid "Can't reach the server. Check your connection and try again."
@@ -493,9 +551,18 @@ msgstr "Checking…"
 msgid "Choose the user who receives the mail."
 msgstr "Choose the user who receives the mail."
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Clear filters"
+msgstr "Clear filters"
+
 #: apps/admin/src/components/ListToolbar.tsx
 msgid "Clear search"
 msgstr "Clear search"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Close details"
+msgstr "Close details"
 
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Comfortable"
@@ -527,6 +594,14 @@ msgstr "Copy address"
 msgid "Copy all as zone file"
 msgstr "Copy all as zone file"
 
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Copy link"
+msgstr "Copy link"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Copy Message-ID"
+msgstr "Copy Message-ID"
+
 #. placeholder {0}: record.type
 #. placeholder {1}: record.name
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -549,6 +624,10 @@ msgstr "Copy record name of key {0}"
 msgid "Copy record value of key {0}"
 msgstr "Copy record value of key {0}"
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Copy the line \"{message}\" of {time}"
+msgstr "Copy the line \"{message}\" of {time}"
+
 #. placeholder {0}: record.type
 #. placeholder {1}: record.name
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -569,6 +648,10 @@ msgstr "Couldn't check"
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Couldn't copy. Select the text and copy it by hand."
 msgstr "Couldn't copy. Select the text and copy it by hand."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Couldn't store the message for <0>{recipient}</0>, and asked the sending server to try again later."
+msgstr "Couldn't store the message for <0>{recipient}</0>, and asked the sending server to try again later."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Create a DKIM key"
@@ -599,6 +682,10 @@ msgstr "Created {created}, not activated yet."
 msgid "Custom blocklist…"
 msgstr "Custom blocklist…"
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Custom range"
+msgstr "Custom range"
+
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Dark"
 msgstr "Dark"
@@ -607,9 +694,17 @@ msgstr "Dark"
 msgid "Data Query Service key"
 msgstr "Data Query Service key"
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Debug and more severe"
+msgstr "Debug and more severe"
+
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Default"
 msgstr "Default"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Deferred"
+msgstr "Deferred"
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Delete"
@@ -669,6 +764,26 @@ msgstr "Deliver to Junk"
 msgid "Deliver to Junk at a score of"
 msgstr "Deliver to Junk at a score of"
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Delivered"
+msgstr "Delivered"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivered to <0>{recipient}</0>."
+msgstr "Delivered to <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivered to the folder <0>{mailbox}</0> of <1>{recipient}</1>."
+msgstr "Delivered to the folder <0>{mailbox}</0> of <1>{recipient}</1>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivered to the Inbox of <0>{recipient}</0>."
+msgstr "Delivered to the Inbox of <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivered to the Junk folder of <0>{recipient}</0>."
+msgstr "Delivered to the Junk folder of <0>{recipient}</0>."
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Delivers mail from listed servers to Junk."
 msgstr "Delivers mail from listed servers to Junk."
@@ -682,6 +797,22 @@ msgstr "Delivers mail whose sender domain or server name is listed to Junk."
 msgid "Delivers to"
 msgstr "Delivers to"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivery attempt for <0>{recipient}</0>: <1>{result}</1>"
+msgstr "Delivery attempt for <0>{recipient}</0>: <1>{result}</1>"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Delivery failed for good for at least one recipient, and nothing is left to try."
+msgstr "Delivery failed for good for at least one recipient, and nothing is left to try."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivery to <0>{recipient}</0> failed for good."
+msgstr "Delivery to <0>{recipient}</0> failed for good."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivery to <0>{recipient}</0> failed for now; the queue will try again."
+msgstr "Delivery to <0>{recipient}</0> failed for now; the queue will try again."
+
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Demo mode: sign in as <0>{admin}</0> with password <1>{adminPassword}</1>. Also try <2>{domainAdmin}</2> (domain admin) or <3>{plain}</3> (no admin role), password <4>{password}</4>."
 msgstr "Demo mode: sign in as <0>{admin}</0> with password <1>{adminPassword}</1>. Also try <2>{domainAdmin}</2> (domain admin) or <3>{plain}</3> (no admin role), password <4>{password}</4>."
@@ -689,6 +820,19 @@ msgstr "Demo mode: sign in as <0>{admin}</0> with password <1>{adminPassword}</1
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Density"
 msgstr "Density"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Details of the message of {time}"
+msgstr "Details of the message of {time}"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Details of the message of {time} from {sender}"
+msgstr "Details of the message of {time} from {sender}"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Direction"
+msgstr "Direction"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -819,6 +963,14 @@ msgstr "Edit"
 msgid "Edit {0}"
 msgstr "Edit {0}"
 
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Empty sender (a bounce or another automatic notice)"
+msgstr "Empty sender (a bounce or another automatic notice)"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Empty sender (bounce)"
+msgstr "Empty sender (bounce)"
+
 #. placeholder {0}: list.name
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Enable {0}"
@@ -839,6 +991,18 @@ msgstr "Enable anyway"
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Enabled"
 msgstr "Enabled"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Encrypted with <0>{version}</0>, but the server's certificate could not be verified."
+msgstr "Encrypted with <0>{version}</0>, but the server's certificate could not be verified."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Encrypted with <0>{version}</0>; the server's certificate was not checked."
+msgstr "Encrypted with <0>{version}</0>; the server's certificate was not checked."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Encrypted with <0>{version}</0>; the server's certificate was verified."
+msgstr "Encrypted with <0>{version}</0>; the server's certificate was verified."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -916,6 +1080,10 @@ msgstr "Enter the sender."
 msgid "Enter your username and password."
 msgstr "Enter your username and password."
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Errors only"
+msgstr "Errors only"
+
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Every message from another server is checked against the sender's SPF, DKIM and DMARC records, the blocklists and your lists of senders, and gets a score. Mail your own users send is never filtered."
 msgstr "Every message from another server is checked against the sender's SPF, DKIM and DMARC records, the blocklists and your lists of senders, and gets a score. Mail your own users send is never filtered."
@@ -940,6 +1108,10 @@ msgstr "Expected"
 msgid "Extra addresses that deliver to a user's mailbox, such as sales@ or info@."
 msgstr "Extra addresses that deliver to a user's mailbox, such as sales@ or info@."
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Fail"
+msgstr "Fail"
+
 #: apps/admin/src/users/fields.tsx
 msgid "Fair. A few more characters would make it much stronger."
 msgstr "Fair. A few more characters would make it much stronger."
@@ -952,6 +1124,25 @@ msgstr "Fill in the required fields."
 msgid "Filtering"
 msgstr "Filtering"
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Find a message and see what happened to it: who sent it, what the spam filter decided and where it ended up."
+msgstr "Find a message and see what happened to it: who sent it, what the spam filter decided and where it ended up."
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Find a message of the domains you manage and see what happened to it. Recipients in other domains are left out unless the sender is yours."
+msgstr "Find a message of the domains you manage and see what happened to it. Recipients in other domains are left out unless the sender is yours."
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Following: new lines appear by themselves."
+msgstr "Following: new lines appear by themselves."
+
+#. placeholder {0}: dmarc.domain
+#. placeholder {0}: spf.domain
+#: apps/admin/src/tracking/Timeline.tsx
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "for <0>{0}</0>"
+msgstr "for <0>{0}</0>"
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Found in DNS"
 msgstr "Found in DNS"
@@ -961,8 +1152,15 @@ msgid "Free software under the GNU AGPL."
 msgstr "Free software under the GNU AGPL."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
 msgid "From"
 msgstr "From"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "From time"
+msgstr "From time"
 
 #: apps/admin/src/users/grants.tsx
 msgid "Full access: every domain, user and alias, and the admin roles of others."
@@ -1017,6 +1215,14 @@ msgstr "How this server verifies and filters the mail it receives. Changes apply
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Inbound"
+msgstr "Inbound"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Info and more severe"
+msgstr "Info and more severe"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "IP address or network"
 msgstr "IP address or network"
@@ -1057,6 +1263,10 @@ msgstr "Its mail is"
 msgid "Its record in DNS:"
 msgstr "Its record in DNS:"
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Junk"
+msgstr "Junk"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Kind"
 msgstr "Kind"
@@ -1073,6 +1283,22 @@ msgstr "Kind of key"
 #: apps/admin/src/shell/LanguageMenu.tsx
 msgid "Language: {0}"
 msgstr "Language: {0}"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Last 24 hours"
+msgstr "Last 24 hours"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Last 30 days"
+msgstr "Last 30 days"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Last 7 days"
+msgstr "Last 7 days"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Last hour"
+msgstr "Last hour"
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Last seen {checked}, while filtering mail."
@@ -1095,9 +1321,34 @@ msgstr "Last tested {checked}."
 msgid "Leave empty for unlimited."
 msgstr "Leave empty for unlimited."
 
+#: apps/admin/src/logs/LogsPage.tsx
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Level"
+msgstr "Level"
+
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Light"
 msgstr "Light"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Line copied."
+msgstr "Line copied."
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Lines are missing here."
+msgstr "Lines are missing here."
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Lines that match will appear here as the server logs them. Debug lines only exist if the server's log level (RUST_LOG) asks for them."
+msgstr "Lines that match will appear here as the server logs them. Debug lines only exist if the server's log level (RUST_LOG) asks for them."
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Lines will appear here as the server logs them."
+msgstr "Lines will appear here as the server logs them."
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Link to this message copied."
+msgstr "Link to this message copied."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Listed"
@@ -1107,12 +1358,27 @@ msgstr "Listed"
 msgid "Lists everything"
 msgstr "Lists everything"
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Load more"
+msgstr "Load more"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/shell/Loading.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Loading"
 msgstr "Loading"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Loading more messages"
+msgstr "Loading more messages"
+
+#: apps/admin/src/logs/LogsPage.tsx
+#: apps/admin/src/logs/LogsPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Logs"
+msgstr "Logs"
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Look up"
@@ -1190,6 +1456,23 @@ msgstr "MB"
 msgid "Meaning"
 msgstr "Meaning"
 
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Message details"
+msgstr "Message details"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Message-ID"
+msgstr "Message-ID"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Message-ID copied."
+msgstr "Message-ID copied."
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Messages"
+msgstr "Messages"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Messages stored"
 msgstr "Messages stored"
@@ -1197,6 +1480,14 @@ msgstr "Messages stored"
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Missing"
 msgstr "Missing"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Module"
+msgstr "Module"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "More filters"
+msgstr "More filters"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
@@ -1218,6 +1509,10 @@ msgstr "Names end with a dot: they are complete names, so don't add the domain a
 msgid "Needs attention"
 msgstr "Needs attention"
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Neutral"
+msgstr "Neutral"
+
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Never"
 msgstr "Never"
@@ -1233,6 +1528,14 @@ msgstr "New password set. {address} is signed out of other web sessions."
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Newer, with a much shorter record. Some receivers ignore it, so use it next to an RSA key, not instead of one."
 msgstr "Newer, with a much shorter record. Some receivers ignore it, so use it next to an RSA key, not instead of one."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Next attempt: <0/>"
+msgstr "Next attempt: <0/>"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Next attempt: <0>{when}</0> ({relative})"
+msgstr "Next attempt: <0>{when}</0> ({relative})"
 
 #: apps/admin/src/components/Pager.tsx
 #: apps/admin/src/components/Pager.tsx
@@ -1281,9 +1584,34 @@ msgstr "No domains match your search"
 msgid "No domains yet"
 msgstr "No domains yet"
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "No lines match"
+msgstr "No lines match"
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "No longer signs mail. Keep its record for about a week so mail already sent still verifies, then delete the key and the record."
 msgstr "No longer signs mail. Keep its record for about a week so mail already sent still verifies, then delete the key and the record."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "No mail server of the recipient's domain could be reached."
+msgstr "No mail server of the recipient's domain could be reached."
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "No message was received: the recipient was refused first."
+msgstr "No message was received: the recipient was refused first."
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "No messages match"
+msgstr "No messages match"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "No subject"
+msgstr "No subject"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "No test of the spam filter fired."
+msgstr "No test of the spam filter fired."
 
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "No users found"
@@ -1300,6 +1628,10 @@ msgstr "No users yet"
 #: apps/admin/src/antispam/text.tsx
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
 msgstr "Nobody has tested this blocklist yet. Test it before you enable it."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "None"
+msgstr "None"
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "None of your enabled blocklists checks domains. Add a domain blocklist, such as Spamhaus DBL, to check them."
@@ -1353,6 +1685,10 @@ msgstr "Only a server administrator can change admin roles."
 msgid "Only a server administrator can change this user."
 msgstr "Only a server administrator can change this user."
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Only server administrators can see the server log"
+msgstr "Only server administrators can see the server log"
+
 #: apps/admin/src/shell/TopBar.tsx
 msgid "Open navigation"
 msgstr "Open navigation"
@@ -1378,6 +1714,15 @@ msgstr "Optional. Spamhaus gives you this key when you register for its Data Que
 msgid "Other mail servers can deliver to this domain and trust the mail it sends."
 msgstr "Other mail servers can deliver to this domain and trust the mail it sends."
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Outbound"
+msgstr "Outbound"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Outcome"
+msgstr "Outcome"
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Outgoing mail is signed with the active key of each kind. To replace a key, create a new one, publish its record and activate it once the check finds it. Delete the retired key about a week later, so mail already sent still verifies."
 msgstr "Outgoing mail is signed with the active key of each kind. To replace a key, create a new one, publish its record and activate it once the check finds it. Delete the retired key about a week later, so mail already sent still verifies."
@@ -1395,14 +1740,38 @@ msgstr "Overview"
 msgid "Page not found"
 msgstr "Page not found"
 
+#: apps/admin/src/tracking/status.tsx
+msgid "Pass"
+msgstr "Pass"
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Password"
 msgstr "Password"
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Pause"
+msgstr "Pause"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Paused"
+msgstr "Paused"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Paused: new lines aren't fetched."
+msgstr "Paused: new lines aren't fetched."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Pending"
 msgstr "Pending"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Permanent error"
+msgstr "Permanent error"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Placed in the outbound queue as <0>{id}</0>."
+msgstr "Placed in the outbound queue as <0>{id}</0>."
 
 #: apps/admin/src/components/Pager.tsx
 #: apps/admin/src/components/Pager.tsx
@@ -1437,6 +1806,14 @@ msgstr "Purpose"
 msgid "Query refused"
 msgstr "Query refused"
 
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Queue ID"
+msgstr "Queue ID"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Queued"
+msgstr "Queued"
+
 #: apps/admin/src/users/fields.tsx
 msgid "Quota"
 msgstr "Quota"
@@ -1445,6 +1822,31 @@ msgstr "Quota"
 msgid "Quota saved."
 msgstr "Quota saved."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Received from <0>{helo}</0> (<1>{clientIp}</1>) over an encrypted connection (TLS)."
+msgstr "Received from <0>{helo}</0> (<1>{clientIp}</1>) over an encrypted connection (TLS)."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Received from <0>{helo}</0> (<1>{clientIp}</1>) over an unencrypted connection."
+msgstr "Received from <0>{helo}</0> (<1>{clientIp}</1>) over an unencrypted connection."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Receiving server: <0>{remoteHost}</0> (<1>{remoteIp}</1>)."
+msgstr "Receiving server: <0>{remoteHost}</0> (<1>{remoteIp}</1>)."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Receiving server: <0>{remoteHost}</0>."
+msgstr "Receiving server: <0>{remoteHost}</0>."
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Recipient"
+msgstr "Recipient"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Recipients"
+msgstr "Recipients"
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Recommended"
 msgstr "Recommended"
@@ -1452,6 +1854,10 @@ msgstr "Recommended"
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Recommended value"
 msgstr "Recommended value"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Refresh"
+msgstr "Refresh"
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Refuse at a score of"
@@ -1469,6 +1875,26 @@ msgstr "Refuse the mail"
 msgid "Refused"
 msgstr "Refused"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Refused after the whole message had been received."
+msgstr "Refused after the whole message had been received."
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Refused before any message was sent"
+msgstr "Refused before any message was sent"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Refused mail for <0>{recipient}</0>."
+msgstr "Refused mail for <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Refused the message."
+msgstr "Refused the message."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Refused when the sending server named the recipient, before any message was sent."
+msgstr "Refused when the sending server named the recipient, before any message was sent."
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Refuses mail from listed servers."
 msgstr "Refuses mail from listed servers."
@@ -1480,6 +1906,10 @@ msgstr "Refuses mail whose sender domain or server name is listed."
 #: apps/admin/src/antispam/text.tsx
 msgid "Refuses this server"
 msgstr "Refuses this server"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Rejected"
+msgstr "Rejected"
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Remove"
@@ -1552,9 +1982,21 @@ msgstr "Reset all to default"
 msgid "Reset password"
 msgstr "Reset password"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Result"
+msgstr "Result"
+
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Results for <0>{looked}</0>"
 msgstr "Results for <0>{looked}</0>"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Resume"
+msgstr "Resume"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Resume to fetch the lines that match these filters."
+msgstr "Resume to fetch the lines that match these filters."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Retired"
@@ -1617,6 +2059,10 @@ msgstr "Save quota"
 msgid "Save roles"
 msgstr "Save roles"
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Search"
+msgstr "Search"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "Search aliases"
 msgstr "Search aliases"
@@ -1633,6 +2079,10 @@ msgstr "Search domains"
 msgid "Search for the user whose mailbox receives the mail."
 msgstr "Search for the user whose mailbox receives the mail."
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Search messages"
+msgstr "Search messages"
+
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "Searching…"
 msgstr "Searching…"
@@ -1643,12 +2093,33 @@ msgstr "See which of your enabled blocklists has an IP address or a domain, and 
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Sender"
 msgstr "Sender"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Sender checks"
+msgstr "Sender checks"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Sender policy (SPF)"
 msgstr "Sender policy (SPF)"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Sending host"
+msgstr "Sending host"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Sent a delay notice about <0>{recipient}</0> to <1>{to}</1>: the message is still being retried."
+msgstr "Sent a delay notice about <0>{recipient}</0> to <1>{to}</1>: the message is still being retried."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Sent a delivery status notification (<0>{notice}</0>) about <1>{recipient}</1> to <2>{to}</2>."
+msgstr "Sent a delivery status notification (<0>{notice}</0>) about <1>{recipient}</1> to <2>{to}</2>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Sent a failure notice about <0>{recipient}</0> to <1>{to}</1>."
+msgstr "Sent a failure notice about <0>{recipient}</0> to <1>{to}</1>."
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Sent to Junk"
@@ -1673,6 +2144,10 @@ msgstr "Server administrator"
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Server checks"
 msgstr "Server checks"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Server log"
+msgstr "Server log"
 
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the server's configuration file for now. They will be editable here in a later version."
@@ -1745,9 +2220,25 @@ msgstr "Signal"
 msgid "Signals"
 msgstr "Signals"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "signature of <0>{domain}</0>, selector <1>{selector}</1>"
+msgstr "signature of <0>{domain}</0>, selector <1>{selector}</1>"
+
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Signing in…"
 msgstr "Signing in…"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Size"
+msgstr "Size"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "SMTP"
+msgstr "SMTP"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Soft fail"
+msgstr "Soft fail"
 
 #: apps/admin/src/api/problems.ts
 msgid "Some of the values aren't in the expected format."
@@ -1768,6 +2259,20 @@ msgstr "Something went wrong. Try again."
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Soon"
 msgstr "Soon"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Spam filter"
+msgstr "Spam filter"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Spam score"
+msgstr "Spam score"
+
+#. placeholder {0}: formatScore(trace.spamScore, intl)
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Spam score <0>{0}</0>"
+msgstr "Spam score <0>{0}</0>"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "SPF lists the servers allowed to send mail from the domain, so receivers can spot forged senders."
@@ -1798,6 +2303,39 @@ msgstr "Storage used"
 msgid "Strong password."
 msgstr "Strong password."
 
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Subject"
+msgstr "Subject"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Subject contains"
+msgstr "Subject contains"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Submitted by"
+msgstr "Submitted by"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Submitted by <0>{account}</0> from <1>{clientIp}</1> over an encrypted connection (TLS)."
+msgstr "Submitted by <0>{account}</0> from <1>{clientIp}</1> over an encrypted connection (TLS)."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Submitted by <0>{account}</0> from <1>{clientIp}</1> over an unencrypted connection."
+msgstr "Submitted by <0>{account}</0> from <1>{clientIp}</1> over an unencrypted connection."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Submitted by <0>{account}</0> through the webmail."
+msgstr "Submitted by <0>{account}</0> through the webmail."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Submitted by <0>{account}</0>."
+msgstr "Submitted by <0>{account}</0>."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Temporary error"
+msgstr "Temporary error"
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Test"
 msgstr "Test"
@@ -1814,6 +2352,14 @@ msgstr "Test result of {name}"
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Test result: {label}"
 msgstr "Test result: {label}"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Tests that fired"
+msgstr "Tests that fired"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Text in the line"
+msgstr "Text in the line"
 
 #: apps/admin/src/api/problems.ts
 msgid "That user no longer exists."
@@ -1863,6 +2409,10 @@ msgstr "The blocklist refuses queries from this server's DNS resolver. It is not
 msgid "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
 msgstr "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The connection was not encrypted."
+msgstr "The connection was not encrypted."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
 msgstr "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
@@ -1874,6 +2424,18 @@ msgstr "The DNS lookup failed. The domain's name servers may be unreachable or m
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The DNS lookup took too long. This is usually temporary: check again in a moment."
 msgstr "The DNS lookup took too long. This is usually temporary: check again in a moment."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The domain asks receivers to reject mail that fails DMARC (policy \"reject\")."
+msgstr "The domain asks receivers to reject mail that fails DMARC (policy \"reject\")."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The domain asks receivers to take no action when DMARC fails (policy \"none\")."
+msgstr "The domain asks receivers to take no action when DMARC fails (policy \"none\")."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The domain asks receivers to treat mail that fails DMARC as junk (policy \"quarantine\")."
+msgstr "The domain asks receivers to treat mail that fails DMARC as junk (policy \"quarantine\")."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The domain has MX records, but none of them points to this server, so its mail is delivered somewhere else. Replace them with the recommended value."
@@ -1903,6 +2465,10 @@ msgstr "The end of the range can't be below its start."
 msgid "The key's record isn't in DNS yet, so it can't be activated."
 msgstr "The key's record isn't in DNS yet, so it can't be activated."
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "The log is empty"
+msgstr "The log is empty"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "The mail server itself"
 msgstr "The mail server itself"
@@ -1911,29 +2477,69 @@ msgstr "The mail server itself"
 msgid "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
 msgstr "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message fails DMARC, and the sender's domain asks receivers to reject such mail."
+msgstr "The message fails DMARC, and the sender's domain asks receivers to reject such mail."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message fails DMARC, and the sender's domain asks receivers to treat such mail as junk."
+msgstr "The message fails DMARC, and the sender's domain asks receivers to treat such mail as junk."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The message fails DMARC: neither SPF nor DKIM vouches for the domain in its From address."
+msgstr "The message fails DMARC: neither SPF nor DKIM vouches for the domain in its From address."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The message fails the DMARC check of the domain in its From address."
 msgstr "The message fails the DMARC check of the domain in its From address."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message fails the DMARC policy of the sender's domain."
+msgstr "The message fails the DMARC policy of the sender's domain."
+
 #: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/tracking/status.tsx
 msgid "The message has no Date header."
 msgstr "The message has no Date header."
 
 #: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/tracking/status.tsx
 msgid "The message has no DKIM signature that verifies."
 msgstr "The message has no DKIM signature that verifies."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message has no DKIM signature."
+msgstr "The message has no DKIM signature."
+
 #: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/tracking/status.tsx
 msgid "The message has no From header."
 msgstr "The message has no From header."
 
 #: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/tracking/status.tsx
 msgid "The message has no Message-ID header."
 msgstr "The message has no Message-ID header."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The message is in the inbox of every recipient."
+msgstr "The message is in the inbox of every recipient."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The message is in the outbound queue; no delivery attempt has finished yet."
+msgstr "The message is in the outbound queue; no delivery attempt has finished yet."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The message was delivered to the Junk folder."
+msgstr "The message was delivered to the Junk folder."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The name the sending server introduced itself with does not exist in DNS."
 msgstr "The name the sending server introduced itself with does not exist in DNS."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The name the sending server introduced itself with doesn't exist in DNS."
+msgstr "The name the sending server introduced itself with doesn't exist in DNS."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
@@ -1946,6 +2552,22 @@ msgstr "The policy is \"p=none\": receivers only send reports and still deliver 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The primary address is the sign-in name. It can't be removed; delete or disable the user instead."
 msgstr "The primary address is the sign-in name. It can't be removed; delete or disable the user instead."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The receiving server answered"
+msgstr "The receiving server answered"
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "The receiving server's last reply"
+msgstr "The receiving server's last reply"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The receiving servers accepted the message for every recipient."
+msgstr "The receiving servers accepted the message for every recipient."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's mailbox is on this server."
+msgstr "The recipient's mailbox is on this server."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The record at this name isn't a valid DMARC policy: it has to start with \"v=DMARC1\" and contain \"p=\". Replace it with the recommended value."
@@ -1991,6 +2613,18 @@ msgstr "The record works, but it could be better. Compare what DNS answered with
 msgid "The score for refusing can't be lower than the score for Junk."
 msgstr "The score for refusing can't be lower than the score for Junk."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The sender's domain doesn't allow the sending server to send its mail (SPF)."
+msgstr "The sender's domain doesn't allow the sending server to send its mail (SPF)."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The sender's domain says the sending server is probably not allowed to send its mail (SPF soft fail)."
+msgstr "The sender's domain says the sending server is probably not allowed to send its mail (SPF soft fail)."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The sender's domain says the sending server isn't allowed to send its mail (SPF fail)."
+msgstr "The sender's domain says the sending server isn't allowed to send its mail (SPF fail)."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The sender's SPF record says this server may not send for the domain."
 msgstr "The sender's SPF record says this server may not send for the domain."
@@ -1999,9 +2633,22 @@ msgstr "The sender's SPF record says this server may not send for the domain."
 msgid "The sender's SPF record says this server probably may not send for the domain."
 msgstr "The sender's SPF record says this server probably may not send for the domain."
 
+#: apps/admin/src/tracking/status.tsx
+msgid "The sending server introduced itself with a bare IP address instead of a name."
+msgstr "The sending server introduced itself with a bare IP address instead of a name."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The sending server introduced itself with an IP address instead of a name."
 msgstr "The sending server introduced itself with an IP address instead of a name."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The sending server is listed by <0>{dnsbl}</0>."
+msgstr "The sending server is listed by <0>{dnsbl}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The sending server is on a blocklist."
+msgstr "The sending server is on a blocklist."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The sending server or its domain is on a blocklist whose action is \"Deliver to Junk\". Blocklists set to \"Add to the score\" use their own weight instead."
@@ -2010,6 +2657,14 @@ msgstr "The sending server or its domain is on a blocklist whose action is \"Del
 #: apps/admin/src/antispam/text.tsx
 msgid "The sending server's address has no reverse DNS name that points back to it."
 msgstr "The sending server's address has no reverse DNS name that points back to it."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The sending server's address has no reverse DNS name."
+msgstr "The sending server's address has no reverse DNS name."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The sending server's address is on a blocklist."
+msgstr "The sending server's address is on a blocklist."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
@@ -2023,9 +2678,17 @@ msgstr "The server doesn't know this signal."
 msgid "The server had a problem. Try again later."
 msgstr "The server had a problem. Try again later."
 
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "The server keeps these records for a limited time (30 days unless its configuration says otherwise) and writes them in the background. Under heavy load or after a crash a record can be missing or incomplete even though the mail itself is safe."
+msgstr "The server keeps these records for a limited time (30 days unless its configuration says otherwise) and writes them in the background. Under heavy load or after a crash a record can be missing or incomplete even though the mail itself is safe."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "The server looked for this key's record in DNS and didn't find it, so the key was not activated. Publish the record shown for this key first. A new record can take a few hours to appear: if you just added it, wait and check again."
 msgstr "The server looked for this key's record in DNS and didn't find it, so the key was not activated. Publish the record shown for this key first. A new record can take a few hours to appear: if you just added it, wait and check again."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The server recorded no events for this message."
+msgstr "The server recorded no events for this message."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The server records the quota but doesn't enforce it yet: mail keeps arriving above it."
@@ -2044,6 +2707,10 @@ msgstr "The server reported a result this version of the console doesn't know."
 msgid "The server reported a status this version of the console doesn't know. Reload the page to get the latest console."
 msgstr "The server reported a status this version of the console doesn't know. Reload the page to get the latest console."
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "The server restarted, another node answered, or the log moved on faster than this page could follow. What comes next is the newest part of the log."
+msgstr "The server restarted, another node answered, or the log moved on faster than this page could follow. What comes next is the newest part of the log."
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "The server stops asking this blocklist at once. You can add it again later."
 msgstr "The server stops asking this blocklist at once. You can add it again later."
@@ -2060,9 +2727,33 @@ msgstr "The server will stop accepting mail for this domain. Its DNS records can
 msgid "The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server."
 msgstr "The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter accepted the message (score {score})."
+msgstr "The spam filter accepted the message (score {score})."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter decided to reject the message (score {score})."
+msgstr "The spam filter decided to reject the message (score {score})."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter decided: <0>{action}</0> (score {score})."
+msgstr "The spam filter decided: <0>{action}</0> (score {score})."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter marked the message as junk (score {score})."
+msgstr "The spam filter marked the message as junk (score {score})."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter scored the message as spam."
+msgstr "The spam filter scored the message as spam."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The SPF record doesn't allow this server to send mail for the domain, so its mail can be rejected or land in spam. Add \"mx\" to the record, or replace it with the recommended value."
 msgstr "The SPF record doesn't allow this server to send mail for the domain, so its mail can be rejected or land in spam. Add \"mx\" to the record, or replace it with the recommended value."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The tests below added up to a score over the limit."
+msgstr "The tests below added up to a score over the limit."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The user can't sign in to the webmail, IMAP or SMTP. Mail sent to them is still accepted."
@@ -2075,6 +2766,10 @@ msgstr "The user signs in to the webmail and mail apps with this address and pas
 #: apps/admin/src/api/problems.ts
 msgid "The username or password is incorrect."
 msgstr "The username or password is incorrect."
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "The whole Message-ID header, with or without the angle brackets. Capital letters matter."
+msgstr "The whole Message-ID header, with or without the angle brackets. Capital letters matter."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The zone does not list 127.0.0.2, the test entry every blocklist must have. The zone name is probably wrong, or this is not a blocklist."
@@ -2145,6 +2840,10 @@ msgstr "This account is active"
 msgid "This account is disabled"
 msgstr "This account is disabled"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "This address doesn't exist on this server."
+msgstr "This address doesn't exist on this server."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "This address has no reverse DNS. Many receivers reject mail from such a server. Ask whoever provides the server's IP address, usually the hosting company, to set the PTR record to the name shown here."
 msgstr "This address has no reverse DNS. Many receivers reject mail from such a server. Ask whoever provides the server's IP address, usually the hosting company, to set the PTR record to the name shown here."
@@ -2194,6 +2893,14 @@ msgstr "This is a primary address"
 msgid "This is the key mail is signed with, so it can't be deleted. Activate another key first."
 msgstr "This is the key mail is signed with, so it can't be deleted. Activate another key first."
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "This is the log of the server process that answered, <0>{node}</0>. It keeps only its newest {capacity} lines, in memory: they are gone when newer lines replace them or the server restarts. With several nodes, each request can reach a different one. For history, read the server's own log output (journald or the container log)."
+msgstr "This is the log of the server process that answered, <0>{node}</0>. It keeps only its newest {capacity} lines, in memory: they are gone when newer lines replace them or the server restarts. With several nodes, each request can reach a different one. For history, read the server's own log output (journald or the container log)."
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "This is the log of the server process that answers. It keeps only its newest lines, in memory: they are gone when newer lines replace them or the server restarts. With several nodes, each request can reach a different one. For history, read the server's own log output (journald or the container log)."
+msgstr "This is the log of the server process that answers. It keeps only its newest lines, in memory: they are gone when newer lines replace them or the server restarts. With several nodes, each request can reach a different one. For history, read the server's own log output (journald or the container log)."
+
 #: apps/admin/src/api/problems.ts
 msgid "This is the user's primary address, not an alias, so it can't be removed."
 msgstr "This is the user's primary address, not an alias, so it can't be removed."
@@ -2214,9 +2921,22 @@ msgstr "This key was never used to sign mail. If you already published its recor
 msgid "This sender is already on the allowed or the blocked list."
 msgstr "This sender is already on the allowed or the blocked list."
 
+#: apps/admin/src/tracking/Timeline.tsx
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "This server answered"
+msgstr "This server answered"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "This server couldn't take the message for now. The sending server will try again."
+msgstr "This server couldn't take the message for now. The sending server will try again."
+
 #: apps/admin/src/api/problems.ts
 msgid "This server doesn't host that domain. Add the domain first."
 msgstr "This server doesn't host that domain. Add the domain first."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "This server doesn't host the recipient's domain, and it doesn't pass on mail for strangers (relaying denied)."
+msgstr "This server doesn't host the recipient's domain, and it doesn't pass on mail for strangers (relaying denied)."
 
 #: apps/admin/src/api/problems.ts
 msgid "This server doesn't host this domain."
@@ -2225,6 +2945,14 @@ msgstr "This server doesn't host this domain."
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "This server is listed, but another MX record has a lower number, and mail goes to the lowest number first. Give this server's MX record the lowest number, or remove the others."
 msgstr "This server is listed, but another MX record has a lower number, and mail goes to the lowest number first. Give this server's MX record the lowest number, or remove the others."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "This server refused the message; the sender's server tells the sender."
+msgstr "This server refused the message; the sender's server tells the sender."
+
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "This server's last reply"
+msgstr "This server's last reply"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "This user holds admin roles outside the domains you manage, so only a server administrator can change or delete them."
@@ -2247,6 +2975,20 @@ msgstr "This would leave you or the server without a server administrator. Ask a
 msgid "Thresholds"
 msgstr "Thresholds"
 
+#: apps/admin/src/tracking/TraceDetail.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Time"
+msgstr "Time"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Time range"
+msgstr "Time range"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "To"
+msgstr "To"
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "To (optional)"
 msgstr "To (optional)"
@@ -2265,6 +3007,15 @@ msgstr "Too many attempts. Wait a few minutes and try again."
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Too short: use at least 10 characters."
 msgstr "Too short: use at least 10 characters."
+
+#: apps/admin/src/shell/NavDrawer.tsx
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Tracking"
+msgstr "Tracking"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
+msgstr "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
 
 #: apps/admin/src/components/LoadError.tsx
 msgid "Try again"
@@ -2298,6 +3049,10 @@ msgstr "Unknown status"
 #: apps/admin/src/users/fields.tsx
 msgid "Unlimited"
 msgstr "Unlimited"
+
+#: apps/admin/src/tracking/TrackingPage.tsx
+msgid "Until time"
+msgstr "Until time"
 
 #: apps/admin/src/api/problems.ts
 msgid "Use at least 10 characters for the password."
@@ -2355,7 +3110,12 @@ msgstr "Verify and filter the mail this server receives"
 msgid "Version"
 msgstr "Version"
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Warnings and errors"
+msgstr "Warnings and errors"
+
 #: apps/admin/src/shell/NavDrawer.tsx
+#: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Webmail"
 msgstr "Webmail"
 
@@ -2385,6 +3145,11 @@ msgstr "What a listing adds to the message's score, from 0 to 100."
 msgid "What counts against a message, and how much. A weight of 0 turns a signal off. The names are the ones the X-Spam-Status header of each message lists."
 msgstr "What counts against a message, and how much. A weight of 0 turns a signal off. The names are the ones the X-Spam-Status header of each message lists."
 
+#: apps/admin/src/tracking/Timeline.tsx
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "What happened"
+msgstr "What happened"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "What happens to its mail"
 msgstr "What happens to its mail"
@@ -2392,6 +3157,10 @@ msgstr "What happens to its mail"
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr "What it lists"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "What the server process is logging right now, to see a problem while it happens."
+msgstr "What the server process is logging right now, to see a problem while it happens."
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "What the test asked"

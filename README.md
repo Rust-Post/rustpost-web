@@ -16,7 +16,16 @@ quota, disabling, aliases, admin roles) and aliases. Server admins also
 configure the inbound filter under "Antispam": the switch, thresholds and
 signal weights, DNS blocklists (presets for well-known lists, a test that
 explains a refused resolver, and a lookup tool), and allowed and blocked
-senders. Server admins see everything; domain admins see only their domains.
+senders. The tracking center answers "what happened to this message": search the traces the server keeps
+by time, sender, recipient, direction, outcome, subject or Message-ID, and
+read a message's timeline in plain language (who sent it, SPF/DKIM/DMARC and
+the spam tests that fired, where it was delivered or why it was refused,
+every delivery attempt with the remote server's reply). The search lives in
+the URL (`/admin/tracking?sender=…&trace=…`), so it can be shared. The Logs
+page follows the log of the server process that answers, with level, text
+and module filters, pause and copy. Server admins see everything; domain
+admins see only their domains (their mail in the tracking center, and no
+Logs page).
 
 ## Layout
 
@@ -78,7 +87,15 @@ behind a public resolver sees it: Spamhaus refuses the query (127.255.255.254)
 until the blocklist has a Data Query Service key, Barracuda never answers, a
 custom zone containing `wild`, `missing`, `slow` or `v4only` misbehaves in
 that way, and the lookup tool lists addresses ending in `.66` and the domain
-`spam.example`. "Open webmail" links to `/` (override with
+`spam.example`.
+The tracking center has about 130 traces over the last 30
+days, the newest minutes old, with one of every kind: delivered, junk with a
+scored verdict, rejected by DMARC or as spam, recipients refused before DATA
+(unknown, relaying denied, blocklisted client), deferred, and outbound mail
+delivered to a remote or a local mailbox, waiting for the next attempt,
+bounced with its notice, still queued, or with mixed outcomes per recipient.
+Domain admins get the contract's scoping, including the recipients of other
+domains being left out. The log gets a new line every second or two. "Open webmail" links to `/` (override with
 `VITE_WEBMAIL_URL`).
 
 In all modes the dev server sends `index.html` with the same

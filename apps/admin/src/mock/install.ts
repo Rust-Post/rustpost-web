@@ -13,7 +13,7 @@ export function installMock(): MockAdminServer {
   } catch {
     storage = null;
   }
-  const server = new MockAdminServer({ latency: [120, 400], storage });
+  const server = new MockAdminServer({ latency: [120, 400], storage, liveLog: true });
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

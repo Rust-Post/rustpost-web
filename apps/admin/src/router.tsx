@@ -12,6 +12,9 @@ export type Route =
   | { page: "user"; id: string }
   | { page: "aliases"; domain?: string }
   | { page: "antispam"; section?: AntispamSection }
+  /** `search` is the query string of the tracking search, without `?` (tracking/query.ts). */
+  | { page: "tracking"; search?: string }
+  | { page: "logs" }
   | { page: "settings" }
   | { page: "not-found" };
 
@@ -47,6 +50,8 @@ export function parseRoute(location: string): Route {
     if (!second) return { page: "antispam" };
     return second === "blocklists" || second === "senders" ? { page: "antispam", section: second } : { page: "not-found" };
   }
+  if (first === "tracking" && !second) return { page: "tracking", search: search || undefined };
+  if (first === "logs" && !second) return { page: "logs" };
   if (first === "settings" && !second) return { page: "settings" };
   return { page: "not-found" };
 }
@@ -66,6 +71,8 @@ export function pathFor(route: Route): string {
     case "users":
     case "aliases":
       return route.domain ? `/${route.page}?domain=${encodeURIComponent(route.domain)}` : `/${route.page}`;
+    case "tracking":
+      return route.search ? `/tracking?${route.search}` : "/tracking";
     default:
       return `/${route.page}`;
   }

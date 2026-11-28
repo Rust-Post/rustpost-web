@@ -2,8 +2,10 @@ import { useLingui } from "@lingui/react/macro";
 import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
+import ManageSearchIcon from "@mui/icons-material/ManageSearchOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import Box from "@mui/material/Box";
@@ -39,6 +41,9 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
     { route: { page: "domains" }, pages: ["domains", "domain"], label: t`Domains`, icon: DnsOutlinedIcon },
     { route: { page: "users" }, pages: ["users", "user"], label: t`Users`, icon: PeopleOutlineIcon },
     { route: { page: "aliases" }, pages: ["aliases"], label: t`Aliases`, icon: AlternateEmailIcon },
+    { route: { page: "tracking" }, pages: ["tracking"], label: t`Tracking`, icon: ManageSearchIcon },
+    // The log is the server's, so only server admins get it.
+    ...(can.serverAdmin ? [{ route: { page: "logs" }, pages: ["logs"], label: t`Logs`, icon: ReceiptLongIcon } satisfies Item] : []),
   ];
   // The inbound filter is the server's, so only server admins see it.
   if (can.serverAdmin) items.push({ route: { page: "antispam" }, pages: ["antispam"], label: t`Antispam`, icon: ShieldOutlinedIcon });

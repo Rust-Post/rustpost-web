@@ -10,6 +10,7 @@ import {
 } from "./data.ts";
 import { MockAntispam } from "./antispam.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
+import { MockTracking } from "./tracking.ts";
 
 /**
  * An in-memory implementation of the admin API contract
@@ -22,6 +23,8 @@ export interface MockServerOptions {
   /** Keeps the signed-in account across reloads. */
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
   now?: () => number;
+  /** The log gets new lines as time passes (see mock/tracking.ts). */
+  liveLog?: boolean;
 }
 
 const SESSION_KEY = "rustpost.mock.admin.session";
@@ -77,6 +80,7 @@ export class MockAdminServer {
   #seq = 100;
   #dns = new MockDns(DOMAINS);
   #antispam: MockAntispam;
+  #tracking: MockTracking;
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
@@ -84,6 +88,7 @@ export class MockAdminServer {
     this.#users = buildUsers(this.#now());
     this.#aliases = buildAliases(this.#users);
     this.#session = options.storage?.getItem(SESSION_KEY) ?? null;
+    this.#tracking = new MockTracking({ now: () => this.#now(), liveLog: options.liveLog });
   }
 
   #now(): number {
@@ -97,6 +102,11 @@ export class MockAdminServer {
 
   get users(): readonly MockUser[] {
     return this.#users;
+  }
+
+  /** The tracking center and the log, with their test helpers. */
+  get tracking(): MockTracking {
+    return this.#tracking;
   }
 
   async handle(url: string, init: RequestInit = {}): Promise<Response | null> {
@@ -168,6 +178,7 @@ export class MockAdminServer {
       if (answer.status === 404) return problem(404, "not_found", "Not found");
       return answer.status === 204 ? noContent() : json(answer.body, answer.status);
     }
+    if (collection === "tracking" || collection === "logs") return this.#tracking.handle(actor, method, segments, searchParams);
 
     if (collection === "domains") {
       if (key && (sub === "dns" || sub === "dkim")) {
