@@ -49,8 +49,10 @@ export default function AppShell() {
       searchPlaceholder,
       setSearchPlaceholder,
       openHelp: () => setHelpOpen(true),
+      openModule: setActive,
+      activeModule: active,
     }),
-    [searchText, searchPlaceholder],
+    [searchText, searchPlaceholder, active],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);

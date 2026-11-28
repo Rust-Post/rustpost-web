@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import CloseIcon from "@mui/icons-material/Close";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
 import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
@@ -30,6 +31,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { jmap } from "../api.ts";
 import { useSession } from "../auth/session.tsx";
+import { CalendarSettingsPage } from "../calendar/CalendarSettings.tsx";
 import { RichEditor } from "../compose/Editor.tsx";
 import { htmlToText, isBlankHtml } from "../compose/html.ts";
 import { signatureHtml } from "../compose/signature.ts";
@@ -54,7 +56,7 @@ function Section({ title, id, children, description }: { title: ReactNode; id: s
   );
 }
 
-type Page = "general" | "mail" | "signatures";
+type Page = "general" | "mail" | "signatures" | "calendar";
 
 function GeneralPage() {
   const { t } = useLingui();
@@ -270,6 +272,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     ["general", t`General`, <PaletteOutlinedIcon key="general" fontSize="small" />],
     ["mail", t`Mail`, <MailOutlineIcon key="mail" fontSize="small" />],
     ["signatures", t`Signatures`, <DrawOutlinedIcon key="signatures" fontSize="small" />],
+    ["calendar", t`Calendar`, <CalendarMonthOutlinedIcon key="calendar" fontSize="small" />],
   ];
 
   return (
@@ -299,6 +302,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           {page === "general" && <GeneralPage />}
           {page === "mail" && <MailPage />}
           {page === "signatures" && <SignaturesPage />}
+          {page === "calendar" && <CalendarSettingsPage />}
         </Box>
       </Box>
     </Dialog>

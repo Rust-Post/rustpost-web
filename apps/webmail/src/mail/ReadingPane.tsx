@@ -22,6 +22,7 @@ import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { Mark } from "../brand/Mark.tsx";
 import { stripCid } from "../sanitize/css.ts";
 import { Attachments } from "./Attachments.tsx";
+import { hasInvitation, InvitationBanner } from "./InvitationBanner.tsx";
 import { displayName, fullDate, listDate } from "./format.ts";
 import { MessageBody } from "./MessageBody.tsx";
 import { SenderAvatar } from "./SenderAvatar.tsx";
@@ -207,6 +208,7 @@ function MessageView({ store, email, role, collapsible, defaultOpen = true }: { 
           </Box>
         )}
       </Box>
+      {hasInvitation(email) && <InvitationBanner email={email} role={role} />}
       <MessageBody email={email} urlFor={urlFor} onUsedCids={setUsedCids} />
     </Box>
   );

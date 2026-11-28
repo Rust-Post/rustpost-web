@@ -11,6 +11,7 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { NameMark } from "../brand/Mark.tsx";
 import { AccountMenu } from "./AccountMenu.tsx";
+import { ModuleMenu } from "./ModuleMenu.tsx";
 import { useShell } from "./ShellContext.tsx";
 
 export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
@@ -74,6 +75,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
             </IconButton>
           </Tooltip>
         )}
+        {narrow && <ModuleMenu />}
         <Tooltip title={t`Settings`}>
           <IconButton aria-label={t`Settings`} onClick={onOpenSettings}>
             <SettingsOutlinedIcon />

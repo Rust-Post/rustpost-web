@@ -1,10 +1,30 @@
 import type { CalendarPrefs } from "./locale.ts";
-import { DAY, addDays, parseLocal, wallMs, zoneOffset, type LocalDate } from "./time.ts";
+import { addDays, parseLocal, wallMs, zoneOffset, type LocalDate } from "./time.ts";
 
 /**
  * Locale-aware formatting for the calendar, only through `Intl` with the
  * active locale and the display zone. Always Gregorian (section 8.6).
  */
+
+/** The date formats the views use. */
+export const DATE = {
+  weekdayShort: { weekday: "short" },
+  weekdayLong: { weekday: "long" },
+  weekdayNarrow: { weekday: "narrow" },
+  day: { day: "numeric" },
+  dayMonth: { day: "numeric", month: "short" },
+  dayMonthLong: { day: "numeric", month: "long" },
+  dayMonthYearLong: { day: "numeric", month: "long", year: "numeric" },
+  weekdayDay: { weekday: "short", day: "numeric" },
+  month: { month: "short" },
+  monthYear: { month: "short", year: "numeric" },
+  monthYearLong: { month: "long", year: "numeric" },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+/** A time of day in UTC from minutes, for labels of times without a zone. */
+export function formatClock(minutes: number, prefs: Pick<CalendarPrefs, "locale" | "hourCycle">): string {
+  return dateTimeFormat(prefs.locale, { hour: "numeric", minute: "2-digit", hourCycle: prefs.hourCycle, timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 1, 0, minutes)));
+}
 
 const cache = new Map<string, Intl.DateTimeFormat>();
 
@@ -124,5 +144,3 @@ export function dayRange(first: LocalDate, last: LocalDate): LocalDate[] {
   for (let day = first; day <= last; day = addDays(day, 1)) days.push(day);
   return days;
 }
-
-export const ONE_DAY = DAY;

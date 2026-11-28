@@ -1,5 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import MailIcon from "@mui/icons-material/Mail";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PeopleIcon from "@mui/icons-material/People";
@@ -28,6 +30,14 @@ export const MODULES: ShellModule[] = [
     activeIcon: MailIcon,
     status: "available",
     component: lazy(() => import("../mail/MailModule.tsx")),
+  },
+  {
+    id: "calendar",
+    label: msg`Calendar`,
+    icon: CalendarMonthOutlinedIcon,
+    activeIcon: CalendarMonthIcon,
+    status: "available",
+    component: lazy(() => import("../calendar/CalendarModule.tsx")),
   },
   {
     id: "people",

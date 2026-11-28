@@ -8,6 +8,10 @@ export interface ShellContextValue {
   searchPlaceholder: string;
   setSearchPlaceholder: (text: string) => void;
   openHelp: () => void;
+  /** Switches the module shown (the invitation banner opens the calendar). */
+  openModule: (id: string) => void;
+  /** The module shown. */
+  activeModule: string;
 }
 
 export const ShellContext = createContext<ShellContextValue | null>(null);

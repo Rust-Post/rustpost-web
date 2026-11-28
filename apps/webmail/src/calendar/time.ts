@@ -137,6 +137,21 @@ export function toLocal(ms: number, zone: string): LocalDateTime {
   return formatLocal(zonedParts(ms, zone));
 }
 
+/** `YYYY-MM-DDT00:00:00`. */
+export function midnight(date: LocalDate): LocalDateTime {
+  return `${date}T00:00:00`;
+}
+
+/** A local date-time from a date and minutes after midnight. */
+export function atMinutes(date: LocalDate, minutes: number): LocalDateTime {
+  return `${date}T${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00`;
+}
+
+/** The last second of a local date, for `until`. */
+export function endOfDay(date: LocalDate): LocalDateTime {
+  return `${date}T23:59:59`;
+}
+
 export function localDateOf(text: LocalDateTime | LocalDate): LocalDate {
   return text.slice(0, 10);
 }

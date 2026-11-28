@@ -8,6 +8,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
+import { CALENDAR_KEYS } from "../calendar/shortcuts.ts";
 import { SHORTCUT_KEYS } from "../mail/shortcuts.ts";
 
 type Row = [keys: string[], description: string];
@@ -80,6 +81,22 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     [[keys.rename], t`Rename the folder`],
     [[t`Del`], t`Delete the folder`],
   ];
+  const cal = CALENDAR_KEYS;
+  const calendar: Row[] = [
+    [[cal.day, cal.workweek, cal.week, cal.month], t`Day, work week, week, month view`],
+    [[cal.today], t`Go to today`],
+    [[cal.next, cal.nextAlt], t`Next period`],
+    [[cal.previous, cal.previousAlt], t`Previous period`],
+    [[cal.new], t`New event`],
+    [["←", "→", "↑", "↓"], t`Move through days and half hours`],
+    [[t`Enter`], t`Create an event on a slot, or open the event`],
+    [[t`Tab`], t`Go through the events of the day`],
+    [[cal.edit], t`Edit the event`],
+    [[t`Del`, cal.deleteAlt], t`Delete the event`],
+    [[cal.moveEvent], t`Move the event by 15 minutes or a day`],
+    [[cal.resizeEvent], t`Change when the event ends`],
+    [[t`Esc`], t`Close the event, or cancel a drag`],
+  ];
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="shortcuts-title" maxWidth="md" fullWidth fullScreen={narrow}>
       <DialogTitle id="shortcuts-title">
@@ -91,6 +108,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <Group title={t`Organize`} rows={organize} />
         <Group title={t`Write`} rows={write} />
         <Group title={t`Folders`} rows={folders} />
+        <Group title={t`Calendar`} rows={calendar} />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t`Close`}</Button>
