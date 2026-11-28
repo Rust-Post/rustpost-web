@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import { alpha, useTheme } from "@mui/material/styles";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { applyKeyMove, dayOf, inlineKeys, keyMove, minutesOf, moveDays, moveRange, pointToDay, pointToMinutes, resizeRange, selectRange, toAbsolute, type GridRange } from "./drag.ts";
 import { EventBlock } from "./EventBlock.tsx";
 import { DATE, dayNumber, formatDate, formatHour, formatMinutes, longDay } from "./format.ts";
@@ -447,8 +447,9 @@ export function TimeGrid({
   const focusProps = (candidate: Focus) => ({
     tabIndex: isFocused(candidate) ? 0 : -1,
     ref: isFocused(candidate) ? (element: HTMLElement | null) => void (focusedRef.current = element) : undefined,
-    onFocus: () => {
-      if (!isFocused(candidate)) setFocus(candidate);
+    onFocus: (event: FocusEvent) => {
+      // Focus inside the cell (an event button) bubbles here too.
+      if (event.target === event.currentTarget && !isFocused(candidate)) setFocus(candidate);
     },
   });
   const nowMinutes = minutesOfDay(now, prefs.zone);

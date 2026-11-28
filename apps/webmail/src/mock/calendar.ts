@@ -466,6 +466,26 @@ export class MockCalendar {
         event: fromStored("offsite-planning@rustpost.test"),
       },
       {
+        emailId: "Ecal10", method: "request", trust: "verified", from: EXTERNAL_PEOPLE.kenji, ago: 60 * 24 * 5,
+        subject: "Fwd: Invitation: Tailspin architecture review",
+        text: "FYI, forwarding this in case you want to listen in. You're not on the list, ask Daniel.\n\nKenji",
+        event: {
+          uid: "arch-review@tailspin.dev", title: "Tailspin architecture review", start: at(9, "15:00"), timeZone: "Europe/London", duration: "PT1H",
+          showWithoutTime: false, status: "confirmed", sequence: 0, organizerCalendarAddress: mailto(EXTERNAL_PEOPLE.daniel.email),
+          participants: people(EXTERNAL_PEOPLE.daniel, [[EXTERNAL_PEOPLE.kenji, "needs-action"]]),
+        },
+      },
+      {
+        emailId: "Ecal11", method: "cancel", trust: "verified", from: EXTERNAL_PEOPLE.daniel, ago: 60 * 24 * 6,
+        subject: "Cancelled: Tailspin retro",
+        text: "The retro is off this month.\n\nDaniel",
+        event: {
+          uid: "retro@tailspin.dev", title: "Tailspin retro", start: at(10, "16:00"), timeZone: "Europe/London", duration: "PT1H",
+          showWithoutTime: false, status: "cancelled", sequence: 2, organizerCalendarAddress: mailto(EXTERNAL_PEOPLE.daniel.email),
+          participants: people(EXTERNAL_PEOPLE.daniel, [[demo, "needs-action"]]),
+        },
+      },
+      {
         emailId: "Ecal09", method: "request", trust: "unverified", from: { name: "VIP Events", email: "vip@exclusive-offers.example" }, ago: 60 * 30, junk: true,
         subject: "Invitation: Exclusive VIP gala – claim your seat",
         text: "You have been selected! Accept now to claim your free seat.",

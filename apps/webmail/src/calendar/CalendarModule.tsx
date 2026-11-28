@@ -73,6 +73,11 @@ const UNDO_MS = 5000;
 const WEEK = "week" as const;
 const DEFAULT_DAV_URL = "/dav/";
 
+/** The element of an event in the view, to anchor its popover. */
+function eventElement(key: string): HTMLElement | null {
+  return [...document.querySelectorAll<HTMLElement>("[data-event-key]")].find((element) => element.dataset.eventKey === key && !element.closest("[role=dialog]")) ?? null;
+}
+
 /** Phones have no week views: a week becomes three days. */
 function phoneViewFor(view: CalendarView): CalendarView {
   if (view === "week" || view === "workweek") return "threeday";
@@ -313,7 +318,7 @@ export default function CalendarModule() {
     const accountId = openRequest.accountId ?? store.ownAccountId;
     const match = events.find((view) => view.accountId === accountId && (view.event.id === openRequest.eventId || view.event.baseEventId === openRequest.eventId));
     if (!match) return;
-    const element = document.querySelector<HTMLElement>(`[data-event-key="${CSS.escape(match.key)}"]`);
+    const element = eventElement(match.key);
     if (element) {
       setOpenRequest(null);
       element.focus();
@@ -836,7 +841,7 @@ export default function CalendarModule() {
                 label={eventLabel(view, prefs, ruleText(view) ? { text: ruleText(view)! } : null)}
                 time={view.inStrip ? undefined : timeText(view, prefs, more.day)}
                 onClick={(event) => {
-                  const element = document.querySelector<HTMLElement>(`[data-event-key="${CSS.escape(view.key)}"]`) ?? event.currentTarget;
+                  const element = eventElement(view.key) ?? event.currentTarget;
                   setMore(null);
                   openEvent(view, element);
                 }}

@@ -112,8 +112,8 @@ export function eventSeeds(): EventSeed[] {
     // Personal.
     { calendar: "personal", day: 0, at: "07:30", minutes: 60, title: "Gym", zone: null, rule: { frequency: "weekly", byDay: [{ day: "mo" }, { day: "th" }] } },
     { calendar: "personal", day: 1, at: "18:30", minutes: 45, title: "Dentist", locations: { "1": { name: "Clínica Ruzafa" } }, privacy: "private" },
-    { calendar: "personal", day: 5, at: null, days: 1, title: "Sofía's birthday", rule: { frequency: "yearly" } },
-    { calendar: "personal", day: -14, at: null, days: 1, title: "Pay the rent", rule: { frequency: "monthly", byMonthDay: [1] } },
+    { calendar: "personal", day: 5, at: null, days: 1, title: "Sofía's birthday", rule: { frequency: "yearly" }, freeBusyStatus: "free" },
+    { calendar: "personal", day: -14, at: null, days: 1, title: "Pay the rent", rule: { frequency: "monthly", byMonthDay: [1] }, freeBusyStatus: "free" },
     { calendar: "personal", day: 4, at: null, days: 3, title: "Weekend in Valencia" },
     // Holidays.
     { calendar: "holidays", day: 7 + 1, at: null, days: 1, title: "Constitution Day" },

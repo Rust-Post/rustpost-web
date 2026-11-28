@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import { alpha, useTheme } from "@mui/material/styles";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { inlineKeys, keyMove } from "./drag.ts";
 import { EventBlock } from "./EventBlock.tsx";
 import { eventTones } from "./colors.ts";
@@ -234,8 +234,9 @@ export function MonthView({
     return {
       tabIndex: active ? 0 : -1,
       ref: active ? (element: HTMLElement | null) => void (focusedRef.current = element) : undefined,
-      onFocus: () => {
-        if (!active) setFocus(candidate);
+      onFocus: (event: FocusEvent) => {
+        // Focus inside the cell (an event button) bubbles here too.
+        if (event.target === event.currentTarget && !active) setFocus(candidate);
       },
     };
   };
