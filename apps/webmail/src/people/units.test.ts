@@ -28,12 +28,12 @@ describe("names and sort order per locale", () => {
   it("falls back to the parts, the organization, then the preferred address", () => {
     const order = resolveNameOrder("auto", "en");
     expect(contactName(card({ name: { components: [{ kind: "given", value: "Bo" }, { kind: "surname", value: "Lind" }] } }), order)).toBe("Bo Lind");
-    expect(contactName(card({ organizations: { o1: { name: "3M Support" } } }), order)).toBe("3M Support");
+    expect(contactName(card({ organizations: { o1: { name: "3 Oaks Plumbing" } } }), order)).toBe("3 Oaks Plumbing");
     const emails = { e1: { address: "second@example.org" }, e2: { address: "first@example.org", pref: 1 } };
     expect(contactName(card({ emails }), order)).toBe("first@example.org");
     expect(preferredEmail(card({ emails }))).toBe("first@example.org");
     // An organization that is the name is not repeated as the secondary line.
-    expect(contactSecondary(card({ name: { full: "3M Support" }, organizations: { o1: { name: "3M Support" } }, emails }))).toBe("first@example.org");
+    expect(contactSecondary(card({ name: { full: "3 Oaks Plumbing" }, organizations: { o1: { name: "3 Oaks Plumbing" } }, emails }))).toBe("first@example.org");
     expect(contactSecondary(card({ name: { full: "Bo Lind" }, organizations: { o1: { name: "Lind Design" } } }))).toBe("Lind Design");
   });
 

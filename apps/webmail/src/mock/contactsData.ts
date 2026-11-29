@@ -123,7 +123,7 @@ const OTHER_SCRIPTS: [given: string, surname: string][] = [
   ["Юлия", "Смирнова"], ["Νίκος", "Παπαδόπουλος"], ["Ελένη", "Οικονόμου"], ["Γιώργος", "Γεωργίου"], ["Μαρία", "Παπαδοπούλου"],
 ];
 const COMPANIES = [
-  "Northwind", "Tailspin", "Contoso Labs", "Acme Iberia", "Fabrikam", "Lumen Studio", "Orbital Freight", "Café La Esquina", "Blue Yonder",
+  "Brindlemoor", "Wrenhollow", "Quillfern Labs", "Acme Iberia", "Pellmoor", "Lumen Studio", "Orbital Freight", "Café La Esquina", "Copperfinch",
   "Kestrel Analytics", "Bodega Sol", "Fjord Design", "Atlas Legal", "Verde Energía", "Mosaic Media", "Hearth & Home", "Quarry Tools",
 ];
 const UNITS = ["Sales", "Engineering", "Design", "Support", "Finance", "Marketing", "Operations", "Legal"];
@@ -131,7 +131,7 @@ const TITLES = [
   "Account manager", "Software engineer", "Designer", "Product manager", "Support specialist", "Accountant", "HR partner", "Sales lead",
   "Data analyst", "Office manager", "Legal counsel", "Marketing lead", "QA engineer", "Site reliability engineer", "Recruiter", "Founder",
 ];
-const DOMAINS = ["example.com", "example.net", "example.org", "mail.example", "correo.example", "posteo.example"];
+const DOMAINS = ["example.com", "example.net", "example.org", "mail.example", "correo.example", "buzon.example"];
 const CITIES: [street: string, locality: string, region: string, postcode: string, country: string, code: string][] = [
   ["Calle Colón 12", "Valencia", "Valencia", "46004", "Spain", "ES"],
   ["Gran Vía 28", "Madrid", "Madrid", "28013", "Spain", "ES"],
@@ -247,7 +247,7 @@ const FIXED: CardSeed[] = [
       name: name("Kai", "Müller"),
       emails: { e1: { address: "kai.mueller@example.de", contexts: { work: true }, pref: 1 } },
       titles: { t1: { name: "Security engineer", kind: "title" }, t2: { name: "Security champion", kind: "role" } },
-      organizations: { o1: { name: "Fabrikam", units: [{ name: "Security" }] } },
+      organizations: { o1: { name: "Pellmoor", units: [{ name: "Security" }] } },
     },
   },
 ];
@@ -308,7 +308,7 @@ function generatedPeople(count: number, book: string, seed: number, startIndex: 
 }
 
 /** Contacts that are only an organization, some starting with digits or symbols ("#" in the jump bar). */
-const ORGANIZATIONS: CardSeed[] = ["3M Support", "24h Locksmith", "+Plus Print", "Ayuntamiento de Valencia", "Zeta Couriers"].map((org, index) => ({
+const ORGANIZATIONS: CardSeed[] = ["3 Oaks Plumbing", "24h Locksmith", "+Plus Print", "Ayuntamiento de Valencia", "Zeta Couriers"].map((org, index) => ({
   key: `org-${index}`,
   book: "own",
   age: 100 + index,
@@ -445,10 +445,10 @@ export function directorySeeds(): DirectorySeed[] {
 
 export const RECENT_SEEDS: RecentSeed[] = [
   { address: "anabel@else.net", name: null, sendCount: 2, lastSentDaysAgo: 3 },
-  { address: "kenji@tailspin.dev", name: "Kenji Watanabe", sendCount: 5, lastSentDaysAgo: 10 },
-  { address: "daniel.okafor@tailspin.dev", name: "Daniel Okafor", sendCount: 12, lastSentDaysAgo: 2 },
-  { address: "priya.n@contoso-labs.com", name: "Priya Natarajan", sendCount: 8, lastSentDaysAgo: 1 },
-  { address: "marco@northwind.io", name: "Marco Rossi", sendCount: 3, lastSentDaysAgo: 40 },
+  { address: "kenji@wrenhollow.example", name: "Kenji Watanabe", sendCount: 5, lastSentDaysAgo: 10 },
+  { address: "daniel.okafor@wrenhollow.example", name: "Daniel Okafor", sendCount: 12, lastSentDaysAgo: 2 },
+  { address: "priya.n@quillfern-labs.example", name: "Priya Natarajan", sendCount: 8, lastSentDaysAgo: 1 },
+  { address: "marco@brindlemoor.example", name: "Marco Rossi", sendCount: 3, lastSentDaysAgo: 40 },
   { address: "sofia@cafe-la-esquina.mx", name: "Sofía Herrera", sendCount: 4, lastSentDaysAgo: 5 },
   { address: "lucia.fernandez@acme-iberia.es", name: "Lucía Fernández", sendCount: 6, lastSentDaysAgo: 1 },
 ];

@@ -84,13 +84,13 @@ const box = (role: MailboxRole | "projects" | "clients" | "receipts") =>
 
 const people = {
   lucia: { name: "Lucía Fernández", email: "lucia.fernandez@acme-iberia.es" },
-  marco: { name: "Marco Rossi", email: "marco@northwind.io" },
-  priya: { name: "Priya Natarajan", email: "priya.n@contoso-labs.com" },
+  marco: { name: "Marco Rossi", email: "marco@brindlemoor.example" },
+  priya: { name: "Priya Natarajan", email: "priya.n@quillfern-labs.example" },
   javier: { name: "Javier Morales", email: "jmorales@hosting-sur.es" },
-  emma: { name: "Emma Thompson", email: "emma.thompson@fabrikam.co.uk" },
+  emma: { name: "Emma Thompson", email: "emma.thompson@pellmoor.example" },
   carmen: { name: "Carmen Ruiz", email: "carmen.ruiz@ayto-valencia.es" },
   sofia: { name: "Sofía Herrera", email: "sofia@cafe-la-esquina.mx" },
-  daniel: { name: "Daniel Okafor", email: "daniel.okafor@tailspin.dev" },
+  daniel: { name: "Daniel Okafor", email: "daniel.okafor@wrenhollow.example" },
   ops: { name: "RustPost Ops", email: "ops@rustpost.test" },
   github: { name: "Forge Notifications", email: "notifications@forge.example" },
   news: { name: "The Rust Weekly", email: "newsletter@rustweekly.example" },
@@ -98,8 +98,8 @@ const people = {
   bank: { name: "Banco Horizonte", email: "avisos@bancohorizonte.example" },
   shop: { name: "Librería Atlántida", email: "pedidos@libreria-atlantida.example" },
   ana: { name: "Ana López", email: "ana.lopez@acme-iberia.es" },
-  hr: { name: "People Team", email: "people@northwind.io" },
-  kenji: { name: "Kenji Watanabe", email: "kenji@tailspin.dev" },
+  hr: { name: "People Team", email: "people@brindlemoor.example" },
+  kenji: { name: "Kenji Watanabe", email: "kenji@wrenhollow.example" },
   spam: { name: "Prize Department", email: "winner@claim-now.example" },
   spam2: { name: "Soporte Técnico", email: "seguridad@banco-h0rizonte.example" },
 };

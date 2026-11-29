@@ -153,7 +153,7 @@ describe("composer", () => {
     expect(within(root).getByRole("textbox", { name: "Message body" })).toHaveTextContent("---------- Forwarded message ----------");
     const list = within(root).getByRole("list", { name: "Attachments" });
     await waitFor(() => expect(within(list).getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual([expect.stringMatching(/^Q3-report\.pdf, \d/), expect.stringMatching(/^traffic-chart\.png, \d/)]));
-    await user.type(within(root).getByRole("combobox", { name: "To" }), "kenji@tailspin.dev{Enter}");
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "kenji@wrenhollow.example{Enter}");
     await user.click(within(root).getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Message sent")).toBeInTheDocument();
     const create = jmapCalls(server).filter(([name, args]) => name === "Email/set" && args.create).at(-1)![1].create as Record<string, { attachments: { blobId: string; name: string }[] }>;

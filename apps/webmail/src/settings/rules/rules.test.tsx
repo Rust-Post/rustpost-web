@@ -259,7 +259,7 @@ describe("create rule from a message", () => {
     expect(within(dialog).getByRole("checkbox", { name: /^Sent to / })).not.toBeChecked();
     await user.click(within(dialog).getByRole("button", { name: "More options" }));
     const editor = await screen.findByRole("dialog", { name: "New rule" });
-    expect(within(editor).getByRole("textbox", { name: "Value" })).toHaveValue("priya.n@contoso-labs.com");
+    expect(within(editor).getByRole("textbox", { name: "Value" })).toHaveValue("priya.n@quillfern-labs.example");
     expect(screen.getByRole("dialog", { name: "Settings", hidden: true })).toBeInTheDocument();
   });
 });

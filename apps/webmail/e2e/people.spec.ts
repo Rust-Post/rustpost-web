@@ -89,7 +89,7 @@ test("daily use by keyboard: find, edit, group, email the group, add a sender", 
 
   // Add a sender to contacts from the reading pane.
   await page.getByRole("option", { name: /Q3 report: numbers for the board/ }).click();
-  const chip = page.getByRole("button", { name: "Priya Natarajan <priya.n@contoso-labs.com>" });
+  const chip = page.getByRole("button", { name: "Priya Natarajan <priya.n@quillfern-labs.example>" });
   await chip.focus();
   await page.keyboard.press("Enter");
   const popover = page.getByRole("dialog", { name: "Priya Natarajan" });

@@ -211,7 +211,7 @@ test("reply quotes the original and sets the subject", async ({ page }) => {
   await page.getByRole("toolbar", { name: "Message commands" }).getByRole("button", { name: "Reply", exact: true }).click();
   const window = composer(page);
   await expect(window.getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Planning the offsite in Valencia");
-  await expect(window.getByLabel("Marco Rossi <marco@northwind.io>")).toBeVisible();
+  await expect(window.getByLabel("Marco Rossi <marco@brindlemoor.example>")).toBeVisible();
   const body = window.getByRole("textbox", { name: "Message body" });
   await expect(body.locator("blockquote")).toContainText("Great, so it's settled");
   await expect(body).toContainText("Marco Rossi wrote:");

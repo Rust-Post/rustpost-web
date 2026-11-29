@@ -429,21 +429,21 @@ export class MockCalendar {
       },
       {
         emailId: "Ecal03", method: "request", trust: "verified", from: EXTERNAL_PEOPLE.priya, ago: 60 * 24 * 4,
-        subject: "Invitation: Contoso roadmap review",
+        subject: "Invitation: Quillfern roadmap review",
         text: "Hi! Let's go through the 2027 roadmap together.\n\nPriya",
-        event: fromStored("contoso-roadmap-2026@contoso-labs.com", { sequence: 0, start: at(4, "11:00"), participants: people(EXTERNAL_PEOPLE.priya, [[demo, "needs-action"], [EXTERNAL_PEOPLE.kenji, "needs-action"]]) }),
+        event: fromStored("quillfern-roadmap-2026@quillfern-labs.example", { sequence: 0, start: at(4, "11:00"), participants: people(EXTERNAL_PEOPLE.priya, [[demo, "needs-action"], [EXTERNAL_PEOPLE.kenji, "needs-action"]]) }),
       },
       {
         emailId: "Ecal04", method: "request", trust: "verified", from: EXTERNAL_PEOPLE.priya, ago: 60 * 24 * 2,
-        subject: "Updated invitation: Contoso roadmap review",
+        subject: "Updated invitation: Quillfern roadmap review",
         text: "Moved one hour later so Kenji can join.\n\nPriya",
-        event: fromStored("contoso-roadmap-2026@contoso-labs.com"),
+        event: fromStored("quillfern-roadmap-2026@quillfern-labs.example"),
       },
       {
         emailId: "Ecal05", method: "cancel", trust: "verified", from: EXTERNAL_PEOPLE.marcoRossi, ago: 95,
-        subject: "Cancelled: Northwind sync",
+        subject: "Cancelled: Brindlemoor sync",
         text: "Sorry, I have to cancel this week's sync. Let's catch up by mail.\n\nMarco",
-        event: fromStored("northwind-sync@northwind.io", { status: "cancelled", sequence: 1 }),
+        event: fromStored("brindlemoor-sync@brindlemoor.example", { status: "cancelled", sequence: 1 }),
       },
       {
         emailId: "Ecal06", method: "reply", trust: "local", from: { name: ANA.name, email: ANA.login }, ago: 60 * 5,
@@ -467,20 +467,20 @@ export class MockCalendar {
       },
       {
         emailId: "Ecal10", method: "request", trust: "verified", from: EXTERNAL_PEOPLE.kenji, ago: 60 * 24 * 5,
-        subject: "Fwd: Invitation: Tailspin architecture review",
+        subject: "Fwd: Invitation: Wrenhollow architecture review",
         text: "FYI, forwarding this in case you want to listen in. You're not on the list, ask Daniel.\n\nKenji",
         event: {
-          uid: "arch-review@tailspin.dev", title: "Tailspin architecture review", start: at(9, "15:00"), timeZone: "Europe/London", duration: "PT1H",
+          uid: "arch-review@wrenhollow.example", title: "Wrenhollow architecture review", start: at(9, "15:00"), timeZone: "Europe/London", duration: "PT1H",
           showWithoutTime: false, status: "confirmed", sequence: 0, organizerCalendarAddress: mailto(EXTERNAL_PEOPLE.daniel.email),
           participants: people(EXTERNAL_PEOPLE.daniel, [[EXTERNAL_PEOPLE.kenji, "needs-action"]]),
         },
       },
       {
         emailId: "Ecal11", method: "cancel", trust: "verified", from: EXTERNAL_PEOPLE.daniel, ago: 60 * 24 * 6,
-        subject: "Cancelled: Tailspin retro",
+        subject: "Cancelled: Wrenhollow retro",
         text: "The retro is off this month.\n\nDaniel",
         event: {
-          uid: "retro@tailspin.dev", title: "Tailspin retro", start: at(10, "16:00"), timeZone: "Europe/London", duration: "PT1H",
+          uid: "retro@wrenhollow.example", title: "Wrenhollow retro", start: at(10, "16:00"), timeZone: "Europe/London", duration: "PT1H",
           showWithoutTime: false, status: "cancelled", sequence: 2, organizerCalendarAddress: mailto(EXTERNAL_PEOPLE.daniel.email),
           participants: people(EXTERNAL_PEOPLE.daniel, [[demo, "needs-action"]]),
         },

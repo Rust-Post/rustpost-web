@@ -159,13 +159,13 @@ describe("addresses", () => {
     const seen = new SeenAddressSource(() => [
       { name: "Lucía Fernández", email: "lucia@acme.es" },
       { name: null, email: "lucia@acme.es" },
-      { name: "Marco Rossi", email: "marco@northwind.io" },
+      { name: "Marco Rossi", email: "marco@brindlemoor.example" },
     ]);
     const failing = { id: "directory", search: () => Promise.reject(new Error("down")) };
     const book = new AddressBook([failing, seen]);
     // Each answer is tagged with the source that gave it, for forgetting and expanding.
     expect(await book.search("luc")).toEqual([{ name: "Lucía Fernández", email: "lucia@acme.es", sourceId: "seen" }]);
-    expect(await book.search("ross")).toEqual([{ name: "Marco Rossi", email: "marco@northwind.io", sourceId: "seen" }]);
+    expect(await book.search("ross")).toEqual([{ name: "Marco Rossi", email: "marco@brindlemoor.example", sourceId: "seen" }]);
     expect(await book.search("zzz")).toEqual([]);
   });
 });

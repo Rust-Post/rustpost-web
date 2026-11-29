@@ -306,7 +306,7 @@ describe("sharing and free/busy", () => {
     expect(within(table).getByRole("cell", { name: /^Lucas Martin: busy 10:00 to 11:30, tentative 15:00 to 16:00/ })).toBeInTheDocument();
     expect(within(table).getByRole("cell", { name: "Daniel Okafor: no information" })).toBeInTheDocument();
     const freeBusy = jmapCalls(server).find(([name]) => name === "FreeBusy/get")![1];
-    expect(freeBusy).toMatchObject({ addresses: ["demo@rustpost.test", "ana.garcia@rustpost.test", "lucas.martin@rustpost.test", "daniel.okafor@tailspin.dev"], excludeUid: expect.any(String) });
+    expect(freeBusy).toMatchObject({ addresses: ["demo@rustpost.test", "ana.garcia@rustpost.test", "lucas.martin@rustpost.test", "daniel.okafor@wrenhollow.example"], excludeUid: expect.any(String) });
     const band = within(editor).getByRole("slider", { name: "Proposed time" });
     expect(band).toHaveAttribute("aria-valuetext", "11:00 – 12:00");
     act(() => band.focus());
@@ -327,7 +327,7 @@ describe("keyboard and right to left", () => {
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toHaveAccessibleName("Thursday, December 3, 10:00");
     await user.keyboard("{Tab}");
-    expect(document.activeElement).toHaveAccessibleName(/^Northwind sync/);
+    expect(document.activeElement).toHaveAccessibleName(/^Brindlemoor sync/);
     await user.keyboard("{Tab}");
     expect(document.activeElement).toHaveAccessibleName(/^Sprint demo/);
     await user.keyboard("{Enter}");
