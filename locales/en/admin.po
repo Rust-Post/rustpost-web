@@ -219,6 +219,10 @@ msgid "A message that reaches this score is refused: nothing is delivered and th
 msgstr "A message that reaches this score is refused: nothing is delivered and the sending server is told so, which lets a real sender find out. It can't be lower than the score for Junk."
 
 #: apps/admin/src/api/problems.ts
+msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
+msgstr "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
+
+#: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "A security check blocked the request. Reload the page and try again."
@@ -398,6 +402,10 @@ msgstr "All domains"
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "All levels"
 msgstr "All levels"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "All users"
+msgstr "All users"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -821,6 +829,10 @@ msgstr "Demo mode: sign in as <0>{admin}</0> with password <1>{adminPassword}</1
 msgid "Density"
 msgstr "Density"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Department"
+msgstr "Department"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Details of the message of {time}"
 msgstr "Details of the message of {time}"
@@ -833,6 +845,16 @@ msgstr "Details of the message of {time} from {sender}"
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Direction"
 msgstr "Direction"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Directory"
+msgstr "Directory"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Directory details saved."
+msgstr "Directory details saved."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -1182,6 +1204,10 @@ msgstr "Generate"
 msgid "Give the blocklist a name."
 msgstr "Give the blocklist a name."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Given name"
+msgstr "Given name"
+
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
 msgstr "Go to the overview"
@@ -1193,6 +1219,15 @@ msgstr "Good password."
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Hasn't signed in yet."
 msgstr "Hasn't signed in yet."
+
+#: apps/admin/src/users/UserBits.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Hidden from directory"
+msgstr "Hidden from directory"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Hidden users can still receive mail and sign in; other users cannot find them in the directory."
+msgstr "Hidden users can still receive mail and sign in; other users cannot find them in the directory."
 
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
@@ -1262,6 +1297,10 @@ msgstr "Its mail is"
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Its record in DNS:"
 msgstr "Its record in DNS:"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Job title"
+msgstr "Job title"
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Junk"
@@ -1480,6 +1519,10 @@ msgstr "Messages stored"
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Missing"
 msgstr "Missing"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Mobile"
+msgstr "Mobile"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Module"
@@ -2052,6 +2095,10 @@ msgid "Save changes"
 msgstr "Save changes"
 
 #: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save directory details"
+msgstr "Save directory details"
+
+#: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save quota"
 msgstr "Save quota"
 
@@ -2178,10 +2225,18 @@ msgstr "Settings"
 msgid "Shortcuts"
 msgstr "Shortcuts"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Show in the global address list"
+msgstr "Show in the global address list"
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
 msgid "Show password"
 msgstr "Show password"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Shown in directory"
+msgstr "Shown in directory"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Shown to recipients next to the address."
@@ -2332,6 +2387,10 @@ msgstr "Submitted by <0>{account}</0> through the webmail."
 msgid "Submitted by <0>{account}</0>."
 msgstr "Submitted by <0>{account}</0>."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Surname"
+msgstr "Surname"
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Temporary error"
 msgstr "Temporary error"
@@ -2460,6 +2519,10 @@ msgstr "The domains you manage. A server administrator adds and removes domains.
 #: apps/admin/src/antispam/text.tsx
 msgid "The end of the range can't be below its start."
 msgstr "The end of the range can't be below its start."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The global address list: what other users of the organization see when they look this user up."
+msgstr "The global address list: what other users of the organization see when they look this user up."
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
@@ -3022,8 +3085,8 @@ msgid "Try again"
 msgstr "Try again"
 
 #: apps/admin/src/users/UsersPage.tsx
-msgid "Try another search or domain."
-msgstr "Try another search or domain."
+msgid "Try another search or filter."
+msgstr "Try another search or filter."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
@@ -3057,6 +3120,10 @@ msgstr "Until time"
 #: apps/admin/src/api/problems.ts
 msgid "Use at least 10 characters for the password."
 msgstr "Use at least 10 characters for the password."
+
+#: apps/admin/src/api/problems.ts
+msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
+msgstr "Use digits, spaces and + ( ) - . / only, at most 40 characters."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
@@ -3189,6 +3256,10 @@ msgstr "With the filter off, all mail for your users is delivered to their inbox
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
 msgstr "Without \"www\" or \"mail\", for example example.org."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Work phone"
+msgstr "Work phone"
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Works"

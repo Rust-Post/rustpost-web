@@ -243,6 +243,10 @@ msgid "A message that reaches this score is refused: nothing is delivered and th
 msgstr "الرسالة التي تبلغ هذه الدرجة تُرفض: لا يُسلَّم شيء ويُبلَّغ الخادم المرسل بذلك، فيعلم المرسل الحقيقي بالأمر. لا يمكن أن تكون أقل من درجة البريد العشوائي."
 
 #: apps/admin/src/api/problems.ts
+msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
+msgstr "لا يحتوي رقم الهاتف إلا على أرقام ومسافات و + ( ) - . / وبحد أقصى 40 حرفًا."
+
+#: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "منع فحص أمني الطلب. أعد تحميل الصفحة وحاول مرة أخرى."
@@ -422,6 +426,10 @@ msgstr "كل النطاقات"
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "All levels"
 msgstr "كل المستويات"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "All users"
+msgstr "كل المستخدمين"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -845,6 +853,10 @@ msgstr "وضع العرض التجريبي: سجّل الدخول باسم <0>{a
 msgid "Density"
 msgstr "الكثافة"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Department"
+msgstr "القسم"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Details of the message of {time}"
 msgstr "تفاصيل الرسالة بتاريخ {time}"
@@ -857,6 +869,16 @@ msgstr "تفاصيل الرسالة بتاريخ {time} من {sender}"
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Direction"
 msgstr "الاتجاه"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Directory"
+msgstr "الدليل"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Directory details saved."
+msgstr "حُفظت بيانات الدليل."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -1206,6 +1228,10 @@ msgstr "إنشاء"
 msgid "Give the blocklist a name."
 msgstr "أعطِ قائمة الحظر اسمًا."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Given name"
+msgstr "الاسم الأول"
+
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
 msgstr "الانتقال إلى النظرة العامة"
@@ -1217,6 +1243,15 @@ msgstr "كلمة مرور جيدة."
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Hasn't signed in yet."
 msgstr "لم يسجّل الدخول بعد."
+
+#: apps/admin/src/users/UserBits.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Hidden from directory"
+msgstr "مخفي من الدليل"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Hidden users can still receive mail and sign in; other users cannot find them in the directory."
+msgstr "يظل بإمكان المستخدمين المخفيين تلقي البريد وتسجيل الدخول، لكن لا يجدهم المستخدمون الآخرون في الدليل."
 
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
@@ -1286,6 +1321,10 @@ msgstr "مصير بريده"
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Its record in DNS:"
 msgstr "سجله في DNS:"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Job title"
+msgstr "المسمى الوظيفي"
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Junk"
@@ -1504,6 +1543,10 @@ msgstr "الرسائل المخزّنة"
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Missing"
 msgstr "مفقود"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Mobile"
+msgstr "الجوال"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Module"
@@ -2076,6 +2119,10 @@ msgid "Save changes"
 msgstr "حفظ التغييرات"
 
 #: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save directory details"
+msgstr "حفظ بيانات الدليل"
+
+#: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save quota"
 msgstr "حفظ الحصة"
 
@@ -2202,10 +2249,18 @@ msgstr "الإعدادات"
 msgid "Shortcuts"
 msgstr "اختصارات"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Show in the global address list"
+msgstr "الإظهار في قائمة العناوين العامة"
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
 msgid "Show password"
 msgstr "إظهار كلمة المرور"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Shown in directory"
+msgstr "ظاهر في الدليل"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Shown to recipients next to the address."
@@ -2356,6 +2411,10 @@ msgstr "أرسلها <0>{account}</0> من بريد الويب."
 msgid "Submitted by <0>{account}</0>."
 msgstr "أرسلها <0>{account}</0>."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Surname"
+msgstr "اسم العائلة"
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Temporary error"
 msgstr "خطأ مؤقت"
@@ -2484,6 +2543,10 @@ msgstr "النطاقات التي تديرها. يضيف مسؤول الخادم
 #: apps/admin/src/antispam/text.tsx
 msgid "The end of the range can't be below its start."
 msgstr "لا يمكن أن تكون نهاية المجال أقل من بدايته."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The global address list: what other users of the organization see when they look this user up."
+msgstr "قائمة العناوين العامة: ما يراه مستخدمو المؤسسة الآخرون عند البحث عن هذا المستخدم."
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
@@ -3046,8 +3109,8 @@ msgid "Try again"
 msgstr "إعادة المحاولة"
 
 #: apps/admin/src/users/UsersPage.tsx
-msgid "Try another search or domain."
-msgstr "جرّب بحثًا أو نطاقًا آخر."
+msgid "Try another search or filter."
+msgstr "جرّب بحثًا آخر أو عامل تصفية آخر."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
@@ -3081,6 +3144,10 @@ msgstr "حتى وقت"
 #: apps/admin/src/api/problems.ts
 msgid "Use at least 10 characters for the password."
 msgstr "استخدم 10 أحرف على الأقل لكلمة المرور."
+
+#: apps/admin/src/api/problems.ts
+msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
+msgstr "استخدم الأرقام والمسافات و + ( ) - . / فقط، وبحد أقصى 40 حرفًا."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
@@ -3213,6 +3280,10 @@ msgstr "عند إيقاف الفلتر يُسلَّم كل بريد مستخدم
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
 msgstr "من دون \"www\" أو \"mail\"، مثل example.org."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Work phone"
+msgstr "هاتف العمل"
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Works"

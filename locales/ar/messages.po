@@ -22,6 +22,12 @@ msgstr "---------- رسالة مُعاد توجيهها ----------"
 msgid "“{0}” is not a valid address"
 msgstr "«{0}» ليس عنوانًا صالحًا"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+msgid "(no name)"
+msgstr "(بلا اسم)"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "(no recipients)"
 msgstr "(بدون مستلمين)"
@@ -47,9 +53,30 @@ msgstr "(بلا عنوان)"
 msgid "(unknown sender)"
 msgstr "(مرسل غير معروف)"
 
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "(unnamed group)"
+msgstr "(مجموعة بلا اسم)"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
 msgstr "[مسودة]"
+
+#. placeholder {0}: list.length
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {# contact deleted} other {# contacts deleted}}"
+msgstr "{0, plural, zero {لم تُحذف أي جهة اتصال} one {حُذفت جهة اتصال واحدة} two {حُذفت جهتا اتصال} few {حُذفت # جهات اتصال} many {حُذفت # جهة اتصال} other {حُذفت # جهة اتصال}}"
+
+#. placeholder {0}: item.count
+#. placeholder {0}: list.total
+#. placeholder {0}: target.count
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {# contact} other {# contacts}}"
+msgstr "{0, plural, zero {لا جهات اتصال} one {جهة اتصال واحدة} two {جهتا اتصال} few {# جهات اتصال} many {# جهة اتصال} other {# جهة اتصال}}"
 
 #. placeholder {0}: minutes / 1440
 #: apps/webmail/src/calendar/labels.ts
@@ -65,6 +92,17 @@ msgstr "{0, plural, zero {لا أحداث} one {حدث واحد} two {حدثان
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# hour before} other {# hours before}}"
 msgstr "{0, plural, zero {قبل # ساعة} one {قبل ساعة واحدة} two {قبل ساعتين} few {قبل # ساعات} many {قبل # ساعة} other {قبل # ساعة}}"
+
+#. placeholder {0}: members.unresolved.length
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{0, plural, one {# member could not be found} other {# members could not be found}}"
+msgstr "{0, plural, zero {لم يتعذر العثور على أي عضو} one {تعذر العثور على عضو واحد} two {تعذر العثور على عضوين} few {تعذر العثور على # أعضاء} many {تعذر العثور على # عضوًا} other {تعذر العثور على # عضو}}"
+
+#. placeholder {0}: memberCount(card)
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, zero {لا أعضاء} one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}"
 
 #. placeholder {0}: thread.length
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -85,6 +123,11 @@ msgstr "{0, plural, zero {لا أحد من أصل {total} من المشاركي�
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# week before} other {# weeks before}}"
 msgstr "{0, plural, zero {قبل # أسبوع} one {قبل أسبوع واحد} two {قبل أسبوعين} few {قبل # أسابيع} many {قبل # أسبوعًا} other {قبل # أسبوع}}"
+
+#. placeholder {0}: confirm.cards.length
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {Delete # contact?} other {Delete # contacts?}}"
+msgstr "{0, plural, zero {حذف # جهة اتصال؟} one {حذف جهة اتصال واحدة؟} two {حذف جهتي اتصال؟} few {حذف # جهات اتصال؟} many {حذف # جهة اتصال؟} other {حذف # جهة اتصال؟}}"
 
 #. placeholder {0}: dialog.ids.length
 #: apps/webmail/src/mail/actions.tsx
@@ -116,6 +159,14 @@ msgstr "{0}، طوال اليوم"
 msgid "{0}, not a valid address"
 msgstr "{0}، عنوان غير صالح"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{added} added to {groupName}"
+msgstr "أُضيف {added} إلى {groupName}"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{address} removed from suggestions"
+msgstr "أُزيل {address} من الاقتراحات"
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# draft} other {# drafts}}"
 msgstr "{badge, plural, one {مسودة واحدة} two {مسودتان} few {# مسودات} other {# مسودة}}"
@@ -123,6 +174,18 @@ msgstr "{badge, plural, one {مسودة واحدة} two {مسودتان} few {# 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# unread message} other {# unread messages}}"
 msgstr "{badge, plural, zero {لا توجد رسائل غير مقروءة} one {رسالة واحدة غير مقروءة} two {رسالتان غير مقروءتين} few {# رسائل غير مقروءة} many {# رسالة غير مقروءة} other {# رسالة غير مقروءة}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} deleted"
+msgstr "حُذف {bookName}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} is now the default address book"
+msgstr "أصبح {bookName} دفتر العناوين الافتراضي"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} removed from your list"
+msgstr "أُزيل {bookName} من قائمتك"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{calendar} calendar"
@@ -136,9 +199,25 @@ msgstr "{calendarName} ({ownerName})"
 msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr "{count, plural, zero {{text}، # مرة} one {{text}، مرة واحدة} two {{text}، مرتين} few {{text}، # مرات} many {{text}، # مرة} other {{text}، # مرة}}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
+msgstr "{count, plural, zero {لم تُضف أي جهة اتصال إلى {groupName}} one {أُضيفت جهة اتصال واحدة إلى {groupName}} two {أُضيفت جهتا اتصال إلى {groupName}} few {أُضيفت # جهات اتصال إلى {groupName}} many {أُضيفت # جهة اتصال إلى {groupName}} other {أُضيفت # جهة اتصال إلى {groupName}}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {# contact moved to {bookName}} other {# contacts moved to {bookName}}}"
+msgstr "{count, plural, zero {لم تُنقل أي جهة اتصال إلى {bookName}} one {نُقلت جهة اتصال واحدة إلى {bookName}} two {نُقلت جهتا اتصال إلى {bookName}} few {نُقلت # جهات اتصال إلى {bookName}} many {نُقلت # جهة اتصال إلى {bookName}} other {نُقلت # جهة اتصال إلى {bookName}}}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{count, plural, one {# member} other {# members}}"
+msgstr "{count, plural, zero {لا أعضاء} one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}"
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "{count, plural, one {# message selected} other {# messages selected}}"
 msgstr "{count, plural, one {تم تحديد رسالة واحدة} two {تم تحديد رسالتين} few {تم تحديد # رسائل} other {تم تحديد # رسالة}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {Group {name} created with # contact} other {Group {name} created with # contacts}}"
+msgstr "{count, plural, zero {أُنشئت المجموعة {name} بلا جهات اتصال} one {أُنشئت المجموعة {name} بجهة اتصال واحدة} two {أُنشئت المجموعة {name} بجهتي اتصال} few {أُنشئت المجموعة {name} بـ # جهات اتصال} many {أُنشئت المجموعة {name} بـ # جهة اتصال} other {أُنشئت المجموعة {name} بـ # جهة اتصال}}"
 
 #: apps/webmail/src/mail/actions.tsx
 msgid "{count, plural, one {Message archived} other {# messages archived}}"
@@ -177,6 +256,14 @@ msgstr "{count, plural, zero {هل تريد إرسال دعوة إلى # مشا�
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr "{count, plural, zero {هل تريد إرسال تحديث إلى # مشارك؟} one {هل تريد إرسال تحديث إلى مشارك واحد؟} two {هل تريد إرسال تحديث إلى مشاركَين؟} few {هل تريد إرسال تحديث إلى # مشاركين؟} many {هل تريد إرسال تحديث إلى # مشاركًا؟} other {هل تريد إرسال تحديث إلى # مشارك؟}}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{created, plural, one {# contact imported into {bookName}} other {# contacts imported into {bookName}}}"
+msgstr "{created, plural, zero {لم تُستورد أي جهة اتصال إلى {bookName}} one {استُوردت جهة اتصال واحدة إلى {bookName}} two {استُوردت جهتا اتصال إلى {bookName}} few {استُوردت # جهات اتصال إلى {bookName}} many {استُوردت # جهة اتصال إلى {bookName}} other {استُوردت # جهة اتصال إلى {bookName}}}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{created, plural, one {# imported} other {# imported}}"
+msgstr "{created, plural, zero {لم يُستورد شيء} one {استُوردت واحدة} two {استُوردت اثنتان} few {استُوردت #} many {استُوردت #} other {استُوردت #}}"
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "{day} to {last}, all day"
 msgstr "من {day} إلى {last}، طوال اليوم"
@@ -200,6 +287,14 @@ msgstr "{dayName}، فيه أحداث"
 #: apps/webmail/src/calendar/labels.ts
 msgid "{daysBefore, plural, one {# day before at {time}} other {# days before at {time}}}"
 msgstr "{daysBefore, plural, zero {قبل # يوم عند {time}} one {قبل يوم واحد عند {time}} two {قبل يومين عند {time}} few {قبل # أيام عند {time}} many {قبل # يومًا عند {time}} other {قبل # يوم عند {time}}}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{failed, plural, one {# could not be read} other {# could not be read}}"
+msgstr "{failed, plural, zero {لا شيء تعذرت قراءته} one {تعذرت قراءة واحدة} two {تعذرت قراءة اثنتين} few {تعذرت قراءة #} many {تعذرت قراءة #} other {تعذرت قراءة #}}"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "{forgotten, plural, one {# suggested address cleared.} other {# suggested addresses cleared.}}"
+msgstr "{forgotten, plural, zero {لم يُمسح أي عنوان مقترح.} one {مُسح عنوان مقترح واحد.} two {مُسح عنوانان مقترحان.} few {مُسحت # عناوين مقترحة.} many {مُسح # عنوانًا مقترحًا.} other {مُسح # عنوان مقترح.}}"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{from} – {to}"
@@ -245,9 +340,17 @@ msgstr "{interval, plural, zero {كل # أسبوع يوم {on}} one {أسبوع�
 msgid "{interval, plural, one {Yearly on {date}} other {Every # years on {date}}}"
 msgstr "{interval, plural, zero {كل # سنة في {date}} one {سنويًا في {date}} two {كل سنتين في {date}} few {كل # سنوات في {date}} many {كل # سنة في {date}} other {كل # سنة في {date}}}"
 
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{label}, {count}"
+msgstr "{label}، {count}"
+
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
 msgstr "{label}: قريبًا"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{memberName} removed from {groupName}"
+msgstr "أُزيل {memberName} من {groupName}"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{minutes, plural, one {# minute before} other {# minutes before}}"
@@ -257,11 +360,17 @@ msgstr "{minutes, plural, zero {قبل # دقيقة} one {قبل دقيقة وا
 msgid "{name} accepted."
 msgstr "قبِل {name} الدعوة."
 
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{name} added to {bookName}"
+msgstr "أُضيف {name} إلى {bookName}"
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "{name} answered."
 msgstr "ردّ {name}."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "{name} created"
 msgstr "تم إنشاء {name}"
 
@@ -270,6 +379,7 @@ msgid "{name} declined."
 msgstr "رفض {name} الدعوة."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "{name} deleted"
 msgstr "تم حذف {name}"
 
@@ -281,6 +391,14 @@ msgstr "تمت إزالة {name} من قائمتك"
 msgid "{name} tentatively accepted."
 msgstr "قبِل {name} الدعوة مبدئيًا."
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "{name}, {members, plural, one {# member} other {# members}}"
+msgstr "{name}، {members, plural, zero {لا أعضاء} one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}"
+
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{name}, group, {members}"
+msgstr "{name}، مجموعة، {members}"
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{name}: free all day"
 msgstr "{name}: متاح طوال اليوم"
@@ -290,8 +408,13 @@ msgid "{name}: no information"
 msgstr "{name}: لا توجد معلومات"
 
 #: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "{selectionCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectionCount, plural, one {محددة واحدة} two {محددتان} few {# محددة} other {# محددة}}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{skipped, plural, one {# skipped (already there)} other {# skipped (already there)}}"
+msgstr "{skipped, plural, zero {لم يُتخطَّ شيء} one {تُخطيت واحدة (موجودة مسبقًا)} two {تُخطيت اثنتان (موجودتان مسبقًا)} few {تُخطيت # (موجودة مسبقًا)} many {تُخطيت # (موجودة مسبقًا)} other {تُخطيت # (موجودة مسبقًا)}}"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{start} – {end}"
@@ -337,6 +460,10 @@ msgstr "تم نقل {title} إلى {day}، {time}"
 msgid "{unknown, plural, one {# has no information} other {# have no information}}"
 msgstr "{unknown, plural, zero {لا أحد بلا معلومات} one {مشارك واحد بلا معلومات} two {مشاركان بلا معلومات} few {# بلا معلومات} many {# بلا معلومات} other {# بلا معلومات}}"
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{unresolved, plural, one {# member has no address} other {# members have no address}}"
+msgstr "{unresolved, plural, zero {لا يوجد عضو بلا عنوان} one {عضو واحد ليس له عنوان} two {عضوان ليس لهما عنوان} few {# أعضاء ليس لهم عنوان} many {# عضوًا ليس لهم عنوان} other {# عضو ليس لهم عنوان}}"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "{viewName}: {rangeLabel}"
 msgstr "{viewName}: {rangeLabel}"
@@ -361,9 +488,17 @@ msgstr "24 ساعة"
 msgid "3 days"
 msgstr "3 أيام"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "A contact with the same identifier already exists."
+msgstr "توجد جهة اتصال بالمعرّف نفسه بالفعل."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "A folder with this name already exists here."
 msgstr "يوجد مجلد بهذا الاسم هنا بالفعل."
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "A letter"
+msgstr "حرف"
 
 #: apps/webmail/src/auth/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
@@ -381,10 +516,12 @@ msgid "Accepted"
 msgstr "مقبول"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access"
 msgstr "الصلاحية"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access for {personName}"
 msgstr "صلاحية {personName}"
 
@@ -399,13 +536,29 @@ msgstr "الحساب: {0}"
 msgid "Actions for {0}"
 msgstr "إجراءات {0}"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Actions for {name}"
+msgstr "إجراءات {name}"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Add a CalDAV account in your phone's or computer's calendar app with these details and your password."
 msgstr "أضف حساب CalDAV في تطبيق التقويم على هاتفك أو حاسوبك بهذه البيانات وبكلمة المرور الخاصة بك."
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Add a CardDAV account in your phone's or computer's contacts app with these details and your password."
+msgstr "أضف حساب CardDAV في تطبيق جهات الاتصال على هاتفك أو حاسوبك بهذه البيانات وكلمة مرورك."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add a name, an organization or an email address."
+msgstr "أضف اسمًا أو مؤسسة أو عنوان بريد إلكتروني."
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Add a subject"
 msgstr "إضافة موضوع"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add address"
+msgstr "إضافة عنوان"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/errors.ts
@@ -417,13 +570,55 @@ msgstr "أضف مستلمًا واحدًا على الأقل."
 msgid "Add calendar"
 msgstr "إضافة تقويم"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add email"
+msgstr "إضافة بريد إلكتروني"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Add members"
+msgstr "إضافة أعضاء"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Add people"
 msgstr "إضافة أشخاص"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add people you write to, or import them from another address book."
+msgstr "أضف الأشخاص الذين تراسلهم، أو استوردهم من دفتر عناوين آخر."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add phone"
+msgstr "إضافة هاتف"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add photo"
+msgstr "إضافة صورة"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Add reminder"
 msgstr "إضافة تذكير"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Add to contacts"
+msgstr "إضافة إلى جهات الاتصال"
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add to group"
+msgstr "إضافة إلى مجموعة"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add to my contacts"
+msgstr "إضافة إلى جهات اتصالي"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add website"
+msgstr "إضافة موقع ويب"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Added to new events that have a time. All-day events get none."
@@ -434,9 +629,40 @@ msgstr "يُضاف إلى الأحداث الجديدة المحددة بوقت.
 msgid "Added to new messages, replies and forwards sent from {0}."
 msgstr "يُضاف إلى الرسائل الجديدة والردود وإعادة التوجيه المرسلة من {0}."
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Address"
 msgstr "العنوان"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Address book"
+msgstr "دفتر العناوين"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Address book home"
+msgstr "مجلد دفاتر العناوين"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Address books"
+msgstr "دفاتر العناوين"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Address copied"
+msgstr "نُسخ العنوان"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Addresses you sent to are no longer suggested until you write to them again. Your contacts and the directory are not affected."
+msgstr "لن تُقترح العناوين التي راسلتها حتى تراسلها من جديد. لا تتأثر جهات اتصالك ولا الدليل."
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Addresses you sent to are suggested when you write a message, on every device. They are not contacts and nobody else sees them."
+msgstr "تُقترح العناوين التي راسلتها عند كتابة رسالة، على كل أجهزتك. ليست جهات اتصال ولا يراها أحد غيرك."
 
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Admin"
@@ -453,6 +679,11 @@ msgstr "بعد"
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Agenda"
 msgstr "جدول الأعمال"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "All contacts"
+msgstr "كل جهات الاتصال"
 
 #: apps/webmail/src/calendar/QuickCreate.tsx
 msgid "all day"
@@ -477,6 +708,10 @@ msgstr "أحد المرفقات لم يعد متاحًا. أزله ثم أرفق
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Answered tentative"
 msgstr "تم الرد: مبدئيًا"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Apple Contacts shows your default address book; the directory is searched as you type."
+msgstr "يعرض تطبيق جهات الاتصال من Apple دفتر عناوينك الافتراضي، ويُبحث في الدليل أثناء الكتابة."
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Apply"
@@ -544,8 +779,14 @@ msgstr "يتلقى المشاركون رسالة بالحدث، ويراه مس�
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
 msgid "Automatic"
 msgstr "تلقائي"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Automatic keeps the name each contact was saved with."
+msgstr "يحتفظ الخيار التلقائي بالاسم الذي حُفظت به كل جهة اتصال."
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Availability"
@@ -565,10 +806,19 @@ msgstr "التوفر يوم {dayName}"
 msgid "Back"
 msgstr "رجوع"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Back to the list"
+msgstr "العودة إلى القائمة"
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Bcc"
 msgstr "نسخة مخفية"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Birthday"
+msgstr "تاريخ الميلاد"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Blue"
@@ -619,13 +869,21 @@ msgstr "التقاويم"
 msgid "Calendars and views"
 msgstr "التقاويم وطرق العرض"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Call"
+msgstr "اتصال"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Can edit"
 msgstr "يمكنه التعديل"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Can view"
 msgstr "يمكنه العرض"
 
@@ -647,12 +905,24 @@ msgstr "تعذّر الوصول إلى الخادم. ستتم إعادة الم�
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/MoveDialog.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Cancel"
 msgstr "إلغاء"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "cancelled"
 msgstr "ملغى"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Card {number}: {reason}"
+msgstr "البطاقة {number}: {reason}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Card {number}: already in your contacts"
+msgstr "البطاقة {number}: موجودة في جهات اتصالك"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
@@ -672,9 +942,53 @@ msgstr "تغيير"
 msgid "Change a recurring event"
 msgstr "تغيير حدث متكرر"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Change photo"
+msgstr "تغيير الصورة"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Change when the event ends"
 msgstr "تغيير موعد انتهاء الحدث"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a .vcf file"
+msgstr "اختر ملف ‎.vcf"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a .vcf file."
+msgstr "اختر ملف ‎.vcf."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a day and a month, or clear the birthday."
+msgstr "اختر يومًا وشهرًا، أو امسح تاريخ الميلاد."
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a file"
+msgstr "اختر ملفًا"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a photo"
+msgstr "اختر صورة"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a picture file."
+msgstr "اختر ملف صورة."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a picture under 20 MB."
+msgstr "اختر صورة أصغر من 20 ميغابايت."
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose another file"
+msgstr "اختر ملفًا آخر"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "City"
+msgstr "المدينة"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear"
+msgstr "مسح"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Clear formatting"
@@ -687,13 +1001,26 @@ msgstr "مسح البحث"
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "Clear selection"
 msgstr "مسح التحديد"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear suggested addresses"
+msgstr "مسح العناوين المقترحة"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear suggested addresses?"
+msgstr "مسح العناوين المقترحة؟"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close"
 msgstr "إغلاق"
@@ -701,6 +1028,10 @@ msgstr "إغلاق"
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Close settings"
 msgstr "إغلاق الإعدادات"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close the editor, or clear the selection"
+msgstr "إغلاق المحرر أو مسح التحديد"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close the event, or cancel a drag"
@@ -739,8 +1070,38 @@ msgstr "مضغوطة"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Connect a device"
 msgstr "ربط جهاز"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact created"
+msgstr "أُنشئت جهة الاتصال"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact saved"
+msgstr "حُفظت جهة الاتصال"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts can only be added to a group of their own address book. Select contacts from one address book."
+msgstr "لا يمكن إضافة جهات الاتصال إلا إلى مجموعة في دفتر عناوينها. حدد جهات اتصال من دفتر عناوين واحد."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts in {selectionName}"
+msgstr "جهات الاتصال في {selectionName}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Contacts that are already there"
+msgstr "جهات الاتصال الموجودة مسبقًا"
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Conversation view"
@@ -751,23 +1112,52 @@ msgid "Conversations"
 msgstr "المحادثات"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copied"
 msgstr "تم النسخ"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Copied to the clipboard"
+msgstr "نُسخ إلى الحافظة"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copied to the clipboard."
 msgstr "تم النسخ إلى الحافظة."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copy"
 msgstr "نسخ"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copy {label}"
 msgstr "نسخ {label}"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Copy address"
+msgstr "نسخ العنوان"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Copy the address"
+msgstr "نسخ العنوان"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Copy to my contacts"
+msgstr "نسخ إلى جهات اتصالي"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Country"
+msgstr "البلد"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Create"
 msgstr "إنشاء"
 
@@ -809,6 +1199,7 @@ msgid "Date:"
 msgstr "التاريخ:"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Day"
 msgstr "يوم"
 
@@ -862,6 +1253,10 @@ msgstr "الأحداث المرفوضة"
 msgid "Default"
 msgstr "الافتراضي"
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "Default address book"
+msgstr "دفتر العناوين الافتراضي"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Default calendar"
 msgstr "التقويم الافتراضي"
@@ -871,6 +1266,7 @@ msgid "Default reminder"
 msgstr "التذكير الافتراضي"
 
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Del"
@@ -888,9 +1284,17 @@ msgstr "مفوَّض"
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
 msgstr "حذف"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete “{dialogBookName}”?"
+msgstr "حذف «{dialogBookName}»؟"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Delete “{name}”?"
@@ -903,6 +1307,10 @@ msgstr "هل تريد حذف «{title}»؟"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Delete a recurring event"
 msgstr "حذف حدث متكرر"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Delete address book"
+msgstr "حذف دفتر العناوين"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Delete calendar"
@@ -934,6 +1342,18 @@ msgstr "حذف المجلد"
 msgid "Delete the folder “{0}”?"
 msgstr "حذف المجلد «{0}»؟"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete the group? The contacts stay"
+msgstr "حذف المجموعة؟ تبقى جهات الاتصال"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete undone"
+msgstr "أُلغي الحذف"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Delete, after a confirmation"
+msgstr "الحذف بعد التأكيد"
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Deleted"
 msgstr "المحذوفات"
@@ -946,9 +1366,19 @@ msgstr "الوضع التجريبي: سجّل الدخول باسم <0>{username
 msgid "Density"
 msgstr "الكثافة"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Department"
+msgstr "القسم"
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Description"
 msgstr "الوصف"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Directory"
+msgstr "الدليل"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Discard"
@@ -967,6 +1397,10 @@ msgstr "تجاهل هذه المسودة؟"
 msgid "Dismiss"
 msgstr "تجاهل"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Display name"
+msgstr "الاسم المعروض"
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Dock"
@@ -982,6 +1416,9 @@ msgstr "عدم الإرسال"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Done"
 msgstr "تم"
 
@@ -1010,14 +1447,23 @@ msgstr "تم حفظ المسودة في المسودات"
 msgid "Drafts"
 msgstr "المسودات"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Drop a .vcf file here"
+msgstr "أفلت ملف ‎.vcf هنا"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Drop files to attach them"
 msgstr "أفلت الملفات لإرفاقها"
 
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
 msgid "Edit"
 msgstr "تعديل"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Edit contact"
+msgstr "تعديل جهة الاتصال"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -1029,8 +1475,27 @@ msgid "Edit event"
 msgstr "تعديل الحدث"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Edit the contact"
+msgstr "تعديل جهة الاتصال"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Edit the event"
 msgstr "تعديل الحدث"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Email {position}"
+msgstr "البريد الإلكتروني {position}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Email group"
+msgstr "مراسلة المجموعة"
 
 #. placeholder {0}: folderName(dialog.mailbox)
 #: apps/webmail/src/mail/actions.tsx
@@ -1061,6 +1526,7 @@ msgstr "ينتهي"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Enter"
 msgstr "Enter"
 
@@ -1069,6 +1535,7 @@ msgid "Enter a folder name."
 msgstr "أدخل اسمًا للمجلد."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Enter a name."
 msgstr "أدخل اسمًا."
 
@@ -1076,6 +1543,7 @@ msgstr "أدخل اسمًا."
 msgid "Enter your username and password."
 msgstr "أدخل اسم المستخدم وكلمة المرور."
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Esc"
@@ -1117,9 +1585,29 @@ msgstr "توسيع {name}"
 msgid "Expand or collapse a folder"
 msgstr "توسيع مجلد أو طيه"
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "Export"
+msgstr "تصدير"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Export (.vcf)"
+msgstr "تصدير (‎.vcf)"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Extend the selection"
 msgstr "توسيع التحديد"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Fax"
+msgstr "فاكس"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Filled in from the name."
+msgstr "يُملأ من الاسم."
 
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "first"
@@ -1132,6 +1620,16 @@ msgstr "اليوم الأول"
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "First day of the week"
 msgstr "أول أيام الأسبوع"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "First Last"
+msgstr "الاسم الأول ثم العائلة"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "First name"
+msgstr "الاسم الأول"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/MessageRow.tsx
@@ -1225,6 +1723,10 @@ msgid "Go through the events of the day"
 msgstr "التنقل بين أحداث اليوم"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Go to the first contact starting with it (Shift+letter for j, k, n…)"
+msgstr "الانتقال إلى أول جهة اتصال تبدأ به (Shift+الحرف لـ j وk وn…)"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Go to today"
 msgstr "الانتقال إلى اليوم"
 
@@ -1232,9 +1734,32 @@ msgstr "الانتقال إلى اليوم"
 msgid "Green"
 msgstr "أخضر"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Group"
+msgstr "مجموعة"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Group · {members, plural, one {# member} other {# members}}"
+msgstr "مجموعة · {members, plural, zero {لا أعضاء} one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Group {name} created"
+msgstr "أُنشئت المجموعة {name}"
+
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Group messages that belong to the same conversation into one row, and show them together when you open it."
 msgstr "يجمع رسائل المحادثة الواحدة في صف واحد ويعرضها معًا عند فتحها."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Group name"
+msgstr "اسم المجموعة"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Groups"
+msgstr "المجموعات"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "has a reminder"
@@ -1248,6 +1773,10 @@ msgstr "تحتوي على مرفقات"
 msgid "Hex colour"
 msgstr "اللون الست عشري"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Hide details"
+msgstr "إخفاء التفاصيل"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Hide month"
 msgstr "إخفاء الشهر"
@@ -1256,9 +1785,42 @@ msgstr "إخفاء الشهر"
 msgid "Hide password"
 msgstr "إخفاء كلمة المرور"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Home"
+msgstr "المنزل"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
 msgstr "صورة.png"
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Import"
+msgstr "استيراد"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Import contacts"
+msgstr "استيراد جهات الاتصال"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Import into"
+msgstr "الاستيراد إلى"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+msgid "Import…"
+msgstr "استيراد…"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Importing"
+msgstr "جارٍ الاستيراد"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "In Outlook, use CalDav Synchronizer with the address of one address book; the address book home lists them all."
+msgstr "في Outlook، استخدم CalDav Synchronizer بعنوان دفتر عناوين واحد، ويعرض مجلد دفاتر العناوين جميعها."
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "In your time zone: {displayTimes}"
@@ -1288,16 +1850,33 @@ msgstr "دعوة: {title}"
 msgid "Italic"
 msgstr "مائل"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Job title"
+msgstr "المسمى الوظيفي"
+
+#: apps/webmail/src/people/ContactList.tsx
+msgid "Jump to letter"
+msgstr "الانتقال إلى حرف"
+
 #: apps/webmail/src/mail/folders.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Junk"
 msgstr "البريد العشوائي"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Keep both"
+msgstr "الاحتفاظ بالاثنين"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/TopBar.tsx
 #: apps/webmail/src/shell/TopBar.tsx
 msgid "Keyboard shortcuts"
 msgstr "اختصارات لوحة المفاتيح"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Labels"
+msgstr "التسميات"
 
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Language"
@@ -1320,6 +1899,16 @@ msgstr "الأخير"
 msgid "Last day"
 msgstr "اليوم الأخير"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Last name"
+msgstr "اسم العائلة"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Last, First"
+msgstr "العائلة، ثم الاسم الأول"
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "Layout"
@@ -1337,10 +1926,15 @@ msgstr "رابط"
 msgid "Link address"
 msgstr "عنوان الرابط"
 
+#: apps/webmail/src/people/ContactList.tsx
 #: apps/webmail/src/shell/SettingsSheet.tsx
 #: apps/webmail/src/shell/ShellSkeleton.tsx
 msgid "Loading"
 msgstr "جارٍ التحميل"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Loading address books"
+msgstr "جارٍ تحميل دفاتر العناوين"
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Loading availability…"
@@ -1349,6 +1943,10 @@ msgstr "جارٍ تحميل التوفر…"
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Loading calendars"
 msgstr "جارٍ تحميل التقاويم"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Loading contacts"
+msgstr "جارٍ تحميل جهات الاتصال"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Loading events"
@@ -1378,12 +1976,17 @@ msgstr "جارٍ تحميل الدعوة"
 msgid "Location"
 msgstr "المكان"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Looking in your contacts…"
+msgstr "جارٍ البحث في جهات اتصالك…"
+
 #: apps/webmail/src/shell/modules.ts
 #: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Mail"
 msgstr "البريد"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Make default"
 msgstr "تعيين كافتراضي"
 
@@ -1414,6 +2017,10 @@ msgstr "تعليم كغير مقروءة"
 msgid "Maximize"
 msgstr "تكبير"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Members"
+msgstr "الأعضاء"
+
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Message actions"
 msgstr "إجراءات الرسالة"
@@ -1439,6 +2046,10 @@ msgstr "الرسائل في {currentName}"
 msgid "Messages in this folder will show up here."
 msgstr "ستظهر رسائل هذا المجلد هنا."
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Middle name"
+msgstr "الاسم الأوسط"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Midnight"
 msgstr "منتصف الليل"
@@ -1448,11 +2059,17 @@ msgstr "منتصف الليل"
 msgid "Minimize"
 msgstr "تصغير"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Mobile"
+msgstr "الجوال"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Monday"
 msgstr "الاثنين"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Month"
 msgstr "شهر"
 
@@ -1474,8 +2091,27 @@ msgstr "أشهر"
 
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "More actions"
 msgstr "إجراءات أخرى"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "More actions for {groupName}"
+msgstr "إجراءات أخرى لـ {groupName}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "More actions for {name}"
+msgstr "إجراءات أخرى لـ {name}"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "More details"
+msgstr "مزيد من التفاصيل"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "More name fields"
+msgstr "حقول اسم إضافية"
 
 #: apps/webmail/src/calendar/QuickCreate.tsx
 msgid "More options"
@@ -1503,6 +2139,12 @@ msgstr "نقل الحدث 15 دقيقة أو يومًا"
 msgid "Move through days and half hours"
 msgstr "التنقل بين الأيام وأنصاف الساعات"
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Move to"
+msgstr "نقل إلى"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Move to a folder"
 msgstr "نقل إلى مجلد"
@@ -1523,13 +2165,23 @@ msgstr "نقل…"
 msgid "My calendars"
 msgstr "تقاويمي"
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "My contacts"
+msgstr "جهات اتصالي"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Name"
 msgstr "الاسم"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Name or address"
 msgstr "الاسم أو العنوان"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Name or address in this address book"
+msgstr "اسم أو عنوان في دفتر العناوين هذا"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Navigate"
@@ -1543,9 +2195,22 @@ msgstr "أبدًا"
 msgid "New"
 msgstr "جديد"
 
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "New address book"
+msgstr "دفتر عناوين جديد"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "New calendar"
 msgstr "تقويم جديد"
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New contact"
+msgstr "جهة اتصال جديدة"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -1566,12 +2231,33 @@ msgstr "مجلد جديد"
 msgid "New folder in {0}"
 msgstr "مجلد جديد في {0}"
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New group"
+msgstr "مجموعة جديدة"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "New group…"
+msgstr "مجموعة جديدة…"
+
 #: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
 msgstr "رسالة جديدة"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "New message to {address}"
+msgstr "رسالة جديدة إلى {address}"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New message to the contact or the selection"
+msgstr "رسالة جديدة إلى جهة الاتصال أو التحديد"
 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "New subfolder"
@@ -1595,8 +2281,20 @@ msgid "Next month"
 msgstr "الشهر التالي"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Next or previous contact"
+msgstr "جهة الاتصال التالية أو السابقة"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Next period"
 msgstr "الفترة التالية"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "No contacts in this address book match"
+msgstr "لا توجد جهات اتصال مطابقة في دفتر العناوين هذا"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No contacts yet"
+msgstr "لا توجد جهات اتصال بعد"
 
 #: apps/webmail/src/calendar/AgendaView.tsx
 msgid "No events"
@@ -1610,11 +2308,21 @@ msgstr "لا توجد مجلدات مطابقة."
 msgid "No information"
 msgstr "لا توجد معلومات"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No other address book"
+msgstr "لا يوجد دفتر عناوين آخر"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No results"
+msgstr "لا نتائج"
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "No results for “{search}”"
 msgstr "لا توجد نتائج لـ «{search}»"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "None"
 msgstr "بلا"
 
@@ -1634,9 +2342,18 @@ msgstr "بلا رد"
 msgid "Not junk"
 msgstr "ليس بريدًا عشوائيًا"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Notes"
+msgstr "ملاحظات"
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Nothing here"
 msgstr "لا يوجد شيء هنا"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Nothing matches “{search}” in {selectionName}."
+msgstr "لا شيء يطابق «{search}» في {selectionName}."
 
 #: apps/webmail/src/calendar/AgendaView.tsx
 msgid "Nothing planned"
@@ -1674,28 +2391,59 @@ msgstr "في"
 msgid "On {date}, {who} wrote:"
 msgstr "في {date}، كتب {who}:"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "On Android with DAVx5, choose “Groups are separate vCards”."
+msgstr "على Android مع DAVx5، اختر «Groups are separate vCards»."
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "On the day at {time}"
 msgstr "في اليوم نفسه عند {time}"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Only http and https addresses can be saved."
+msgstr "لا يمكن حفظ إلا عناوين http وhttps."
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Only people with an account on this server can be added."
 msgstr "لا يمكن إضافة إلا من لديهم حساب على هذا الخادم."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Only the group is deleted; its members stay in your contacts."
+msgstr "تُحذف المجموعة فقط، ويبقى أعضاؤها في جهات اتصالك."
+
+#: apps/webmail/src/people/ShareBookDialog.tsx
+msgid "Only you can see this address book."
+msgstr "أنت وحدك ترى دفتر العناوين هذا."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "Only you can see this calendar."
 msgstr "لا يمكن لأحد غيرك رؤية هذا التقويم."
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Open contact"
+msgstr "فتح جهة الاتصال"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the actions menu"
 msgstr "فتح قائمة الإجراءات"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Open the contact"
+msgstr "فتح جهة الاتصال"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the selected message"
 msgstr "فتح الرسالة المحددة"
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "Options (Shift+F10)"
+msgstr "الخيارات (Shift+F10)"
+
+#. placeholder {0}: menu.book.book.name
 #. placeholder {0}: menu.calendar.calendar.name
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Options for {0}"
 msgstr "خيارات {0}"
 
@@ -1706,6 +2454,10 @@ msgstr "خيارات {name}"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Orange"
 msgstr "برتقالي"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Organization"
+msgstr "المؤسسة"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Organize"
@@ -1720,23 +2472,46 @@ msgstr "المنظِّم"
 msgid "Organizer: {organizerName}"
 msgstr "المنظِّم: {organizerName}"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Other"
+msgstr "أخرى"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Pager"
+msgstr "جهاز النداء"
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Password"
 msgstr "كلمة المرور"
 
 #: apps/webmail/src/shell/modules.ts
+#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "People"
 msgstr "الأشخاص"
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "People commands"
+msgstr "أوامر الأشخاص"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "People on this server only."
 msgstr "مستخدمو هذا الخادم فقط."
+
+#: apps/webmail/src/people/ShareBookDialog.tsx
+msgid "People who can edit can add, change and delete contacts in this address book. Sharing sends no email."
+msgstr "يستطيع من لديه صلاحية التعديل إضافة جهات الاتصال وتغييرها وحذفها في دفتر العناوين هذا. لا تُرسل المشاركة أي بريد."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "People who can edit can create, change and delete events, except events with attendees and private events, which only you can change."
 msgstr "يمكن لمن لديهم صلاحية التعديل إنشاء الأحداث وتغييرها وحذفها، باستثناء الأحداث التي لها مشاركون والأحداث الخاصة، فلا يغيّرها غيرك."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "People with access"
 msgstr "الأشخاص الذين لديهم صلاحية"
 
@@ -1744,9 +2519,38 @@ msgstr "الأشخاص الذين لديهم صلاحية"
 msgid "Person"
 msgstr "الشخص"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Phone"
+msgstr "الهاتف"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Phone {position}"
+msgstr "الهاتف {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Photo preview. Drag or use the arrow keys to move it."
+msgstr "معاينة الصورة. اسحبها أو استخدم مفاتيح الأسهم لتحريكها."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Pink"
 msgstr "وردي"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Position the photo"
+msgstr "ضبط موضع الصورة"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Postal code"
+msgstr "الرمز البريدي"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Prefix"
+msgstr "اللقب"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Press Enter after each label."
+msgstr "اضغط Enter بعد كل تسمية."
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
@@ -1764,6 +2568,10 @@ msgstr "الشهر السابق"
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Previous period"
 msgstr "الفترة السابقة"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Principal address"
+msgstr "عنوان الحساب الرئيسي"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "private"
@@ -1810,6 +2618,10 @@ msgstr "إيقاف جزء القراءة"
 msgid "Reading pane on the right"
 msgstr "جزء القراءة على الجانب"
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Recently used"
+msgstr "المستخدمة مؤخرًا"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Red"
 msgstr "أحمر"
@@ -1817,6 +2629,10 @@ msgstr "أحمر"
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Redo"
 msgstr "إعادة"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Region"
+msgstr "المنطقة"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Reminder"
@@ -1835,34 +2651,73 @@ msgstr "تُحفظ التذكيرات مع الحدث لتطبيقات التق�
 msgid "Remote images were blocked to protect your privacy."
 msgstr "تم حظر الصور الخارجية لحماية خصوصيتك."
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Remove {memberName} from {groupName}"
+msgstr "إزالة {memberName} من {groupName}"
+
 #: apps/webmail/src/compose/AttachmentList.tsx
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Remove {name}"
 msgstr "إزالة {name}"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access"
 msgstr "إزالة الصلاحية"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access for {personName}"
 msgstr "إزالة صلاحية {personName}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove address {position}"
+msgstr "إزالة العنوان {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove email {position}"
+msgstr "إزالة البريد الإلكتروني {position}"
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Remove from calendar"
 msgstr "إزالة من التقويم"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Remove from group"
+msgstr "إزالة من المجموعة"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Remove from list"
 msgstr "إزالة من القائمة"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Remove from suggestions"
+msgstr "إزالة من الاقتراحات"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Remove from suggestions (Shift+Delete)"
+msgstr "إزالة من الاقتراحات (Shift+Delete)"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Remove link"
 msgstr "إزالة الرابط"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove phone {position}"
+msgstr "إزالة الهاتف {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove photo"
+msgstr "إزالة الصورة"
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Remove reminder"
 msgstr "إزالة التذكير"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove website {position}"
+msgstr "إزالة موقع الويب {position}"
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Removed from your calendar"
@@ -1873,8 +2728,16 @@ msgstr "تمت الإزالة من تقويمك"
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Rename"
 msgstr "إعادة تسمية"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Rename address book"
+msgstr "إعادة تسمية دفتر العناوين"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Rename calendar"
@@ -1883,6 +2746,11 @@ msgstr "إعادة تسمية التقويم"
 #: apps/webmail/src/mail/actions.tsx
 msgid "Rename folder"
 msgstr "إعادة تسمية المجلد"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Rename group"
+msgstr "إعادة تسمية المجموعة"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Rename the folder"
@@ -1906,6 +2774,10 @@ msgstr "يتكرر"
 msgid "repeats: {0}"
 msgstr "يتكرر: {0}"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Replace"
+msgstr "استبدال"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Replied"
 msgstr "تم الرد"
@@ -1924,9 +2796,17 @@ msgstr "رد"
 msgid "Reply all"
 msgstr "رد على الكل"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Resize the address book pane"
+msgstr "تغيير حجم لوحة دفاتر العناوين"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Resize the calendar pane"
 msgstr "تغيير حجم لوحة التقاويم"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Resize the contact list"
+msgstr "تغيير حجم قائمة جهات الاتصال"
 
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Resize the folder pane"
@@ -1950,7 +2830,16 @@ msgstr "نتائج «{0}»"
 msgid "Results in {currentName}"
 msgstr "النتائج في {currentName}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Results in {selectionName}"
+msgstr "النتائج في {selectionName}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Results in Directory"
+msgstr "النتائج في الدليل"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
@@ -1965,6 +2854,8 @@ msgstr "السبت"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Save"
 msgstr "حفظ"
 
@@ -1996,6 +2887,10 @@ msgstr "بحث"
 msgid "Search {currentName}"
 msgstr "البحث في {currentName}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search {selectionName}"
+msgstr "البحث في {selectionName}"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Search events"
 msgstr "البحث في الأحداث"
@@ -2005,11 +2900,20 @@ msgstr "البحث في الأحداث"
 msgid "Search folders"
 msgstr "البحث في المجلدات"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search people"
+msgstr "البحث عن أشخاص"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Search results"
 msgstr "نتائج البحث"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search the directory"
+msgstr "البحث في الدليل"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Searching"
 msgstr "جارٍ البحث"
 
@@ -2021,6 +2925,10 @@ msgstr "الثاني"
 msgid "Select"
 msgstr "التحديد"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Select a contact to see the details"
+msgstr "حدد جهة اتصال لعرض تفاصيلها"
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Select a message to read it"
 msgstr "اختر رسالة لقراءتها"
@@ -2030,6 +2938,11 @@ msgstr "اختر رسالة لقراءتها"
 msgid "Select all messages in this view"
 msgstr "تحديد كل الرسائل في هذا العرض"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Select contacts"
+msgstr "تحديد جهات اتصال"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Select message from {who}"
 msgstr "تحديد الرسالة من {who}"
@@ -2038,6 +2951,10 @@ msgstr "تحديد الرسالة من {who}"
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Select messages"
 msgstr "تحديد الرسائل"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Select or unselect the contact"
+msgstr "تحديد جهة الاتصال أو إلغاء تحديدها"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Select or unselect the message"
@@ -2069,6 +2986,7 @@ msgid "Sent"
 msgstr "المرسلة"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Server address"
 msgstr "عنوان الخادم"
 
@@ -2083,12 +3001,26 @@ msgid "Settings sections"
 msgstr "أقسام الإعدادات"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Share “{name}”"
 msgstr "مشاركة «{name}»"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Share…"
 msgstr "مشاركة…"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Shared"
+msgstr "مشترك"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Shared by {owner}"
+msgstr "يشاركه {owner}"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Shared contacts"
+msgstr "جهات اتصال مشتركة"
 
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Shift+F10 opens the actions menu"
@@ -2102,9 +3034,17 @@ msgstr "Shift+F10 يفتح قائمة المجلد"
 msgid "Show {name}"
 msgstr "إظهار {name}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Show all"
+msgstr "عرض الكل"
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Show as"
 msgstr "الإظهار كـ"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Show details"
+msgstr "عرض التفاصيل"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Show events I declined, struck through"
@@ -2122,6 +3062,10 @@ msgstr "عرض الرسالة من {0}، {date}"
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Show month"
 msgstr "إظهار الشهر"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Show names as"
+msgstr "عرض الأسماء بصيغة"
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Show password"
@@ -2165,15 +3109,21 @@ msgstr "التواقيع"
 msgid "Signing in…"
 msgstr "جارٍ تسجيل الدخول…"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Skip"
+msgstr "تخطٍّ"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr "بعض العناوين غير صالحة. صحّح العناوين الحمراء أو أزلها."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
 msgstr "رُفضت بعض التفاصيل: {fields}."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused."
 msgstr "رُفضت بعض التفاصيل."
 
@@ -2182,9 +3132,18 @@ msgstr "رُفضت بعض التفاصيل."
 msgid "Something went wrong. Try again."
 msgstr "حدث خطأ ما. حاول مرة أخرى."
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Sort by"
+msgstr "الترتيب حسب"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Space"
 msgstr "مسافة"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Space shows or hides it in All contacts; Shift+F10 opens its options"
+msgstr "تُظهره المسافة أو تخفيه في كل جهات الاتصال، ويفتح Shift+F10 خياراته"
 
 #: apps/webmail/src/mail/errors.ts
 msgid "Special folders can't be renamed, moved or deleted."
@@ -2203,8 +3162,13 @@ msgid "Start time"
 msgstr "وقت البدء"
 
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Stop selecting"
 msgstr "إيقاف التحديد"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Street (address {position})"
+msgstr "الشارع (العنوان {position})"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
@@ -2214,6 +3178,14 @@ msgstr "الموضوع"
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "Subject:"
 msgstr "الموضوع:"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Suffix"
+msgstr "اللاحقة"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Suggested addresses"
+msgstr "العناوين المقترحة"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Sunday"
@@ -2250,6 +3222,18 @@ msgstr "مبدئي من {from} إلى {to}"
 msgid "the {nth} {weekday}"
 msgstr "{weekday} {nth}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The address book and all its contacts are deleted, here and on your devices. People it is shared with lose access."
+msgstr "يُحذف دفتر العناوين وكل جهات اتصاله، هنا وعلى أجهزتك. ويفقد من شُورك معهم الوصول إليه."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The address book still has contacts."
+msgstr "ما زال دفتر العناوين يحتوي على جهات اتصال."
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The address could not be copied."
+msgstr "تعذر نسخ العنوان."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr "سيُحذف التقويم وكل أحداثه هنا وعلى أجهزتك. لن يُبلَّغ أحد."
@@ -2263,17 +3247,44 @@ msgid "The calendar shows every time in this zone. Automatic follows this device
 msgstr "يعرض التقويم كل الأوقات بهذه المنطقة. الخيار التلقائي يتبع هذا الجهاز ({browserZone})."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "The change could not be saved. Try again."
 msgstr "تعذّر حفظ التغيير. حاول مرة أخرى."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "The change was refused ({type})."
 msgstr "رُفض التغيير ({type})."
 
 #. placeholder {0}: failure.setError.description ?? failure.setError.type
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "The change was refused: {0}"
 msgstr "رُفض التغيير: {0}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The change was refused: {description}"
+msgstr "رُفض التغيير: {description}"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The contact could not be saved. Try again."
+msgstr "تعذر حفظ جهة الاتصال. حاول مرة أخرى."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contact no longer exists."
+msgstr "لم تعد جهة الاتصال موجودة."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contact or its photo is too large."
+msgstr "جهة الاتصال أو صورتها كبيرة جدًا."
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The contact was refused ({reason})."
+msgstr "رُفضت جهة الاتصال ({reason})."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contacts could not be loaded."
+msgstr "تعذر تحميل جهات الاتصال."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
@@ -2315,6 +3326,14 @@ msgstr "يجب أن ينتهي الحدث بعد أن يبدأ."
 msgid "The event no longer exists."
 msgstr "لم يعد الحدث موجودًا."
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "The file could not be imported. Try again."
+msgstr "تعذر استيراد الملف. حاول مرة أخرى."
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "The file is larger than {megabytes} MB."
+msgstr "حجم الملف أكبر من {megabytes} ميغابايت."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The folder can't be moved there."
 msgstr "لا يمكن نقل المجلد إلى هناك."
@@ -2335,6 +3354,10 @@ msgstr "اليوم الأخير"
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "The last day can't be before the first one."
 msgstr "لا يمكن أن يسبق اليوم الأخير اليوم الأول."
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "The members of {name} could not be added. Try again."
+msgstr "تعذرت إضافة أعضاء {name}. حاول مرة أخرى."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The message could not be prepared for sending. Check the recipients and attachments, then try again."
@@ -2372,6 +3395,14 @@ msgstr "رفض الخادم هذه الرسالة."
 msgid "The signature could not be saved."
 msgstr "تعذّر حفظ التوقيع."
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "The suggested addresses could not be cleared. Try again."
+msgstr "تعذر مسح العناوين المقترحة. حاول مرة أخرى."
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "The suggestion could not be removed. Try again."
+msgstr "تعذرت إزالة الاقتراح. حاول مرة أخرى."
+
 #: apps/webmail/src/auth/problems.ts
 msgid "The username or password is incorrect."
 msgstr "اسم المستخدم أو كلمة المرور غير صحيحة."
@@ -2384,9 +3415,25 @@ msgstr "المظهر"
 msgid "There is no address to send from."
 msgstr "لا يوجد عنوان للإرسال منه."
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "These contacts have no email address."
+msgstr "ليس لجهات الاتصال هذه عنوان بريد إلكتروني."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "They are deleted here and on your devices. You can undo for a few seconds."
+msgstr "تُحذف هنا وعلى أجهزتك. يمكنك التراجع خلال ثوانٍ قليلة."
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "third"
 msgstr "الثالث"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "This address book is empty."
+msgstr "دفتر العناوين هذا فارغ."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "This address book is full."
+msgstr "دفتر العناوين هذا ممتلئ."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "This and following events"
@@ -2399,6 +3446,18 @@ msgstr "هذا الرد يخص حدثًا لا تنظّمه."
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "This calendar is full."
 msgstr "هذا التقويم ممتلئ."
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "This contact has an encryption key."
+msgstr "لجهة الاتصال هذه مفتاح تشفير."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This contact has more details from another app; they are kept."
+msgstr "لجهة الاتصال هذه تفاصيل أخرى من تطبيق آخر، وهي محفوظة."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This does not look like an email address; it is kept as typed."
+msgstr "لا يبدو هذا عنوان بريد إلكتروني، وسيُحفظ كما كُتب."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "This event"
@@ -2419,6 +3478,14 @@ msgstr "هذا المجلد لم يعد موجودًا."
 #: apps/webmail/src/mail/errors.ts
 msgid "This folder still contains messages."
 msgstr "لا يزال هذا المجلد يحتوي على رسائل."
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "This group has {count} members; a message can go to at most {MAX_RECIPIENTS}"
+msgstr "تضم هذه المجموعة {count} عضوًا، ويمكن إرسال الرسالة إلى {MAX_RECIPIENTS} على الأكثر"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "This group has no members yet."
+msgstr "لا أعضاء في هذه المجموعة بعد."
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This invitation is not addressed to you."
@@ -2447,6 +3514,15 @@ msgstr "لهذه الرسالة عدد كبير جدًا من المستلمين
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This message is in Junk; move it to respond."
 msgstr "هذه الرسالة في البريد العشوائي؛ انقلها لتتمكن من الرد."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This picture could not be read."
+msgstr "تعذرت قراءة هذه الصورة."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This picture stays too large even when made smaller."
+msgstr "تبقى هذه الصورة كبيرة جدًا حتى بعد تصغيرها."
 
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "This rule was made in another app and can't be edited here. Keep it, or pick another option to replace it."
@@ -2516,6 +3592,18 @@ msgstr "المستوى الأعلى (بدون مجلد رئيسي)"
 msgid "Try other words, or search a different folder."
 msgstr "جرّب كلمات أخرى، أو ابحث في مجلد آخر."
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of address {position}"
+msgstr "نوع العنوان {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of email {position}"
+msgstr "نوع البريد الإلكتروني {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of phone {position}"
+msgstr "نوع الهاتف {position}"
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Underline"
 msgstr "تسطير"
@@ -2523,6 +3611,7 @@ msgstr "تسطير"
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/compose/Editor.tsx
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Undo"
 msgstr "تراجع"
 
@@ -2547,6 +3636,10 @@ msgstr "حتى {end}"
 msgid "Untitled attachment"
 msgstr "مرفق بدون اسم"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Up to {megabytes} MB, exported from any address book."
+msgstr "حتى {megabytes} ميغابايت، مُصدَّر من أي دفتر عناوين."
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Update my calendar"
 msgstr "تحديث تقويمي"
@@ -2558,6 +3651,10 @@ msgstr "فشل الرفع"
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Uploading, {progress}%"
 msgstr "جارٍ الرفع، {progress}٪"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Use photo"
+msgstr "استخدام الصورة"
 
 #: apps/webmail/src/shell/Splitter.tsx
 msgid "Use the arrow keys to resize"
@@ -2576,6 +3673,7 @@ msgid "Use your email address and password."
 msgstr "استخدم عنوان بريدك الإلكتروني وكلمة المرور."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "User name"
 msgstr "اسم المستخدم"
 
@@ -2592,13 +3690,28 @@ msgstr "طريقة العرض"
 msgid "View in calendar"
 msgstr "عرض في التقويم"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "View in directory"
+msgstr "عرض في الدليل"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "View only"
 msgstr "للعرض فقط"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Wait until the attachments finish uploading."
 msgstr "انتظر حتى ينتهي رفع المرفقات."
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Website"
+msgstr "موقع الويب"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Website {position}"
+msgstr "موقع الويب {position}"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Week"
@@ -2620,6 +3733,12 @@ msgstr "أسابيع"
 msgid "Will you attend?"
 msgstr "هل ستحضر؟"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Work"
+msgstr "العمل"
+
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Work week"
 msgstr "أسبوع العمل"
@@ -2640,6 +3759,10 @@ msgstr "اكتب توقيعًا"
 msgid "Write your message"
 msgstr "اكتب رسالتك"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Year (optional)"
+msgstr "السنة (اختيارية)"
+
 #: apps/webmail/src/calendar/recurrence.ts
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "Yearly on {date}"
@@ -2648,6 +3771,10 @@ msgstr "سنويًا في {date}"
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "years"
 msgstr "سنوات"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "You are not allowed to change this address book."
+msgstr "لا يُسمح لك بتغيير دفتر العناوين هذا."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "You are not allowed to make this change."
@@ -2706,6 +3833,10 @@ msgstr "يظهر هذا الرد في تقويمك بالفعل."
 msgid "Your calendar is updated"
 msgstr "تم تحديث تقويمك"
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Your contacts"
+msgstr "جهات اتصالك"
+
 #: apps/webmail/src/mail/errors.ts
 msgid "Your mailbox is full. Delete some messages and try again."
 msgstr "صندوق بريدك ممتلئ. احذف بعض الرسائل وحاول مرة أخرى."
@@ -2714,3 +3845,7 @@ msgstr "صندوق بريدك ممتلئ. احذف بعض الرسائل وحا�
 #: apps/webmail/src/auth/problems.ts
 msgid "Your session has ended. Sign in again."
 msgstr "انتهت جلستك. سجّل الدخول مرة أخرى."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Zoom"
+msgstr "التكبير"
