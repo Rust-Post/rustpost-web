@@ -13,7 +13,7 @@ import { useMailState, type MailStore } from "../mail/store.ts";
 import { stripCid } from "../sanitize/css.ts";
 import { updateSettings, useSettings } from "../settings/store.ts";
 import { useToast } from "../shell/toasts.tsx";
-import { AddressBook, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
+import { AddressBook, ContactsSource, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
 import { DEFAULT_MAX_UPLOAD, DraftController, type DraftAttachment, type DraftFields } from "./draft.ts";
@@ -55,9 +55,12 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   const identities = useMailState(store, (state) => state.identities);
   const [sessions, setSessions] = useState<Session[]>([]);
 
+  const contacts = useMemo(() => new ContactsSource(store.client), [store]);
   const book = useMemo(
     () =>
       new AddressBook([
+        // Contacts first; seen addresses fill in for mail loaded in this session.
+        contacts,
         ...extraSources,
         new SeenAddressSource(() => {
           const state = store.getState();
@@ -68,7 +71,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
           return out.filter((address) => !own.has(address.email.toLowerCase()));
         }),
       ]),
-    [store, extraSources],
+    [store, extraSources, contacts],
   );
 
   const environment = useCallback(
@@ -148,10 +151,10 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
     const list = (addresses: EmailAddress[] | null) => (addresses ?? []).map((address) => (address.name ? `${address.name} <${address.email}>` : address.email)).join(", ");
 
     return {
-      newMessage: (to = []) => {
+      newMessage: (to = [], cc = []) => {
         void loadIdentities().then((all) => {
           const identityId = all[0]?.id ?? null;
-          open({ identityId, to: to.map(recipient) }, initialBody(signatureFor(all, identityId)), to.length > 0 ? "body" : "to");
+          open({ identityId, to: to.map(recipient), cc: cc.map(recipient) }, initialBody(signatureFor(all, identityId)), to.length > 0 ? "body" : "to");
         });
       },
       reply: (id, all) => {

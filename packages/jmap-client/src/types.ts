@@ -1,7 +1,7 @@
 /**
  * The subset of JMAP (RFC 8620 core, RFC 8621 mail) that the RustPost server
  * implements in v1. See `docs/web-api.md` in the server repository; the
- * calendar part is in `calendar.ts`.
+ * calendar part is in `calendar.ts`, the contacts part in `contacts.ts`.
  */
 import type {
   Calendar,
@@ -20,6 +20,26 @@ import type {
   Principal,
   PrincipalQueryArgs,
 } from "./calendar.ts";
+import type {
+  AddressBook,
+  AddressBookSetArgs,
+  ContactCard,
+  ContactCardGetArgs,
+  ContactCardImportArgs,
+  ContactCardQueryArgs,
+  ContactCardSetArgs,
+  ContactGroupExpandArgs,
+  ContactIndexGetArgs,
+  ContactKeyGetArgs,
+  ContactKeyGetResponse,
+  Expansion,
+  ImportReport,
+  LetterIndex,
+  RecipientForgetArgs,
+  RecipientForgetResponse,
+  RecipientSuggestArgs,
+  RecipientSuggestResponse,
+} from "./contacts.ts";
 import type { SieveMethods } from "./sieve.ts";
 
 export type Id = string;
@@ -308,6 +328,17 @@ export interface MethodMap extends SieveMethods {
   "FreeBusy/get": { args: FreeBusyGetArgs; response: FreeBusyGetResponse };
   "CalendarInvite/get": { args: CalendarInviteGetArgs; response: CalendarInviteGetResponse };
   "CalendarInvite/act": { args: CalendarInviteActArgs; response: CalendarInviteActResponse };
+  "AddressBook/get": { args: GetArgs<keyof AddressBook>; response: GetResponse<AddressBook> };
+  "AddressBook/set": { args: AddressBookSetArgs; response: SetResponse<AddressBook> };
+  "ContactCard/query": { args: ContactCardQueryArgs; response: QueryResponse };
+  "ContactCard/get": { args: ContactCardGetArgs; response: GetResponse<ContactCard> };
+  "ContactCard/set": { args: ContactCardSetArgs; response: SetResponse<ContactCard> };
+  "ContactCard/import": { args: ContactCardImportArgs; response: ImportReport };
+  "ContactIndex/get": { args: ContactIndexGetArgs; response: LetterIndex };
+  "ContactGroup/expand": { args: ContactGroupExpandArgs; response: Expansion };
+  "ContactKey/get": { args: ContactKeyGetArgs; response: ContactKeyGetResponse };
+  "Recipient/suggest": { args: RecipientSuggestArgs; response: RecipientSuggestResponse };
+  "Recipient/forget": { args: RecipientForgetArgs; response: RecipientForgetResponse };
 }
 
 export type MethodName = keyof MethodMap;

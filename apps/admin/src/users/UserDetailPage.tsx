@@ -19,16 +19,18 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { ProblemError } from "@rustpost/jmap-client";
 import { ConfirmDialog, CopyButton, PageHeader } from "@rustpost/ui";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { adminApi } from "../api/admin.ts";
 import { formErrors, problemMessage } from "../api/problems.ts";
-import type { Grant, User, UserPatch } from "../api/types.ts";
+import type { Grant, User, UserDirectory, UserPatch } from "../api/types.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Surface } from "../components/Surface.tsx";
@@ -48,7 +50,8 @@ import { GrantsEditor, sameGrants, useRoleLabel } from "./grants.tsx";
 import { MIN_PASSWORD_LENGTH } from "./password.ts";
 import { StatusChip, UsageBar, UserAvatar } from "./UserBits.tsx";
 
-type Save = (patch: UserPatch, fields: readonly (keyof UserPatch)[], done: string) => Promise<Record<string, MessageDescriptor> | null>;
+/** `fields` are the form's fields, top-level (`displayName`) or nested (`directory.title`). */
+type Save = (patch: UserPatch, fields: readonly (keyof UserPatch | `directory.${keyof UserDirectory}`)[], done: string) => Promise<Record<string, MessageDescriptor> | null>;
 
 /** Sends a PATCH; returns field errors (or null on success). */
 function useSave(user: User, onSaved: (user: User) => void): { save: Save; error: MessageDescriptor | null } {
@@ -124,6 +127,90 @@ function ProfileSection({ user, onSaved }: { user: User; onSaved: (user: User) =
               <Trans>Save</Trans>
             </SaveButton>
           </Box>
+        </Box>
+      </Box>
+    </Surface>
+  );
+}
+
+type DirectoryText = Exclude<keyof UserDirectory, "hidden">;
+const DIRECTORY_TEXT: readonly DirectoryText[] = ["givenName", "surname", "title", "department", "workPhone", "mobilePhone"];
+
+/** What other users see of this one in the directory (global address list), contacts.md 6.2. */
+function DirectorySection({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
+  const { t, i18n } = useLingui();
+  const helpId = useId();
+  const initial = user.directory;
+  const [shown, setShown] = useState(!initial.hidden);
+  const [values, setValues] = useState<Record<DirectoryText, string>>(
+    () => Object.fromEntries(DIRECTORY_TEXT.map((field) => [field, initial[field] ?? ""])) as Record<DirectoryText, string>,
+  );
+  const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, MessageDescriptor>>({});
+  const { save, error } = useSave(user, onSaved);
+
+  // Only what changed is sent; an emptied field is sent as null, which clears it.
+  const patch: Partial<UserDirectory> = {};
+  if (shown === initial.hidden) patch.hidden = !shown;
+  for (const field of DIRECTORY_TEXT) {
+    const value = values[field].trim();
+    if (value !== (initial[field] ?? "")) patch[field] = value || null;
+  }
+  const changed = Object.keys(patch).length > 0;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    const errors = await save({ directory: patch }, DIRECTORY_TEXT.map((field) => `directory.${field}` as const), t`Directory details saved.`);
+    setFieldErrors(errors ?? {});
+    setBusy(false);
+  };
+
+  const labels: Record<DirectoryText, string> = {
+    givenName: t`Given name`,
+    surname: t`Surname`,
+    title: t`Job title`,
+    department: t`Department`,
+    workPhone: t`Work phone`,
+    mobilePhone: t`Mobile`,
+  };
+  const field = (name: DirectoryText) => {
+    const problem = fieldErrors[`directory.${name}`];
+    const phone = name === "workPhone" || name === "mobilePhone";
+    return (
+      <TextField
+        key={name}
+        label={labels[name]}
+        value={values[name]}
+        onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
+        error={Boolean(problem)}
+        helperText={problem ? i18n._(problem) : " "}
+        disabled={busy}
+        autoComplete="off"
+        type={phone ? "tel" : "text"}
+        slotProps={{ htmlInput: phone ? { dir: "ltr", inputMode: "tel", maxLength: 40 } : { maxLength: 100 } }}
+      />
+    );
+  };
+
+  return (
+    <Surface title={t`Directory`} description={t`The global address list: what other users of the organization see when they look this user up.`} padded>
+      <Box component="form" onSubmit={submit} noValidate>
+        <SectionError error={error} />
+        <FormControlLabel
+          control={<Switch checked={shown} onChange={(event) => setShown(event.target.checked)} disabled={busy} slotProps={{ input: { "aria-describedby": helpId } }} />}
+          label={t`Show in the global address list`}
+        />
+        <Typography id={helpId} variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2.5 }}>
+          <Trans>Hidden users can still receive mail and sign in; other users cannot find them in the directory.</Trans>
+        </Typography>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 1.5, rowGap: 0.5 }}>
+          {DIRECTORY_TEXT.map(field)}
+        </Box>
+        <Box sx={{ mt: 1 }}>
+          <SaveButton busy={busy} disabled={!changed}>
+            <Trans>Save directory details</Trans>
+          </SaveButton>
         </Box>
       </Box>
     </Surface>
@@ -559,7 +646,7 @@ export function UserDetailPage({ id }: { id: string }) {
   const deleteBlocked = isSelf ? t`You can't delete your own account.` : locked ? lockedText : null;
   const onSaved = (next: User) => loaded.setData(next);
   // Sections keep their own form state; a fresh user object resets them.
-  const version = JSON.stringify([user.displayName, user.quotaBytes, user.grants]);
+  const version = JSON.stringify([user.displayName, user.quotaBytes, user.grants, user.directory]);
 
   return (
     <>
@@ -599,6 +686,7 @@ export function UserDetailPage({ id }: { id: string }) {
       <Box sx={{ display: "grid", gap: 0, gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" }, columnGap: 3, alignItems: "start" }}>
         <Box>
           <ProfileSection key={`p${version}`} user={user} onSaved={onSaved} />
+          <DirectorySection key={`d${version}`} user={user} onSaved={onSaved} />
           <SignInSection user={user} onSaved={onSaved} blocked={disableBlocked} />
           <StorageSection key={`s${version}`} user={user} onSaved={onSaved} />
         </Box>

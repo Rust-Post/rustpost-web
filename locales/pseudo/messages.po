@@ -22,6 +22,12 @@ msgstr ""
 msgid "“{0}” is not a valid address"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+msgid "(no name)"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "(no recipients)"
 msgstr ""
@@ -47,8 +53,29 @@ msgstr ""
 msgid "(unknown sender)"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "(unnamed group)"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
+msgstr ""
+
+#. placeholder {0}: list.length
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {# contact deleted} other {# contacts deleted}}"
+msgstr ""
+
+#. placeholder {0}: item.count
+#. placeholder {0}: list.total
+#. placeholder {0}: target.count
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {# contact} other {# contacts}}"
 msgstr ""
 
 #. placeholder {0}: minutes / 1440
@@ -64,6 +91,17 @@ msgstr ""
 #. placeholder {0}: minutes / 60
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# hour before} other {# hours before}}"
+msgstr ""
+
+#. placeholder {0}: members.unresolved.length
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{0, plural, one {# member could not be found} other {# members could not be found}}"
+msgstr ""
+
+#. placeholder {0}: memberCount(card)
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{0, plural, one {# member} other {# members}}"
 msgstr ""
 
 #. placeholder {0}: thread.length
@@ -84,6 +122,11 @@ msgstr ""
 #. placeholder {0}: minutes / 10080
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# week before} other {# weeks before}}"
+msgstr ""
+
+#. placeholder {0}: confirm.cards.length
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {Delete # contact?} other {Delete # contacts?}}"
 msgstr ""
 
 #. placeholder {0}: dialog.ids.length
@@ -121,12 +164,32 @@ msgstr ""
 msgid "{0}: {text}, {state}, position {position} of {total}"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{added} added to {groupName}"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{address} removed from suggestions"
+msgstr ""
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# draft} other {# drafts}}"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# unread message} other {# unread messages}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} deleted"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} is now the default address book"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} removed from your list"
 msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
@@ -145,8 +208,24 @@ msgstr ""
 msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {# contact moved to {bookName}} other {# contacts moved to {bookName}}}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{count, plural, one {# member} other {# members}}"
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "{count, plural, one {# message selected} other {# messages selected}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {Group {name} created with # contact} other {Group {name} created with # contacts}}"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
@@ -186,6 +265,14 @@ msgstr ""
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{created, plural, one {# contact imported into {bookName}} other {# contacts imported into {bookName}}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{created, plural, one {# imported} other {# imported}}"
+msgstr ""
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "{day} to {last}, all day"
 msgstr ""
@@ -208,6 +295,14 @@ msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{daysBefore, plural, one {# day before at {time}} other {# days before at {time}}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{failed, plural, one {# could not be read} other {# could not be read}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "{forgotten, plural, one {# suggested address cleared.} other {# suggested addresses cleared.}}"
 msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
@@ -254,8 +349,16 @@ msgstr ""
 msgid "{interval, plural, one {Yearly on {date}} other {Every # years on {date}}}"
 msgstr ""
 
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{label}, {count}"
+msgstr ""
+
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{memberName} removed from {groupName}"
 msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
@@ -266,11 +369,17 @@ msgstr ""
 msgid "{name} accepted."
 msgstr ""
 
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{name} added to {bookName}"
+msgstr ""
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "{name} answered."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "{name} created"
 msgstr ""
 
@@ -279,6 +388,7 @@ msgid "{name} declined."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "{name} deleted"
 msgstr ""
@@ -303,6 +413,14 @@ msgstr ""
 msgid "{name} turned on"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "{name}, {members, plural, one {# member} other {# members}}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{name}, group, {members}"
+msgstr ""
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{name}: free all day"
 msgstr ""
@@ -324,6 +442,7 @@ msgid "{processed} of {total} checked, {matched} matched"
 msgstr ""
 
 #: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "{selectionCount, plural, one {# selected} other {# selected}}"
 msgstr ""
 
@@ -333,6 +452,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "{sizeText} of {maxText}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{skipped, plural, one {# skipped (already there)} other {# skipped (already there)}}"
 msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
@@ -379,6 +502,10 @@ msgstr ""
 msgid "{unknown, plural, one {# has no information} other {# have no information}}"
 msgstr ""
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{unresolved, plural, one {# member has no address} other {# members have no address}}"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "{viewName}: {rangeLabel}"
 msgstr ""
@@ -411,8 +538,16 @@ msgstr ""
 msgid "A comment is not closed"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "A contact with the same identifier already exists."
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "A folder with this name already exists here."
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "A letter"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -439,10 +574,12 @@ msgid "Accepted"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access for {personName}"
 msgstr ""
 
@@ -466,6 +603,10 @@ msgstr ""
 msgid "Actions for {0}"
 msgstr ""
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Actions for {name}"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "Active · {size} · changed {changed}"
 msgstr ""
@@ -478,12 +619,24 @@ msgstr ""
 msgid "Add a CalDAV account in your phone's or computer's calendar app with these details and your password."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Add a CardDAV account in your phone's or computer's contacts app with these details and your password."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add a name, an organization or an email address."
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Add a subject"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Add action"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add address"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -508,6 +661,10 @@ msgstr ""
 msgid "Add condition"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add email"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Add exception"
@@ -521,12 +678,50 @@ msgstr ""
 msgid "Add keyword {keyword}"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Add members"
+msgstr ""
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Add people"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add people you write to, or import them from another address book."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add phone"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add photo"
 msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Add reminder"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Add to contacts"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add to group"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add to my contacts"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add website"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
@@ -538,12 +733,43 @@ msgstr ""
 msgid "Added to new messages, replies and forwards sent from {0}."
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Address"
 msgstr ""
 
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Address book"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Address book home"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Address books"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Address copied"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Addresses"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Addresses you sent to are no longer suggested until you write to them again. Your contacts and the directory are not affected."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Addresses you sent to are suggested when you write a message, on every device. They are not contacts and nobody else sees them."
 msgstr ""
 
 #: apps/webmail/src/shell/Rail.tsx
@@ -564,6 +790,11 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "all"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "All contacts"
 msgstr ""
 
 #: apps/webmail/src/calendar/QuickCreate.tsx
@@ -616,6 +847,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "any"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Apple Contacts shows your default address book; the directory is searched as you type."
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
@@ -688,7 +923,13 @@ msgstr ""
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
 msgid "Automatic"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Automatic keeps the name each contact was saved with."
 msgstr ""
 
 #: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
@@ -745,9 +986,18 @@ msgstr ""
 msgid "Back to rules"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Back to the list"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Bcc"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Birthday"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
@@ -820,13 +1070,21 @@ msgstr ""
 msgid "Calendars and views"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Call"
+msgstr ""
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Can edit"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Can view"
 msgstr ""
 
@@ -848,6 +1106,10 @@ msgstr ""
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/MoveDialog.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 #: apps/webmail/src/settings/rules/RunDialog.tsx
@@ -857,6 +1119,14 @@ msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "cancelled"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Card {number}: {reason}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Card {number}: already in your contacts"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -877,6 +1147,10 @@ msgstr ""
 msgid "Change a recurring event"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Change photo"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Change when the event ends"
 msgstr ""
@@ -895,6 +1169,22 @@ msgstr ""
 msgid "Choose"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a .vcf file"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a .vcf file."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a day and a month, or clear the birthday."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a file"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 #: apps/webmail/src/settings/rules/RunDialog.tsx
@@ -911,12 +1201,36 @@ msgstr ""
 msgid "Choose a folder…"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a photo"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a picture file."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a picture under 20 MB."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose another file"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 msgid "Choose at least one action."
 msgstr ""
 
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 msgid "Choose at least one condition."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "City"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
@@ -930,13 +1244,26 @@ msgstr ""
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "Clear selection"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear suggested addresses"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear suggested addresses?"
 msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
@@ -951,6 +1278,10 @@ msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close the dialog"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close the editor, or clear the selection"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -995,7 +1326,37 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Connect a device"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact created"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact saved"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts can only be added to a group of their own address book. Select contacts from one address book."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts in {selectionName}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Contacts that are already there"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -1011,19 +1372,37 @@ msgid "Conversations"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copied"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Copied to the clipboard"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copied to the clipboard."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copy"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copy {label}"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Copy address"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Copy the address"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -1034,8 +1413,19 @@ msgstr ""
 msgid "Copy to folder"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Copy to my contacts"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Country"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Create"
 msgstr ""
 
@@ -1085,6 +1475,7 @@ msgid "Date:"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Day"
 msgstr ""
 
@@ -1139,6 +1530,10 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "Default address book"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Default calendar"
 msgstr ""
@@ -1148,6 +1543,7 @@ msgid "Default reminder"
 msgstr ""
 
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -1166,6 +1562,10 @@ msgstr ""
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 #: apps/webmail/src/settings/rules/RuleList.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
@@ -1177,6 +1577,10 @@ msgstr ""
 #: apps/webmail/src/settings/rules/labels.ts
 msgctxt "rule action"
 msgid "Delete"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete “{dialogBookName}”?"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
@@ -1198,6 +1602,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Delete a recurring event"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Delete address book"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarList.tsx
@@ -1230,6 +1638,10 @@ msgstr ""
 msgid "Delete the folder “{0}”?"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete the group? The contacts stay"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete the rule"
 msgstr ""
@@ -1244,6 +1656,14 @@ msgstr ""
 msgid "Delete the script “{0}”?"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete undone"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Delete, after a confirmation"
+msgstr ""
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Deleted"
 msgstr ""
@@ -1256,8 +1676,18 @@ msgstr ""
 msgid "Density"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Department"
+msgstr ""
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Description"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Directory"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -1301,6 +1731,10 @@ msgstr ""
 msgid "Display and language"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Display name"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Do the following"
@@ -1329,6 +1763,9 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Done"
 msgstr ""
 
@@ -1366,6 +1803,10 @@ msgstr ""
 msgid "Drafts"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Drop a .vcf file here"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Drop files to attach them"
 msgstr ""
@@ -1376,12 +1817,17 @@ msgstr ""
 
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/settings/rules/RuleList.tsx
 msgid "Edit"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "Edit as script"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Edit contact"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageMenu.tsx
@@ -1398,11 +1844,30 @@ msgid "Edit rule"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Edit the contact"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Edit the event"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Edit the rule"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "Email"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Email {position}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Email group"
 msgstr ""
 
 #. placeholder {0}: folderName(dialog.mailbox)
@@ -1436,6 +1901,7 @@ msgstr ""
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Enter"
 msgstr ""
 
@@ -1448,6 +1914,7 @@ msgid "Enter a header name, such as X-Mailer."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Enter a name."
 msgstr ""
 
@@ -1483,6 +1950,7 @@ msgstr ""
 msgid "Error:"
 msgstr ""
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -1538,12 +2006,32 @@ msgstr ""
 msgid "Expand or collapse a folder"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "Export"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Export (.vcf)"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Extend the selection"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Fax"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Field"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Filled in from the name."
 msgstr ""
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
@@ -1560,6 +2048,16 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "First day of the week"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "First Last"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "First name"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageMenu.tsx
@@ -1713,10 +2211,6 @@ msgstr ""
 msgid "From:"
 msgstr ""
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
-#~ msgid "General"
-#~ msgstr ""
-
 #: apps/webmail/src/settings/pages.ts
 msgctxt "settings group"
 msgid "General"
@@ -1731,6 +2225,10 @@ msgid "Go through the events of the day"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Go to the first contact starting with it (Shift+letter for j, k, n…)"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Go to today"
 msgstr ""
 
@@ -1738,8 +2236,31 @@ msgstr ""
 msgid "Green"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Group"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Group · {members, plural, one {# member} other {# members}}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Group {name} created"
+msgstr ""
+
 #: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Group messages that belong to the same conversation into one row, and show them together when you open it."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Group name"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Groups"
 msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
@@ -1798,6 +2319,7 @@ msgstr ""
 msgid "Hex colour"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "Hide details"
 msgstr ""
@@ -1810,12 +2332,45 @@ msgstr ""
 msgid "Hide password"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Home"
+msgstr ""
+
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "I am away and will read your message when I return."
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Import"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Import contacts"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Import into"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+msgid "Import…"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Importing"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "In Outlook, use CalDav Synchronizer with the address of one address book; the address book home lists them all."
 msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
@@ -1875,6 +2430,14 @@ msgstr ""
 msgid "Italic"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Job title"
+msgstr ""
+
+#: apps/webmail/src/people/ContactList.tsx
+msgid "Jump to letter"
+msgstr ""
+
 #: apps/webmail/src/mail/folders.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Junk"
@@ -1886,6 +2449,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Keep a copy here"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Keep both"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -1901,6 +2468,11 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Keyword"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Labels"
 msgstr ""
 
 #: apps/webmail/src/settings/general/GeneralPage.tsx
@@ -1931,6 +2503,16 @@ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Last day"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Last name"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Last, First"
 msgstr ""
 
 #: apps/webmail/src/mail/CommandBar.tsx
@@ -1967,6 +2549,7 @@ msgstr ""
 msgid "List {value}"
 msgstr ""
 
+#: apps/webmail/src/people/ContactList.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -1978,12 +2561,20 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "Loading address books"
+msgstr ""
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Loading availability…"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Loading calendars"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Loading contacts"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -2012,6 +2603,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Location"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Looking in your contacts…"
 msgstr ""
 
 #: apps/webmail/src/shell/modules.ts
@@ -2050,6 +2645,7 @@ msgid "Make {0} active"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Make default"
 msgstr ""
 
@@ -2091,6 +2687,10 @@ msgstr ""
 msgid "MB"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Members"
+msgstr ""
+
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Message"
 msgstr ""
@@ -2129,6 +2729,10 @@ msgstr ""
 msgid "Messages the spam filter puts in Junk stay in Junk. Add a spam verdict condition to handle them yourself."
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Middle name"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Midnight"
 msgstr ""
@@ -2138,11 +2742,17 @@ msgstr ""
 msgid "Minimize"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Mobile"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Monday"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Month"
 msgstr ""
 
@@ -2164,11 +2774,30 @@ msgstr ""
 
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "More actions"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "More actions for {groupName}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "More actions for {name}"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "More details"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "More forwards than are done for one message"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "More name fields"
 msgstr ""
 
 #: apps/webmail/src/calendar/QuickCreate.tsx
@@ -2214,6 +2843,12 @@ msgstr ""
 msgid "Move through days and half hours"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Move to"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Move to {folder}"
 msgstr ""
@@ -2247,14 +2882,24 @@ msgstr ""
 msgid "My calendars"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "My contacts"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "Name"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Name or address"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Name or address in this address book"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -2273,8 +2918,21 @@ msgstr ""
 msgid "New"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "New address book"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "New calendar"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New contact"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
@@ -2296,11 +2954,32 @@ msgstr ""
 msgid "New folder in {0}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New group"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "New group…"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "New message to {address}"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New message to the contact or the selection"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -2331,7 +3010,19 @@ msgid "Next month"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Next or previous contact"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Next period"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "No contacts in this address book match"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No contacts yet"
 msgstr ""
 
 #: apps/webmail/src/calendar/AgendaView.tsx
@@ -2346,8 +3037,16 @@ msgstr ""
 msgid "No information"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No other address book"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "No problems found."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No results"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageList.tsx
@@ -2359,6 +3058,8 @@ msgid "No rules yet"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "None"
 msgstr ""
 
@@ -2390,8 +3091,17 @@ msgstr ""
 msgid "Not spam"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Notes"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Nothing here"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Nothing matches “{search}” in {selectionName}."
 msgstr ""
 
 #: apps/webmail/src/calendar/AgendaView.tsx
@@ -2450,6 +3160,10 @@ msgstr ""
 msgid "On {date}, {who} wrote:"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "On Android with DAVx5, choose “Groups are separate vCards”."
+msgstr ""
+
 #: apps/webmail/src/settings/out-of-office/text.ts
 msgid "On from {date}"
 msgstr ""
@@ -2470,7 +3184,12 @@ msgstr ""
 msgid "Only during this period"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Only http and https addresses can be saved."
+msgstr ""
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Only people with an account on this server can be added."
 msgstr ""
 
@@ -2478,12 +3197,28 @@ msgstr ""
 msgid "Only the active script runs when mail arrives. Out of office works whichever script is active."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Only the group is deleted; its members stay in your contacts."
+msgstr ""
+
+#: apps/webmail/src/people/ShareBookDialog.tsx
+msgid "Only you can see this address book."
+msgstr ""
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "Only you can see this calendar."
 msgstr ""
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Open contact"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the actions menu"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Open the contact"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -2498,8 +3233,14 @@ msgstr ""
 msgid "Operator"
 msgstr ""
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "Options (Shift+F10)"
+msgstr ""
+
+#. placeholder {0}: menu.book.book.name
 #. placeholder {0}: menu.calendar.calendar.name
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Options for {0}"
 msgstr ""
 
@@ -2518,6 +3259,10 @@ msgstr ""
 msgid "Orange"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Organization"
+msgstr ""
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Organize"
 msgstr ""
@@ -2531,20 +3276,42 @@ msgstr ""
 msgid "Organizer: {organizerName}"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Other"
+msgstr ""
+
 #: apps/webmail/src/settings/pages.ts
 msgid "Out of office"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Pager"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Password"
 msgstr ""
 
+#: apps/webmail/src/settings/pages.ts
 #: apps/webmail/src/shell/modules.ts
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "People"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "People commands"
+msgstr ""
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "People on this server only."
+msgstr ""
+
+#: apps/webmail/src/people/ShareBookDialog.tsx
+msgid "People who can edit can add, change and delete contacts in this address book. Sharing sends no email."
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
@@ -2552,6 +3319,7 @@ msgid "People who can edit can create, change and delete events, except events w
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "People with access"
 msgstr ""
 
@@ -2559,8 +3327,37 @@ msgstr ""
 msgid "Person"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Phone"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Phone {position}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Photo preview. Drag or use the arrow keys to move it."
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Pink"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Position the photo"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Postal code"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Prefix"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Press Enter after each label."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
@@ -2578,6 +3375,10 @@ msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Previous period"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Principal address"
 msgstr ""
 
 #: apps/webmail/src/calendar/labels.ts
@@ -2638,12 +3439,20 @@ msgstr ""
 msgid "Reading pane on the right"
 msgstr ""
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Recently used"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Red"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Redo"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Region"
 msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
@@ -2663,16 +3472,22 @@ msgstr ""
 msgid "Remote images were blocked to protect your privacy."
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Remove {memberName} from {groupName}"
+msgstr ""
+
 #: apps/webmail/src/compose/AttachmentList.tsx
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Remove {name}"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access for {personName}"
 msgstr ""
 
@@ -2681,9 +3496,17 @@ msgstr ""
 msgid "Remove action {0}"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove address {position}"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Remove condition {0}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove email {position}"
 msgstr ""
 
 #. placeholder {0}: index + 1
@@ -2695,16 +3518,41 @@ msgstr ""
 msgid "Remove from calendar"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Remove from group"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Remove from list"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Remove from suggestions"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Remove from suggestions (Shift+Delete)"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Remove link"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove phone {position}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove photo"
+msgstr ""
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Remove reminder"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove website {position}"
 msgstr ""
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
@@ -2716,6 +3564,10 @@ msgstr ""
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "Rename"
@@ -2726,12 +3578,21 @@ msgstr ""
 msgid "Rename {0}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Rename address book"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Rename calendar"
 msgstr ""
 
 #: apps/webmail/src/mail/actions.tsx
 msgid "Rename folder"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Rename group"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
@@ -2769,6 +3630,10 @@ msgstr ""
 msgid "repeats: {0}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Replace"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Replied"
 msgstr ""
@@ -2800,8 +3665,16 @@ msgstr ""
 msgid "Reply to people who write to you while you are away."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Resize the address book pane"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Resize the calendar pane"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Resize the contact list"
 msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
@@ -2826,7 +3699,16 @@ msgstr ""
 msgid "Results in {currentName}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Results in {selectionName}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Results in Directory"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
 msgstr ""
 
@@ -2904,6 +3786,8 @@ msgstr ""
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -2966,6 +3850,10 @@ msgstr ""
 msgid "Search {currentName}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search {selectionName}"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Search events"
 msgstr ""
@@ -2975,11 +3863,20 @@ msgstr ""
 msgid "Search folders"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search people"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Search results"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search the directory"
+msgstr ""
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Searching"
 msgstr ""
 
@@ -2996,6 +3893,10 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Select a contact to see the details"
+msgstr ""
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Select a message to read it"
 msgstr ""
@@ -3005,6 +3906,11 @@ msgstr ""
 msgid "Select all messages in this view"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Select contacts"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Select message from {who}"
 msgstr ""
@@ -3012,6 +3918,10 @@ msgstr ""
 #: apps/webmail/src/mail/MailModule.tsx
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Select messages"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Select or unselect the contact"
 msgstr ""
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -3052,6 +3962,7 @@ msgid "Sent to"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Server address"
 msgstr ""
 
@@ -3068,11 +3979,25 @@ msgid "Settings sections"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Share “{name}”"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Share…"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Shared"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Shared by {owner}"
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Shared contacts"
 msgstr ""
 
 #: apps/webmail/src/mail/MessageList.tsx
@@ -3087,10 +4012,15 @@ msgstr ""
 msgid "Show {name}"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Show all"
+msgstr ""
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Show as"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "Show details"
 msgstr ""
@@ -3110,6 +4040,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Show month"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Show names as"
 msgstr ""
 
 #: apps/webmail/src/auth/LoginPage.tsx
@@ -3163,6 +4097,10 @@ msgctxt "rule condition"
 msgid "Size"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Skip"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "smaller than"
 msgstr ""
@@ -3177,10 +4115,12 @@ msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused."
 msgstr ""
 
@@ -3193,9 +4133,18 @@ msgstr ""
 msgid "Something went wrong. Try again."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Sort by"
+msgstr ""
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Space"
+msgstr ""
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Space shows or hides it in All contacts; Shift+F10 opens its options"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -3252,6 +4201,7 @@ msgid "Stop processing more rules"
 msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Stop selecting"
 msgstr ""
 
@@ -3261,6 +4211,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RuleList.tsx
 msgid "Stops"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Street (address {position})"
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
@@ -3301,6 +4255,14 @@ msgstr ""
 
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "Subject:"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Suffix"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Suggested addresses"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
@@ -3350,6 +4312,18 @@ msgstr ""
 msgid "The active script cannot be deleted."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The address book and all its contacts are deleted, here and on your devices. People it is shared with lose access."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The address book still has contacts."
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The address could not be copied."
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr ""
@@ -3363,18 +4337,45 @@ msgid "The calendar shows every time in this zone. Automatic follows this device
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 #: apps/webmail/src/settings/rules/labels.ts
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "The change could not be saved. Try again."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "The change was refused ({type})."
 msgstr ""
 
 #. placeholder {0}: failure.setError.description ?? failure.setError.type
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "The change was refused: {0}"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The change was refused: {description}"
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The contact could not be saved. Try again."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contact no longer exists."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contact or its photo is too large."
+msgstr ""
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The contact was refused ({reason})."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contacts could not be loaded."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -3425,6 +4426,14 @@ msgstr ""
 msgid "The extension “{name}” is not supported"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "The file could not be imported. Try again."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "The file is larger than {megabytes} MB."
+msgstr ""
+
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "The file is larger than the {size} a script may have."
 msgstr ""
@@ -3456,6 +4465,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "The last day can't be before the first one."
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "The members of {name} could not be added. Try again."
 msgstr ""
 
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
@@ -3551,6 +4564,14 @@ msgstr ""
 msgid "The signature could not be saved."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "The suggested addresses could not be cleared. Try again."
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "The suggestion could not be removed. Try again."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 msgid "The username or password is incorrect."
 msgstr ""
@@ -3567,12 +4588,28 @@ msgstr ""
 msgid "These arguments cannot be used together"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "These contacts have no email address."
+msgstr ""
+
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "These filters were written by hand or by another program, so they are shown as a script. You can edit them here, or start over with rules; the script is then kept as a backup."
 msgstr ""
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "They are deleted here and on your devices. You can undo for a few seconds."
+msgstr ""
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "third"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "This address book is empty."
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "This address book is full."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
@@ -3589,6 +4626,18 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "This command is not allowed here"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "This contact has an encryption key."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This contact has more details from another app; they are kept."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This does not look like an email address; it is kept as typed."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
@@ -3609,6 +4658,14 @@ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "This folder still contains messages."
+msgstr ""
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "This group has {count} members; a message can go to at most {MAX_RECIPIENTS}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "This group has no members yet."
 msgstr ""
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
@@ -3637,6 +4694,15 @@ msgstr ""
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This message is in Junk; move it to respond."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This picture could not be read."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This picture stays too large even when made smaller."
 msgstr ""
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
@@ -3773,6 +4839,18 @@ msgstr ""
 msgid "Turn the rule on or off"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of address {position}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of email {position}"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of phone {position}"
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Underline"
 msgstr ""
@@ -3780,6 +4858,7 @@ msgstr ""
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/compose/Editor.tsx
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Undo"
 msgstr ""
 
@@ -3821,6 +4900,10 @@ msgstr ""
 msgid "Untitled attachment"
 msgstr ""
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Up to {megabytes} MB, exported from any address book."
+msgstr ""
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Update my calendar"
 msgstr ""
@@ -3857,6 +4940,10 @@ msgstr ""
 msgid "Use only one of Move to folder, Delete and Discard permanently."
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Use photo"
+msgstr ""
+
 #: apps/webmail/src/shell/Splitter.tsx
 msgid "Use the arrow keys to resize"
 msgstr ""
@@ -3874,6 +4961,7 @@ msgid "Use your email address and password."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "User name"
 msgstr ""
 
@@ -3894,7 +4982,13 @@ msgstr ""
 msgid "View in calendar"
 msgstr ""
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "View in directory"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "View only"
 msgstr ""
 
@@ -3908,6 +5002,15 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Warning:"
+msgstr ""
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Website"
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Website {position}"
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
@@ -3950,6 +5053,12 @@ msgstr ""
 msgid "Without attachments"
 msgstr ""
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Work"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Work week"
 msgstr ""
@@ -3970,6 +5079,10 @@ msgstr ""
 msgid "Write your message"
 msgstr ""
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Year (optional)"
+msgstr ""
+
 #: apps/webmail/src/calendar/recurrence.ts
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "Yearly on {date}"
@@ -3977,6 +5090,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "years"
+msgstr ""
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "You are not allowed to change this address book."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -4065,6 +5182,10 @@ msgstr ""
 msgid "Your changes to this rule have not been saved."
 msgstr ""
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Your contacts"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Your filters are paused by an administrator."
 msgstr ""
@@ -4115,4 +5236,8 @@ msgstr ""
 #: apps/webmail/src/auth/LoginPage.tsx
 #: apps/webmail/src/auth/problems.ts
 msgid "Your session has ended. Sign in again."
+msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Zoom"
 msgstr ""

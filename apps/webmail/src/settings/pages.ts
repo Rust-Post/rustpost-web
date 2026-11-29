@@ -6,8 +6,9 @@ import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
+import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
-import { hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Session } from "@rustpost/jmap-client";
+import { CONTACTS_CAPABILITY, hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Session } from "@rustpost/jmap-client";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 /**
@@ -52,6 +53,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     group: "general",
     order: 10,
     component: lazy(() => import("./general/GeneralPage.tsx")),
+  },
+  {
+    id: "people",
+    label: msg`People`,
+    icon: PeopleOutlineIcon,
+    group: "general",
+    order: 20,
+    component: lazy(() => import("../people/PeopleSettings.tsx").then((module) => ({ default: module.PeopleSettingsPage }))),
+    available: (session) => hasAccountCapability(session, CONTACTS_CAPABILITY),
   },
   {
     id: "mail",

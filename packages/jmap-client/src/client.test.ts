@@ -2,14 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AuthApi,
   CALENDARS_CAPABILITY,
+  CONTACTS_CAPABILITY,
   JmapClient,
   MethodError,
   NetworkError,
   PRINCIPALS_CAPABILITY,
   ProblemError,
   RUSTPOST_CALENDARS_CAPABILITY,
+  RUSTPOST_CONTACTS_CAPABILITY,
   calendarAccounts,
   capabilitiesFor,
+  contactsAccounts,
   expandUriTemplate,
   startPolling,
   type Session,
@@ -325,6 +328,58 @@ describe("calendar requests", () => {
       ["S1", false],
       ["S2", true],
     ]);
+  });
+});
+
+describe("contacts requests", () => {
+  const call = (name: string): [string, Record<string, unknown>, string] => [name, {}, "c0"];
+  const base = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
+
+  it("adds the contacts capability to the RFC 9610 methods and the RustPost one to the others", () => {
+    expect(capabilitiesFor([call("AddressBook/get"), call("ContactCard/query")])).toEqual([...base, CONTACTS_CAPABILITY]);
+    expect(capabilitiesFor([call("Recipient/suggest")])).toEqual([...base, RUSTPOST_CONTACTS_CAPABILITY]);
+    expect(capabilitiesFor([call("ContactGroup/expand"), call("ContactIndex/get"), call("ContactKey/get")])).toEqual([...base, RUSTPOST_CONTACTS_CAPABILITY]);
+    // Import is a RustPost method on a ContactCard name: both.
+    expect(capabilitiesFor([call("ContactCard/import")])).toEqual([...base, CONTACTS_CAPABILITY, RUSTPOST_CONTACTS_CAPABILITY]);
+    expect(capabilitiesFor([call("ContactCard/get"), call("Principal/query")])).toEqual([...base, PRINCIPALS_CAPABILITY, CONTACTS_CAPABILITY]);
+  });
+
+  it("lists the own account, then sharers by name, then the directory, and skips calendar-only accounts", () => {
+    const capability = { maxAddressBooksPerCard: 1, mayCreateAddressBook: false };
+    const shared: Session = {
+      ...session,
+      accounts: {
+        "dir-o1": { name: "Directory", isPersonal: false, isReadOnly: true, accountCapabilities: { [CONTACTS_CAPABILITY]: capability } },
+        S2: { name: "marco@example.org", isPersonal: false, isReadOnly: true, accountCapabilities: { [CONTACTS_CAPABILITY]: capability } },
+        A1: {
+          name: "ana@example.org",
+          isPersonal: true,
+          isReadOnly: false,
+          accountCapabilities: { [CONTACTS_CAPABILITY]: { ...capability, mayCreateAddressBook: true }, [RUSTPOST_CONTACTS_CAPABILITY]: { directoryAccountId: "dir-o1" } },
+        },
+        S1: { name: "bo@example.org", isPersonal: false, isReadOnly: false, accountCapabilities: { [CONTACTS_CAPABILITY]: capability } },
+        C1: { name: "cal-only@example.org", isPersonal: false, isReadOnly: false, accountCapabilities: { [CALENDARS_CAPABILITY]: {} } },
+      },
+      primaryAccounts: { [CONTACTS_CAPABILITY]: "A1" },
+    };
+    expect(contactsAccounts(shared).map((account) => [account.id, account.kind, account.isReadOnly])).toEqual([
+      ["A1", "own", false],
+      ["S1", "shared", false],
+      ["S2", "shared", true],
+      ["dir-o1", "directory", true],
+    ]);
+  });
+
+  it("uploads into another account when asked", async () => {
+    const urls: string[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url === "/jmap/session") return json(session);
+      return json({ accountId: "S1", blobId: "U1", type: "text/vcard", size: 1 }, 201);
+    });
+    const client = new JmapClient({ fetch });
+    await client.upload(new Blob(["x"]), "text/vcard", { accountId: "S1" });
+    expect(urls.at(-1)).toBe("/jmap/upload/S1/");
   });
 });
 

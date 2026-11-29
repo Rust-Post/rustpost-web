@@ -1,4 +1,11 @@
+import type { EmailAddress } from "@rustpost/jmap-client";
 import { createContext, use, type RefObject } from "react";
+
+/** A message to start in Mail, from another module (People's "New message"). */
+export interface ComposeDraft {
+  to?: EmailAddress[];
+  cc?: EmailAddress[];
+}
 
 export interface ShellContextValue {
   searchText: string;
@@ -12,6 +19,15 @@ export interface ShellContextValue {
   openModule: (id: string) => void;
   /** The module shown. */
   activeModule: string;
+  /**
+   * Opens a composer in Mail: the draft waits as a pending intent, the shell
+   * switches to Mail, and the mail module takes it (contacts.md 7.5).
+   */
+  compose: (draft: ComposeDraft) => void;
+  /** Changes whenever a new intent waits; Mail reads it on mount and on change. */
+  composeIntent: number;
+  /** The waiting intent, once; null when there is none. */
+  takeComposeIntent: () => ComposeDraft | null;
   /**
    * Opens the settings at a page (sieve.md 7.1), with values for it such as
    * a draft rule. Without a page: the last one used, else the first.

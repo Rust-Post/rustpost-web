@@ -263,6 +263,10 @@ msgid "A message that reaches this score is refused: nothing is delivered and th
 msgstr "Un mensaje que alcanza esta puntuación se rechaza: no se entrega nada y se le comunica al servidor que lo envía, lo que permite a un remitente real enterarse. No puede ser menor que la puntuación para Correo no deseado."
 
 #: apps/admin/src/api/problems.ts
+msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
+msgstr "Un número de teléfono solo puede tener dígitos, espacios y + ( ) - . /, con 40 caracteres como máximo."
+
+#: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "Una comprobación de seguridad bloqueó la solicitud. Recarga la página y vuelve a intentarlo."
@@ -446,6 +450,10 @@ msgstr "Todos los dominios"
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "All levels"
 msgstr "Todos los niveles"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "All users"
+msgstr "Todos los usuarios"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -920,6 +928,10 @@ msgstr "Modo de demostración: inicia sesión como <0>{admin}</0> con la contras
 msgid "Density"
 msgstr "Densidad"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Department"
+msgstr "Departamento"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Details of the message of {time}"
 msgstr "Detalles del mensaje del {time}"
@@ -940,6 +952,16 @@ msgstr "No se envió la respuesta de fuera de la oficina de <0>{recipient}</0>."
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Direction"
 msgstr "Sentido"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Directory"
+msgstr "Directorio"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Directory details saved."
+msgstr "Datos del directorio guardados."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -1379,6 +1401,10 @@ msgstr "Generar"
 msgid "Give the blocklist a name."
 msgstr "Ponle un nombre a la lista de bloqueo."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Given name"
+msgstr "Nombre"
+
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
 msgstr "Ir al resumen"
@@ -1390,6 +1416,15 @@ msgstr "Buena contraseña."
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Hasn't signed in yet."
 msgstr "Aún no ha iniciado sesión."
+
+#: apps/admin/src/users/UserBits.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Hidden from directory"
+msgstr "Oculto en el directorio"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Hidden users can still receive mail and sign in; other users cannot find them in the directory."
+msgstr "Los usuarios ocultos pueden seguir recibiendo correo e iniciando sesión; los demás usuarios no los encuentran en el directorio."
 
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
@@ -1459,6 +1494,10 @@ msgstr "Qué pasa con su correo"
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Its record in DNS:"
 msgstr "Su registro en el DNS:"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Job title"
+msgstr "Cargo"
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Junk"
@@ -1732,6 +1771,10 @@ msgstr "Mensajes guardados"
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Missing"
 msgstr "Falta"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Mobile"
+msgstr "Móvil"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Module"
@@ -2428,6 +2471,10 @@ msgstr "Guardar"
 msgid "Save changes"
 msgstr "Guardar cambios"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save directory details"
+msgstr "Guardar datos del directorio"
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Save mail filter settings"
 msgstr "Guardar la configuración de los filtros de correo"
@@ -2595,10 +2642,18 @@ msgstr "Configuración"
 msgid "Shortcuts"
 msgstr "Accesos directos"
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Show in the global address list"
+msgstr "Mostrar en la lista global de direcciones"
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
 msgid "Show password"
 msgstr "Mostrar contraseña"
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Shown in directory"
+msgstr "Visible en el directorio"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Shown to recipients next to the address."
@@ -2762,6 +2817,10 @@ msgstr "Enviado por <0>{account}</0> desde el correo web."
 msgid "Submitted by <0>{account}</0>."
 msgstr "Enviado por <0>{account}</0>."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Surname"
+msgstr "Apellidos"
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Temporary error"
 msgstr "Error temporal"
@@ -2910,6 +2969,10 @@ msgstr "El filtro reenvía a más direcciones de las permitidas para un mensaje;
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The filter may not create more folders, so the message went to the default folder."
 msgstr "El filtro no puede crear más carpetas, así que el mensaje fue a la carpeta predeterminada."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The global address list: what other users of the organization see when they look this user up."
+msgstr "La lista global de direcciones: lo que ven los demás usuarios de la organización al buscar a este usuario."
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
@@ -3593,8 +3656,8 @@ msgid "Try again"
 msgstr "Reintentar"
 
 #: apps/admin/src/users/UsersPage.tsx
-msgid "Try another search or domain."
-msgstr "Prueba con otra búsqueda u otro dominio."
+msgid "Try another search or filter."
+msgstr "Prueba otra búsqueda u otro filtro."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
@@ -3632,6 +3695,10 @@ msgstr "Usa al menos 10 caracteres para la contraseña."
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Use at most 200 characters, on one line."
 msgstr "Usa como mucho 200 caracteres, en una sola línea."
+
+#: apps/admin/src/api/problems.ts
+msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
+msgstr "Usa solo dígitos, espacios y + ( ) - . /, con 40 caracteres como máximo."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
@@ -3800,6 +3867,10 @@ msgstr "Con el filtro desactivado, todo el correo para tus usuarios se entrega e
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
 msgstr "Sin \"www\" ni \"mail\"; por ejemplo, example.org."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Work phone"
+msgstr "Teléfono del trabajo"
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Works"

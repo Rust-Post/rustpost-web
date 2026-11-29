@@ -21,6 +21,7 @@ import { useCompose } from "../compose/context.ts";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { Mark } from "../brand/Mark.tsx";
 import { stripCid } from "../sanitize/css.ts";
+import { AddressChip } from "./AddressChip.tsx";
 import { Attachments } from "./Attachments.tsx";
 import { hasInvitation, InvitationBanner } from "./InvitationBanner.tsx";
 import { displayName, fullDate, listDate } from "./format.ts";
@@ -41,9 +42,7 @@ function AddressList({ label, addresses }: { label: string; addresses: EmailAddr
       </Box>
       {shown.map((address, index) => (
         <Fragment key={`${address.email}-${index}`}>
-          <Tooltip title={address.email}>
-            <Box component="bdi">{displayName(address)}</Box>
-          </Tooltip>
+          <AddressChip address={address} />
           {index < shown.length - 1 ? ", " : ""}
         </Fragment>
       ))}
@@ -180,8 +179,8 @@ function MessageView({ store, email, role, collapsible, defaultOpen = true }: { 
           <SenderAvatar address={from} size={40} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1 }}>
-              <Typography sx={{ fontWeight: 700 }} dir="auto">
-                {displayName(from) || t`(unknown sender)`}
+              <Typography component="div" sx={{ fontWeight: 700 }} dir="auto">
+                {from ? <AddressChip address={from} strong /> : t`(unknown sender)`}
               </Typography>
               {from?.name && (
                 <Typography variant="body2" color="text.secondary" dir="ltr" sx={{ overflowWrap: "anywhere" }}>

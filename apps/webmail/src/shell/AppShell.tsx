@@ -7,10 +7,12 @@ import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.t
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
-import { ShellContext, type ShellContextValue } from "./ShellContext.tsx";
+import { ShellContext, type ComposeDraft, type ShellContextValue } from "./ShellContext.tsx";
 import { ShellSkeleton } from "./ShellSkeleton.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { TopBar } from "./TopBar.tsx";
+
+const MAIL = "mail";
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -35,6 +37,8 @@ export default function AppShell() {
     lastPage.current = id;
   }, []);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingCompose = useRef<ComposeDraft | null>(null);
+  const [composeIntent, setComposeIntent] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -61,9 +65,21 @@ export default function AppShell() {
       openHelp: () => setHelpOpen(true),
       openModule: setActive,
       activeModule: active,
+      compose: (draft) => {
+        pendingCompose.current = draft;
+        setComposeIntent((count) => count + 1);
+        setSearchText("");
+        setActive(MAIL);
+      },
+      composeIntent,
+      takeComposeIntent: () => {
+        const draft = pendingCompose.current;
+        pendingCompose.current = null;
+        return draft;
+      },
       openSettings,
     }),
-    [searchText, searchPlaceholder, active, openSettings],
+    [searchText, searchPlaceholder, active, composeIntent, openSettings],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);

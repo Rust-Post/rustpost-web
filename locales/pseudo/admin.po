@@ -263,6 +263,10 @@ msgid "A message that reaches this score is refused: nothing is delivered and th
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
+msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr ""
@@ -445,6 +449,10 @@ msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "All levels"
+msgstr ""
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "All users"
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -920,6 +928,10 @@ msgstr ""
 msgid "Density"
 msgstr ""
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Department"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Details of the message of {time}"
 msgstr ""
@@ -939,6 +951,16 @@ msgstr ""
 #: apps/admin/src/tracking/TrackingPage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Direction"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Directory"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Directory details saved."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -1379,6 +1401,10 @@ msgstr ""
 msgid "Give the blocklist a name."
 msgstr ""
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Given name"
+msgstr ""
+
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
 msgstr ""
@@ -1389,6 +1415,15 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Hasn't signed in yet."
+msgstr ""
+
+#: apps/admin/src/users/UserBits.tsx
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Hidden from directory"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Hidden users can still receive mail and sign in; other users cannot find them in the directory."
 msgstr ""
 
 #: apps/admin/src/auth/LoginPage.tsx
@@ -1458,6 +1493,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Its record in DNS:"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Job title"
 msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
@@ -1731,6 +1770,10 @@ msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Missing"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Mobile"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -2428,6 +2471,10 @@ msgstr ""
 msgid "Save changes"
 msgstr ""
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Save directory details"
+msgstr ""
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Save mail filter settings"
 msgstr ""
@@ -2595,9 +2642,17 @@ msgstr ""
 msgid "Shortcuts"
 msgstr ""
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Show in the global address list"
+msgstr ""
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
 msgid "Show password"
+msgstr ""
+
+#: apps/admin/src/users/UsersPage.tsx
+msgid "Shown in directory"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -2762,6 +2817,10 @@ msgstr ""
 msgid "Submitted by <0>{account}</0>."
 msgstr ""
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Surname"
+msgstr ""
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Temporary error"
 msgstr ""
@@ -2909,6 +2968,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The filter may not create more folders, so the message went to the default folder."
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "The global address list: what other users of the organization see when they look this user up."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -3593,7 +3656,7 @@ msgid "Try again"
 msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
-msgid "Try another search or domain."
+msgid "Try another search or filter."
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -3631,6 +3694,10 @@ msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Use at most 200 characters, on one line."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
+msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
 msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -3799,6 +3866,10 @@ msgstr ""
 
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Work phone"
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
