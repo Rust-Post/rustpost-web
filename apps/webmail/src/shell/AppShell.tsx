@@ -6,10 +6,12 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
 import { SettingsSheet } from "./SettingsSheet.tsx";
-import { ShellContext, type ShellContextValue } from "./ShellContext.tsx";
+import { ShellContext, type ComposeDraft, type ShellContextValue } from "./ShellContext.tsx";
 import { ShellSkeleton } from "./ShellSkeleton.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { TopBar } from "./TopBar.tsx";
+
+const MAIL = "mail";
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -25,6 +27,8 @@ export default function AppShell() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingCompose = useRef<ComposeDraft | null>(null);
+  const [composeIntent, setComposeIntent] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -51,8 +55,20 @@ export default function AppShell() {
       openHelp: () => setHelpOpen(true),
       openModule: setActive,
       activeModule: active,
+      compose: (draft) => {
+        pendingCompose.current = draft;
+        setComposeIntent((count) => count + 1);
+        setSearchText("");
+        setActive(MAIL);
+      },
+      composeIntent,
+      takeComposeIntent: () => {
+        const draft = pendingCompose.current;
+        pendingCompose.current = null;
+        return draft;
+      },
     }),
-    [searchText, searchPlaceholder, active],
+    [searchText, searchPlaceholder, active, composeIntent],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);

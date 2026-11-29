@@ -3,7 +3,7 @@ import { createContext, use } from "react";
 
 /** Opens composers. Provided by `ComposeProvider` inside the mail module. */
 export interface ComposeApi {
-  newMessage: (to?: EmailAddress[]) => void;
+  newMessage: (to?: EmailAddress[], cc?: EmailAddress[]) => void;
   reply: (id: Id, all: boolean) => void;
   forward: (id: Id) => void;
   editDraft: (id: Id) => void;
