@@ -93,7 +93,9 @@ export class CryptoClient {
     if (!this.#transport) {
       const onStatus = (status: UnlockStatus) => this.#setStatus(status);
       const host = () => this.#host;
-      this.#transport = import.meta.env.MODE === "test" || typeof Worker === "undefined" ? inProcessTransport(host, onStatus) : workerTransport(host, onStatus);
+      // The test build runs the handler in-process (jsdom has no Worker); every other build uses the Worker,
+      // and the in-process path is compiled away.
+      this.#transport = import.meta.env.MODE === "test" ? inProcessTransport(host, onStatus) : workerTransport(host, onStatus);
     }
     return this.#transport;
   }

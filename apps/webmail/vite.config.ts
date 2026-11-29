@@ -5,6 +5,7 @@ import type { ProxyOptions } from "vite";
 import { defineConfig } from "vitest/config";
 import { devCsp } from "./tools/csp-plugin.ts";
 import { mockDownloads } from "./tools/mock-downloads.ts";
+import { thirdPartyNotices } from "./tools/third-party-notices.ts";
 
 const NONCE_PLACEHOLDER = "__CSP_NONCE__";
 
@@ -13,6 +14,7 @@ export default defineConfig(({ mode, command }) => {
   if (mock && command === "build") {
     throw new Error("Mock mode is for the dev server only; it must never be built.");
   }
+  const notices = thirdPartyNotices();
   const target = process.env.RUSTPOST_DEV_SERVER ?? "https://localhost:8443";
   const proxy: ProxyOptions = {
     target,
@@ -40,6 +42,8 @@ export default defineConfig(({ mode, command }) => {
       lingui(),
       devCsp(NONCE_PLACEHOLDER),
       ...(mock ? [mockDownloads()] : []),
+      notices.collect(),
+      notices.emit(),
     ],
     resolve: {
       // The brand comes from packages/ui, linked source: make sure it shares
@@ -61,6 +65,7 @@ export default defineConfig(({ mode, command }) => {
     worker: {
       // The crypto Worker splits OpenPGP.js's lazy chunks (Argon2), which needs ES module workers.
       format: "es",
+      plugins: () => [notices.collect()],
     },
     test: {
       environment: "jsdom",
