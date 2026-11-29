@@ -1,0 +1,127 @@
+import type { Identity } from "@rustpost/jmap-client";
+import { describe, expect, it } from "vitest";
+import { ACCOUNT_ID } from "../mock/data.ts";
+import { DEMO_KEY_PASSPHRASE } from "../mock/crypto.ts";
+import { MAILBOX, mockClient } from "../test/mockClient.ts";
+import { CryptoClient } from "./client.ts";
+import { draftMarker } from "./compose/original.ts";
+import { MemoryKeyStorage } from "./keystore.ts";
+import { fromUtf8 } from "./mime/bytes.ts";
+import { headerValue, parseEntity } from "./mime/split.ts";
+import { readDepsFor } from "./reading/deps.ts";
+import { readProtected } from "./reading/pipeline.ts";
+import { saveEncryptedDraft, sendProtected, type ProtectedInput } from "./send.ts";
+import { CryptoStore } from "./store.ts";
+
+async function setup() {
+  const { server, client } = mockClient({ crypto: {} });
+  const store = new CryptoStore(client, ACCOUNT_ID, new CryptoClient(), new MemoryKeyStorage());
+  await store.load();
+  const identity = (await client.call("Identity/get", { accountId: ACCOUNT_ID, ids: null })).list[0] as Identity;
+  const input = (patch: Partial<ProtectedInput>): ProtectedInput => ({
+    type: "openpgp",
+    sign: true,
+    encrypt: true,
+    identity,
+    to: [{ name: "Bo Ek", email: "bo@remote.test" }],
+    cc: [],
+    bcc: [],
+    subject: "Door code",
+    html: "<p>The code is 4711.</p>",
+    inReplyTo: null,
+    references: null,
+    attachments: [],
+    drafts: MAILBOX.drafts,
+    sent: MAILBOX.sent,
+    previousDraftId: null,
+    ...patch,
+  });
+  const raw = async (blobId: string) => {
+    const response = await server.handle(`/jmap/download/${ACCOUNT_ID}/${blobId}/message.eml?type=message/rfc822`);
+    return new Uint8Array(await response!.arrayBuffer());
+  };
+  return { server, store, input, raw };
+}
+
+describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
+  it("asks to unlock before signing, then sends an encrypted message with a separate copy per Bcc recipient", async () => {
+    const { server, store, input, raw } = await setup();
+    const message = input({ bcc: [{ name: null, email: "cy@remote.test" }] });
+    expect(await sendProtected(store, message)).toMatchObject({ ok: false, problem: { kind: "locked" } });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const sent = await sendProtected(store, message);
+    expect(sent).toMatchObject({ ok: true, bccFailed: [] });
+    const calls = server.requests.flatMap((request) => request.methodCalls);
+    const imported = calls.find(([name]) => name === "Email/import")!;
+    expect(Object.keys((imported[1] as { emails: object }).emails)).toEqual(["d1", "b1"]);
+    const submission = calls.find(([name]) => name === "EmailSubmission/set")![1] as { create: Record<string, { envelope: { rcptTo: { email: string }[] } }>; onSuccessDestroyEmail: string[] };
+    expect(submission.create.s1!.envelope.rcptTo.map((address) => address.email)).toEqual(["bo@remote.test"]);
+    expect(submission.create.s2!.envelope.rcptTo.map((address) => address.email)).toEqual(["cy@remote.test"]);
+    expect(submission.onSuccessDestroyEmail).toEqual(["#s2"]);
+    // The Sent copy remembers the Bcc in its outer header block; the Bcc copy is gone.
+    const inSent = server.emails.filter((email) => email.mailboxIds[MAILBOX.sent] && email.security === "pgp-encrypted");
+    expect(inSent).toHaveLength(1);
+    expect(server.emails.filter((email) => email.mailboxIds[MAILBOX.drafts] && email.security)).toHaveLength(0);
+    const bytes = await raw(inSent[0]!.blobId);
+    const outer = parseEntity(bytes);
+    expect(headerValue(outer.headers, "bcc")).toBe("cy@remote.test");
+    expect(headerValue(outer.headers, "subject")).toBe("[...]");
+    expect(headerValue(outer.headers, "autocrypt")).toMatch(/^addr=demo@rustpost\.test; keydata=/);
+    // The sender reads the Sent copy: signed by their own (local) key, no Bcc inside.
+    const report = await readProtected(bytes, inSent[0]!, readDepsFor(store), { from: "demo@rustpost.test" });
+    expect(report).toMatchObject({ outcome: "ok", encrypted: true });
+    expect(report.signature).toMatchObject({ status: "valid", verified: true });
+    expect(report.email?.subject).toBe("Door code");
+    expect(report.innerHeaders.some((header) => header.key === "bcc")).toBe(false);
+    // Looked-up keys are pinned (section 7.5).
+    await store.loadPeers();
+    expect(store.getState().peers.map((peer) => [peer.email, peer.source]).sort()).toEqual([
+      ["bo@remote.test", "lookup"],
+      ["cy@remote.test", "lookup"],
+    ]);
+  }, 60_000);
+
+  it("stops for recipients without a key and for a changed key", async () => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    expect(await sendProtected(store, input({ to: [{ name: null, email: "eva@other.test" }, { name: null, email: "bo@remote.test" }] }))).toMatchObject({
+      ok: false,
+      problem: { kind: "missingKeys", addresses: ["eva@other.test"] },
+    });
+    // A pinned key for Bo that differs from what WKD now serves.
+    const other = await store.crypto.call("generateOpenpgp", { name: "Bo", emails: ["bo@remote.test"], expiresIn: 0, passphrase: "x", argon2: { passes: 1, parallelism: 1, memoryExponent: 10 } });
+    await store.savePeer({ type: "openpgp", email: "bo@remote.test", publicKey: other.publicKey, source: "lookup" });
+    store.forgetLookups();
+    const outcome = await sendProtected(store, input({}));
+    expect(outcome).toMatchObject({ ok: false, problem: { kind: "keyChanged" } });
+  }, 60_000);
+
+  it("signs without encrypting (no unlock is needed to encrypt to oneself, but signing needs one)", async () => {
+    const { server, store, input, raw } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    expect(await sendProtected(store, input({ encrypt: false, bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true });
+    const email = server.emails.find((candidate) => candidate.security === "pgp-signed")!;
+    expect(email.mailboxIds[MAILBOX.sent]).toBe(true);
+    const calls = server.requests.flatMap((request) => request.methodCalls);
+    expect(Object.keys((calls.find(([name]) => name === "Email/import")![1] as { emails: object }).emails)).toEqual(["d1"]);
+    const report = await readProtected(await raw(email.blobId), email, readDepsFor(store), { from: "demo@rustpost.test" });
+    expect(report.signature).toMatchObject({ status: "valid", matchesFrom: true });
+  }, 60_000);
+
+  it("saves an encrypted draft to the sender only, replacing the previous one, and reads it back", async () => {
+    const { server, store, input, raw } = await setup();
+    const first = await saveEncryptedDraft(store, input({ sign: false }));
+    expect(first.ok).toBe(true);
+    const second = await saveEncryptedDraft(store, input({ sign: false, subject: "Door code (v2)", previousDraftId: first.ok ? first.draftId : null }));
+    if (!second.ok) throw new Error("not saved");
+    const drafts = server.emails.filter((email) => email.mailboxIds[MAILBOX.drafts] && email.security === "pgp-encrypted");
+    expect(drafts.map((email) => email.id)).toEqual([second.draftId]);
+    expect(drafts[0]!.keywords).toMatchObject({ $draft: true });
+    const bytes = await raw(drafts[0]!.blobId);
+    expect(fromUtf8(bytes)).not.toContain("4711");
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const report = await readProtected(bytes, drafts[0]!, readDepsFor(store), { from: "demo@rustpost.test" });
+    expect(report.email?.subject).toBe("Door code (v2)");
+    expect(draftMarker(report.innerHeaders)).toEqual({ sign: false, encrypt: true, type: "openpgp" });
+  }, 60_000);
+});

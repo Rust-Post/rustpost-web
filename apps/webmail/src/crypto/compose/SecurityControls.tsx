@@ -32,6 +32,8 @@ import type { RecipientKey, RecipientStatus } from "../lookup.ts";
 import { CRYPTO_KEYS, KIND_NAMES } from "../shortcuts.ts";
 
 const CHECKING: RecipientStatus = "checking";
+const TOGGLE_SIGN = "sign";
+const TOGGLE_ENCRYPT = "encrypt";
 
 export function useStatusText() {
   const { t } = useLingui();
@@ -164,8 +166,8 @@ export function SecurityToolbar(props: ToolbarProps) {
   );
   return (
     <Box role="group" aria-label={t`Security`} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
-      {toggle("sign", props.sign, t`Sign`, <DrawIcon fontSize="small" />, props.onSign, CRYPTO_KEYS.sign.join("+"))}
-      {toggle("encrypt", props.encrypt, t`Encrypt`, <LockIcon fontSize="small" />, props.onEncrypt, CRYPTO_KEYS.encrypt.join("+"))}
+      {toggle(TOGGLE_SIGN, props.sign, t`Sign`, <DrawIcon fontSize="small" />, props.onSign, CRYPTO_KEYS.sign.join("+"))}
+      {toggle(TOGGLE_ENCRYPT, props.encrypt, t`Encrypt`, <LockIcon fontSize="small" />, props.onEncrypt, CRYPTO_KEYS.encrypt.join("+"))}
       <Tooltip title={t`Security options`}>
         <IconButton size="small" aria-label={t`Security options`} aria-haspopup="menu" aria-controls={anchor ? menuId : undefined} onClick={(event) => setAnchor(event.currentTarget)}>
           <ArrowDropDownIcon fontSize="small" />
