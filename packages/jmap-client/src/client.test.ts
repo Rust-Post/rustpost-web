@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AuthApi,
   CALENDARS_CAPABILITY,
+  CRYPTO_CAPABILITY,
   JmapClient,
   MethodError,
   NetworkError,
@@ -320,5 +321,19 @@ describe("calendar requests", () => {
       ["S1", false],
       ["S2", true],
     ]);
+  });
+});
+
+describe("crypto requests", () => {
+  it("adds the crypto capability for its methods and for Email/get with security", () => {
+    const base = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
+    const call = (name: string, args: Record<string, unknown> = {}): [string, Record<string, unknown>, string] => [name, args, "c0"];
+    for (const name of ["CryptoKey/get", "PeerKey/set", "KeyLookup/get", "CryptoSettings/get", "CryptoPki/fetch", "CryptoTrust/get"]) {
+      expect(capabilitiesFor([call(name)])).toEqual([...base, CRYPTO_CAPABILITY]);
+    }
+    expect(capabilitiesFor([call("Email/get", { properties: ["id", "security"] })])).toEqual([...base, CRYPTO_CAPABILITY]);
+    expect(capabilitiesFor([call("Email/get", { properties: ["id", "subject"] })])).toEqual(base);
+    // Email/import needs only mail; with a submission in the same request, submission too.
+    expect(capabilitiesFor([call("Email/import"), call("EmailSubmission/set")])).toEqual([...base, "urn:ietf:params:jmap:submission"]);
   });
 });

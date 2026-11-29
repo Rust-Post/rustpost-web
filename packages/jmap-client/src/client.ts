@@ -4,6 +4,7 @@ import {
   RUSTPOST_CALENDARS_CAPABILITY,
   type CalendarAccountCapability,
 } from "./calendar.ts";
+import { CRYPTO_CAPABILITY } from "./crypto.ts";
 import { MethodError } from "./errors.ts";
 import { Http, type HttpOptions } from "./http.ts";
 import {
@@ -91,7 +92,8 @@ export class BatchResult {
 /**
  * The capabilities a request needs: core and mail always, submission when it
  * calls `Identity/*` or `EmailSubmission/*` (the server refuses those without
- * it), and the calendar capabilities for the calendar methods (calendar.md 5.1).
+ * it), the calendar capabilities for the calendar methods (calendar.md 5.1),
+ * and the crypto capability for the crypto methods (crypto.md 5.1).
  */
 export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
@@ -100,6 +102,9 @@ export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   if (calls("Calendar/", "CalendarEvent/", "ParticipantIdentity/")) using.push(CALENDARS_CAPABILITY);
   if (calls("Principal/")) using.push(PRINCIPALS_CAPABILITY);
   if (calls("FreeBusy/", "CalendarInvite/")) using.push(RUSTPOST_CALENDARS_CAPABILITY);
+  // The crypto methods, and `Email/get` asking for `security` (crypto.md 5.2).
+  const wantsSecurity = methodCalls.some(([name, args]) => name === "Email/get" && Array.isArray(args.properties) && args.properties.includes("security"));
+  if (wantsSecurity || calls("CryptoKey/", "PeerKey/", "KeyLookup/", "CryptoSettings/", "CryptoPki/", "CryptoTrust/")) using.push(CRYPTO_CAPABILITY);
   return using;
 }
 
