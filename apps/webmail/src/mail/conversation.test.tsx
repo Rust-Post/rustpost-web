@@ -43,8 +43,8 @@ describe("conversation view", () => {
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await user.click(screen.getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
-    await user.click(within(dialog).getByRole("tab", { name: "Mail" }));
-    await user.click(within(dialog).getByRole("switch", { name: "Conversation view" }));
+    await user.click(within(dialog).getByRole("button", { name: "Layout" }));
+    await user.click(await within(dialog).findByRole("switch", { name: "Conversation view" }));
     expect(JSON.parse(localStorage.getItem("rustpost.settings") ?? "{}").conversationView).toBe(true);
   });
 
@@ -54,7 +54,7 @@ describe("conversation view", () => {
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await user.click(screen.getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
-    await user.click(within(dialog).getByRole("tab", { name: "Signatures" }));
+    await user.click(within(dialog).getByRole("button", { name: "Signatures" }));
     const editor = (await within(dialog).findByRole("textbox", { name: "Signature for demo@rustpost.test" })) as HTMLElement & {
       editor: { commands: { setContent: (html: string) => void } };
     };

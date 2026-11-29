@@ -9,7 +9,7 @@ import { prefixer } from "stylis";
 import { BRAND_SEED } from "../brand/brand.ts";
 import { cspNonce } from "../csp.ts";
 import { useLocale } from "../i18n/i18n.tsx";
-import { useSettings } from "../settings.ts";
+import { useSettings } from "../settings/store.ts";
 import { createAppTheme } from "./theme.ts";
 
 let caches: { ltr: EmotionCache; rtl: EmotionCache } | null = null;

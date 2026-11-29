@@ -30,7 +30,7 @@ describe("locale", () => {
   it("resolves the user choice first, then the browser languages", () => {
     localStorage.setItem("rustpost.settings", JSON.stringify({ locale: "ar" }));
     vi.stubGlobal("navigator", { languages: ["es-MX", "en"] });
-    return import("../settings.ts").then(({ reloadSettings }) => {
+    return import("../settings/store.ts").then(({ reloadSettings }) => {
       reloadSettings();
       expect(initialLocale()).toBe("ar");
       localStorage.clear();

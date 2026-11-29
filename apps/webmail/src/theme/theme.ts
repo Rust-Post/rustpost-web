@@ -1,5 +1,5 @@
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
-import type { Density } from "../settings.ts";
+import type { Density } from "../settings/store.ts";
 import { avatarPalette, m3Colors, type M3Colors } from "./m3.ts";
 
 declare module "@mui/material/styles" {

@@ -1,11 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
@@ -13,12 +16,19 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { useId, useState } from "react";
 import { useSession } from "../auth/session.tsx";
+import { useCalendarPrefs } from "../calendar/locale.ts";
+import { useOutOfOffice } from "../settings/out-of-office/hooks.ts";
+import { vacationStatus } from "../settings/out-of-office/text.ts";
 import { initials } from "../mail/format.ts";
 import { ADMIN_URL } from "./admin.ts";
+import { useShell } from "./ShellContext.tsx";
 
 export function AccountMenu() {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { me, signOut } = useSession();
+  const { openSettings } = useShell();
+  const outOfOffice = useOutOfOffice();
+  const prefs = useCalendarPrefs();
   const c = useTheme().m3;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -69,6 +79,34 @@ export function AccountMenu() {
             {t`Admin console`}
           </MenuItem>
         )}
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            openSettings();
+          }}
+        >
+          <ListItemIcon>
+            <SettingsOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          {t`Settings`}
+        </MenuItem>
+        {outOfOffice.enabled && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              openSettings("out-of-office");
+            }}
+          >
+            <ListItemIcon>
+              <EventBusyOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText
+              primary={t`Automatic replies`}
+              secondary={outOfOffice.state.status === "ready" ? vacationStatus(i18n, outOfOffice.state.value, prefs.locale, prefs.zone) : " "}
+            />
+          </MenuItem>
+        )}
+        <Divider />
         <MenuItem
           onClick={() => {
             setAnchor(null);

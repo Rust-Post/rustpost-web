@@ -15,7 +15,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import type { CalendarView } from "../settings.ts";
+import type { CalendarView } from "../settings/store.ts";
 import { CALENDAR_KEYS } from "./shortcuts.ts";
 
 export const VIEW_LABELS: Record<CalendarView, MessageDescriptor> = {

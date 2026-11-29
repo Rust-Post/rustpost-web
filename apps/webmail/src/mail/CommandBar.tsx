@@ -19,7 +19,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { Id, Mailbox } from "@rustpost/jmap-client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { updateSettings, useSettings, type ReadingPane } from "../settings.ts";
+import { updateSettings, useSettings, type ReadingPane } from "../settings/store.ts";
 import { useMessageCommands, type MessageCommand } from "./MessageMenu.tsx";
 import type { MailStore } from "./store.ts";
 

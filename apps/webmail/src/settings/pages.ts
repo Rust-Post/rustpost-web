@@ -1,0 +1,108 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import type { SvgIconComponent } from "@mui/icons-material";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
+import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
+import MailOutlineIcon from "@mui/icons-material/MailOutlined";
+import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
+import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
+import { hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Session } from "@rustpost/jmap-client";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+
+/**
+ * The settings area (sieve.md 7.1). Adding a page is one entry here and a
+ * component in the feature's own directory; nothing else in the shell
+ * changes. The component is the module's default export, or mapped from a
+ * named one with `lazy(() => import(…).then((m) => ({ default: m.Page })))`.
+ */
+export type SettingsGroup = "general" | "mail" | "calendar" | "security";
+
+export interface SettingsPageProps {
+  /** Values passed to openSettings, e.g. a draft rule. */
+  params?: Readonly<Record<string, unknown>>;
+  /** A page with unsaved changes says so; the sheet asks before leaving it. */
+  setDirty(dirty: boolean): void;
+}
+
+export interface SettingsPage {
+  id: string; // stable; used by openSettings
+  label: MessageDescriptor; // msg`Rules`
+  icon: SvgIconComponent;
+  group: SettingsGroup;
+  order: number; // within the group
+  component: LazyExoticComponent<ComponentType<SettingsPageProps>>;
+  /** Shown only when this returns true (capability checks). */
+  available?(session: Session): boolean;
+}
+
+/** Group headings, in the order the navigation shows them. */
+export const SETTINGS_GROUPS: readonly [SettingsGroup, MessageDescriptor][] = [
+  ["general", msg({ message: "General", context: "settings group" })],
+  ["mail", msg({ message: "Mail", context: "settings group" })],
+  ["calendar", msg({ message: "Calendar", context: "settings group" })],
+  ["security", msg({ message: "Security", context: "settings group" })],
+];
+
+export const SETTINGS_PAGES: readonly SettingsPage[] = [
+  {
+    id: "general",
+    label: msg`Display and language`,
+    icon: PaletteOutlinedIcon,
+    group: "general",
+    order: 10,
+    component: lazy(() => import("./general/GeneralPage.tsx")),
+  },
+  {
+    id: "mail",
+    label: msg({ message: "Layout", context: "settings page" }),
+    icon: MailOutlineIcon,
+    group: "mail",
+    order: 10,
+    component: lazy(() => import("./mail/MailPage.tsx")),
+  },
+  {
+    id: "signatures",
+    label: msg`Signatures`,
+    icon: DrawOutlinedIcon,
+    group: "mail",
+    order: 20,
+    component: lazy(() => import("./signatures/SignaturesPage.tsx")),
+  },
+  {
+    id: "rules",
+    label: msg`Rules`,
+    icon: RuleOutlinedIcon,
+    group: "mail",
+    order: 30,
+    component: lazy(() => import("./rules/RulesPage.tsx")),
+    available: (session) => hasAccountCapability(session, SIEVE_CAPABILITY),
+  },
+  {
+    id: "out-of-office",
+    label: msg`Out of office`,
+    icon: EventBusyOutlinedIcon,
+    group: "mail",
+    order: 40,
+    component: lazy(() => import("./out-of-office/OutOfOfficePage.tsx")),
+    available: (session) => hasAccountCapability(session, VACATION_CAPABILITY),
+  },
+  {
+    id: "calendar",
+    label: msg({ message: "Calendar", context: "settings page" }),
+    icon: CalendarMonthOutlinedIcon,
+    group: "calendar",
+    order: 10,
+    component: lazy(() => import("../calendar/CalendarSettings.tsx").then((module) => ({ default: module.CalendarSettingsPage }))),
+  },
+  // crypto design: { id: "encryption", group: "security", order: 10,
+  //   component: lazy(() => import("../crypto/EncryptionSettings.tsx")), … }
+];
+
+/** The pages this session offers, in navigation order. */
+export function visiblePages(session: Session | null, pages: readonly SettingsPage[] = SETTINGS_PAGES): SettingsPage[] {
+  const groupIndex = (group: SettingsGroup) => SETTINGS_GROUPS.findIndex(([id]) => id === group);
+  return pages
+    .filter((page) => !page.available || (session !== null && page.available(session)))
+    .sort((a, b) => groupIndex(a.group) - groupIndex(b.group) || a.order - b.order);
+}
