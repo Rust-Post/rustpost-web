@@ -26,6 +26,12 @@ import {
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../fixtures/openpgp/${name}`, import.meta.url)));
 const text = (name: string) => fromUtf8(fixture(name));
+/** The S2K fields OpenPGP.js keeps on secret key packets (not in its typings). */
+interface S2kPacket {
+  s2kUsage: number;
+  s2k: { type: string } | null;
+}
+
 const FAST = { passes: 1, parallelism: 1, memoryExponent: 10 };
 
 const FIELDS: MessageFields = {
@@ -47,7 +53,7 @@ describe("keys", () => {
     expect(generated.info).toMatchObject({ version: 4, algorithm: "ed25519+cv25519", emails: ["ana@example.org", "sales@example.org"], canEncrypt: true, canSign: true, revoked: false });
     expect(generated.info.fingerprint).toMatch(/^[0-9A-F]{40}$/);
     const stored = (await openpgp.readPrivateKey({ binaryKey: generated.secret })) as openpgp.PrivateKey;
-    for (const packet of [stored.keyPacket, ...stored.subkeys.map((subkey) => subkey.keyPacket)] as openpgp.SecretKeyPacket[]) {
+    for (const packet of [stored.keyPacket, ...stored.subkeys.map((subkey) => subkey.keyPacket)] as unknown as S2kPacket[]) {
       expect(packet.s2kUsage).toBe(253);
       expect(packet.s2k?.type).toBe("argon2");
       expect((packet.s2k as unknown as { encodedM: number }).encodedM ?? ARGON2_PARAMS.memoryExponent).toBe(16);
@@ -81,7 +87,7 @@ describe("keys", () => {
     const ana = await unlock(text("ana.sec.asc"), "ana fixture passphrase");
     const armored = await exportSecret(ana, "file passphrase");
     const exported = (await openpgp.readPrivateKey({ armoredKey: armored })) as openpgp.PrivateKey;
-    const packet = exported.keyPacket as openpgp.SecretKeyPacket;
+    const packet = exported.keyPacket as unknown as S2kPacket;
     expect(packet.s2kUsage).toBe(254);
     expect(packet.s2k?.type).toBe("iterated");
     expect((packet.s2k as unknown as { c: number }).c).toBe(255);

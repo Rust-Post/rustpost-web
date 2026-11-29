@@ -13,7 +13,7 @@ export function installMock(): MockServer {
   } catch {
     storage = null;
   }
-  const server = new MockServer({ latency: [120, 450], storage, arrivalAfterMs: 75_000, deliveryDelayMs: 1500 });
+  const server = new MockServer({ latency: [120, 450], storage, arrivalAfterMs: 75_000, deliveryDelayMs: 1500, crypto: { samples: true } });
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

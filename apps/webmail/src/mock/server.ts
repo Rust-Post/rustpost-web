@@ -10,6 +10,8 @@ import type {
 } from "@rustpost/jmap-client";
 import { MOCK_BLOBS, MOCK_SESSION_COOKIE } from "./blobs.ts";
 import { CALENDARS, MockCalendar, PRINCIPALS, RUSTPOST_CALENDARS } from "./calendar.ts";
+import { CRYPTO, MockCrypto, cryptoSampleEmails, type MockCryptoOptions } from "./crypto.ts";
+import { emailFromRaw, removeTopBcc } from "./cryptoDetect.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
 import {
   ACCOUNT_ID,
@@ -47,6 +49,8 @@ export interface MockServerOptions {
   serveSampleBlobs?: boolean;
   /** The zone the sample calendar events are written in (the browser's by default). */
   calendarZone?: string;
+  /** OpenPGP and S/MIME (docs/crypto.md 5); false hides the capability. */
+  crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -166,6 +170,7 @@ export class MockServer {
   #arrived = false;
   #startedAt: number;
   readonly calendar: MockCalendar;
+  readonly crypto: MockCrypto | null;
   /** Every JMAP request body, in order, for tests. */
   readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
 
@@ -182,7 +187,17 @@ export class MockServer {
         return this.#mailboxes.find((mailbox) => email?.mailboxIds[mailbox.id])?.role ?? null;
       },
     });
-    this.#emails = [...buildEmails(now), ...this.calendar.emails()];
+    this.crypto =
+      options.crypto === false
+        ? null
+        : new MockCrypto({
+            ...options.crypto,
+            now: () => this.#now(),
+            ownAddresses: () => this.#identities.map((identity) => identity.email),
+            storeBlob: (id, data, type) => this.#blobs.set(id, { id, type, size: data.length, data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer }),
+          });
+    const inbox = this.#mailboxes.find((mailbox) => mailbox.role === "inbox")!.id;
+    this.#emails = [...buildEmails(now), ...this.calendar.emails(), ...(this.crypto && options.crypto && options.crypto.samples ? cryptoSampleEmails(now, inbox) : [])];
     this.#identities = buildIdentities();
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
@@ -226,7 +241,11 @@ export class MockServer {
     const { pathname } = new URL(url, "http://mock.invalid");
     if (!/^\/(api|jmap)\//.test(pathname) && pathname !== "/.well-known/jmap") return null;
     const method = (init.method ?? "GET").toUpperCase();
-    if (pathname.startsWith("/jmap/download/")) return this.#download(pathname);
+    if (pathname.startsWith("/jmap/download/")) {
+      // The sample protected messages are generated on first use.
+      if (this.crypto && /\/M?Ecr\d/.test(pathname)) await this.crypto.ready();
+      return this.#download(pathname);
+    }
     const [min, max] = this.#options.latency ?? [0, 0];
     if (max > 0) await new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
     this.#maybeDeliver();
@@ -268,7 +287,7 @@ export class MockServer {
       case "GET /.well-known/jmap":
         return json(this.#session());
       case "POST /jmap/api":
-        return json(this.#api(body));
+        return json(await this.#api(body));
     }
     return problem(404, "not_found", "Not found");
   }
@@ -346,13 +365,18 @@ export class MockServer {
         [CALENDARS]: {},
         [PRINCIPALS]: {},
         [RUSTPOST_CALENDARS]: {},
+        ...(this.crypto ? { [CRYPTO]: this.crypto.sessionCapability() } : {}),
       },
       accounts: {
         [ACCOUNT_ID]: {
           name: USERNAME,
           isPersonal: true,
           isReadOnly: false,
-          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities() },
+          accountCapabilities: {
+            [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} },
+            ...this.calendar.ownCapabilities(),
+            ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}),
+          },
         },
         ...this.calendar.sharedAccounts(),
       },
@@ -363,6 +387,7 @@ export class MockServer {
         [CALENDARS]: ACCOUNT_ID,
         [PRINCIPALS]: ACCOUNT_ID,
         [RUSTPOST_CALENDARS]: ACCOUNT_ID,
+        ...(this.crypto ? { [CRYPTO]: ACCOUNT_ID } : {}),
       },
       username: USERNAME,
       apiUrl: "/jmap/api",
@@ -383,7 +408,7 @@ export class MockServer {
     }
   }
 
-  #api(request: Json) {
+  async #api(request: Json) {
     const calls = (request.methodCalls ?? []) as [string, Json, string][];
     const using = Array.isArray(request.using) ? (request.using as string[]) : [];
     this.requests.push({ using, methodCalls: calls });
@@ -396,7 +421,7 @@ export class MockServer {
           throw new Error("unknownMethod");
         }
         const args = this.#resolveReferences(rawArgs, responses);
-        for (const [responseName, response] of this.#call(name, args, created, using)) {
+        for (const [responseName, response] of await this.#call(name, args, created, using)) {
           responses.push([responseName, response, callId]);
         }
       } catch (error) {
@@ -433,8 +458,12 @@ export class MockServer {
     return Object.fromEntries(properties.filter((p): p is string => typeof p === "string" && p in object).map((p) => [p, (object as Json)[p]])) as Partial<T>;
   }
 
-  #call(name: string, args: Json, created: Map<string, string>, using: string[]): [string, Json][] {
+  async #call(name: string, args: Json, created: Map<string, string>, using: string[]): Promise<[string, Json][]> {
     if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
+    if (this.crypto?.handles(name)) {
+      if (!using.includes(CRYPTO)) throw new Error("unknownMethod");
+      return this.crypto.call(name, args);
+    }
     if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
     const state = String(this.#state);
     switch (name) {
@@ -458,13 +487,18 @@ export class MockServer {
             continue;
           }
           const wantsBodies = args.fetchAllBodyValues || args.fetchHTMLBodyValues || args.fetchTextBodyValues;
-          const copy: Email = { ...email, bodyValues: wantsBodies ? email.bodyValues : {} };
-          list.push(this.#pick(copy, args.properties) as Json);
+          const copy: Email = { ...email, bodyValues: wantsBodies ? email.bodyValues : {}, security: email.security ?? null };
+          // `security` exists only with the crypto capability in `using` (crypto.md 5.2).
+          const properties = Array.isArray(args.properties) ? (args.properties as string[]) : Object.keys(copy).filter((key) => key !== "security");
+          if (properties.includes("security") && !(this.crypto && using.includes(CRYPTO))) throw new Error("invalidArguments");
+          list.push(this.#pick(copy, properties) as Json);
         }
         return [[name, { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound }]];
       }
       case "Email/set":
         return [[name, this.#emailSet(args, created)]];
+      case "Email/import":
+        return [[name, await this.#emailImport(args, created)]];
       case "Thread/get": {
         const ids = (args.ids as string[] | null) ?? [];
         const list = ids
@@ -832,6 +866,34 @@ export class MockServer {
     });
   }
 
+  /** RFC 8621 §4.8: stores the uploaded bytes unchanged (docs/crypto.md 5.2). */
+  async #emailImport(args: Json, created: Map<string, string>): Promise<Json> {
+    if (this.crypto) await this.crypto.ready();
+    const oldState = `e${this.#state}`;
+    const result: Json = { accountId: ACCOUNT_ID, oldState, created: null, notCreated: null };
+    for (const [creationId, object] of Object.entries((args.emails ?? {}) as Record<string, Json>)) {
+      const blob = this.#blobs.get(String(object.blobId ?? ""));
+      try {
+        if (!blob) throw new SetFailure({ type: "blobNotFound" });
+        if (blob.size > MAX_UPLOAD_BYTES) throw new SetFailure({ type: "tooLarge" });
+        const mailboxIds = this.#checkMailboxIds((object.mailboxIds ?? {}) as Record<string, unknown>);
+        const keywords = this.#checkKeywords((object.keywords ?? {}) as Record<string, unknown>);
+        const id = this.#nextId("E");
+        const raw = new Uint8Array(blob.data);
+        const email = await emailFromRaw(raw, id, { mailboxIds, keywords, receivedAt: typeof object.receivedAt === "string" ? object.receivedAt : new Date(this.#now()).toISOString() });
+        this.#blobs.set(email.blobId, { id: email.blobId, type: "message/rfc822", size: raw.length, data: blob.data.slice(0) });
+        this.#emails = [email, ...this.#emails];
+        created.set(creationId, id);
+        result.created = { ...((result.created as Json | null) ?? {}), [creationId]: { id, blobId: email.blobId, threadId: email.threadId, size: email.size } };
+      } catch (error) {
+        if (!(error instanceof SetFailure)) throw error;
+        result.notCreated = { ...((result.notCreated as Json | null) ?? {}), [creationId]: error.error };
+      }
+    }
+    if (result.created) this.#state++;
+    return { ...result, newState: `e${this.#state}` };
+  }
+
   // Identities and submission -------------------------------------------------
 
   #identitySet(args: Json): Json {
@@ -920,6 +982,12 @@ export class MockServer {
     const inbox = this.#mailboxes.find((mailbox) => mailbox.role === "inbox");
     if (!inbox) return;
     const id = this.#nextId("E");
+    const raw = this.#blobs.get(sent.blobId);
+    if (raw) {
+      // Submission removes Bcc from the top-level header block, nothing else (crypto.md 4.1).
+      const bytes = removeTopBcc(new Uint8Array(raw.data));
+      this.#blobs.set(`M${id}`, { id: `M${id}`, type: raw.type, size: bytes.length, data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
+    }
     const copy: Email = {
       ...sent,
       id,
