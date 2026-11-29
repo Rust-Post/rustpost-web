@@ -99,7 +99,7 @@ describe("People", () => {
     await user.click(within(edit).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit contact" })).not.toBeInTheDocument());
     const update = sets(server, "ContactCard/set").at(-1)!;
-    const [[id, patch]] = Object.entries(update.update as Record<string, unknown>);
+    const [id, patch] = Object.entries(update.update as Record<string, unknown>)[0]!;
     expect(patch).toEqual({ titles: { t1: { name: "Pilot", kind: "title" } } });
     expect(await within(screen.getByRole("article", { name: "Zoe Quinn" })).findByText("Pilot")).toBeInTheDocument();
 

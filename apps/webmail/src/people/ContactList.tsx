@@ -28,7 +28,7 @@ export function useRowLabel(order: NameOrder) {
       const members = plural(memberCount(card), { one: "# member", other: "# members" });
       return t`${name}, group, ${members}`;
     }
-    return [name, ...new Set([contactSecondary(card), Object.values(card.emails ?? {})[0]?.address].filter((part): part is string => Boolean(part) && part !== name))].join(", ");
+    return [name, ...new Set([contactSecondary(card, name), Object.values(card.emails ?? {})[0]?.address].filter((part): part is string => Boolean(part) && part !== name))].join(", ");
   };
 }
 
@@ -184,7 +184,7 @@ export const ContactList = forwardRef<ContactListHandle, Props>(function Contact
               );
             }
             const name = contactName(card, order) || t`(no name)`;
-            const secondary = isGroup(card) ? plural(memberCount(card), { one: "# member", other: "# members" }) : contactSecondary(card);
+            const secondary = isGroup(card) ? plural(memberCount(card), { one: "# member", other: "# members" }) : contactSecondary(card, name);
             const pending = deleting.has(id);
             return (
               <Box>
@@ -326,7 +326,9 @@ export function JumpBar({ letters, top, touch, onJump }: { letters: LetterIndexE
               "&.Mui-focusVisible": { outline: `2px solid ${c.primary}` },
             }}
           >
-            {label}
+            <Box component="span" dir="auto">
+              {label}
+            </Box>
           </ButtonBase>
         );
       })}

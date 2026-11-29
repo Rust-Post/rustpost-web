@@ -95,11 +95,12 @@ export function contactName(card: Pick<ContactCard, "name" | "organizations" | "
   return built || full || organizationName(card) || preferredEmail(card) || "";
 }
 
-/** One secondary line: the organization, else the preferred address (never the name again). */
-export function contactSecondary(card: Pick<ContactCard, "name" | "organizations" | "emails">): string {
+/** One secondary line: the organization, else the preferred address; never the shown name again. */
+export function contactSecondary(card: Pick<ContactCard, "name" | "organizations" | "emails">, shown = card.name?.full?.trim() ?? ""): string {
   const organization = organizationName(card);
-  const name = card.name?.full?.trim() ?? "";
-  return (organization && organization !== name ? organization : "") || preferredEmail(card) || "";
+  const email = preferredEmail(card) ?? "";
+  const line = (organization && organization !== shown ? organization : "") || email;
+  return line === shown ? "" : line;
 }
 
 export function memberCount(card: Pick<ContactCard, "members">): number {

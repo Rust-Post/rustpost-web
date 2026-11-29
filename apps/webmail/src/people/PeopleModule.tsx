@@ -145,7 +145,7 @@ export default function PeopleModule() {
   const pending = useRef<{ timer: number; send: () => Promise<void> } | null>(null);
   const listRef = useRef<ContactListHandle>(null);
   /** Set by Enter in the search box: the first result takes focus once it shows. */
-  const goToResults = useRef(false);
+  const goToResults = useRef<string | null>(null);
 
   const announce = useCallback((text: string) => {
     setAnnouncement("");
@@ -186,8 +186,9 @@ export default function PeopleModule() {
   }, [status, listAccountId, selection.kind, selectedBook, visibleOwn.map((ref) => ref.key).join(), search, groupFilter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!goToResults.current || list.status !== "ready" || list.total === 0 || !list.ids[0]) return;
-    goToResults.current = false;
+    // Only once the list shows the query of that search.
+    if (goToResults.current === null || goToResults.current !== search || list.key !== JSON.stringify(query) || list.status !== "ready" || list.total === 0 || !list.ids[0]) return;
+    goToResults.current = null;
     focusIndex(0, false);
     requestAnimationFrame(() => listRef.current?.focus());
   });
@@ -236,7 +237,7 @@ export default function PeopleModule() {
       if (event.key !== "Enter" && event.key !== "ArrowDown") return;
       event.preventDefault();
       setSearch(input.value.trim());
-      goToResults.current = true;
+      goToResults.current = input.value.trim();
     };
     input.addEventListener("keydown", onKeyDown);
     return () => input.removeEventListener("keydown", onKeyDown);
@@ -735,8 +736,8 @@ export default function PeopleModule() {
 
   const heading = groupFilter ? (groupFilter.name?.full ?? "") : search ? t`Results in ${selectionName}` : selectionName;
   const listHeader = (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2.5, pt: 1.5, pb: 1, flexShrink: 0 }}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, px: 2.5, pt: 1.5, pb: 1, flexShrink: 0 }}>
+      <Box sx={{ flex: "1 1 160px", minWidth: 0 }}>
         <Typography variant="h3" component="h2" noWrap dir="auto" sx={{ fontSize: 18 }}>
           {heading}
         </Typography>
