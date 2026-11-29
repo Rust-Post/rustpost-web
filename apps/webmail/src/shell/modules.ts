@@ -44,6 +44,7 @@ export const MODULES: ShellModule[] = [
     label: msg`People`,
     icon: PeopleOutlineIcon,
     activeIcon: PeopleIcon,
-    status: "coming-soon",
+    status: "available",
+    component: lazy(() => import("../people/PeopleModule.tsx")),
   },
 ];

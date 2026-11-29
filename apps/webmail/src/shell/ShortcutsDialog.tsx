@@ -10,6 +10,7 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { CALENDAR_KEYS } from "../calendar/shortcuts.ts";
 import { SHORTCUT_KEYS } from "../mail/shortcuts.ts";
+import { PEOPLE_KEYS } from "../people/shortcuts.ts";
 
 type Row = [keys: string[], description: string];
 
@@ -97,6 +98,19 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     [[cal.resizeEvent], t`Change when the event ends`],
     [[t`Esc`], t`Close the event, or cancel a drag`],
   ];
+  const ppl = PEOPLE_KEYS;
+  const people: Row[] = [
+    [[ppl.new], t`New contact`],
+    [[ppl.newGroup], t`New group`],
+    [[ppl.next, ppl.previous, "↑", "↓"], t`Next or previous contact`],
+    [[t`Enter`], t`Open the contact`],
+    [[ppl.edit], t`Edit the contact`],
+    [[ppl.message], t`New message to the contact or the selection`],
+    [[t`Del`, ppl.deleteAlt], t`Delete, after a confirmation`],
+    [[ppl.toggleSelect, t`Space`], t`Select or unselect the contact`],
+    [[t`A letter`], t`Go to the first contact starting with it (Shift+letter for j, k, n…)`],
+    [[t`Esc`], t`Close the editor, or clear the selection`],
+  ];
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="shortcuts-title" maxWidth="md" fullWidth fullScreen={narrow}>
       <DialogTitle id="shortcuts-title">
@@ -109,6 +123,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <Group title={t`Write`} rows={write} />
         <Group title={t`Folders`} rows={folders} />
         <Group title={t`Calendar`} rows={calendar} />
+        <Group title={t`People`} rows={people} />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t`Close`}</Button>

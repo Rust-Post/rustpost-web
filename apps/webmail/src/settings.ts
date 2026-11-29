@@ -6,6 +6,10 @@ export type ReadingPane = "right" | "bottom" | "off";
 export type CalendarView = "day" | "workweek" | "week" | "month" | "agenda" | "threeday";
 export type WeekStart = "auto" | "saturday" | "sunday" | "monday";
 export type HourCycle = "auto" | "h12" | "h23";
+/** People: sort by first or last name; "auto" follows the locale. */
+export type PeopleSort = "given" | "surname" | "auto";
+/** People: how names show; "auto" keeps each card's own display name. */
+export type PeopleNameOrder = "auto" | "givenFirst" | "surnameFirst";
 
 export interface Settings {
   /** Explicit language choice; null follows the browser. */
@@ -37,6 +41,14 @@ export interface Settings {
   defaultReminderMinutes: number | null;
   /** Attendee addresses typed in the event editor, most recent first. */
   calendarRecentAddresses: string[];
+  /** People: width of the address book pane. */
+  peoplePaneWidth: number;
+  /** People: width of the contact list beside the detail pane. */
+  peopleListWidth: number;
+  /** People: books left out of "All contacts", as `accountId/bookId`. */
+  peopleHiddenBooks: string[];
+  peopleSort: PeopleSort;
+  peopleNameOrder: PeopleNameOrder;
 }
 
 const STORAGE_KEY = "rustpost.settings";
@@ -61,6 +73,11 @@ export const DEFAULT_SETTINGS: Settings = {
   showDeclined: false,
   defaultReminderMinutes: 15,
   calendarRecentAddresses: [],
+  peoplePaneWidth: 264,
+  peopleListWidth: 360,
+  peopleHiddenBooks: [],
+  peopleSort: "auto",
+  peopleNameOrder: "auto",
 };
 
 function load(): Settings {

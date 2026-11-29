@@ -6,6 +6,7 @@ import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
+import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import SettingsBrightnessOutlinedIcon from "@mui/icons-material/SettingsBrightnessOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -32,6 +33,7 @@ import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode }
 import { jmap } from "../api.ts";
 import { useSession } from "../auth/session.tsx";
 import { CalendarSettingsPage } from "../calendar/CalendarSettings.tsx";
+import { PeopleSettingsPage } from "../people/PeopleSettings.tsx";
 import { RichEditor } from "../compose/Editor.tsx";
 import { htmlToText, isBlankHtml } from "../compose/html.ts";
 import { signatureHtml } from "../compose/signature.ts";
@@ -56,7 +58,7 @@ function Section({ title, id, children, description }: { title: ReactNode; id: s
   );
 }
 
-type Page = "general" | "mail" | "signatures" | "calendar";
+type Page = "general" | "mail" | "signatures" | "calendar" | "people";
 
 function GeneralPage() {
   const { t } = useLingui();
@@ -273,6 +275,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     ["mail", t`Mail`, <MailOutlineIcon key="mail" fontSize="small" />],
     ["signatures", t`Signatures`, <DrawOutlinedIcon key="signatures" fontSize="small" />],
     ["calendar", t`Calendar`, <CalendarMonthOutlinedIcon key="calendar" fontSize="small" />],
+    ["people", t`People`, <PeopleOutlineIcon key="people" fontSize="small" />],
   ];
 
   return (
@@ -303,6 +306,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           {page === "mail" && <MailPage />}
           {page === "signatures" && <SignaturesPage />}
           {page === "calendar" && <CalendarSettingsPage />}
+          {page === "people" && <PeopleSettingsPage />}
         </Box>
       </Box>
     </Dialog>
