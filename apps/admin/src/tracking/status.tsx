@@ -3,6 +3,7 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import BlockIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
+import DeleteSweepIcon from "@mui/icons-material/DeleteSweepOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmptyOutlined";
@@ -33,6 +34,7 @@ export const STATUSES: Record<string, Info> = {
   deferred: { label: msg`Deferred`, icon: ScheduleIcon, tone: "warning" },
   queued: { label: msg`Queued`, icon: HourglassEmptyIcon, tone: "neutral" },
   bounced: { label: msg`Bounced`, icon: ReplyIcon, tone: "error" },
+  discarded: { label: msg`Discarded by filter`, icon: DeleteSweepIcon, tone: "neutral" },
 };
 
 /** What each outcome means, for the filter and the details. */
@@ -49,6 +51,10 @@ const STATUS_MEANINGS: Record<string, { inbound?: MessageDescriptor; outbound?: 
   },
   queued: { outbound: msg`The message is in the outbound queue; no delivery attempt has finished yet.` },
   bounced: { outbound: msg`Delivery failed for good for at least one recipient, and nothing is left to try.` },
+  discarded: {
+    inbound: msg`The recipients' own mail filters discarded or refused the message, so nothing was stored.`,
+    outbound: msg`The mail filters of the local recipients discarded or refused the message, so nothing was stored.`,
+  },
 };
 
 const OUTBOUND = "outbound";

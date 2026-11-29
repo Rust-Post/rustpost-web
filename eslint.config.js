@@ -128,6 +128,7 @@ export default tseslint.config(
       "apps/admin/src/api/http.ts",
       "apps/admin/src/api/types.ts",
       "apps/admin/src/api/tracking.ts",
+      "apps/admin/src/api/sieve.ts",
       "apps/admin/src/tracking/query.ts",
       "apps/admin/src/tracking/format.ts",
       "apps/admin/src/settings.ts",

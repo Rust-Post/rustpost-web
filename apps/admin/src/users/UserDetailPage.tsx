@@ -38,6 +38,7 @@ import { bytesToQuota, formatDate, formatRelative } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { navigate, useLinkProps } from "../router.tsx";
 import { domainOf } from "../roles.ts";
+import { UserFilters } from "../sieve/UserFilters.tsx";
 import { NotFoundPage } from "../shell/SimplePages.tsx";
 import { PageLoading } from "../shell/Loading.tsx";
 import { useToast } from "../shell/toasts.tsx";
@@ -604,6 +605,7 @@ export function UserDetailPage({ id }: { id: string }) {
         <Box>
           <AddressesSection user={user} onChanged={loaded.reload} />
           <RolesSection key={`r${version}`} user={user} onSaved={onSaved} isSelf={isSelf} />
+          <UserFilters userId={user.id} address={user.address} />
           <DangerSection user={user} blocked={deleteBlocked} />
         </Box>
       </Box>

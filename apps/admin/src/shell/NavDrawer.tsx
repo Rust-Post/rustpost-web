@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
+import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import ManageSearchIcon from "@mui/icons-material/ManageSearchOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
@@ -47,6 +48,8 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
   ];
   // The inbound filter is the server's, so only server admins see it.
   if (can.serverAdmin) items.push({ route: { page: "antispam" }, pages: ["antispam"], label: t`Antispam`, icon: ShieldOutlinedIcon });
+  // Server defaults for users' filters, next to the inbound filter.
+  if (can.serverAdmin) items.push({ route: { page: "mail-filters" }, pages: ["mail-filters"], label: t`Mail filters`, icon: FilterAltOutlinedIcon });
   const pill = { borderRadius: 999, minHeight: 48, mb: 0.5, px: 2 };
 
   const entry = (item: Item, extra?: ReactNode) => {

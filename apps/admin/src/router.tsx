@@ -12,6 +12,8 @@ export type Route =
   | { page: "user"; id: string }
   | { page: "aliases"; domain?: string }
   | { page: "antispam"; section?: AntispamSection }
+  /** Server defaults of users' mail filters (docs/sieve.md 6.2). */
+  | { page: "mail-filters" }
   /** `search` is the query string of the tracking search, without `?` (tracking/query.ts). */
   | { page: "tracking"; search?: string }
   | { page: "logs" }
@@ -50,6 +52,7 @@ export function parseRoute(location: string): Route {
     if (!second) return { page: "antispam" };
     return second === "blocklists" || second === "senders" ? { page: "antispam", section: second } : { page: "not-found" };
   }
+  if (first === "mail-filters" && !second) return { page: "mail-filters" };
   if (first === "tracking" && !second) return { page: "tracking", search: search || undefined };
   if (first === "logs" && !second) return { page: "logs" };
   if (first === "settings" && !second) return { page: "settings" };
