@@ -133,7 +133,7 @@ test("raw editor with diagnostics, and the scripts dialog", async ({ page }) => 
   const editor = sheet.getByRole("textbox", { name: /^Script/ });
   await expect(editor).toHaveValue(/rustpost-rules v1/);
   await editor.focus();
-  await page.keyboard.press("Control+End");
+  await editor.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(element.value.length, element.value.length));
   await page.keyboard.type("\nfilein \"Receipts\";\n");
   await activate(page, sheet.getByRole("button", { name: "Check" }));
   const problem = sheet.getByRole("button", { name: /Unknown command “filein”/ });
