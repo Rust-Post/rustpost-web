@@ -10,6 +10,7 @@ import MarkEmailUnreadOutlinedIcon from "@mui/icons-material/MarkEmailUnreadOutl
 import OutlinedFlagIcon from "@mui/icons-material/OutlinedFlag";
 import ReplyAllOutlinedIcon from "@mui/icons-material/ReplyAllOutlined";
 import ReplyOutlinedIcon from "@mui/icons-material/ReplyOutlined";
+import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
 import ReportGmailerrorredOutlinedIcon from "@mui/icons-material/ReportGmailerrorredOutlined";
 import ShortcutOutlinedIcon from "@mui/icons-material/ShortcutOutlined";
 import ThumbUpOffAltOutlinedIcon from "@mui/icons-material/ThumbUpOffAltOutlined";
@@ -20,9 +21,10 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Id, Mailbox } from "@rustpost/jmap-client";
+import { accountCapability, hasAccountCapability, RUSTPOST_SIEVE_CAPABILITY, SIEVE_CAPABILITY, type Id, type Mailbox, type RustPostSieveCapability } from "@rustpost/jmap-client";
 import type { ReactNode } from "react";
 import { useCompose } from "../compose/context.ts";
+import { useJmapSession } from "../settings/session.ts";
 import { useMailActions } from "./actions.tsx";
 import { SHORTCUT_KEYS } from "./shortcuts.ts";
 import type { MailStore } from "./store.ts";
@@ -55,6 +57,8 @@ export function useMessageCommands(
   const theme = useTheme();
   const actions = useMailActions();
   const compose = useCompose();
+  const session = useJmapSession();
+  const filters = session !== null && hasAccountCapability(session, SIEVE_CAPABILITY) && !accountCapability<RustPostSieveCapability>(session, RUSTPOST_SIEVE_CAPABILITY)?.suspended;
   const mirror = theme.direction === "rtl" ? { transform: "scaleX(-1)" } : undefined;
   const emails = store.getState().emails;
   const role = mailbox?.role ?? null;
@@ -96,6 +100,9 @@ export function useMessageCommands(
     anyUnflagged
       ? { key: "flag", label: t`Flag`, icon: <OutlinedFlagIcon />, shortcut: SHORTCUT_KEYS.toggleFlag, onClick: () => actions.setFlag(ids, true) }
       : { key: "unflag", label: t`Unflag`, icon: <FlagIcon sx={{ color: theme.m3.error }} />, shortcut: SHORTCUT_KEYS.toggleFlag, onClick: () => actions.setFlag(ids, false) },
+    ...(single && filters && role !== "drafts"
+      ? [{ key: "createRule", label: t`Create rule…`, icon: <RuleOutlinedIcon />, onClick: () => actions.createRule(single) }]
+      : []),
   ];
 
   return { primary, respond, state };

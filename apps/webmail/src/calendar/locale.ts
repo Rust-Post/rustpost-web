@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
-import { useSettings, type HourCycle, type WeekStart } from "../settings.ts";
+import { useSettings, type HourCycle, type WeekStart } from "../settings/store.ts";
 import { browserTimeZone, isValidTimeZone } from "./time.ts";
 
 /** Days are numbered as in `Date.getDay`: 0 is Sunday. */

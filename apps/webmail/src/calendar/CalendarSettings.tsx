@@ -8,7 +8,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useId, type ReactNode } from "react";
-import { updateSettings, useSettings, type HourCycle, type WeekStart } from "../settings.ts";
+import { updateSettings, useSettings, type HourCycle, type WeekStart } from "../settings/store.ts";
 import { TimeZoneField } from "./fields.tsx";
 import { formatMinutes } from "./format.ts";
 import { reminderText } from "./labels.ts";
@@ -18,7 +18,7 @@ import { browserTimeZone } from "./time.ts";
 function Section({ title, id, children, description }: { title: ReactNode; id: string; children: ReactNode; description?: ReactNode }) {
   return (
     <Box component="section" aria-labelledby={id} sx={{ mb: 3.5 }}>
-      <Typography id={id} variant="subtitle2" component="h3" sx={{ mb: description ? 0.5 : 1.25, color: "text.secondary" }}>
+      <Typography id={id} variant="subtitle2" component="h4" sx={{ mb: description ? 0.5 : 1.25, color: "text.secondary" }}>
         {title}
       </Typography>
       {description && (

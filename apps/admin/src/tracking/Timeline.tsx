@@ -3,6 +3,9 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import BlockIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
+import FilterAltIcon from "@mui/icons-material/FilterAltOutlined";
+import ForwardIcon from "@mui/icons-material/ForwardOutlined";
+import AutoReplyIcon from "@mui/icons-material/ReplyAllOutlined";
 import ForwardToInboxIcon from "@mui/icons-material/ForwardToInboxOutlined";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmptyOutlined";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInboxOutlined";
@@ -39,6 +42,35 @@ const REJECT_REASONS: Record<string, MessageDescriptor> = {
   dnsbl: msg`The sending server is on a blocklist.`,
   spam: msg`The spam filter scored the message as spam.`,
   dmarc: msg`The message fails the DMARC policy of the sender's domain.`,
+  sieve: msg`The mail filters of the recipients refused the message.`,
+};
+
+/** The notes of a `sieve` event (docs/sieve.md 3.9). */
+const SIEVE_NOTES: Record<string, MessageDescriptor> = {
+  missing_mailbox: msg`A folder the filter names doesn't exist, so the message went to the default folder.`,
+  create_limit: msg`The filter may not create more folders, so the message went to the default folder.`,
+  junk_kept: msg`The spam filter put the message in Junk and the script doesn't handle spam, so it stayed in Junk.`,
+  redirect_policy: msg`Forwarding to that address isn't allowed for this user, so no copy was sent.`,
+  redirect_limit: msg`The filter forwards to more addresses than one message may go to; the extra ones were ignored.`,
+  redirect_daily_limit: msg`The user reached the daily limit of forwarded copies, so no copy was sent.`,
+  redirect_junk: msg`Junk mail is never forwarded.`,
+  suspended: msg`An administrator paused this user's filters.`,
+  disabled: msg`Filters are turned off for this user's domain or for the server.`,
+};
+
+/** Why no automatic reply went out (docs/sieve.md 3.6). */
+const AUTOREPLY_REASONS: Record<string, MessageDescriptor> = {
+  not_stored: msg`The message wasn't stored (it was discarded or refused).`,
+  spam: msg`The message is junk.`,
+  null_sender: msg`The message has no return address (a bounce or another automatic notice).`,
+  own_address: msg`The message comes from one of the user's own addresses.`,
+  auto_submitted: msg`The message was sent automatically (it has an Auto-Submitted header).`,
+  list: msg`The message comes from a mailing list.`,
+  bulk: msg`The message is bulk mail (Precedence header).`,
+  automated_sender: msg`The sender is an automated address, such as noreply or mailer-daemon.`,
+  not_addressed: msg`None of the user's addresses is in To or Cc (they got it in Bcc or through a list).`,
+  recent: msg`This sender already got a reply in the current period.`,
+  limit: msg`The user reached the daily limit of automatic replies.`,
 };
 
 const DMARC_POLICIES: Record<string, MessageDescriptor> = {
@@ -230,6 +262,109 @@ interface Step {
   body?: ReactNode;
 }
 
+/** A list of addresses, each left to right. */
+function Addresses({ list }: { list: readonly string[] }) {
+  const { intl } = useLocale();
+  if (list.length === 0) return <Ltr>?</Ltr>;
+  const parts = new Intl.ListFormat(intl, { style: "long", type: "conjunction" }).formatToParts(list);
+  return (
+    <>
+      {parts.map((part, index) => (part.type === "element" ? <Ltr key={index}>{part.value}</Ltr> : <span key={index}>{part.value}</span>))}
+    </>
+  );
+}
+
+/** What a recipient's mail filter decided, with its notes and error. */
+function sieveStep(
+  event: Extract<TraceEvent, { kind: "sieve" }>,
+  recipient: string,
+  i18n: ReturnType<typeof useLingui>["i18n"],
+  intl: string,
+): Step {
+  const script = event.script ?? "";
+  const result = event.result;
+  const paths = (Array.isArray(event.mailboxes) ? event.mailboxes : []).map((mailbox) => mailbox.path);
+  const notes = Array.isArray(event.notes) ? event.notes : [];
+  const named = (text: ReactNode, unnamed: ReactNode) => (script ? text : unnamed);
+  const tone: Tone = result === "error" ? "error" : result === "discarded" || result === "rejected" ? "warning" : "neutral";
+  const title =
+    result === "filed"
+      ? named(
+          <Trans>
+            The mail filter <Ltr code>{script}</Ltr> of <Ltr>{recipient}</Ltr> filed the message in <Addresses list={paths} />.
+          </Trans>,
+          <Trans>
+            The mail filter of <Ltr>{recipient}</Ltr> filed the message in <Addresses list={paths} />.
+          </Trans>,
+        )
+      : result === "discarded"
+        ? named(
+            <Trans>
+              The mail filter <Ltr code>{script}</Ltr> of <Ltr>{recipient}</Ltr> discarded the message.
+            </Trans>,
+            <Trans>
+              The mail filter of <Ltr>{recipient}</Ltr> discarded the message.
+            </Trans>,
+          )
+        : result === "rejected"
+          ? named(
+              <Trans>
+                The mail filter <Ltr code>{script}</Ltr> of <Ltr>{recipient}</Ltr> refused the message.
+              </Trans>,
+              <Trans>
+                The mail filter of <Ltr>{recipient}</Ltr> refused the message.
+              </Trans>,
+            )
+          : result === "error"
+            ? named(
+                <Trans>
+                  The mail filter <Ltr code>{script}</Ltr> of <Ltr>{recipient}</Ltr> failed, so the message was kept.
+                </Trans>,
+                <Trans>
+                  The mail filter of <Ltr>{recipient}</Ltr> failed, so the message was kept.
+                </Trans>,
+              )
+            : result === "skipped"
+              ? (
+                  <Trans>
+                    The mail filter of <Ltr>{recipient}</Ltr> didn't run.
+                  </Trans>
+                )
+              : result === "kept"
+                ? named(
+                    <Trans>
+                      The mail filter <Ltr code>{script}</Ltr> of <Ltr>{recipient}</Ltr> kept the message.
+                    </Trans>,
+                    <Trans>
+                      <Ltr>{recipient}</Ltr> has no active mail filter.
+                    </Trans>,
+                  )
+                : (
+                    <Trans>
+                      The mail filter of <Ltr>{recipient}</Ltr> decided: <Ltr code>{result}</Ltr>
+                    </Trans>
+                  );
+  const steps = typeof event.steps === "number" ? new Intl.NumberFormat(intl).format(event.steps) : null;
+  return {
+    icon: FilterAltIcon,
+    tone,
+    title,
+    body: (
+      <>
+        {notes.map((note) => (
+          <Detail key={note}>{SIEVE_NOTES[note] ? i18n._(SIEVE_NOTES[note]) : <Ltr code>{note}</Ltr>}</Detail>
+        ))}
+        {event.error && <Reply label={<Trans>The error</Trans>}>{event.error}</Reply>}
+        {steps && result !== "skipped" && (
+          <Detail>
+            <Trans>Steps the filter took: {steps}</Trans>
+          </Detail>
+        )}
+      </>
+    ),
+  };
+}
+
 /** One event in plain language, or null for a kind this console doesn't know. */
 function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<typeof useLingui>["i18n"], intl: string): Step | null {
   const recipient = event.recipient ?? "";
@@ -272,18 +407,28 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
       };
     }
     case "delivered": {
-      const mailbox = event.mailbox;
+      // The folder's role (or "other"); the folder itself is shown by its path when there is one.
+      const role = event.mailbox;
+      const mailbox = event.path || role;
       return {
-        icon: mailbox === "junk" ? ReportIcon : CheckCircleOutlineIcon,
-        tone: mailbox === "junk" ? "warning" : "success",
+        icon: role === "junk" ? ReportIcon : CheckCircleOutlineIcon,
+        tone: role === "junk" ? "warning" : "success",
         title:
-          mailbox === "inbox" ? (
+          role === "inbox" ? (
             <Trans>
               Delivered to the Inbox of <Ltr>{recipient}</Ltr>.
             </Trans>
-          ) : mailbox === "junk" ? (
+          ) : role === "junk" ? (
             <Trans>
               Delivered to the Junk folder of <Ltr>{recipient}</Ltr>.
+            </Trans>
+          ) : role === "trash" ? (
+            <Trans>
+              Delivered to the Trash of <Ltr>{recipient}</Ltr>.
+            </Trans>
+          ) : role === "archive" ? (
+            <Trans>
+              Delivered to the Archive of <Ltr>{recipient}</Ltr>.
             </Trans>
           ) : (
             <Trans>
@@ -441,11 +586,87 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
             <Trans>
               Sent a delay notice about <Ltr>{recipient}</Ltr> to <Ltr>{to}</Ltr>: the message is still being retried.
             </Trans>
+          ) : notice === "ereject" ? (
+            <Trans>
+              Sent a failure notice to <Ltr>{to}</Ltr>: the mail filter of <Ltr>{recipient}</Ltr> refused the message.
+            </Trans>
+          ) : notice === "reject" ? (
+            <Trans>
+              Sent a disposition notice (MDN) to <Ltr>{to}</Ltr>: the mail filter of <Ltr>{recipient}</Ltr> refused the message.
+            </Trans>
           ) : (
             <Trans>
               Sent a delivery status notification (<Ltr code>{notice}</Ltr>) about <Ltr>{recipient}</Ltr> to <Ltr>{to}</Ltr>.
             </Trans>
           ),
+      };
+    }
+    case "sieve":
+      return sieveStep(event, recipient, i18n, intl);
+    case "redirected": {
+      const targets = Array.isArray(event.to) ? event.to : [];
+      const id = event.queueId ?? "";
+      return {
+        icon: ForwardIcon,
+        tone: "neutral",
+        title: (
+          <Trans>
+            The mail filter of <Ltr>{recipient}</Ltr> forwarded a copy to <Addresses list={targets} />.
+          </Trans>
+        ),
+        body: (
+          <Detail>
+            {id ? (
+              <Trans>
+                Queued as <Ltr code>{id}</Ltr>. The copy has its own outbound trace.
+              </Trans>
+            ) : (
+              <Trans>The copy has its own outbound trace.</Trans>
+            )}
+          </Detail>
+        ),
+      };
+    }
+    case "autoreply": {
+      const targets = Array.isArray(event.to) ? event.to : event.to ? [event.to] : [];
+      const reason = event.reason ? AUTOREPLY_REASONS[event.reason] : null;
+      const code = event.reason ?? "";
+      const id = event.queueId ?? "";
+      const outOfOffice = event.source === "vacation_response";
+      return {
+        icon: AutoReplyIcon,
+        tone: event.sent ? "success" : "neutral",
+        title: event.sent ? (
+          outOfOffice ? (
+            <Trans>
+              Sent the out-of-office reply of <Ltr>{recipient}</Ltr> to <Addresses list={targets} />.
+            </Trans>
+          ) : (
+            <Trans>
+              The mail filter of <Ltr>{recipient}</Ltr> sent an automatic reply to <Addresses list={targets} />.
+            </Trans>
+          )
+        ) : outOfOffice ? (
+          <Trans>
+            Didn't send the out-of-office reply of <Ltr>{recipient}</Ltr>.
+          </Trans>
+        ) : (
+          <Trans>
+            Didn't send the automatic reply of the mail filter of <Ltr>{recipient}</Ltr>.
+          </Trans>
+        ),
+        body: (
+          <>
+            {!event.sent && code && <Detail>{reason ? i18n._(reason) : <Ltr code>{code}</Ltr>}</Detail>}
+            {event.sent && id && (
+              <Detail>
+                <Trans>
+                  Queued as <Ltr code>{id}</Ltr>, from an empty sender so that it never causes a bounce.
+                </Trans>
+              </Detail>
+            )}
+          </>
+        ),
       };
     }
     default:

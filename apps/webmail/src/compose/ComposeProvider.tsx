@@ -11,7 +11,7 @@ import { inlineParts } from "../mail/body.ts";
 import { displayName, fullDate } from "../mail/format.ts";
 import { useMailState, type MailStore } from "../mail/store.ts";
 import { stripCid } from "../sanitize/css.ts";
-import { updateSettings, useSettings } from "../settings.ts";
+import { updateSettings, useSettings } from "../settings/store.ts";
 import { useToast } from "../shell/toasts.tsx";
 import { AddressBook, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
 import { Composer } from "./Composer.tsx";

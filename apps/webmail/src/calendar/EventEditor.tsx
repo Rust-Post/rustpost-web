@@ -21,7 +21,7 @@ import type { Alert as EventAlert, EmailAddress, Participant, ParticipantIdentit
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { AddressBook, SeenAddressSource, type AddressSource, type Recipient, recipient } from "../compose/addresses.ts";
 import { RecipientField } from "../compose/RecipientField.tsx";
-import { updateSettings, useSettings } from "../settings.ts";
+import { updateSettings, useSettings } from "../settings/store.ts";
 import { eventTones } from "./colors.ts";
 import { TimeField, TimeZoneField } from "./fields.tsx";
 import { formatTime, longDay, zoneLabel } from "./format.ts";

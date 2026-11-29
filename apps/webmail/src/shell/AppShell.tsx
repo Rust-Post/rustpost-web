@@ -2,10 +2,11 @@ import { useLingui } from "@lingui/react/macro";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.tsx";
+import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
-import { SettingsSheet } from "./SettingsSheet.tsx";
 import { ShellContext, type ShellContextValue } from "./ShellContext.tsx";
 import { ShellSkeleton } from "./ShellSkeleton.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
@@ -23,7 +24,16 @@ export default function AppShell() {
   const [searchText, setSearchText] = useState("");
   const [searchPlaceholder, setSearchPlaceholder] = useState(t`Search`);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<SettingsRequest | null>(null);
+  const lastPage = useRef<string | null>(null);
+  const settingsKey = useRef(0);
+  const openSettings = useCallback((page?: string, params?: Record<string, unknown>) => {
+    settingsKey.current += 1;
+    setSettings({ page: page ?? lastPage.current, params, key: settingsKey.current });
+  }, []);
+  const rememberPage = useCallback((id: string) => {
+    lastPage.current = id;
+  }, []);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -51,8 +61,9 @@ export default function AppShell() {
       openHelp: () => setHelpOpen(true),
       openModule: setActive,
       activeModule: active,
+      openSettings,
     }),
-    [searchText, searchPlaceholder, active],
+    [searchText, searchPlaceholder, active, openSettings],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);
@@ -61,7 +72,7 @@ export default function AppShell() {
   return (
     <ShellContext value={context}>
       <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
-        <TopBar onOpenSettings={() => setSettingsOpen(true)} />
+        <TopBar onOpenSettings={() => openSettings()} />
         <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
           {!narrow && <Rail active={active} onSelect={setActive} />}
           <Box component="main" aria-label={activeModule ? i18n._(activeModule.label) : undefined} sx={{ flex: 1, minWidth: 0, display: "flex" }}>
@@ -70,7 +81,8 @@ export default function AppShell() {
         </Box>
       </Box>
       <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
+      <RunWatcher />
     </ShellContext>
   );
 }

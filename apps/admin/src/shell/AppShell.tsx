@@ -9,6 +9,7 @@ import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { AliasesPage } from "../aliases/AliasesPage.tsx";
 import { AntispamPage } from "../antispam/AntispamPage.tsx";
 import { LogsPage } from "../logs/LogsPage.tsx";
+import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
 import { useRoute, type Route } from "../router.tsx";
 import { TrackingPage } from "../tracking/TrackingPage.tsx";
@@ -34,6 +35,8 @@ function Page({ route }: { route: Route }) {
       return <AliasesPage initialDomain={route.domain} />;
     case "antispam":
       return <AntispamPage section={route.section} />;
+    case "mail-filters":
+      return <MailFiltersPage />;
     case "tracking":
       return <TrackingPage search={route.search ?? ""} />;
     case "logs":
