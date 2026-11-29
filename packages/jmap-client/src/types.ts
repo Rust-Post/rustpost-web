@@ -41,6 +41,7 @@ import type {
   RecipientSuggestResponse,
 } from "./contacts.ts";
 import type { SieveMethods } from "./sieve.ts";
+import type { CryptoMethodMap, EmailSecurity } from "./crypto.ts";
 
 export type Id = string;
 export type UTCDate = string;
@@ -146,6 +147,8 @@ export interface Email {
   htmlBody: EmailBodyPart[];
   attachments: EmailBodyPart[];
   bodyValues: Record<string, EmailBodyValue>;
+  /** Only with the crypto capability in `using` (docs/crypto.md 5.2). */
+  security?: EmailSecurity | null;
 }
 
 export type EmailProperty = keyof Email;
@@ -306,7 +309,7 @@ export interface SetResponse<T> {
 }
 
 /** Argument and response types per method name. */
-export interface MethodMap extends SieveMethods {
+export interface MethodMap extends SieveMethods, CryptoMethodMap {
   "Mailbox/get": { args: GetArgs<keyof Mailbox>; response: GetResponse<Mailbox> };
   "Email/query": { args: EmailQueryArgs; response: QueryResponse };
   "Email/get": { args: EmailGetArgs; response: GetResponse<Email> };

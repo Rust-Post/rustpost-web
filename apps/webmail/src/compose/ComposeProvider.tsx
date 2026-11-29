@@ -7,6 +7,8 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import type { Email, EmailAddress, EmailBodyPart, Id, Identity } from "@rustpost/jmap-client";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { protectedHooks } from "../crypto/compose/protectedHooks.ts";
+import { protectedOriginal } from "../crypto/compose/original.ts";
 import { inlineParts } from "../mail/body.ts";
 import { displayName, fullDate } from "../mail/format.ts";
 import { useMailState, type MailStore } from "../mail/store.ts";
@@ -28,6 +30,8 @@ interface Session {
   focus: "to" | "body";
   /** Marked `$answered` or `$forwarded` once sent. */
   original?: { id: Id; keyword: "$answered" | "$forwarded" };
+  /** The original was encrypted: Encrypt starts on (crypto.md 7.2). */
+  encryptedOriginal?: boolean;
 }
 
 const MAX_OPEN = 3;
@@ -83,6 +87,8 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       maxUploadBytes:
         Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
       onSaved: () => store.touched(),
+      protected: protectedHooks(store.client, store.accountId, (role) => store.mailboxByRole(role)?.id),
+      download: async (blobId: Id, name: string, type: string) => fetchPart(store, { partId: null, blobId, size: 0, name, type, charset: null, disposition: null, cid: null }),
     }),
     [store],
   );
@@ -91,7 +97,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
     (fields: Partial<DraftFields> & { draftId?: Id | null }, html: string, focus: "to" | "body", original?: Session["original"], pending: Parameters<DraftController["addPending"]>[0] = []) => {
       const controller = new DraftController(environment(), { ...fields, html });
       if (pending.length > 0) controller.addPending(pending);
-      const session: Session = { key: `s${++sessionCounter}`, controller, initialHtml: html, minimized: false, focus, original };
+      const session: Session = { key: `s${++sessionCounter}`, controller, initialHtml: html, minimized: false, focus, original, encryptedOriginal: Boolean(fields.encrypt && original) };
       setSessions((current) => {
         // Older windows fold away so the new one has room.
         const folded = current.map((other) => ({ ...other, minimized: true }));
@@ -158,15 +164,17 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         });
       },
       reply: (id, all) => {
-        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(([identitiesList, email]) => {
-          if (!email) return;
+        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(([identitiesList, loaded]) => {
+          if (!loaded) return;
+          // A decrypted message is quoted from its decrypted content, with Encrypt on (crypto.md 7.3).
+          const { email, protection } = protectedOriginal(loaded);
           const identityId = identityFor(identitiesList, email);
           const { to, cc } = replyRecipients(email, identitiesList, all);
           const who = displayName(email.from?.[0]) || t`(unknown sender)`;
           const date = dateOf(email);
           const quote = replyQuoteHtml(t`On ${date}, ${who} wrote:`, quotedBody(email));
           open(
-            { identityId, to: to.map(recipient), cc: cc.map(recipient), subject: replySubject(email.subject), ...threadingHeaders(email) },
+            { identityId, to: to.map(recipient), cc: cc.map(recipient), subject: replySubject(email.subject), ...threadingHeaders(email), ...protection },
             initialBody(signatureFor(identitiesList, identityId), quote),
             "body",
             { id, keyword: "$answered" },
@@ -174,10 +182,11 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         });
       },
       forward: (id) => {
-        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, email]) => {
-          if (!email) return;
+        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, loaded]) => {
+          if (!loaded) return;
+          const { email, protection, localParts } = protectedOriginal(loaded);
           const identityId = identityFor(identitiesList, email);
-          const { inline, pending } = await carryParts(email, true);
+          const { inline, pending } = localParts ?? (await carryParts(email, true));
           const quote = forwardQuoteHtml(
             t`---------- Forwarded message ----------`,
             [
@@ -190,7 +199,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
             quotedBody(email, inline),
           );
           open(
-            { identityId, subject: forwardSubject(email.subject), ...threadingHeaders(email) },
+            { identityId, subject: forwardSubject(email.subject), ...threadingHeaders(email), ...protection },
             initialBody(signatureFor(identitiesList, identityId), quote),
             "to",
             { id, keyword: "$forwarded" },
@@ -205,13 +214,20 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
           return;
         }
         store.forgetMessage(id);
-        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, email]) => {
-          if (!email) return;
+        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, loaded]) => {
+          if (!loaded) return;
+          // An encrypted draft is restored from its decrypted content (crypto.md 5.6).
+          const { email, protection, localParts, locked } = protectedOriginal(loaded, true);
+          if (locked) {
+            toast(t`Open the draft and unlock your key to edit it.`);
+            return;
+          }
           const from = email.from?.[0]?.email.toLowerCase();
           const identityId = identitiesList.find((identity) => identity.email.toLowerCase() === from)?.id ?? identitiesList[0]?.id ?? null;
-          const { inline, pending } = await carryParts(email, true);
+          const { inline, pending } = localParts ?? (await carryParts(email, true));
           open(
             {
+              ...protection,
               identityId,
               draftId: id,
               to: (email.to ?? []).map(recipient),
@@ -229,7 +245,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         });
       },
     };
-  }, [loadIdentities, open, store, t, locale, carryParts, sessions]);
+  }, [loadIdentities, open, store, t, locale, carryParts, sessions, toast]);
 
   const remove = (key: string) =>
     setSessions((current) => {
@@ -260,6 +276,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       mode={mode}
       minimized={mode === "docked" ? session.minimized : false}
       focus={session.focus}
+      repliesToEncrypted={session.encryptedOriginal}
       onToggleMinimized={() => toggleMinimized(session.key)}
       onToggleMaximized={() => updateSettings({ composeMode: maximized ? "docked" : "maximized" })}
       onClosed={(outcome) => {

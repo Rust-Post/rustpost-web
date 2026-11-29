@@ -23,6 +23,7 @@ import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
 import { draftErrorMessage, sendErrorMessage } from "../mail/errors.ts";
 import { requestErrorMessage } from "../auth/problems.ts";
+import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
 import { AttachmentList } from "./AttachmentList.tsx";
 import type { DraftController, SendProblem } from "./draft.ts";
@@ -47,10 +48,12 @@ export interface ComposerProps {
   onToggleMaximized: () => void;
   onClosed: (outcome: "saved" | "discarded" | "empty") => void;
   onSent: () => void;
+  /** Replying to or forwarding an encrypted message (Encrypt starts on, crypto.md 7.2). */
+  repliesToEncrypted?: boolean;
 }
 
 /** One message being written: header fields, the editor, attachments and send. */
-export function Composer({ titleId, controller, initialHtml, identities, book, mode, minimized, focus, onToggleMinimized, onToggleMaximized, onClosed, onSent }: ComposerProps) {
+export function Composer({ titleId, controller, initialHtml, identities, book, mode, minimized, focus, onToggleMinimized, onToggleMaximized, onClosed, onSent, repliesToEncrypted = false }: ComposerProps) {
   const { t, i18n } = useLingui();
   const theme = useTheme();
   const c = theme.m3;
@@ -64,6 +67,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   const [confirm, setConfirm] = useState<"discard" | "noSubject" | null>(null);
   const [dragging, setDragging] = useState(false);
   const busy = state.sending;
+  const security = useComposerSecurity(controller, { narrow: mode === "fullscreen", repliesToEncrypted, onRetrySend: () => void send(true) });
 
   const title = state.subject.trim() || t`New message`;
   const recipients = (list: typeof state.to) => list as Recipient[];
@@ -96,7 +100,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     setProblem(null);
     const outcome = await controller.send();
     if (outcome.ok) {
+      if (outcome.bccFailed?.length) setProblem(t`The message was sent, but not to ${outcome.bccFailed.join(", ")}.`);
       onSent();
+    } else if ("crypto" in outcome) {
+      security.handleProblem(outcome.crypto);
     } else if ("problem" in outcome) {
       setProblem(problemText(outcome.problem));
     } else if ("setError" in outcome) {
@@ -133,6 +140,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (security.onKeyDown(event)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       void send();
@@ -203,6 +211,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
       <Typography id={titleId} component="h2" noWrap sx={{ flex: 1, fontWeight: 700, fontSize: 14 }} dir="auto">
         {title}
       </Typography>
+      {security.headerIndicator}
+      {mode === "fullscreen" && security.toolbar}
       {mode !== "fullscreen" && (
         <Tooltip title={minimized ? t`Restore` : t`Minimize`}>
           <IconButton size="small" aria-label={minimized ? t`Restore` : t`Minimize`} aria-expanded={!minimized} onClick={onToggleMinimized}>
@@ -278,9 +288,11 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             otherCount={state.cc.length + state.bcc.length}
             autoFocus={focus === "to"}
             end={ccToggles}
+            chipStatus={security.chipStatus}
+            chipStatusLabel={security.chipLabel}
           />
-          {showCc && <RecipientField label={t`Cc`} value={recipients(state.cc)} onChange={(cc) => controller.update({ cc })} book={book} otherCount={state.to.length + state.bcc.length} />}
-          {showBcc && <RecipientField label={t`Bcc`} value={recipients(state.bcc)} onChange={(bcc) => controller.update({ bcc })} book={book} otherCount={state.to.length + state.cc.length} />}
+          {showCc && <RecipientField label={t`Cc`} value={recipients(state.cc)} onChange={(cc) => controller.update({ cc })} book={book} otherCount={state.to.length + state.bcc.length} chipStatus={security.chipStatus} chipStatusLabel={security.chipLabel} />}
+          {showBcc && <RecipientField label={t`Bcc`} value={recipients(state.bcc)} onChange={(bcc) => controller.update({ bcc })} book={book} otherCount={state.to.length + state.cc.length} chipStatus={security.chipStatus} chipStatusLabel={security.chipLabel} />}
           <Box sx={{ display: "flex", alignItems: "center", px: 2, minHeight: 44, borderBottom: 1, borderColor: "divider" }}>
             <InputBase
               fullWidth
@@ -313,6 +325,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             />
           </Box>
           <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={(key) => controller.removeAttachment(key)} />
+          {security.notes}
           {problem && (
             <Alert severity="error" onClose={() => setProblem(null)} sx={{ mx: 2, mb: 1 }}>
               {problem}
@@ -327,6 +340,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
                 <AttachFileIcon sx={{ transform: "rotate(45deg)" }} />
               </IconButton>
             </Tooltip>
+            {mode !== "fullscreen" && security.toolbar}
             <input
               ref={fileInput}
               type="file"
@@ -372,6 +386,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           )}
         </>
       )}
+      {security.dialogs}
       <ConfirmDialog
         open={confirm === "discard"}
         title={t`Discard this draft?`}

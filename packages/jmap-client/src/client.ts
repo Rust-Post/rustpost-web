@@ -5,6 +5,7 @@ import {
   type CalendarAccountCapability,
 } from "./calendar.ts";
 import { CONTACTS_CAPABILITY, RUSTPOST_CONTACTS_CAPABILITY, type ContactsAccountCapability } from "./contacts.ts";
+import { CRYPTO_CAPABILITY } from "./crypto.ts";
 import { MethodError } from "./errors.ts";
 import { RUSTPOST_SIEVE_CAPABILITY, SIEVE_CAPABILITY, SIEVE_SCRIPT_EXTRA_PROPERTIES, VACATION_CAPABILITY } from "./sieve.ts";
 import { Http, type HttpOptions } from "./http.ts";
@@ -99,7 +100,8 @@ export class BatchResult {
  * RustPost filter capability goes along with `SieveRun/*`, with a
  * `SieveScript/get` that asks for (or does not limit) the extra properties,
  * with `SieveScript/validate` (for its warnings) and with `VacationResponse/*`
- * (for `replyIntervalDays`).
+ * (for `replyIntervalDays`). The crypto capability goes along with the
+ * crypto methods and with `Email/get` asking for `security` (crypto.md 5.1).
  */
 export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
@@ -120,6 +122,9 @@ export function capabilitiesFor(methodCalls: Invocation[]): string[] {
     return name === "SieveScript/validate" || name.startsWith("SieveRun/") || name.startsWith("VacationResponse/");
   });
   if (extras) using.push(RUSTPOST_SIEVE_CAPABILITY);
+  // The crypto methods, and `Email/get` asking for `security` (crypto.md 5.2).
+  const wantsSecurity = methodCalls.some(([name, args]) => name === "Email/get" && Array.isArray(args.properties) && args.properties.includes("security"));
+  if (wantsSecurity || calls("CryptoKey/", "PeerKey/", "KeyLookup/", "CryptoSettings/", "CryptoPki/", "CryptoTrust/")) using.push(CRYPTO_CAPABILITY);
   return using;
 }
 

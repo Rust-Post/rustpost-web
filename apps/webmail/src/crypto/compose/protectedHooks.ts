@@ -1,0 +1,66 @@
+/**
+ * The draft controller's protected send and save (docs/crypto.md 5.6),
+ * loading `crypto/send.ts` on first use.
+ */
+import type { Id, JmapClient, KeyCandidate } from "@rustpost/jmap-client";
+import type { DraftController, ProtectedHooks } from "../../compose/draft.ts";
+import type { ProtectedInput } from "../send.ts";
+import { getCryptoStore } from "../store.ts";
+
+/** Keys the person picked in the send dialogs, per composer. */
+const choices = new WeakMap<DraftController, Map<string, KeyCandidate>>();
+
+export function chooseKey(controller: DraftController, address: string, key: KeyCandidate): void {
+  let map = choices.get(controller);
+  if (!map) {
+    map = new Map();
+    choices.set(controller, map);
+  }
+  map.set(address.toLowerCase(), key);
+}
+
+export function inputFor(controller: DraftController, mailbox: (role: "drafts" | "sent") => Id | undefined): ProtectedInput {
+  const state = controller.getState();
+  const identity = controller.identity()!;
+  return {
+    type: state.cryptoType,
+    sign: state.sign,
+    encrypt: state.encrypt,
+    identity,
+    to: state.to,
+    cc: state.cc,
+    bcc: state.bcc,
+    subject: state.subject,
+    html: state.html,
+    inReplyTo: state.inReplyTo,
+    references: state.references,
+    attachments: state.attachments
+      .filter((attachment) => attachment.status === "ready")
+      .map((attachment) => ({ name: attachment.name, type: attachment.type, size: attachment.size, inline: attachment.inline, cid: attachment.cid, bytes: () => controller.attachmentBytes(attachment) })),
+    drafts: mailbox("drafts")!,
+    sent: mailbox("sent"),
+    previousDraftId: state.draftId,
+    chosen: choices.get(controller),
+  };
+}
+
+export function protectedHooks(client: JmapClient, accountId: Id, mailbox: (role: "drafts" | "sent") => Id | undefined): ProtectedHooks {
+  const store = () => getCryptoStore(client, accountId);
+  return {
+    send: async (controller) => {
+      const { sendProtected } = await import("../send.ts");
+      const outcome = await sendProtected(store(), inputFor(controller, mailbox));
+      if (outcome.ok) return { ok: true, emailId: outcome.emailId, bccFailed: outcome.bccFailed };
+      if ("problem" in outcome) return { ok: false, crypto: outcome.problem };
+      if ("setError" in outcome) return { ok: false, setError: outcome.setError };
+      return { ok: false, error: outcome.error };
+    },
+    save: async (controller) => {
+      const { saveEncryptedDraft } = await import("../send.ts");
+      const result = await saveEncryptedDraft(store(), inputFor(controller, mailbox));
+      if (result.ok) return { ok: true, draftId: result.draftId };
+      if ("problem" in result) return { ok: false, error: { type: "crypto.noOwnKey" } };
+      return { ok: false, error: result.setError };
+    },
+  };
+}

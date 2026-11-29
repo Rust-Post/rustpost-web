@@ -9,6 +9,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { CALENDAR_KEYS } from "../calendar/shortcuts.ts";
+import { CRYPTO_KEYS } from "../crypto/shortcuts.ts";
 import { SHORTCUT_KEYS } from "../mail/shortcuts.ts";
 import { PEOPLE_KEYS } from "../people/shortcuts.ts";
 import { RULE_KEYS } from "../settings/rules/shortcuts.ts";
@@ -122,6 +123,12 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     [[RULE_KEYS.save], t`Save the rule or the script`],
     [[t`Esc`], t`Close the dialog`],
   ];
+  // docs/crypto.md 7.6.
+  const encryption: Row[] = [
+    [[...CRYPTO_KEYS.encrypt], t`Encrypt or not (in a message)`],
+    [[...CRYPTO_KEYS.sign], t`Sign or not (in a message)`],
+    [[...CRYPTO_KEYS.lock], t`Lock your keys now`],
+  ];
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="shortcuts-title" maxWidth="md" fullWidth fullScreen={narrow}>
       <DialogTitle id="shortcuts-title">
@@ -136,6 +143,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <Group title={t`Calendar`} rows={calendar} />
         <Group title={t`People`} rows={people} />
         <Group title={t`Rules`} rows={rules} />
+        <Group title={t`Encryption`} rows={encryption} />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t`Close`}</Button>

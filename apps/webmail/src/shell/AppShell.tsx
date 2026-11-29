@@ -7,6 +7,7 @@ import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.t
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
+import { CryptoHost } from "../crypto/CryptoHost.tsx";
 import { ShellContext, type ComposeDraft, type ShellContextValue } from "./ShellContext.tsx";
 import { ShellSkeleton } from "./ShellSkeleton.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
@@ -99,6 +100,7 @@ export default function AppShell() {
       <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
       <RunWatcher />
+      <CryptoHost />
     </ShellContext>
   );
 }

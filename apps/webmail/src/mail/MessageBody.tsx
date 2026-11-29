@@ -42,6 +42,8 @@ function useInlineImages(email: Email, urlFor: (part: EmailBodyPart) => string |
       parts.map(async (part): Promise<[string, string] | null> => {
         const url = urlFor(part);
         if (!url || part.size > MAX_INLINE_BYTES) return null;
+        // Decrypted messages hand over their images as data: URLs already.
+        if (url.startsWith("data:image/")) return [stripCid(part.cid ?? "").toLowerCase(), url];
         try {
           const response = await fetch(url, { credentials: "same-origin" });
           if (!response.ok) return null;

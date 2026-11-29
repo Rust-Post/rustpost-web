@@ -22,7 +22,8 @@
     "dev:admin:mock": "npm run dev:mock -w @rustpost/admin",
     "e2e": "npm run e2e -w @rustpost/webmail && npm run e2e -w @rustpost/admin",
     "e2e:admin": "npm run e2e -w @rustpost/admin",
-    "i18n:check": "lingui extract && node scripts/check-i18n.mjs"
+    "i18n:check": "lingui extract && node scripts/check-i18n.mjs",
+    "licenses:check": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {
     "@lingui/cli": "^5.9.5",

@@ -1,5 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
+import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
+import LockIcon from "@mui/icons-material/Lock";
 import FlagIcon from "@mui/icons-material/Flag";
 import OutlinedFlagIcon from "@mui/icons-material/OutlinedFlag";
 import ReplyIcon from "@mui/icons-material/Reply";
@@ -10,6 +12,8 @@ import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { MailboxRole } from "@rustpost/jmap-client";
 import { memo, type DragEvent, type MouseEvent } from "react";
+import { isObscuredSubject } from "../crypto/reading/cache.ts";
+import { useDecryptedSubject } from "../crypto/reading/useDecrypted.ts";
 import { displayName, listDate } from "./format.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";
 import type { ListEmail } from "./store.ts";
@@ -68,7 +72,12 @@ export const MessageRow = memo(function MessageRow({
   const showRecipients = role === "sent" || draft;
   const people = showRecipients ? (email.to ?? []) : (email.from ?? []);
   const who = people.map(displayName).join(", ") || (showRecipients ? t`(no recipients)` : t`(unknown sender)`);
-  const subject = email.subject?.trim() || t`(no subject)`;
+  const encrypted = email.security === "pgp-encrypted" || email.security === "pgp-inline-encrypted" || email.security === "smime-encrypted";
+  const signed = Boolean(email.security) && !encrypted;
+  // After decryption in this tab, the real subject from the in-memory cache (crypto.md 7.3).
+  const decrypted = useDecryptedSubject(email.id);
+  const placeholder = encrypted && !decrypted && (isObscuredSubject(email.subject) || !email.subject?.trim());
+  const subject = decrypted?.trim() || (placeholder ? t`Encrypted message` : email.subject?.trim() || t`(no subject)`);
   const date = listDate(email.receivedAt, locale);
   const label = [
     unread ? t`Unread` : null,
@@ -79,6 +88,7 @@ export const MessageRow = memo(function MessageRow({
     subject,
     date,
     email.hasAttachment ? t`Has attachments` : null,
+    encrypted ? t`Encrypted` : signed ? t`Signed` : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -182,13 +192,15 @@ export const MessageRow = memo(function MessageRow({
             )}
           </Typography>
           {answered && <ReplyIcon aria-hidden sx={{ fontSize: 16, color: c.onSurfaceVariant, transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} />}
+          {encrypted && <LockIcon aria-hidden sx={{ fontSize: 15, color: c.onSurfaceVariant }} />}
+          {signed && <DrawOutlinedIcon aria-hidden sx={{ fontSize: 15, color: c.onSurfaceVariant }} />}
           {email.hasAttachment && <AttachFileIcon aria-hidden sx={{ fontSize: 16, color: c.onSurfaceVariant, transform: "rotate(45deg)" }} />}
           {flagButton}
           <Typography component="span" sx={{ fontSize: 12, whiteSpace: "nowrap", fontWeight: unread ? 700 : 400, color: unread ? c.primary : c.onSurfaceVariant }}>
             {date}
           </Typography>
         </Box>
-        <Typography noWrap component="span" dir="auto" sx={{ fontSize: 13.5, fontWeight: unread ? 600 : 400, textAlign: "start" }}>
+        <Typography noWrap component="span" dir="auto" sx={{ fontSize: 13.5, fontWeight: unread ? 600 : 400, textAlign: "start", fontStyle: placeholder ? "italic" : undefined }}>
           {subject}
           {compact && email.preview && (
             <Box component="span" sx={{ color: selected ? "inherit" : c.onSurfaceVariant, fontWeight: 400, opacity: selected ? 0.8 : 1 }}>

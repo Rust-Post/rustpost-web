@@ -4,11 +4,12 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
-import { CONTACTS_CAPABILITY, hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Session } from "@rustpost/jmap-client";
+import { CONTACTS_CAPABILITY, CRYPTO_CAPABILITY, hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Session } from "@rustpost/jmap-client";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 /**
@@ -105,8 +106,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     order: 10,
     component: lazy(() => import("../calendar/CalendarSettings.tsx").then((module) => ({ default: module.CalendarSettingsPage }))),
   },
-  // crypto design: { id: "encryption", group: "security", order: 10,
-  //   component: lazy(() => import("../crypto/EncryptionSettings.tsx")), … }
+  {
+    id: "encryption",
+    label: msg`Encryption`,
+    icon: LockOutlinedIcon,
+    group: "security",
+    order: 10,
+    component: lazy(() => import("../crypto/settings/EncryptionPage.tsx")),
+    available: (session) => hasAccountCapability(session, CRYPTO_CAPABILITY),
+  },
 ];
 
 /** The pages this session offers, in navigation order. */

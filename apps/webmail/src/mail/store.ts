@@ -1,4 +1,5 @@
 import {
+  CRYPTO_CAPABILITY,
   MethodError,
   type Email,
   type EmailProperty,
@@ -27,7 +28,7 @@ export const LIST_PROPERTIES = [
   "size",
 ] as const satisfies readonly EmailProperty[];
 
-export type ListEmail = Pick<Email, (typeof LIST_PROPERTIES)[number]>;
+export type ListEmail = Pick<Email, (typeof LIST_PROPERTIES)[number]> & Pick<Email, "security">;
 
 export const MESSAGE_PROPERTIES: EmailProperty[] = [
   ...LIST_PROPERTIES,
@@ -144,6 +145,19 @@ export class MailStore {
   /** Bumped by every local change; a refresh that started before one is dropped. */
   #mutations = 0;
   #onError: (error: unknown) => void = () => {};
+
+  /** `security` exists only on servers with the crypto capability (docs/crypto.md 5.2). */
+  #withSecurity(properties: EmailProperty[]): EmailProperty[] {
+    return this.session?.capabilities[CRYPTO_CAPABILITY] ? [...properties, "security"] : properties;
+  }
+
+  #listProperties(): EmailProperty[] {
+    return this.#withSecurity([...LIST_PROPERTIES]);
+  }
+
+  #messageProperties(): EmailProperty[] {
+    return this.#withSecurity(MESSAGE_PROPERTIES);
+  }
 
   constructor(client: JmapClient, accountId: Id) {
     this.client = client;
@@ -271,7 +285,7 @@ export class MailStore {
     const get = batch.call("Email/get", {
       accountId: this.accountId,
       "#ids": query.ref("/ids"),
-      properties: [...LIST_PROPERTIES],
+      properties: this.#listProperties(),
     });
     const result = await batch.send();
     if (generation !== this.#generation) return;
@@ -331,7 +345,7 @@ export class MailStore {
     const get = await this.client.call("Email/get", {
       accountId: this.accountId,
       ids: queryResponse.ids,
-      properties: [...LIST_PROPERTIES],
+      properties: this.#listProperties(),
     });
     if (generation !== this.#generation || mutations !== this.#mutations) return;
     this.#queryState = queryResponse.queryState;
@@ -689,7 +703,7 @@ export class MailStore {
       .call("Email/get", {
         accountId: this.accountId,
         ids: [id],
-        properties: MESSAGE_PROPERTIES,
+        properties: this.#messageProperties(),
         fetchHTMLBodyValues: true,
         fetchTextBodyValues: true,
         maxBodyValueBytes: 2_000_000,
@@ -727,7 +741,7 @@ export class MailStore {
     const get = batch.call("Email/get", {
       accountId: this.accountId,
       "#ids": thread.ref("/list/*/emailIds"),
-      properties: MESSAGE_PROPERTIES,
+      properties: this.#messageProperties(),
       fetchHTMLBodyValues: true,
       fetchTextBodyValues: true,
       maxBodyValueBytes: 2_000_000,

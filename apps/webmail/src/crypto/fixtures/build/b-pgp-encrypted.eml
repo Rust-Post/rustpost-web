@@ -1,0 +1,28 @@
+From: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+To: Bo Ek <bo@remote.test>
+Bcc: cy@remote.test
+Subject: [...]
+Date: Sat, 28 Nov 2026 10:00:00 +0000
+Message-ID: <0193c1f0a1b27c3d9e8f@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/encrypted; boundary="rp-e-520309c42a5fc70a";
+ protocol="application/pgp-encrypted"
+
+This is an OpenPGP/MIME encrypted message (RFC 3156 and RFC 9788).
+--rp-e-520309c42a5fc70a
+Content-Type: application/pgp-encrypted
+Content-Description: PGP/MIME version identification
+
+Version: 1
+
+--rp-e-520309c42a5fc70a
+Content-Type: application/octet-stream; name="encrypted.asc"
+Content-Disposition: inline; filename="encrypted.asc"
+Content-Description: OpenPGP encrypted message
+
+-----BEGIN PGP MESSAGE-----
+
+wV4D
+-----END PGP MESSAGE-----
+
+--rp-e-520309c42a5fc70a--

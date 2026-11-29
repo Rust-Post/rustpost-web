@@ -108,6 +108,8 @@ export function RecipientField({
   otherCount = 0,
   autoFocus,
   end,
+  chipStatus,
+  chipStatusLabel,
 }: {
   label: string;
   value: Recipient[];
@@ -118,6 +120,10 @@ export function RecipientField({
   autoFocus?: boolean;
   /** Buttons at the end of the row (Cc and Bcc toggles). */
   end?: ReactNode;
+  /** An adornment per chip: the encryption key status (docs/crypto.md 7.2). */
+  chipStatus?: (address: string) => ReactNode;
+  /** Its text, added to the chip's accessible name. */
+  chipStatusLabel?: (address: string) => string | null;
 }) {
   const { t } = useLingui();
   const theme = useTheme();
@@ -231,16 +237,18 @@ export function RecipientField({
           selected.map((option, index) => {
             const address = typeof option === "string" ? recipient({ name: null, email: option }) : "valid" in option ? (option as Recipient) : recipient(option);
             const { key, ...itemProps } = getItemProps({ index });
+            const status = address.valid ? chipStatusLabel?.(address.email) : null;
             return (
               <Tooltip key={key} title={address.valid ? formatAddress(address) : t`“${address.email}” is not a valid address`}>
                 <Chip
                   {...itemProps}
                   size="small"
                   label={address.name || address.email}
+                  icon={address.valid && chipStatus ? <Box component="span" sx={{ display: "inline-flex" }}>{chipStatus(address.email)}</Box> : undefined}
                   color={address.valid ? "default" : "error"}
                   variant={address.valid ? "filled" : "outlined"}
                   aria-invalid={!address.valid || undefined}
-                  aria-label={address.valid ? formatAddress(address) : t`${address.email}, not a valid address`}
+                  aria-label={address.valid ? (status ? `${formatAddress(address)}, ${status}` : formatAddress(address)) : t`${address.email}, not a valid address`}
                   sx={{ maxWidth: 260, backgroundColor: address.valid ? c.surfaceContainerHighest : undefined }}
                 />
               </Tooltip>
