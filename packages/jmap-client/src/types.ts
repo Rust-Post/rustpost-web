@@ -40,6 +40,7 @@ import type {
   RecipientSuggestArgs,
   RecipientSuggestResponse,
 } from "./contacts.ts";
+import type { SieveMethods } from "./sieve.ts";
 
 export type Id = string;
 export type UTCDate = string;
@@ -186,7 +187,11 @@ export interface GetResponse<T> {
   notFound: Id[];
 }
 
-export interface EmailGetArgs extends GetArgs<EmailProperty> {
+/** RFC 8621 §4.1.3 header forms; the server accepts `header:List-Id:asText` only (sieve.md 5.5). */
+export type EmailHeaderProperty = "header:List-Id:asText";
+
+export interface EmailGetArgs extends Omit<GetArgs<EmailProperty>, "properties"> {
+  properties?: (EmailProperty | EmailHeaderProperty)[];
   bodyProperties?: (keyof EmailBodyPart)[];
   fetchTextBodyValues?: boolean;
   fetchHTMLBodyValues?: boolean;
@@ -301,7 +306,7 @@ export interface SetResponse<T> {
 }
 
 /** Argument and response types per method name. */
-export interface MethodMap {
+export interface MethodMap extends SieveMethods {
   "Mailbox/get": { args: GetArgs<keyof Mailbox>; response: GetResponse<Mailbox> };
   "Email/query": { args: EmailQueryArgs; response: QueryResponse };
   "Email/get": { args: EmailGetArgs; response: GetResponse<Email> };

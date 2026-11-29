@@ -3,7 +3,10 @@ import { VirtuosoMockContext } from "react-virtuoso";
 import { vi } from "vitest";
 import { App } from "../App.tsx";
 import { MockServer, type MockServerOptions } from "../mock/server.ts";
-import { reloadSettings } from "../settings.ts";
+import { resetVacationStores } from "../settings/out-of-office/vacation.ts";
+import { resetScriptsStores } from "../settings/rules/store.ts";
+import { resetJmapSession } from "../settings/session.ts";
+import { reloadSettings } from "../settings/store.ts";
 
 /** Renders the whole app against the in-process mock server. */
 export function renderApp({ signedIn = false, locale, server: serverOptions = {} }: { signedIn?: boolean; locale?: string; server?: MockServerOptions } = {}) {
@@ -24,6 +27,9 @@ export function renderApp({ signedIn = false, locale, server: serverOptions = {}
   });
   vi.stubGlobal("fetch", fetchMock);
   reloadSettings();
+  resetJmapSession();
+  resetScriptsStores();
+  resetVacationStores();
   const view = render(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 3000, itemHeight: 86 }}>
       <App locale={locale} />

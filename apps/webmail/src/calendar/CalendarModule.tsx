@@ -23,7 +23,7 @@ import { jmap } from "../api.ts";
 import { requestErrorMessage } from "../auth/problems.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { updateSettings, useSettings, type CalendarView } from "../settings.ts";
+import { updateSettings, useSettings, type CalendarView } from "../settings/store.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
 import { useToast } from "../shell/toasts.tsx";

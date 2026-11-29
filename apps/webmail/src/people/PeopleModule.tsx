@@ -35,7 +35,7 @@ import { requestErrorMessage } from "../auth/problems.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { useLocale } from "../i18n/i18n.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { updateSettings, useSettings } from "../settings.ts";
+import { updateSettings, useSettings } from "../settings/store.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
 import { useToast } from "../shell/toasts.tsx";

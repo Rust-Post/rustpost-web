@@ -6,33 +6,19 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { RUSTPOST_CONTACTS_CAPABILITY, contactsAccounts } from "@rustpost/jmap-client";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { jmap } from "../api.ts";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { updateSettings, useSettings, type PeopleNameOrder, type PeopleSort } from "../settings.ts";
-
-function Section({ title, id, children, description }: { title: ReactNode; id: string; children: ReactNode; description?: ReactNode }) {
-  return (
-    <Box component="section" aria-labelledby={id} sx={{ mb: 3.5 }}>
-      <Typography id={id} variant="subtitle2" component="h3" sx={{ mb: description ? 0.5 : 1.25, color: "text.secondary" }}>
-        {title}
-      </Typography>
-      {description && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
-          {description}
-        </Typography>
-      )}
-      {children}
-    </Box>
-  );
-}
+import type { SettingsPageProps } from "../settings/pages.ts";
+import { Section } from "../settings/Section.tsx";
+import { updateSettings, useSettings, type PeopleNameOrder, type PeopleSort } from "../settings/store.ts";
 
 /**
- * People's page of the settings sheet (contacts.md 7.8): sort, name order,
- * and clearing suggested addresses. Self-contained, so it can move to
- * another settings shell unchanged.
+ * People's page of the settings area (contacts.md 7.8): sort, name order,
+ * and clearing suggested addresses. Nothing here needs unsaved-change
+ * tracking: every control saves at once.
  */
-export function PeopleSettingsPage() {
+export function PeopleSettingsPage(_props: SettingsPageProps) {
   const { t } = useLingui();
   const settings = useSettings();
   const ids = { sort: useId(), order: useId(), recent: useId() };

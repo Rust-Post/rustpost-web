@@ -25,7 +25,7 @@ import type { Id, Mailbox } from "@rustpost/jmap-client";
 import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useSession } from "../auth/session.tsx";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
-import { updateSettings, useSettings } from "../settings.ts";
+import { updateSettings, useSettings } from "../settings/store.ts";
 import { useMailActions } from "./actions.tsx";
 import { draggedEmails, draggedMailbox, endDrag, startMailboxDrag } from "./dnd.ts";
 import { canDelete, canRename, folderBadge, folderIcon, folderTree, subtreeIds, visibleFolders, type FolderNode } from "./folders.tsx";

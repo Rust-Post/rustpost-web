@@ -20,7 +20,8 @@ import { useAuthLost, useSession } from "../auth/session.tsx";
 import { ComposeProvider } from "../compose/ComposeProvider.tsx";
 import { useCompose } from "../compose/context.ts";
 import { useLocale } from "../i18n/i18n.tsx";
-import { updateSettings, useSettings } from "../settings.ts";
+import { OutOfOfficeBar } from "../settings/out-of-office/OutOfOfficeBar.tsx";
+import { updateSettings, useSettings } from "../settings/store.ts";
 import { onIdentityChanged } from "../shell/identityEvents.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
@@ -362,6 +363,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         {view === "list" && (
           <>
             {(multiple || checkboxMode) && commandBar}
+            <OutOfOfficeBar />
             {listHeader}
             {list}
             <Fab
@@ -417,6 +419,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
                   : { flex: 1 }),
               }}
             >
+              <OutOfOfficeBar />
               {listHeader}
               {list}
             </Box>

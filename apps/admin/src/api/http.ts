@@ -1,7 +1,7 @@
 import { CSRF_HEADER, NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import type { FieldError } from "./types.ts";
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /**
  * Same-origin JSON requests with the session cookie. Every state-changing

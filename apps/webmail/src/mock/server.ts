@@ -12,6 +12,7 @@ import { MOCK_BLOBS, MOCK_SESSION_COOKIE } from "./blobs.ts";
 import { CALENDARS, MockCalendar, PRINCIPALS, RUSTPOST_CALENDARS } from "./calendar.ts";
 import { CONTACTS, MockContacts, RUSTPOST_CONTACTS } from "./contacts.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
+import { listIdOf, MockSieve, RUSTPOST_SIEVE, SIEVE, VACATION, type MockSieveOptions } from "./sieve.ts";
 import {
   ACCOUNT_ID,
   ME,
@@ -48,6 +49,8 @@ export interface MockServerOptions {
   serveSampleBlobs?: boolean;
   /** The zone the sample calendar events are written in (the browser's by default). */
   calendarZone?: string;
+  /** Filters and out of office: sample scripts, policy, suspension (sieve.md 5). */
+  sieve?: Partial<Pick<MockSieveOptions, "seed" | "suspended" | "filters" | "vacation" | "redirect" | "runDurationMs">>;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -168,6 +171,7 @@ export class MockServer {
   #startedAt: number;
   readonly calendar: MockCalendar;
   readonly contacts: MockContacts;
+  readonly sieve: MockSieve;
   /** Every JMAP request body, in order, for tests. */
   readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
 
@@ -190,6 +194,13 @@ export class MockServer {
       sessionAccounts: () => this.calendar.sharers().map((user) => user.accountId),
     });
     this.#emails = [...buildEmails(now), ...this.calendar.emails()];
+    this.sieve = new MockSieve({
+      ...options.sieve,
+      now: () => this.#now(),
+      mailboxes: () => this.#mailboxes,
+      blob: (id) => this.#blobs.get(id)?.data,
+      countIn: (mailboxId) => this.#emails.filter((email) => email.mailboxIds[mailboxId]).length,
+    });
     this.#identities = buildIdentities();
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
@@ -320,6 +331,11 @@ export class MockServer {
         },
       });
     }
+    const script = this.sieve.download(blobId);
+    if (script !== null) {
+      if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
+      return new Response(new TextEncoder().encode(script), { status: 200, headers: { "Content-Type": "application/sieve", "X-Content-Type-Options": "nosniff" } });
+    }
     const sample = MOCK_BLOBS.find((candidate) => candidate.id === blobId);
     if (sample && this.#options.serveSampleBlobs) {
       return new Response(new TextEncoder().encode(`sample ${sample.name}`), {
@@ -370,13 +386,14 @@ export class MockServer {
         [RUSTPOST_CALENDARS]: {},
         [CONTACTS]: {},
         [RUSTPOST_CONTACTS]: {},
+        ...this.sieve.sessionCapabilities(),
       },
       accounts: {
         [ACCOUNT_ID]: {
           name: USERNAME,
           isPersonal: true,
           isReadOnly: false,
-          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities() },
+          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities(), ...this.sieve.ownCapabilities() },
         },
         ...this.#sharedAccounts(),
         ...this.contacts.directoryAccount(),
@@ -390,6 +407,9 @@ export class MockServer {
         [RUSTPOST_CALENDARS]: ACCOUNT_ID,
         [CONTACTS]: ACCOUNT_ID,
         [RUSTPOST_CONTACTS]: ACCOUNT_ID,
+        [SIEVE]: ACCOUNT_ID,
+        [VACATION]: ACCOUNT_ID,
+        [RUSTPOST_SIEVE]: ACCOUNT_ID,
       },
       username: USERNAME,
       apiUrl: "/jmap/api",
@@ -484,6 +504,7 @@ export class MockServer {
   #call(name: string, args: Json, created: Map<string, string>, using: string[]): [string, Json][] {
     if (this.contacts.handles(name)) return this.contacts.call(name, args, created, using);
     if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
+    if (this.sieve.handles(name)) return this.sieve.call(name, args, created, using);
     if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
     const state = String(this.#state);
     switch (name) {
@@ -508,7 +529,12 @@ export class MockServer {
           }
           const wantsBodies = args.fetchAllBodyValues || args.fetchHTMLBodyValues || args.fetchTextBodyValues;
           const copy: Email = { ...email, bodyValues: wantsBodies ? email.bodyValues : {} };
-          list.push(this.#pick(copy, args.properties) as Json);
+          const properties = args.properties as string[] | undefined;
+          const unknownHeader = properties?.find((property) => property.startsWith("header:") && property !== "header:List-Id:asText");
+          if (unknownHeader) throw new Error("invalidArguments");
+          const picked = this.#pick(copy, args.properties) as Json;
+          if (properties?.includes("header:List-Id:asText")) picked["header:List-Id:asText"] = listIdOf(email);
+          list.push(picked);
         }
         return [[name, { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound }]];
       }

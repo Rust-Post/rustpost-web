@@ -154,6 +154,14 @@ msgstr "{aliases, plural, zero {لا توجد أسماء بديلة} one {اسم
 msgid "{deleted} deleted."
 msgstr "تم حذف {deleted}."
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "{errors, plural, one {The script failed on # message, last {last}. The message was kept in the inbox.} other {The script failed on # messages, last {last}. They were kept in the inbox.}}"
+msgstr "{errors, plural, zero {لم يفشل البرنامج النصي مع أي رسالة.} one {فشل البرنامج النصي مع رسالة واحدة، آخرها {last}. حُفظت الرسالة في صندوق الوارد.} two {فشل البرنامج النصي مع رسالتين، آخرهما {last}. حُفظتا في صندوق الوارد.} few {فشل البرنامج النصي مع # رسائل، آخرها {last}. حُفظت في صندوق الوارد.} many {فشل البرنامج النصي مع # رسالة، آخرها {last}. حُفظت في صندوق الوارد.} other {فشل البرنامج النصي مع # رسالة، آخرها {last}. حُفظت في صندوق الوارد.}}"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "{errors, plural, one {The script failed on # message. The message was kept in the inbox.} other {The script failed on # messages. They were kept in the inbox.}}"
+msgstr "{errors, plural, zero {لم يفشل البرنامج النصي مع أي رسالة.} one {فشل البرنامج النصي مع رسالة واحدة. حُفظت الرسالة في صندوق الوارد.} two {فشل البرنامج النصي مع رسالتين. حُفظتا في صندوق الوارد.} few {فشل البرنامج النصي مع # رسائل. حُفظت في صندوق الوارد.} many {فشل البرنامج النصي مع # رسالة. حُفظت في صندوق الوارد.} other {فشل البرنامج النصي مع # رسالة. حُفظت في صندوق الوارد.}}"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "{extra, plural, one {and # more} other {and # more}}"
 msgstr "{extra, plural, zero {و# آخرون} one {وواحد آخر} two {واثنان آخران} few {و# آخرون} many {و# آخرون} other {و# آخرون}}"
@@ -173,6 +181,10 @@ msgstr "تم حذف {name}."
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 msgid "{name} isn't empty"
 msgstr "{name} ليس فارغًا"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "{others, plural, one {# stored, not active} other {# stored, not active}}"
+msgstr "{others, plural, zero {لا يوجد برنامج محفوظ} one {برنامج واحد محفوظ، غير نشط} two {برنامجان محفوظان، غير نشطين} few {# برامج محفوظة، غير نشطة} many {# برنامجًا محفوظًا، غير نشط} other {# برنامج محفوظ، غير نشط}}"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "{removingValue} removed."
@@ -218,6 +230,10 @@ msgstr "<0>{helo}</0> (<1>{ip}</1>)، مشفّر بـ TLS"
 msgid "<0>{helo}</0> (<1>{ip}</1>), not encrypted"
 msgstr "<0>{helo}</0> (<1>{ip}</1>)، غير مشفّر"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "<0>{recipient}</0> has no active mail filter."
+msgstr "لا يوجد لدى <0>{recipient}</0> أي عامل تصفية بريد نشط."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "A blocklist answers with an address in 127.0.0.0/8 that says why a sender is listed. With no rows, every answer counts as a listing. With rows, only answers inside one of them count, so you can leave out the parts of a list you don't want to act on."
 msgstr "تجيب قائمة الحظر بعنوان ضمن 127.0.0.0/8 يبيّن سبب إدراج المرسل. بلا صفوف، تُحتسب كل إجابة إدراجًا. ومع الصفوف، لا تُحتسب إلا الإجابات الواقعة ضمن أحدها، فيمكنك استثناء أجزاء القائمة التي لا تريد التصرّف بناءً عليها."
@@ -229,6 +245,10 @@ msgstr "قائمة الحظر عبر DNS (RBL أو DNSBL) هي قائمة بخو
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "A domain, such as example.org. Its subdomains are included."
 msgstr "نطاق، مثل example.org. ويشمل نطاقاته الفرعية."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "A folder the filter names doesn't exist, so the message went to the default folder."
+msgstr "أحد المجلدات التي يذكرها عامل التصفية غير موجود، لذا ذهبت الرسالة إلى المجلد الافتراضي."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "A key is 10 to 63 letters and digits, without dots or spaces."
@@ -292,6 +312,10 @@ msgstr "نشط"
 msgctxt "DKIM key"
 msgid "Active"
 msgstr "نشط"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Active script"
+msgstr "البرنامج النصي النشط"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Add a custom blocklist"
@@ -436,6 +460,10 @@ msgstr "كل المستخدمين"
 msgid "Allow a sender"
 msgstr "السماح بمرسل"
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Allow automatic replies (out of office)"
+msgstr "السماح بالردود التلقائية (خارج المكتب)"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Allow sender"
 msgstr "السماح بالمرسل"
@@ -456,6 +484,10 @@ msgstr "يستخدمه مستخدم أو اسم بديل بالفعل."
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Also check IPv6 clients"
 msgstr "فحص عملاء IPv6 أيضًا"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "An administrator paused this user's filters."
+msgstr "أوقف أحد المسؤولين عوامل تصفية هذا المستخدم مؤقتًا."
 
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "An alias is an extra address for a mailbox, for example sales@ delivering to Ana."
@@ -486,6 +518,10 @@ msgstr "أقسام مكافحة البريد المزعج"
 msgid "Antispam settings saved. They apply from now on."
 msgstr "تم حفظ إعدادات مكافحة البريد المزعج. تُطبَّق من الآن."
 
+#: apps/admin/src/sieve/text.tsx
+msgid "Any address"
+msgstr "أي عنوان"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Any outcome"
 msgstr "أي نتيجة"
@@ -505,6 +541,11 @@ msgstr "ينتظر مستلم واحد على الأقل محاولة تسليم
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Autoconfig and autodiscover let mail apps such as Thunderbird and Outlook find the server settings from just an address."
 msgstr "يتيح autoconfig وautodiscover لتطبيقات البريد مثل Thunderbird وOutlook العثور على إعدادات الخادم من العنوان وحده."
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Automatic replies"
+msgstr "الردود التلقائية"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Automatic setup"
@@ -591,6 +632,10 @@ msgstr "مسح عوامل التصفية"
 msgid "Clear search"
 msgstr "مسح البحث"
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Close"
+msgstr "إغلاق"
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Close details"
@@ -608,11 +653,25 @@ msgstr "قريبًا"
 msgid "Compact"
 msgstr "مضغوطة"
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Content of {name}"
+msgstr "محتوى {name}"
+
 #: packages/ui/src/components/CopyButton.tsx
 #: packages/ui/src/components/CopyButton.tsx
 #: packages/ui/src/components/CopyButton.tsx
 msgid "Copied"
 msgstr "تم النسخ"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Copies per message"
+msgstr "النسخ لكل رسالة"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Copies per user per day"
+msgstr "النسخ لكل مستخدم في اليوم"
 
 #: packages/ui/src/components/CopyButton.tsx
 msgid "Copy"
@@ -655,6 +714,10 @@ msgstr "نسخ اسم سجل المفتاح {0}"
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Copy record value of key {0}"
 msgstr "نسخ قيمة سجل المفتاح {0}"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Copy script"
+msgstr "نسخ البرنامج النصي"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Copy the line \"{message}\" of {time}"
@@ -709,6 +772,10 @@ msgstr "أُنشئ في {created} وفُعّل في {activated}."
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Created {created}, not activated yet."
 msgstr "أُنشئ في {created} ولم يُفعَّل بعد."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Created with the webmail rules"
+msgstr "أُنشئ بقواعد بريد الويب"
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Custom blocklist…"
@@ -805,6 +872,10 @@ msgid "Delivered to <0>{recipient}</0>."
 msgstr "تم التسليم إلى <0>{recipient}</0>."
 
 #: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivered to the Archive of <0>{recipient}</0>."
+msgstr "تم التسليم إلى الأرشيف لدى <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
 msgid "Delivered to the folder <0>{mailbox}</0> of <1>{recipient}</1>."
 msgstr "تم التسليم إلى المجلد <0>{mailbox}</0> لدى <1>{recipient}</1>."
 
@@ -815,6 +886,10 @@ msgstr "تم التسليم إلى صندوق الوارد لدى <0>{recipient}
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Delivered to the Junk folder of <0>{recipient}</0>."
 msgstr "تم التسليم إلى مجلد البريد غير المرغوب فيه لدى <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Delivered to the Trash of <0>{recipient}</0>."
+msgstr "تم التسليم إلى سلة المهملات لدى <0>{recipient}</0>."
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Delivers mail from listed servers to Junk."
@@ -865,6 +940,14 @@ msgstr "تفاصيل الرسالة بتاريخ {time}"
 msgid "Details of the message of {time} from {sender}"
 msgstr "تفاصيل الرسالة بتاريخ {time} من {sender}"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Didn't send the automatic reply of the mail filter of <0>{recipient}</0>."
+msgstr "لم يُرسَل الرد التلقائي لعامل تصفية البريد لدى <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Didn't send the out-of-office reply of <0>{recipient}</0>."
+msgstr "لم يُرسَل رد خارج المكتب لدى <0>{recipient}</0>."
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Direction"
@@ -898,8 +981,13 @@ msgid "Disabled"
 msgstr "معطّل"
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Discard changes"
 msgstr "تجاهل التغييرات"
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Discarded by filter"
+msgstr "تجاهله عامل تصفية"
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -985,6 +1073,10 @@ msgstr "اسم النطاق"
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Domains"
 msgstr "النطاقات"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Domains can make this stricter or looser on their own page."
+msgstr "يمكن لكل نطاق أن يجعل هذا أشد أو أخف في صفحته الخاصة."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Domains: the sender's domain and the name the server introduces itself with are looked up"
@@ -1093,6 +1185,23 @@ msgstr "أدخل كلمة مرور أو أنشئ واحدة."
 msgid "Enter a valid address, such as name@example.org."
 msgstr "أدخل عنوانًا صالحًا، مثل name@example.org."
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Enter a whole number from 0 to 10."
+msgstr "أدخل عددًا صحيحًا من 0 إلى 10."
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Enter a whole number from 0 to 10000."
+msgstr "أدخل عددًا صحيحًا من 0 إلى 10000."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Enter a whole number from 1 to 100."
+msgstr "أدخل عددًا صحيحًا من 1 إلى 100."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Enter a whole number of KB from 1 to 1024."
+msgstr "أدخل عددًا صحيحًا من الكيلوبايت من 1 إلى 1024."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter an address between 127.0.0.1 and 127.255.254.255."
 msgstr "أدخل عنوانًا بين 127.0.0.1 و127.255.254.255."
@@ -1170,6 +1279,42 @@ msgstr "املأ الحقول المطلوبة."
 msgid "Filtering"
 msgstr "الفلترة"
 
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Filters"
+msgstr "عوامل التصفية"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Filters and automatic replies of this domain's users. Each value can follow the server's default or be set here."
+msgstr "عوامل التصفية والردود التلقائية لمستخدمي هذا النطاق. يمكن لكل قيمة أن تتبع القيمة الافتراضية للخادم أو أن تُضبط هنا."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Filters are turned off for this user's domain or for the server, so delivery ignores the script."
+msgstr "عوامل التصفية متوقفة لنطاق هذا المستخدم أو للخادم، لذا يتجاهل التسليم البرنامج النصي."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Filters are turned off for this user's domain or for the server."
+msgstr "عوامل التصفية متوقفة لنطاق هذا المستخدم أو للخادم."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Filters can send a copy of incoming mail to other addresses."
+msgstr "يمكن لعوامل التصفية إرسال نسخة من البريد الوارد إلى عناوين أخرى."
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Filters may forward to"
+msgstr "يمكن لعوامل التصفية إعادة التوجيه إلى"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Filters of {address} paused. Mail goes to the inbox until you resume them."
+msgstr "أُوقفت عوامل تصفية {address} مؤقتًا. يذهب البريد إلى صندوق الوارد إلى أن تستأنفها."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Filters of {address} run again."
+msgstr "تعمل عوامل تصفية {address} من جديد."
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Find a message and see what happened to it: who sent it, what the spam filter decided and where it ended up."
 msgstr "ابحث عن رسالة واعرف ما حدث لها: من أرسلها، وماذا قرّر مرشّح البريد المزعج، وأين انتهت."
@@ -1189,6 +1334,14 @@ msgstr "متابعة: تظهر الأسطر الجديدة تلقائيًا."
 msgid "for <0>{0}</0>"
 msgstr "للنطاق <0>{0}</0>"
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Forwarding"
+msgstr "إعادة التوجيه"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Forwarding to that address isn't allowed for this user, so no copy was sent."
+msgstr "لا يُسمح لهذا المستخدم بإعادة التوجيه إلى ذلك العنوان، لذا لم تُرسَل أي نسخة."
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Found in DNS"
 msgstr "الموجود في DNS"
@@ -1203,6 +1356,26 @@ msgstr "برنامج حر بموجب رخصة GNU AGPL."
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "From"
 msgstr "من"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "From 0 to 10. Further forwards of the same message are ignored."
+msgstr "من 0 إلى 10. تُتجاهل عمليات إعادة التوجيه الإضافية للرسالة نفسها."
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "From 0 to 10000."
+msgstr "من 0 إلى 10000."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "From 0 to 10000. Past it, mail is kept and not forwarded until the next day."
+msgstr "من 0 إلى 10000. بعد تجاوزه يُحفظ البريد ولا يُعاد توجيهه حتى اليوم التالي."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "From 1 to 100."
+msgstr "من 1 إلى 100."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "From 1 to 1024 KB. Rules made in the webmail need a few KB."
+msgstr "من 1 إلى 1024 كيلوبايت. تحتاج القواعد المنشأة في بريد الويب إلى بضعة كيلوبايتات."
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "From time"
@@ -1330,6 +1503,14 @@ msgstr "المسمى الوظيفي"
 msgid "Junk"
 msgstr "غير مرغوب فيه"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Junk mail is never forwarded."
+msgstr "لا يُعاد توجيه البريد غير المرغوب فيه أبدًا."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "KB"
+msgstr "كيلوبايت"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Kind"
 msgstr "النوع"
@@ -1347,6 +1528,10 @@ msgstr "نوع المفتاح"
 msgid "Language: {0}"
 msgstr "اللغة: {0}"
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Largest script"
+msgstr "أكبر برنامج نصي"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Last 24 hours"
 msgstr "آخر 24 ساعة"
@@ -1358,6 +1543,10 @@ msgstr "آخر 30 يومًا"
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Last 7 days"
 msgstr "آخر 7 أيام"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Last change"
+msgstr "آخر تغيير"
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Last hour"
@@ -1384,6 +1573,10 @@ msgstr "آخر اختبار: {checked}."
 msgid "Leave empty for unlimited."
 msgstr "اتركه فارغًا لحصة غير محدودة."
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Let users manage their filters from Sieve apps"
+msgstr "السماح للمستخدمين بإدارة عوامل التصفية من تطبيقات Sieve"
+
 #: apps/admin/src/logs/LogsPage.tsx
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Level"
@@ -1392,6 +1585,10 @@ msgstr "المستوى"
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Light"
 msgstr "فاتح"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Limits"
+msgstr "الحدود"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Line copied."
@@ -1433,6 +1630,14 @@ msgstr "تحميل المزيد"
 msgid "Loading"
 msgstr "جارٍ التحميل"
 
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Loading mail filter settings…"
+msgstr "جارٍ تحميل إعدادات عوامل تصفية البريد…"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Loading mail filters…"
+msgstr "جارٍ تحميل عوامل تصفية البريد…"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Loading more messages"
 msgstr "جارٍ تحميل رسائل أخرى"
@@ -1458,6 +1663,29 @@ msgstr "نتائج البحث"
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Mail delivery"
 msgstr "تسليم البريد"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Mail filter settings"
+msgstr "إعدادات عوامل تصفية البريد"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Mail filter settings of {name} saved."
+msgstr "حُفظت إعدادات عوامل تصفية البريد لـ {name}."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Mail filter settings saved. Every server uses them within a minute."
+msgstr "حُفظت إعدادات عوامل تصفية البريد. تستخدمها كل الخوادم خلال دقيقة."
+
+#: apps/admin/src/shell/NavDrawer.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Mail filters"
+msgstr "عوامل تصفية البريد"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Mail filters of {name}"
+msgstr "عوامل تصفية البريد لـ {name}"
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail for this domain won't work reliably until the records marked below are fixed."
@@ -1575,6 +1803,14 @@ msgstr "تنتهي الأسماء بنقطة لأنها أسماء كاملة، 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Needs attention"
 msgstr "يحتاج إلى انتباه"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Neither the script nor out of office runs. The user sees the reason and can't change their filters until you resume them."
+msgstr "لا يعمل البرنامج النصي ولا رد خارج المكتب. يرى المستخدم السبب ولا يمكنه تغيير عوامل التصفية إلى أن تستأنفها."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Neither their script nor their out-of-office reply runs, and mail goes to the inbox. Everything stays stored. Use this to stop a forwarding loop or a runaway reply."
+msgstr "لا يعمل برنامجه النصي ولا رد خارج المكتب الخاص به، ويذهب البريد إلى صندوق الوارد. يبقى كل شيء محفوظًا. استخدم هذا لإيقاف حلقة إعادة توجيه أو رد خرج عن السيطرة."
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Neutral"
@@ -1700,6 +1936,10 @@ msgstr "لم يختبر أحد قائمة الحظر هذه بعد. اختبره
 msgid "None"
 msgstr "لا يوجد"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "None of the user's addresses is in To or Cc (they got it in Bcc or through a list)."
+msgstr "لا يوجد أي من عناوين المستخدم في «إلى» أو «نسخة» (وصلته في نسخة مخفية أو عبر قائمة)."
+
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "None of your enabled blocklists checks domains. Add a domain blocklist, such as Spamhaus DBL, to check them."
 msgstr "لا تفحص أي من قوائم الحظر المفعّلة لديك النطاقات. أضف قائمة حظر للنطاقات، مثل Spamhaus DBL، لفحصها."
@@ -1708,6 +1948,10 @@ msgstr "لا تفحص أي من قوائم الحظر المفعّلة لديك 
 msgid "None of your enabled blocklists checks this kind of address."
 msgstr "لا تفحص أي من قوائم الحظر المفعّلة لديك هذا النوع من العناوين."
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "None. Mail goes to the inbox (or Junk)."
+msgstr "لا يوجد. يذهب البريد إلى صندوق الوارد (أو غير المرغوب فيه)."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Not a blocklist"
 msgstr "ليست قائمة حظر"
@@ -1715,6 +1959,10 @@ msgstr "ليست قائمة حظر"
 #: apps/admin/src/antispam/text.tsx
 msgid "Not listed"
 msgstr "غير مدرج"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Not sent: automatic replies are turned off for this domain or the server."
+msgstr "لا يُرسَل: الردود التلقائية متوقفة لهذا النطاق أو للخادم."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Not tested"
@@ -1736,6 +1984,41 @@ msgstr "ملاحظة (اختيارية)"
 msgid "Nothing"
 msgstr "لا شيء"
 
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Off"
+msgstr "متوقف"
+
+#: apps/admin/src/sieve/text.tsx
+msgid "Off: filters can't forward mail"
+msgstr "متوقف: لا يمكن لعوامل التصفية إعادة توجيه البريد"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "On"
+msgstr "مُفعّل"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "On from {from}"
+msgstr "مُفعّل منذ {from}"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "On from {from} until {until}"
+msgstr "مُفعّل من {from} حتى {until}"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "On until {until}"
+msgstr "مُفعّل حتى {until}"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "On, with no end date"
+msgstr "مُفعّل، دون تاريخ انتهاء"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "One e-mail address, such as name@example.org."
 msgstr "عنوان بريد إلكتروني واحد، مثل name@example.org."
@@ -1748,9 +2031,17 @@ msgstr "أحد أدوار الإدارة غير صالح."
 msgid "Only a server administrator can change admin roles."
 msgstr "لا يستطيع تغيير أدوار الإدارة إلا مسؤول الخادم."
 
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Only a server administrator can change these."
+msgstr "لا يمكن تغيير هذه القيم إلا لمسؤول الخادم."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Only a server administrator can change this user."
 msgstr "لا يستطيع تغيير هذا المستخدم إلا مسؤول الخادم."
+
+#: apps/admin/src/sieve/text.tsx
+msgid "Only addresses on this server"
+msgstr "عناوين هذا الخادم فقط"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Only server administrators can see the server log"
@@ -1773,6 +2064,10 @@ msgstr "فتح بريد الويب"
 msgid "Optional: setup for mail apps"
 msgstr "اختياري: إعداد تطبيقات البريد"
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Optional. {typed} of 200 characters."
+msgstr "اختياري. {typed} من 200 حرف."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Optional. Spamhaus gives you this key when you register for its Data Query Service. With it, queries go to your own zone under {dqsZone} and work through any DNS resolver, also a public one. Leave it empty to use the public zone."
 msgstr "اختياري. تمنحك Spamhaus هذا المفتاح عند التسجيل في خدمة Data Query Service. به تذهب الاستعلامات إلى منطقتك الخاصة تحت {dqsZone} وتعمل عبر أي محلّل DNS، حتى العام. اتركه فارغًا لاستخدام المنطقة العامة."
@@ -1780,6 +2075,18 @@ msgstr "اختياري. تمنحك Spamhaus هذا المفتاح عند الت�
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Other mail servers can deliver to this domain and trust the mail it sends."
 msgstr "تستطيع خوادم البريد الأخرى التسليم إلى هذا النطاق والوثوق بالبريد الذي يرسله."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Other scripts"
+msgstr "برامج نصية أخرى"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Out of office"
+msgstr "خارج المكتب"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Out of office and replies sent by filters."
+msgstr "رد خارج المكتب والردود التي ترسلها عوامل التصفية."
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Outbound"
@@ -1820,9 +2127,26 @@ msgstr "كلمة المرور"
 msgid "Pause"
 msgstr "إيقاف مؤقت"
 
+#: apps/admin/src/sieve/UserFilters.tsx
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Pause filters"
+msgstr "إيقاف عوامل التصفية مؤقتًا"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Pause the filters of {address}?"
+msgstr "هل تريد إيقاف عوامل تصفية {address} مؤقتًا؟"
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Paused"
 msgstr "متوقف مؤقتًا"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Paused by <0>{by}</0> on {when}."
+msgstr "أوقفها <0>{by}</0> مؤقتًا في {when}."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Paused on {when}."
+msgstr "أُوقفت مؤقتًا في {when}."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Paused: new lines aren't fetched."
@@ -1881,6 +2205,14 @@ msgstr "معرّف قائمة الانتظار"
 msgid "Queued"
 msgstr "في قائمة الانتظار"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Queued as <0>{id}</0>, from an empty sender so that it never causes a bounce."
+msgstr "وُضع في قائمة الانتظار بالمعرّف <0>{id}</0>، من مرسِل فارغ حتى لا يتسبب أبدًا في رسالة ارتداد."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Queued as <0>{id}</0>. The copy has its own outbound trace."
+msgstr "وُضع في قائمة الانتظار بالمعرّف <0>{id}</0>. للنسخة سجل تتبّع صادر خاص بها."
+
 #: apps/admin/src/users/fields.tsx
 msgid "Quota"
 msgstr "الحصة"
@@ -1888,6 +2220,14 @@ msgstr "الحصة"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Quota saved."
 msgstr "تم حفظ الحصة."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Read only: the user changes their filters in the webmail or in a Sieve app."
+msgstr "للقراءة فقط: يغيّر المستخدم عوامل التصفية في بريد الويب أو في تطبيق Sieve."
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Reason, shown to the user"
+msgstr "السبب، ويظهر للمستخدم"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Received from <0>{helo}</0> (<1>{clientIp}</1>) over an encrypted connection (TLS)."
@@ -2027,6 +2367,10 @@ msgstr "إزالة الإدخال"
 msgid "Remove rule {number}"
 msgstr "إزالة القاعدة {number}"
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Replies go at most once per sender in each period, never to mailing lists, automated mail or junk, and never to people who wrote to the user only in Bcc."
+msgstr "يُرسَل الرد مرة واحدة على الأكثر لكل مرسِل في كل فترة، ولا يُرسَل أبدًا إلى القوائم البريدية أو البريد الآلي أو غير المرغوب فيه، ولا إلى من راسل المستخدم في نسخة مخفية فقط."
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Required"
 msgstr "مطلوب"
@@ -2060,6 +2404,10 @@ msgstr "نتائج <0>{looked}</0>"
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Resume"
 msgstr "استئناف"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Resume filters"
+msgstr "استئناف عوامل التصفية"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Resume to fetch the lines that match these filters."
@@ -2097,6 +2445,10 @@ msgstr "القاعدة {number}: العنوان الأخير"
 msgid "Rule {number}: meaning"
 msgstr "القاعدة {number}: المعنى"
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Run users' filters when mail arrives"
+msgstr "تشغيل عوامل تصفية المستخدمين عند وصول البريد"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Running for"
 msgstr "يعمل منذ"
@@ -2115,12 +2467,17 @@ msgstr "حفظ"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Save changes"
 msgstr "حفظ التغييرات"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save directory details"
 msgstr "حفظ بيانات الدليل"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Save mail filter settings"
+msgstr "حفظ إعدادات عوامل تصفية البريد"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save quota"
@@ -2129,6 +2486,14 @@ msgstr "حفظ الحصة"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save roles"
 msgstr "حفظ الأدوار"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Script <0>{name}</0>"
+msgstr "البرنامج النصي <0>{name}</0>"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Scripts per user"
+msgstr "البرامج النصية لكل مستخدم"
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Search"
@@ -2189,8 +2554,20 @@ msgid "Sent a delivery status notification (<0>{notice}</0>) about <1>{recipient
 msgstr "أُرسل إشعار بحالة التسليم (<0>{notice}</0>) بخصوص <1>{recipient}</1> إلى <2>{to}</2>."
 
 #: apps/admin/src/tracking/Timeline.tsx
+msgid "Sent a disposition notice (MDN) to <0>{to}</0>: the mail filter of <1>{recipient}</1> refused the message."
+msgstr "أُرسل إشعار تصرّف (MDN) إلى <0>{to}</0>: رفض عامل تصفية البريد لدى <1>{recipient}</1> الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
 msgid "Sent a failure notice about <0>{recipient}</0> to <1>{to}</1>."
 msgstr "أُرسل إشعار فشل بخصوص <0>{recipient}</0> إلى <1>{to}</1>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Sent a failure notice to <0>{to}</0>: the mail filter of <1>{recipient}</1> refused the message."
+msgstr "أُرسل إشعار فشل إلى <0>{to}</0>: رفض عامل تصفية البريد لدى <1>{recipient}</1> الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Sent the out-of-office reply of <0>{recipient}</0> to <1/>."
+msgstr "أُرسل رد خارج المكتب لدى <0>{recipient}</0> إلى <1/>."
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Sent to Junk"
@@ -2216,6 +2593,18 @@ msgstr "مسؤول الخادم"
 msgid "Server checks"
 msgstr "فحوص الخادم"
 
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "server default"
+msgstr "الافتراضي للخادم"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Server default"
+msgstr "الافتراضي للخادم"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Server default ({value})"
+msgstr "الافتراضي للخادم ({value})"
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Server log"
 msgstr "سجل الخادم"
@@ -2231,6 +2620,10 @@ msgstr "ستكون إعدادات الخادم كله هنا."
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Service location"
 msgstr "موقع الخدمات"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "set for this domain"
+msgstr "مضبوط لهذا النطاق"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Set password"
@@ -2270,6 +2663,10 @@ msgstr "يظهر للمستلمين بجانب العنوان."
 msgid "Shown to recipients, for example \"Ana Souza\"."
 msgstr "يظهر للمستلمين، مثل \"Ana Souza\"."
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Sieve apps (ManageSieve)"
+msgstr "تطبيقات Sieve (ManageSieve)"
+
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Sign in"
 msgstr "تسجيل الدخول"
@@ -2307,6 +2704,7 @@ msgstr "توقيع <0>{domain}</0>، المحدِّد <1>{selector}</1>"
 msgid "Signing in…"
 msgstr "جارٍ تسجيل الدخول…"
 
+#: apps/admin/src/sieve/UserFilters.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Size"
 msgstr "الحجم"
@@ -2369,6 +2767,10 @@ msgstr "الإحصاءات"
 msgid "Status"
 msgstr "الحالة"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Steps the filter took: {steps}"
+msgstr "الخطوات التي نفّذها عامل التصفية: {steps}"
+
 #: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Storage"
@@ -2390,6 +2792,10 @@ msgstr "الموضوع"
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Subject contains"
 msgstr "الموضوع يحتوي على"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Subject: <0>{subject}</0>"
+msgstr "الموضوع: <0>{subject}</0>"
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Submitted by"
@@ -2448,6 +2854,10 @@ msgstr "نص في السطر"
 msgid "That user no longer exists."
 msgstr "لم يعد ذلك المستخدم موجودًا."
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "The address and port the service listens on are set in the [managesieve] section of rustpost.toml. This server listens on <0>{listener}</0>."
+msgstr "يُضبط العنوان والمنفذ اللذان تستمع عليهما الخدمة في القسم [managesieve] من الملف rustpost.toml. يستمع هذا الخادم على <0>{listener}</0>."
+
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "The address may be mistyped, or the item was deleted."
 msgstr "ربما كُتب العنوان خطأً، أو حُذف العنصر."
@@ -2495,6 +2905,10 @@ msgstr "تعمل قائمة الحظر مع عناوين IPv4، لكن إدخا�
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The connection was not encrypted."
 msgstr "لم يكن الاتصال مشفّرًا."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The copy has its own outbound trace."
+msgstr "للنسخة سجل تتبّع صادر خاص بها."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
@@ -2544,6 +2958,18 @@ msgstr "النطاقات التي تديرها. يضيف مسؤول الخادم
 msgid "The end of the range can't be below its start."
 msgstr "لا يمكن أن تكون نهاية المجال أقل من بدايته."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The error"
+msgstr "الخطأ"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The filter forwards to more addresses than one message may go to; the extra ones were ignored."
+msgstr "يعيد عامل التصفية التوجيه إلى عناوين أكثر مما يُسمح به للرسالة الواحدة؛ وتُجوهلت العناوين الزائدة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The filter may not create more folders, so the message went to the default folder."
+msgstr "لا يُسمح لعامل التصفية بإنشاء مزيد من المجلدات، لذا ذهبت الرسالة إلى المجلد الافتراضي."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The global address list: what other users of the organization see when they look this user up."
 msgstr "قائمة العناوين العامة: ما يراه مستخدمو المؤسسة الآخرون عند البحث عن هذا المستخدم."
@@ -2556,6 +2982,66 @@ msgstr "سجل المفتاح غير موجود في DNS بعد، فلا يمك�
 msgid "The log is empty"
 msgstr "السجل فارغ"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter <0>{script}</0> of <1>{recipient}</1> discarded the message."
+msgstr "تجاهل عامل تصفية البريد <0>{script}</0> لدى <1>{recipient}</1> الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter <0>{script}</0> of <1>{recipient}</1> failed, so the message was kept."
+msgstr "فشل عامل تصفية البريد <0>{script}</0> لدى <1>{recipient}</1>، لذا حُفظت الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter <0>{script}</0> of <1>{recipient}</1> filed the message in <2/>."
+msgstr "نقل عامل تصفية البريد <0>{script}</0> لدى <1>{recipient}</1> الرسالة إلى <2/>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter <0>{script}</0> of <1>{recipient}</1> kept the message."
+msgstr "أبقى عامل تصفية البريد <0>{script}</0> لدى <1>{recipient}</1> على الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter <0>{script}</0> of <1>{recipient}</1> refused the message."
+msgstr "رفض عامل تصفية البريد <0>{script}</0> لدى <1>{recipient}</1> الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> decided: <1>{result}</1>"
+msgstr "قرّر عامل تصفية البريد لدى <0>{recipient}</0>: <1>{result}</1>"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> didn't run."
+msgstr "لم يعمل عامل تصفية البريد لدى <0>{recipient}</0>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> discarded the message."
+msgstr "تجاهل عامل تصفية البريد لدى <0>{recipient}</0> الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> failed, so the message was kept."
+msgstr "فشل عامل تصفية البريد لدى <0>{recipient}</0>، لذا حُفظت الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> filed the message in <1/>."
+msgstr "نقل عامل تصفية البريد لدى <0>{recipient}</0> الرسالة إلى <1/>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> forwarded a copy to <1/>."
+msgstr "أعاد عامل تصفية البريد لدى <0>{recipient}</0> توجيه نسخة إلى <1/>."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> refused the message."
+msgstr "رفض عامل تصفية البريد لدى <0>{recipient}</0> الرسالة."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filter of <0>{recipient}</0> sent an automatic reply to <1/>."
+msgstr "أرسل عامل تصفية البريد لدى <0>{recipient}</0> ردًا تلقائيًا إلى <1/>."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The mail filters of the local recipients discarded or refused the message, so nothing was stored."
+msgstr "تجاهلت عوامل تصفية البريد لدى المستلمين المحليين الرسالة أو رفضتها، لذا لم يُحفظ شيء."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The mail filters of the recipients refused the message."
+msgstr "رفضت عوامل تصفية البريد لدى المستلمين الرسالة."
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "The mail server itself"
 msgstr "خادم البريد نفسه"
@@ -2563,6 +3049,14 @@ msgstr "خادم البريد نفسه"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
 msgstr "سيُحذف صندوق البريد وكل رسائله وأسماؤه البديلة نهائيًا. للاحتفاظ بالبريد مع منع تسجيل الدخول، عطّل الحساب بدلًا من ذلك."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message comes from a mailing list."
+msgstr "الرسالة واردة من قائمة بريدية."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message comes from one of the user's own addresses."
+msgstr "الرسالة واردة من أحد عناوين المستخدم نفسه."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message fails DMARC, and the sender's domain asks receivers to reject such mail."
@@ -2608,6 +3102,14 @@ msgstr "الرسالة بلا ترويسة From."
 msgid "The message has no Message-ID header."
 msgstr "الرسالة بلا ترويسة Message-ID."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message has no return address (a bounce or another automatic notice)."
+msgstr "ليس للرسالة عنوان إرجاع (رسالة ارتداد أو إشعار تلقائي آخر)."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message is bulk mail (Precedence header)."
+msgstr "الرسالة بريد جماعي (ترويسة Precedence)."
+
 #: apps/admin/src/tracking/status.tsx
 msgid "The message is in the inbox of every recipient."
 msgstr "الرسالة في صندوق الوارد لدى كل مستلم."
@@ -2616,9 +3118,21 @@ msgstr "الرسالة في صندوق الوارد لدى كل مستلم."
 msgid "The message is in the outbound queue; no delivery attempt has finished yet."
 msgstr "الرسالة في قائمة انتظار الصادر؛ لم تنتهِ أي محاولة تسليم بعد."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message is junk."
+msgstr "الرسالة بريد غير مرغوب فيه."
+
 #: apps/admin/src/tracking/status.tsx
 msgid "The message was delivered to the Junk folder."
 msgstr "سُلّمت الرسالة إلى مجلد البريد غير المرغوب فيه."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message was sent automatically (it has an Auto-Submitted header)."
+msgstr "أُرسلت الرسالة تلقائيًا (فيها ترويسة Auto-Submitted)."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message wasn't stored (it was discarded or refused)."
+msgstr "لم تُحفظ الرسالة (تم تجاهلها أو رفضها)."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The name the sending server introduced itself with does not exist in DNS."
@@ -2655,6 +3169,10 @@ msgstr "قبلت الخوادم المستقبِلة الرسالة لكل ال�
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's mailbox is on this server."
 msgstr "صندوق بريد المستلم على هذا الخادم."
+
+#: apps/admin/src/tracking/status.tsx
+msgid "The recipients' own mail filters discarded or refused the message, so nothing was stored."
+msgstr "تجاهلت عوامل تصفية البريد الخاصة بالمستلمين الرسالة أو رفضتها، لذا لم يُحفظ شيء."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The record at this name isn't a valid DMARC policy: it has to start with \"v=DMARC1\" and contain \"p=\". Replace it with the recommended value."
@@ -2696,9 +3214,17 @@ msgstr "يحتوي السجل على مفتاح غير الذي يوقّع به 
 msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
 msgstr "السجل يعمل لكنه قابل للتحسين. قارن ما أجاب به DNS بالقيمة الموصى بها."
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "The rules users set for their incoming mail, and their automatic replies. Domains can override some of these values. Changes apply right away, without a restart."
+msgstr "القواعد التي يضعها المستخدمون لبريدهم الوارد، وردودهم التلقائية. يمكن للنطاقات تجاوز بعض هذه القيم. تُطبَّق التغييرات فورًا، دون إعادة تشغيل."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The score for refusing can't be lower than the score for Junk."
 msgstr "لا يمكن أن تكون درجة الرفض أقل من درجة البريد العشوائي."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The sender is an automated address, such as noreply or mailer-daemon."
+msgstr "المرسِل عنوان آلي، مثل noreply أو mailer-daemon."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The sender's domain doesn't allow the sending server to send its mail (SPF)."
@@ -2831,6 +3357,10 @@ msgid "The spam filter marked the message as junk (score {score})."
 msgstr "صنّف مرشّح البريد المزعج الرسالة كبريد غير مرغوب فيه (الدرجة {score})."
 
 #: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter put the message in Junk and the script doesn't handle spam, so it stayed in Junk."
+msgstr "وضع عامل تصفية البريد المزعج الرسالة في «غير مرغوب فيه» ولا يتعامل البرنامج النصي مع البريد المزعج، لذا بقيت هناك."
+
+#: apps/admin/src/tracking/Timeline.tsx
 msgid "The spam filter scored the message as spam."
 msgstr "صنّف مرشّح البريد المزعج الرسالة كبريد مزعج."
 
@@ -2845,6 +3375,14 @@ msgstr "مجموع درجات الاختبارات أدناه تجاوز الح�
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The user can't sign in to the webmail, IMAP or SMTP. Mail sent to them is still accepted."
 msgstr "لا يستطيع المستخدم تسجيل الدخول إلى بريد الويب أو IMAP أو SMTP. ولا يزال البريد المرسل إليه مقبولًا."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The user reached the daily limit of automatic replies."
+msgstr "بلغ المستخدم الحد اليومي للردود التلقائية."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The user reached the daily limit of forwarded copies, so no copy was sent."
+msgstr "بلغ المستخدم الحد اليومي للنسخ المعاد توجيهها، لذا لم تُرسَل أي نسخة."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "The user signs in to the webmail and mail apps with this address and password."
@@ -3004,6 +3542,10 @@ msgstr "لم يعد هذا المفتاح قيد الانتظار. أعد تحم
 msgid "This key was never used to sign mail. If you already published its record, remove it from DNS too."
 msgstr "لم يُستخدَم هذا المفتاح لتوقيع البريد قط. إذا كنت قد نشرت سجله فأزله من DNS أيضًا."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "This sender already got a reply in the current period."
+msgstr "تلقّى هذا المرسِل ردًا بالفعل في الفترة الحالية."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "This sender is already on the allowed or the blocked list."
 msgstr "هذا المرسل موجود من قبل في قائمة المسموح بهم أو المحظورين."
@@ -3029,6 +3571,10 @@ msgstr "هذا الخادم لا يستضيف نطاق المستلم، ولا �
 msgid "This server doesn't host this domain."
 msgstr "لا يستضيف هذا الخادم هذا النطاق."
 
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "This server has no ManageSieve listener. Add a [managesieve] section with a listen address to rustpost.toml and restart it to offer the service."
+msgstr "لا يستمع هذا الخادم لـ ManageSieve. أضف قسم [managesieve] بعنوان استماع إلى الملف rustpost.toml وأعد تشغيله لتقديم الخدمة."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "This server is listed, but another MX record has a lower number, and mail goes to the lowest number first. Give this server's MX record the lowest number, or remove the others."
 msgstr "هذا الخادم مُدرَج، لكن لسجل MX آخر رقمًا أصغر، والبريد يذهب أولًا إلى الرقم الأصغر. أعطِ سجل MX الخاص بهذا الخادم أصغر رقم، أو أزل السجلات الأخرى."
@@ -3051,6 +3597,7 @@ msgstr "لم يعد هذا المستخدم موجودًا. اختر مستخد�
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/sieve/text.tsx
 msgid "This value isn't valid."
 msgstr "هذه القيمة غير صالحة."
 
@@ -3145,6 +3692,10 @@ msgstr "حتى وقت"
 msgid "Use at least 10 characters for the password."
 msgstr "استخدم 10 أحرف على الأقل لكلمة المرور."
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Use at most 200 characters, on one line."
+msgstr "استخدم 200 حرف على الأكثر، في سطر واحد."
+
 #: apps/admin/src/api/problems.ts
 msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
 msgstr "استخدم الأرقام والمسافات و + ( ) - . / فقط، وبحد أقصى 40 حرفًا."
@@ -3152,6 +3703,14 @@ msgstr "استخدم الأرقام والمسافات و + ( ) - . / فقط، �
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
 msgstr "استخدم الحروف أو الأرقام أو النقاط أو الشرطات أو الشرطات السفلية أو علامات الجمع."
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Use server default"
+msgstr "استخدام الافتراضي للخادم"
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Use server default ({serverDaily})"
+msgstr "استخدام الافتراضي للخادم ({serverDaily})"
 
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Use the address and password of an account with an admin role."
@@ -3174,6 +3733,10 @@ msgstr "اسم المستخدم"
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Users"
 msgstr "المستخدمون"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "Users write filters with the rules of the webmail or with a Sieve app. They sort, flag, forward or answer mail as it is delivered, even when nobody is signed in."
+msgstr "يكتب المستخدمون عوامل التصفية بقواعد بريد الويب أو بتطبيق Sieve. فهي تفرز البريد أو تُعلّمه أو تعيد توجيهه أو ترد عليه عند تسليمه، حتى إن لم يكن أحد قد سجّل الدخول."
 
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "Users' primary addresses aren't listed here and can't be removed: they are how users sign in. To stop mail to one, disable or delete that user."
@@ -3200,6 +3763,10 @@ msgstr "التحقق من البريد الذي يستقبله هذا الخاد
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Version"
 msgstr "الإصدار"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "View script"
+msgstr "عرض البرنامج النصي"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Warnings and errors"
@@ -3245,9 +3812,17 @@ msgstr "ما الذي حدث"
 msgid "What happens to its mail"
 msgstr "ما يحدث لبريده"
 
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "What happens to this user's incoming mail. Only the user can change their filters."
+msgstr "ما يحدث للبريد الوارد لهذا المستخدم. لا يمكن تغيير عوامل التصفية إلا للمستخدم نفسه."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr "ما الذي تدرجه"
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "What one user may store."
+msgstr "ما يمكن لكل مستخدم تخزينه."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "What the server process is logging right now, to see a problem while it happens."
@@ -3269,9 +3844,21 @@ msgstr "عندما يكون المرسل مدرجًا"
 msgid "Where mail for the domain goes, and the proof that mail from it is genuine."
 msgstr "وجهة بريد النطاق، والدليل على أن البريد الصادر عنه أصلي."
 
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Where users of {name} may send copies of their mail."
+msgstr "الوجهات التي يمكن لمستخدمي {name} إرسال نسخ من بريدهم إليها."
+
+#: apps/admin/src/sieve/DomainFilters.tsx
+msgid "Whether users' filters run when mail arrives."
+msgstr "ما إذا كانت عوامل تصفية المستخدمين تعمل عند وصول البريد."
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Why this entry exists, for whoever reads the list later."
 msgstr "سبب وجود هذا الإدخال، لمن يقرأ القائمة لاحقًا."
+
+#: apps/admin/src/sieve/MailFiltersPage.tsx
+msgid "With filters off, all mail goes to the inbox (or Junk) and no automatic reply is sent. Every user's scripts are kept, and they run again when you turn filters back on."
+msgstr "عند إيقاف عوامل التصفية يذهب كل البريد إلى صندوق الوارد (أو غير المرغوب فيه) ولا يُرسَل أي رد تلقائي. تُحفظ البرامج النصية لكل المستخدمين، وتعمل من جديد عند إعادة تشغيل عوامل التصفية."
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "With the filter off, all mail for your users is delivered to their inbox: nothing is verified, scored, sent to Junk or refused, and the blocklists and sender lists are not used."
@@ -3288,6 +3875,10 @@ msgstr "هاتف العمل"
 #: apps/admin/src/antispam/text.tsx
 msgid "Works"
 msgstr "تعمل"
+
+#: apps/admin/src/sieve/UserFilters.tsx
+msgid "Written by hand"
+msgstr "مكتوب يدويًا"
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Wrong value"

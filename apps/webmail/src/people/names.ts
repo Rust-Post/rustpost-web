@@ -1,5 +1,5 @@
 import type { ContactCard, EmailAddressEntry, NameComponent } from "@rustpost/jmap-client";
-import type { PeopleNameOrder, PeopleSort } from "../settings.ts";
+import type { PeopleNameOrder, PeopleSort } from "../settings/store.ts";
 
 /**
  * How People shows and sorts names (contacts.md 7.8). The server sorts; the

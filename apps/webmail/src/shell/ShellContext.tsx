@@ -28,6 +28,11 @@ export interface ShellContextValue {
   composeIntent: number;
   /** The waiting intent, once; null when there is none. */
   takeComposeIntent: () => ComposeDraft | null;
+  /**
+   * Opens the settings at a page (sieve.md 7.1), with values for it such as
+   * a draft rule. Without a page: the last one used, else the first.
+   */
+  openSettings: (page?: string, params?: Record<string, unknown>) => void;
 }
 
 export const ShellContext = createContext<ShellContextValue | null>(null);

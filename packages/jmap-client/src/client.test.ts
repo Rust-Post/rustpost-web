@@ -16,6 +16,11 @@ import {
   expandUriTemplate,
   startPolling,
   type Session,
+  RUSTPOST_SIEVE_CAPABILITY,
+  SIEVE_CAPABILITY,
+  VACATION_CAPABILITY,
+  accountCapability,
+  hasAccountCapability,
 } from "./index.ts";
 
 const session: Session = {
@@ -375,5 +380,30 @@ describe("contacts requests", () => {
     const client = new JmapClient({ fetch });
     await client.upload(new Blob(["x"]), "text/vcard", { accountId: "S1" });
     expect(urls.at(-1)).toBe("/jmap/upload/S1/");
+  });
+});
+
+describe("filter capabilities", () => {
+  const base = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
+  const call = (name: string, args: Record<string, unknown> = {}): [string, Record<string, unknown>, string] => [name, args, "c0"];
+
+  it("adds the sieve, vacation and RustPost capabilities for their methods", () => {
+    expect(capabilitiesFor([call("SieveScript/get", { properties: ["id", "name", "blobId", "isActive"] })])).toEqual([...base, SIEVE_CAPABILITY]);
+    expect(capabilitiesFor([call("SieveScript/get", { properties: ["id", "errorCount"] })])).toEqual([...base, SIEVE_CAPABILITY, RUSTPOST_SIEVE_CAPABILITY]);
+    expect(capabilitiesFor([call("SieveScript/get")])).toEqual([...base, SIEVE_CAPABILITY, RUSTPOST_SIEVE_CAPABILITY]);
+    expect(capabilitiesFor([call("SieveScript/set")])).toEqual([...base, SIEVE_CAPABILITY]);
+    expect(capabilitiesFor([call("SieveScript/validate")])).toEqual([...base, SIEVE_CAPABILITY, RUSTPOST_SIEVE_CAPABILITY]);
+    expect(capabilitiesFor([call("VacationResponse/get")])).toEqual([...base, VACATION_CAPABILITY, RUSTPOST_SIEVE_CAPABILITY]);
+    expect(capabilitiesFor([call("SieveRun/get")])).toEqual([...base, RUSTPOST_SIEVE_CAPABILITY]);
+  });
+
+  it("reads the account capabilities of the own account", () => {
+    const withSieve: Session = {
+      ...session,
+      accounts: { A1: { ...session.accounts.A1!, accountCapabilities: { [SIEVE_CAPABILITY]: { maxSizeScript: 65536 } } } },
+    };
+    expect(hasAccountCapability(session, SIEVE_CAPABILITY)).toBe(false);
+    expect(hasAccountCapability(withSieve, SIEVE_CAPABILITY)).toBe(true);
+    expect(accountCapability<{ maxSizeScript: number }>(withSieve, SIEVE_CAPABILITY)?.maxSizeScript).toBe(65536);
   });
 });

@@ -6,6 +6,7 @@ import {
 } from "./calendar.ts";
 import { CONTACTS_CAPABILITY, RUSTPOST_CONTACTS_CAPABILITY, type ContactsAccountCapability } from "./contacts.ts";
 import { MethodError } from "./errors.ts";
+import { RUSTPOST_SIEVE_CAPABILITY, SIEVE_CAPABILITY, SIEVE_SCRIPT_EXTRA_PROPERTIES, VACATION_CAPABILITY } from "./sieve.ts";
 import { Http, type HttpOptions } from "./http.ts";
 import {
   CORE_CAPABILITY,
@@ -92,8 +93,13 @@ export class BatchResult {
 /**
  * The capabilities a request needs: core and mail always, submission when it
  * calls `Identity/*` or `EmailSubmission/*` (the server refuses those without
- * it), the calendar capabilities for the calendar methods (calendar.md 5.1)
- * and the contacts capabilities for the contacts methods (contacts.md 5.1).
+ * it), the calendar capabilities for the calendar methods (calendar.md 5.1),
+ * the contacts capabilities for the contacts methods (contacts.md 5.1),
+ * and the filter capabilities for the filter methods (sieve.md 7.12). The
+ * RustPost filter capability goes along with `SieveRun/*`, with a
+ * `SieveScript/get` that asks for (or does not limit) the extra properties,
+ * with `SieveScript/validate` (for its warnings) and with `VacationResponse/*`
+ * (for `replyIntervalDays`).
  */
 export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
@@ -104,6 +110,16 @@ export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   if (calls("FreeBusy/", "CalendarInvite/")) using.push(RUSTPOST_CALENDARS_CAPABILITY);
   if (calls("AddressBook/", "ContactCard/")) using.push(CONTACTS_CAPABILITY);
   if (calls("Recipient/", "ContactGroup/", "ContactIndex/", "ContactKey/", "ContactCard/import")) using.push(RUSTPOST_CONTACTS_CAPABILITY);
+  if (calls("SieveScript/")) using.push(SIEVE_CAPABILITY);
+  if (calls("VacationResponse/")) using.push(VACATION_CAPABILITY);
+  const extras = methodCalls.some(([name, args]) => {
+    if (name === "SieveScript/get") {
+      const properties = args.properties;
+      return !Array.isArray(properties) || properties.some((property) => (SIEVE_SCRIPT_EXTRA_PROPERTIES as readonly unknown[]).includes(property));
+    }
+    return name === "SieveScript/validate" || name.startsWith("SieveRun/") || name.startsWith("VacationResponse/");
+  });
+  if (extras) using.push(RUSTPOST_SIEVE_CAPABILITY);
   return using;
 }
 
