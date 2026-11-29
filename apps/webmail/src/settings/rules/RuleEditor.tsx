@@ -165,23 +165,23 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
             ))}
           </TextField>
           {condition.field === "header" && (
-            <TextField
+            <TextField id={firstInput === "name" ? fieldId(at) : undefined}
               size="small"
               label={t`Header name`}
               value={condition.name}
               onChange={(event) => setCondition(list, condition.key, { name: event.target.value })}
               error={problemsAt(at).some((problem) => problem.problem === "headerName")}
-              slotProps={{ htmlInput: { ...ltr, id: firstInput === "name" ? fieldId(at) : undefined, spellCheck: false, "aria-describedby": described } }}
+              slotProps={{ htmlInput: { ...ltr, spellCheck: false, "aria-describedby": described } }}
               sx={{ width: narrow ? "100%" : 160, flexShrink: 0 }}
             />
           )}
-          <TextField
+          <TextField id={firstInput === "op" ? fieldId(at) : undefined}
             select
             size="small"
             label={t`Operator`}
             value={condition.op}
             onChange={(event) => setCondition(list, condition.key, { op: event.target.value as ConditionDraft["op"] })}
-            slotProps={{ htmlInput: { id: firstInput === "op" ? fieldId(at) : undefined } }}
+            slotProps={{ htmlInput: {} }}
             sx={{ width: narrow ? "100%" : 170, flexShrink: 0 }}
           >
             {ops.map((op) => (
@@ -192,13 +192,13 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
           </TextField>
           {condition.field === "size" ? (
             <Box sx={{ display: "flex", gap: 1, flex: 1, minWidth: 0 }}>
-              <TextField
+              <TextField id={fieldId(at)}
                 size="small"
                 label={t`Size`}
                 value={condition.amount}
                 onChange={(event) => setCondition(list, condition.key, { amount: event.target.value })}
                 error={invalid}
-                slotProps={{ htmlInput: { id: fieldId(at), inputMode: "decimal", "aria-describedby": described } }}
+                slotProps={{ htmlInput: { inputMode: "decimal", "aria-describedby": described } }}
                 sx={{ flex: 1 }}
               />
               <TextField select size="small" label={t`Unit`} value={condition.unit} onChange={(event) => setCondition(list, condition.key, { unit: event.target.value as "KB" | "MB" })} sx={{ width: 96 }}>
@@ -209,7 +209,7 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
           ) : condition.field === "attachment" || condition.field === "spam" || condition.op === "exists" || condition.op === "notExists" ? (
             <Box sx={{ flex: 1 }} />
           ) : (
-            <TextField
+            <TextField id={firstInput === "value" ? fieldId(at) : undefined}
               size="small"
               label={t`Value`}
               value={condition.value}
@@ -217,7 +217,7 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
               error={problemsAt(at).some((problem) => problem.problem === "valueRequired")}
               slotProps={{
                 htmlInput: {
-                  id: firstInput === "value" ? fieldId(at) : undefined,
+                  
                   "aria-describedby": described,
                   dir: condition.field === "from" || condition.field === "toCc" || condition.field === "listId" ? "ltr" : "auto",
                   spellCheck: false,
@@ -253,13 +253,13 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
           {t`Action ${index + 1}`}
         </Box>
         <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: narrow ? "wrap" : "nowrap" }}>
-          <TextField
+          <TextField id={["delete", "markRead", "flag", "discard"].includes(action.type) || action.type === "forward" && redirect === "off" ? fieldId(at) : undefined}
             select
             size="small"
             label={t`Action`}
             value={action.type}
             onChange={(event) => setAction(action.key, { type: event.target.value as ActionDraft["type"] })}
-            slotProps={{ htmlInput: { id: ["delete", "markRead", "flag", "discard"].includes(action.type) || action.type === "forward" && redirect === "off" ? fieldId(at) : undefined } }}
+            slotProps={{ htmlInput: {} }}
             sx={{ width: narrow ? "100%" : 220, flexShrink: 0 }}
           >
             {[...actionTypes, ...(actionTypes.includes(action.type) ? [] : [action.type])].map((type) => (
@@ -283,14 +283,14 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
               </Button>
             )}
             {action.type === "keyword" && (
-              <TextField
+              <TextField id={fieldId(at)}
                 size="small"
                 fullWidth
                 label={t`Keyword`}
                 value={action.keyword}
                 onChange={(event) => setAction(action.key, { keyword: event.target.value })}
                 error={invalid}
-                slotProps={{ htmlInput: { ...ltr, id: fieldId(at), spellCheck: false, "aria-describedby": described } }}
+                slotProps={{ htmlInput: { ...ltr, spellCheck: false, "aria-describedby": described } }}
               />
             )}
             {action.type === "forward" && (
@@ -301,7 +301,7 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
                   ))}
                 </Box>
                 {action.to.length < MAX_FORWARD && (
-                  <TextField
+                  <TextField id={fieldId(at)}
                     size="small"
                     fullWidth
                     label={t`Addresses`}
@@ -316,7 +316,7 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
                     onBlur={addAddress}
                     error={invalid}
                     helperText={redirect === "local" ? t`Only addresses on this server` : undefined}
-                    slotProps={{ htmlInput: { ...ltr, id: fieldId(at), type: "email", spellCheck: false, autoCapitalize: "none", "aria-describedby": described } }}
+                    slotProps={{ htmlInput: { ...ltr, type: "email", spellCheck: false, autoCapitalize: "none", "aria-describedby": described } }}
                   />
                 )}
                 <FormControlLabel
@@ -359,14 +359,14 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
               {t`Some fields need attention.`}
             </Alert>
           )}
-          <TextField
+          <TextField id={fieldId("name")}
             fullWidth
             label={t`Name`}
             required
             value={shownName}
             onChange={(event) => update({ name: event.target.value, nameTouched: true })}
             error={problemsAt("name").length > 0}
-            slotProps={{ htmlInput: { id: fieldId("name"), maxLength: 100, "aria-describedby": problemsAt("name").length > 0 ? errorId("name") : undefined } }}
+            slotProps={{ htmlInput: { maxLength: 100, "aria-describedby": problemsAt("name").length > 0 ? errorId("name") : undefined } }}
             sx={{ mb: 0.5 }}
           />
           {errorText("name")}

@@ -162,7 +162,7 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
         <FormControlLabel control={<Checkbox checked={current.period} onChange={(event) => change({ period: event.target.checked })} disabled={disabled} />} label={t`Only during this period`} />
         {current.period && (
           <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mt: 1 }}>
-            <TextField
+            <TextField id={ids.from}
               type="datetime-local"
               label={t`Start`}
               value={current.from}
@@ -170,10 +170,10 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
               disabled={disabled}
               error={has("from")}
               helperText={errorText("from", t`Enter a start or an end.`)}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { id: ids.from, "aria-describedby": has("from") ? `${ids.from}-error` : undefined } }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { "aria-describedby": has("from") ? `${ids.from}-error` : undefined } }}
               sx={{ minWidth: 240 }}
             />
-            <TextField
+            <TextField id={ids.to}
               type="datetime-local"
               label={t`End`}
               value={current.to}
@@ -181,7 +181,7 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
               disabled={disabled}
               error={has("order")}
               helperText={errorText("order", t`The end must be after the start.`)}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { id: ids.to, "aria-describedby": has("order") ? `${ids.to}-error` : undefined } }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { "aria-describedby": has("order") ? `${ids.to}-error` : undefined } }}
               sx={{ minWidth: 240 }}
             />
             <Typography variant="body2" color="text.secondary" sx={{ width: "100%" }}>
@@ -191,7 +191,7 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
         )}
       </Section>
       <Section title={t`Reply`} id={`${ids.subject}-section`}>
-        <TextField
+        <TextField id={ids.subject}
           fullWidth
           label={t`Subject`}
           placeholder={t`Auto: original subject`}
@@ -200,10 +200,10 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
           disabled={disabled}
           error={has("subject")}
           helperText={errorText("subject", t`Use at most 255 characters on one line.`)}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { id: ids.subject, maxLength: MAX_SUBJECT } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_SUBJECT } }}
           sx={{ mb: 2 }}
         />
-        <TextField
+        <TextField id={ids.body}
           fullWidth
           multiline
           minRows={6}
@@ -214,7 +214,7 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
           disabled={disabled}
           error={has("body")}
           helperText={errorText("body", t`The message is too long.`)}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { id: ids.body, dir: "auto" } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { dir: "auto" } }}
         />
       </Section>
       <Section title={t`Repeat replies`} id={`${ids.interval}-section`}>
@@ -222,14 +222,14 @@ export default function OutOfOfficePage({ setDirty }: SettingsPageProps) {
           <Typography component="label" htmlFor={ids.interval}>
             {t`Reply to each sender once every`}
           </Typography>
-          <TextField
+          <TextField id={ids.interval}
             size="small"
             type="number"
             value={current.interval}
             onChange={(event) => change({ interval: event.target.value })}
             disabled={disabled}
             error={has("interval")}
-            slotProps={{ htmlInput: { id: ids.interval, min: minDays, max: maxDays, "aria-describedby": `${ids.interval}-unit`, inputMode: "numeric" } }}
+            slotProps={{ htmlInput: { min: minDays, max: maxDays, "aria-describedby": `${ids.interval}-unit`, inputMode: "numeric" } }}
             sx={{ width: 96 }}
           />
           <Typography id={`${ids.interval}-unit`}>{t`days`}</Typography>

@@ -19,7 +19,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import type { Rule } from "./sieve.ts";
 
 export interface RuleListProps {
@@ -55,11 +55,21 @@ export function RuleList({ rules, summary, saving, readOnly, narrow, onToggle, o
   const rows = useRef(new Map<string, HTMLElement>());
   const activeId = rules.some((rule) => rule.id === focusedId) ? focusedId : (rules[0]?.id ?? null);
 
+  /** Focus moves after the render: a moved row loses focus when React reorders the DOM. */
+  const pendingFocus = useRef<string | null>(null);
   const focusRow = (id: string | undefined) => {
     if (!id) return;
     setFocusedId(id);
-    requestAnimationFrame(() => rows.current.get(id)?.focus());
+    pendingFocus.current = id;
+    rows.current.get(id)?.focus();
   };
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (!id) return;
+    const element = rows.current.get(id);
+    if (element && document.activeElement !== element && !document.querySelector("[role=dialog] [role=menu]")) element.focus();
+    if (element) pendingFocus.current = null;
+  }, [rules]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, rule: Rule, index: number) => {
     if (event.target !== event.currentTarget) return;
