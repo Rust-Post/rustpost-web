@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TRACE_STATUSES, type Trace, type TracePage, type TraceSummary } from "../api/tracking.ts";
 import { MockAdminServer } from "../mock/server.ts";
+import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { bodyRows, problem, renderApp } from "../test/renderApp.tsx";
 import { apiQuery, buildSearch, parseSearch } from "./query.ts";
 import { SIGNALS } from "./status.tsx";
@@ -566,17 +567,15 @@ describe("trace details", () => {
 });
 
 describe("translations", () => {
-  it("shows the tracking center in Arabic, right to left, with addresses left to right", async () => {
+  it("shows the tracking center right to left, with addresses left to right", async () => {
     const server = new MockAdminServer();
     const trace = server.tracking.traces[1]!;
-    renderApp({ signedInAs: ADMIN, locale: "ar", path: `/tracking?trace=${trace.id}` });
-    const dialog = await screen.findByRole("dialog", { name: "تفاصيل الرسالة" });
+    renderApp({ signedInAs: ADMIN, locale: PSEUDO_RTL_LOCALE, path: `/tracking?trace=${trace.id}` });
+    const dialog = await screen.findByRole("dialog", { name: "Message details" });
     expect(document.documentElement.dir).toBe("rtl");
-    const timeline = await within(dialog).findByRole("list", { name: "ما الذي حدث" });
-    expect(timeline).toHaveTextContent(`تم التسليم إلى ${trace.recipients[0]}.`);
+    const timeline = await within(dialog).findByRole("list", { name: "What happened" });
+    expect(timeline).toHaveTextContent(`Delivered to ${trace.recipients[0]}.`);
     expect(within(timeline).getByText(trace.recipients[0]!)).toHaveAttribute("dir", "ltr");
-    expect(within(dialog).getAllByText("تم التسليم").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { level: 1, hidden: true })).toHaveTextContent("التتبّع");
   });
 
   it("shows the log page in Spanish", async () => {

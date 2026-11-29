@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { undoWindow } from "./CalendarModule.tsx";
+import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { ANA } from "../mock/calendarData.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
@@ -30,7 +31,7 @@ function setup(options: { locale?: string; settings?: Record<string, unknown> } 
 
 async function openCalendar(user: ReturnType<typeof userEvent.setup>, rail = "Calendar") {
   await user.click(await screen.findByRole("button", { name: rail }));
-  const grid = await screen.findByRole("grid", { name: /Week|Semana|أسبوع/ });
+  const grid = await screen.findByRole("grid", { name: /Week|Semana/ });
   await within(grid).findAllByRole("button", { name: /Daily standup/ });
   return grid;
 }
@@ -338,14 +339,14 @@ describe("keyboard and right to left", () => {
     expect(await screen.findByRole("dialog", { name: "Edit event" })).toBeInTheDocument();
   });
 
-  it("runs days right to left in Arabic, with arrows following the reading direction", async () => {
-    const { user } = setup({ locale: "ar" });
-    await user.click(await screen.findByRole("button", { name: "التقويم" }));
-    const grid = await screen.findByRole("grid", { name: /أسبوع/ });
+  it("runs days right to left in a right-to-left locale, with arrows following the reading direction", async () => {
+    const { user } = setup({ locale: PSEUDO_RTL_LOCALE });
+    await user.click(await screen.findByRole("button", { name: "Calendar" }));
+    const grid = await screen.findByRole("grid", { name: /Week/ });
     expect(document.documentElement.dir).toBe("rtl");
     const headers = within(grid).getAllByRole("columnheader").slice(1);
     // The week starts on Monday (the setting); columns run right to left.
-    expect(headers[0]).toHaveAccessibleName(/الاثنين/);
+    expect(headers[0]).toHaveAccessibleName(/Monday/);
     const cells = within(grid).getAllByRole("gridcell").filter((cell) => cell.dataset.slot === "20");
     act(() => cells[0]!.focus());
     await user.keyboard("{ArrowLeft}");

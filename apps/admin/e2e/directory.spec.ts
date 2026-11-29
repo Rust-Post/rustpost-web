@@ -55,14 +55,14 @@ test("directory section: hide a user and see the chip in the list", async ({ pag
   expect(errors).toEqual([]);
 });
 
-test("directory section in Arabic", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("rustpost.admin.settings", JSON.stringify({ locale: "ar" })));
-  await signIn(page, { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول" });
+test("directory section right to left", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("rustpost.admin.settings", JSON.stringify({ locale: "pseudo-x-rtl" })));
+  await signIn(page);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { name: "نظرة عامة" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await page.goto("./users");
   await page.getByRole("link", { name: "Farah Haddad" }).click();
   const section = page.getByRole("region").filter({ has: page.getByRole("switch") }).first();
   await section.scrollIntoViewIfNeeded();
-  await shot(page, "admin-directory-section-ar");
+  await shot(page, "admin-directory-section-rtl");
 });

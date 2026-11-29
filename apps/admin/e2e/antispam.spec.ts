@@ -57,12 +57,13 @@ test("antispam: test a blocklist and look an address up", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-for (const locale of ["en", "ar"]) {
+// English, and the test-only right-to-left pseudo-locale.
+for (const locale of ["en", "pseudo-x-rtl"]) {
   test(`antispam fits a phone, ${locale}`, async ({ page }) => {
     const errors = watchConsole(page);
     await page.setViewportSize({ width: 360, height: 740 });
     await signIn(page, locale);
-    await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "en" ? "ltr" : "rtl");
     await expect(page.getByRole("table")).toBeVisible();
     await expectNoSidewaysScroll(page);
     await shot(page, `antispam-phone-${locale}-general`);

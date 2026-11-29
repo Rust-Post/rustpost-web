@@ -72,6 +72,8 @@ for (const file of files) {
   for (const marker of ["demo@rustpost.test", "rustpost.mock", "rp_mock_session", "installMock"]) {
     if (text.includes(marker)) failures.push(`mock code in ${file} (${marker})`);
   }
+  // The right-to-left pseudo-locale is for development and tests only.
+  if (text.includes("pseudo-x-rtl")) failures.push(`test-only locale in ${file} (pseudo-x-rtl)`);
   if (/\beval\(|new Function\(/.test(text)) failures.push(`eval or new Function in ${file}`);
 }
 

@@ -180,23 +180,24 @@ test("dark theme", async ({ page }) => {
   await shot(page, "popover-dark");
 });
 
-test("Arabic is right to left", async ({ page }) => {
-  await start(page, { locale: "ar" }, { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول", calendar: "التقويم" });
-  await openCalendar(page, "التقويم");
+test("right to left", async ({ page }) => {
+  // Test-only: English laid out right to left (see `PSEUDO_RTL_LOCALE`).
+  await start(page, { locale: "pseudo-x-rtl" });
+  await openCalendar(page);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  const headers = page.getByRole("grid", { name: /أسبوع/ }).getByRole("columnheader");
+  const headers = page.getByRole("grid", { name: /Week/ }).getByRole("columnheader");
   // Columns run right to left: the first day is at the right.
   const first = (await headers.nth(1).boundingBox())!;
   const last = (await headers.nth(7).boundingBox())!;
   expect(first.x).toBeGreaterThan(last.x);
-  await shot(page, "week-arabic");
+  await shot(page, "week-rtl");
   await page.keyboard.press("m");
-  await shot(page, "month-arabic");
+  await shot(page, "month-rtl");
   await page.keyboard.press("w");
   await page.getByRole("button", { name: /^Design review: calendar sharing/ }).click();
   await page.getByRole("dialog").getByRole("button").first().click();
   await expect(page.getByRole("dialog").getByRole("table")).toBeVisible();
-  await shot(page, "editor-arabic");
+  await shot(page, "editor-rtl");
 });
 
 test.describe("phone", () => {

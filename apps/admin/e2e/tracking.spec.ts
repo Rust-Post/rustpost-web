@@ -118,10 +118,10 @@ test("a domain admin has Tracking but no Logs", async ({ page }) => {
   await expect(page.getByText("Only server administrators can see the server log")).toBeVisible();
 });
 
-test("phone width in Arabic: tracking and logs fit without scrolling sideways", async ({ page }) => {
+test("phone width, right to left: tracking and logs fit without scrolling sideways", async ({ page }) => {
   const errors = watchConsole(page);
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.addInitScript((json) => localStorage.setItem("rustpost.admin.settings", json), JSON.stringify({ locale: "ar" }));
+  await page.addInitScript((json) => localStorage.setItem("rustpost.admin.settings", json), JSON.stringify({ locale: "pseudo-x-rtl" }));
   await signIn(page);
   await page.goto("./tracking?range=7d");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -129,7 +129,7 @@ test("phone width in Arabic: tracking and logs fit without scrolling sideways", 
   await expect(first).toBeVisible();
   expect(await sideways(page)).toBe(0);
   await first.scrollIntoViewIfNeeded();
-  await shot(page, "23-tracking-phone-ar");
+  await shot(page, "23-tracking-phone-rtl");
 
   await page.getByRole("table").getByRole("link").nth(4).click();
   const details = page.getByRole("dialog");
@@ -137,7 +137,7 @@ test("phone width in Arabic: tracking and logs fit without scrolling sideways", 
   expect(await details.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   // Addresses, hosts and SMTP replies keep their left-to-right order.
   await expect(details.locator('[dir="ltr"]').first()).toBeVisible();
-  await shot(page, "24-tracking-details-phone-ar");
+  await shot(page, "24-tracking-details-phone-rtl");
   await page.keyboard.press("Escape");
 
   await page.goto("./logs");
@@ -146,6 +146,6 @@ test("phone width in Arabic: tracking and logs fit without scrolling sideways", 
   expect(await sideways(page)).toBe(0);
   expect(await log.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   await log.scrollIntoViewIfNeeded();
-  await shot(page, "25-logs-phone-ar");
+  await shot(page, "25-logs-phone-rtl");
   expect(errors).toEqual([]);
 });

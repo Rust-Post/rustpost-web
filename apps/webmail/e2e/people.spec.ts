@@ -7,7 +7,8 @@ mkdirSync(SCREENS, { recursive: true });
 
 test.use({ timezoneId: "Europe/Madrid", locale: "en-GB" });
 
-const AR = { username: "اسم المستخدم", password: "كلمة المرور", people: "الأشخاص", mail: "البريد", newContact: "جهة اتصال جديدة", to: "إلى" };
+/** Test-only: English laid out right to left (see `PSEUDO_RTL_LOCALE`). */
+const RTL = "pseudo-x-rtl";
 
 async function shot(page: Page, name: string) {
   await page.waitForTimeout(500);
@@ -141,25 +142,25 @@ test("dark theme", async ({ page }) => {
   await shot(page, "list-dark");
 });
 
-test("Arabic is right to left, with the jump bar at the inline end", async ({ page }) => {
+test("right to left, with the jump bar at the inline end", async ({ page }) => {
   const errors = watchConsole(page);
-  await start(page, { locale: "ar" }, AR);
-  await openPeople(page, AR.people);
+  await start(page, { locale: RTL });
+  await openPeople(page);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const listBox = (await page.getByRole("listbox").last().boundingBox())!;
   const jumpBox = (await page.getByRole("navigation").last().boundingBox())!;
   // The bar sits at the inline end: left of the list in RTL.
   expect(jumpBox.x).toBeLessThan(listBox.x);
-  await shot(page, "list-arabic");
-  await page.getByRole("button", { name: AR.newContact }).first().click();
+  await shot(page, "list-rtl");
+  await page.getByRole("button", { name: "New contact" }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await shot(page, "editor-arabic");
+  await shot(page, "editor-rtl");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: AR.mail, exact: true }).click();
+  await page.getByRole("button", { name: "Mail", exact: true }).click();
   await page.keyboard.press("n");
-  await page.getByRole("combobox", { name: AR.to }).fill("ana");
+  await page.getByRole("combobox", { name: "To" }).fill("ana");
   await expect(page.getByRole("option", { name: /Analytics team/ })).toBeVisible();
-  await shot(page, "compose-suggestions-arabic");
+  await shot(page, "compose-suggestions-rtl");
   expect(errors).toEqual([]);
 });
 

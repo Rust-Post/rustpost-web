@@ -150,9 +150,9 @@ test("mail filters: a trace with filter events", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("mail filters: Arabic is right to left", async ({ page }) => {
+test("mail filters: right to left", async ({ page }) => {
   const errors = watchConsole(page);
-  await signIn(page, "ar");
+  await signIn(page, "pseudo-x-rtl");
   await page.goto("./mail-filters");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   // The listener stays left to right inside the right-to-left text.
@@ -160,14 +160,14 @@ test("mail filters: Arabic is right to left", async ({ page }) => {
   const navBox = (await page.getByRole("navigation").first().boundingBox())!;
   const mainBox = (await page.locator("main").boundingBox())!;
   expect(navBox.x).toBeGreaterThan(mainBox.x);
-  await shot(page, "sieve-10-settings-ar");
+  await shot(page, "sieve-10-settings-rtl");
   await openUser(page, "bruno@example.org");
   await card(page).scrollIntoViewIfNeeded();
-  await shot(page, "sieve-11-user-ar", false);
+  await shot(page, "sieve-11-user-rtl", false);
   await card(page).getByRole("button").first().click();
   await expect(page.getByRole("dialog").locator("pre")).toHaveAttribute("dir", "ltr");
-  await shot(page, "sieve-12-view-script-ar", false);
-  await checkAccessibility(page, "the script dialog in Arabic");
+  await shot(page, "sieve-12-view-script-rtl", false);
+  await checkAccessibility(page, "the script dialog right to left");
   expect(errors).toEqual([]);
 });
 

@@ -1,10 +1,15 @@
 /** Locales with a catalog in `locales/`. Adding one is a data change. */
-export const SUPPORTED_LOCALES = ["en", "es", "ar"] as const;
+export const SUPPORTED_LOCALES = ["en", "es"] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
 
-const RTL_LANGUAGES = new Set(["ar", "fa", "he", "ur"]);
+/**
+ * Scripts written right to left (ISO 15924). A locale's script comes from
+ * its tag or, failing that, from the likely-subtags data of `Intl`, so a
+ * right-to-left language needs no list of its own here.
+ */
+const RTL_SCRIPTS = new Set(["Adlm", "Arab", "Hebr", "Mand", "Nkoo", "Rohg", "Samr", "Syrc", "Thaa"]);
 
 function supported(tag: string, available: readonly string[]): string | undefined {
   // es-MX falls back to es; matching ignores case because tags are not
@@ -48,6 +53,11 @@ export function resolveLocale(
 }
 
 export function direction(locale: string): "ltr" | "rtl" {
-  const language = locale.toLowerCase().split("-")[0] ?? "";
-  return RTL_LANGUAGES.has(language) ? "rtl" : "ltr";
+  let script: string | undefined;
+  try {
+    script = new Intl.Locale(locale).maximize().script;
+  } catch {
+    // Not a valid tag (the pseudo-locales are not all): left to right.
+  }
+  return script && RTL_SCRIPTS.has(script) ? "rtl" : "ltr";
 }

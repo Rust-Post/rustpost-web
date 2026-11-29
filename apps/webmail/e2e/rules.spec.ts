@@ -21,7 +21,8 @@ function watchConsole(page: Page): string[] {
 }
 
 const EN = { username: "Username", password: "Password", settings: "Settings", rules: "Rules", outOfOffice: "Out of office", more: "More rule options", asScript: "Edit as script" };
-const AR = { username: "اسم المستخدم", password: "كلمة المرور", settings: "الإعدادات", rules: "القواعد", outOfOffice: "خارج المكتب", more: "خيارات أخرى للقواعد", asScript: "التحرير كنص برمجي" };
+/** Test-only: English laid out right to left (see `PSEUDO_RTL_LOCALE`). */
+const RTL = "pseudo-x-rtl";
 
 async function start(page: Page, settings: Record<string, unknown> = {}, labels = EN) {
   await page.addInitScript((json) => localStorage.setItem("rustpost.settings", json), JSON.stringify(settings));
@@ -167,36 +168,36 @@ test("create a rule from a message", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "New rule" }).getByRole("textbox", { name: "Value" })).toHaveValue("weekly.rustweekly.example");
 });
 
-test("Arabic is right to left", async ({ page }) => {
+test("right to left", async ({ page }) => {
   const errors = watchConsole(page);
-  await start(page, { locale: "ar" }, AR);
-  const sheet = await openSettingsPage(page, AR, AR.rules);
+  await start(page, { locale: RTL });
+  const sheet = await openSettingsPage(page, EN, EN.rules);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  const list = sheet.getByRole("list", { name: AR.rules });
+  const list = sheet.getByRole("list", { name: EN.rules });
   await expect(list.getByRole("listitem")).toHaveCount(3);
   // The navigation sits at the inline start: on the right.
   const nav = (await sheet.getByRole("navigation").boundingBox())!;
   const page0 = (await list.boundingBox())!;
   expect(nav.x).toBeGreaterThan(page0.x);
-  await shot(page, "list-arabic");
-  await checkAccessibility(page, "the Rules page in Arabic");
+  await shot(page, "list-rtl");
+  await checkAccessibility(page, "the Rules page, right to left");
   await list.getByRole("listitem").first().focus();
   await page.keyboard.press("Enter");
   const editor = page.getByRole("dialog").last();
   await expect(editor.getByRole("textbox").first()).toHaveValue("Newsletters");
-  await shot(page, "editor-arabic");
-  await checkAccessibility(page, "the rule editor in Arabic");
+  await shot(page, "editor-rtl");
+  await checkAccessibility(page, "the rule editor, right to left");
   await page.keyboard.press("Escape");
-  await activate(page, sheet.getByRole("button", { name: AR.more }));
-  await page.getByRole("menuitem", { name: AR.asScript }).press("Enter");
+  await activate(page, sheet.getByRole("button", { name: EN.more }));
+  await page.getByRole("menuitem", { name: EN.asScript }).press("Enter");
   const raw = sheet.locator("textarea");
   await expect(raw).toHaveValue(/rustpost-rules v1/);
   await expect(raw).toHaveAttribute("dir", "ltr");
-  await shot(page, "raw-editor-arabic");
-  await openSettingsPage(page, AR, AR.outOfOffice);
+  await shot(page, "raw-editor-rtl");
+  await openSettingsPage(page, EN, EN.outOfOffice);
   await expect(sheet.getByRole("switch")).toBeVisible();
-  await shot(page, "out-of-office-arabic");
-  await checkAccessibility(page, "the out-of-office page in Arabic");
+  await shot(page, "out-of-office-rtl");
+  await checkAccessibility(page, "the out-of-office page, right to left");
   expect(errors).toEqual([]);
 });
 

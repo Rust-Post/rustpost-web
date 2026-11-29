@@ -126,19 +126,20 @@ test("Spanish interface", async ({ page }) => {
   await shot(page, "08-inbox-es-1440");
 });
 
-test("Arabic interface is right to left", async ({ page }) => {
-  await settings(page, { locale: "ar" });
+test("right-to-left layout", async ({ page }) => {
+  // Test-only: English laid out right to left (see `PSEUDO_RTL_LOCALE`).
+  await settings(page, { locale: "pseudo-x-rtl" });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
-  await shot(page, "09-login-ar");
-  await signIn(page, { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-XB");
+  await shot(page, "09-login-rtl");
+  await signIn(page);
   await page.getByRole("option", { name: /Q3 report/ }).click();
   // The folder pane is on the right in RTL.
   const tree = await page.getByRole("tree").boundingBox();
   const list = await page.getByRole("listbox").boundingBox();
   expect(tree!.x).toBeGreaterThan(list!.x);
-  await shot(page, "10-inbox-ar-rtl-1440");
+  await shot(page, "10-inbox-rtl-1440");
 });
 
 test("mobile: folders, list and message with back navigation", async ({ page }) => {

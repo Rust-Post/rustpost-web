@@ -2,7 +2,7 @@
 // Run after `lingui extract`, so the catalogs list every message in the code.
 import { readFile } from "node:fs/promises";
 
-/** Catalogs that ship complete. Arabic is partial until a native review. */
+/** Catalogs that ship complete: every language besides English. */
 const COMPLETE = ["es"];
 /** One catalog per app: the webmail's and the admin console's. */
 const CATALOGS = ["messages", "admin"];

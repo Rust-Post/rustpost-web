@@ -10,7 +10,7 @@ describe("names and sort order per locale", () => {
   it("sorts by first name, except in family-first locales, unless the user chose", () => {
     expect(resolveSort("auto", "en")).toBe("given");
     expect(resolveSort("auto", "es")).toBe("given");
-    expect(resolveSort("auto", "ar")).toBe("given");
+    expect(resolveSort("auto", "he")).toBe("given");
     for (const locale of ["hu", "ja-JP", "ko", "zh-Hant", "vi"]) expect(resolveSort("auto", locale)).toBe("surname");
     expect(resolveSort("given", "ja")).toBe("given");
     expect(resolveSort("surname", "en")).toBe("surname");

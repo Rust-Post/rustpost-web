@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { bodyRows, problem, renderApp } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -556,13 +557,12 @@ describe("antispam: languages", () => {
     expect(within(zen).getByRole("button", { name: "Probar Spamhaus ZEN" })).toBeInTheDocument();
   });
 
-  it("is translated to Arabic and laid out right to left", async () => {
-    renderApp({ signedInAs: ADMIN, locale: "ar", path: "/antispam/senders" });
+  it("is laid out right to left in a right-to-left locale", async () => {
+    renderApp({ signedInAs: ADMIN, locale: PSEUDO_RTL_LOCALE, path: "/antispam/senders" });
     await waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
-    expect(await screen.findByRole("heading", { name: "مكافحة البريد المزعج", level: 1 })).toBeInTheDocument();
-    await waitFor(() => expect(bodyRows("المرسلون المسموح بهم")).toHaveLength(2));
+    expect(await screen.findByRole("heading", { name: "Antispam", level: 1 })).toBeInTheDocument();
+    await waitFor(() => expect(bodyRows("Allowed senders")).toHaveLength(2));
     // Addresses and domains stay left to right inside the mirrored page.
     expect(screen.getByText("partner.example")).toHaveAttribute("dir", "ltr");
-    expect(screen.getByRole("button", { name: "حظر مرسل" })).toBeInTheDocument();
   });
 });
