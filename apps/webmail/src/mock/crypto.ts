@@ -509,7 +509,7 @@ export class MockCrypto {
       try {
         const key = await this.#addKey(object);
         const { secretKeyData, createdOrder, publicKey, chain, ...rest } = key;
-        void secretKeyData, void createdOrder, void publicKey, void chain;
+        void [secretKeyData, createdOrder, publicKey, chain];
         created[creationId] = rest;
       } catch (error) {
         if (!(error instanceof Failure)) throw error;

@@ -1,4 +1,5 @@
-import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type SetError } from "@rustpost/jmap-client";
+import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
+import type { CryptoProblem } from "../crypto/send.ts";
 import { htmlDocument, htmlToText, isBlankHtml, prepareEmailHtml } from "./html.ts";
 
 export interface DraftAttachment {
@@ -16,6 +17,8 @@ export interface DraftAttachment {
   /** Local object URL of an inline image, for the editor. */
   previewUrl?: string;
   error?: "tooLarge" | "failed";
+  /** Kept in the browser instead of uploaded: encrypted drafts carry their attachments inside (crypto.md 5.6). */
+  local?: Blob;
 }
 
 export interface DraftFields {
@@ -28,6 +31,10 @@ export interface DraftFields {
   html: string;
   inReplyTo: string[] | null;
   references: string[] | null;
+  /** OpenPGP or S/MIME protection (docs/crypto.md 7.2). */
+  sign: boolean;
+  encrypt: boolean;
+  cryptoType: KeyType;
 }
 
 export interface DraftState extends DraftFields {
@@ -45,7 +52,8 @@ export interface DraftState extends DraftFields {
 export type SendProblem = "noRecipients" | "invalidRecipients" | "uploading" | "noIdentity" | "noDrafts";
 
 export type SendOutcome =
-  | { ok: true; emailId: Id }
+  | { ok: true; emailId: Id; bccFailed?: string[] }
+  | { ok: false; crypto: CryptoProblem }
   | { ok: false; problem: SendProblem }
   | { ok: false; setError: SetError }
   | { ok: false; error: unknown };
@@ -53,6 +61,12 @@ export type SendOutcome =
 export interface Timers {
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;
+}
+
+/** Sending and saving signed or encrypted messages (crypto/send.ts, loaded on first use). */
+export interface ProtectedHooks {
+  send(controller: DraftController): Promise<SendOutcome>;
+  save(controller: DraftController): Promise<{ ok: true; draftId: Id } | { ok: false; error: SetError }>;
 }
 
 export interface DraftEnvironment {
@@ -69,10 +83,16 @@ export interface DraftEnvironment {
   now?: () => number;
   /** After a save or a send, so lists and counts catch up. */
   onSaved?: () => void;
+  protected?: ProtectedHooks;
+  /** The bytes of an uploaded attachment (signing downloads what it signs). */
+  download?: (blobId: Id, name: string, type: string) => Promise<Blob>;
+  /** Encrypted drafts are saved less often (section 2.4). */
+  encryptedAutosaveMs?: number;
 }
 
 export const DEFAULT_MAX_UPLOAD = 50_000_000;
 export const AUTOSAVE_MS = 3000;
+export const ENCRYPTED_AUTOSAVE_MS = 30_000;
 
 const DEFAULT_TIMERS: Timers = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -118,6 +138,9 @@ export class DraftController {
       html: initial.html ?? "",
       inReplyTo: initial.inReplyTo ?? null,
       references: initial.references ?? null,
+      sign: initial.sign ?? false,
+      encrypt: initial.encrypt ?? false,
+      cryptoType: initial.cryptoType ?? "openpgp",
       attachments: initial.attachments ?? [],
       draftId: initial.draftId ?? null,
       saveStatus: initial.draftId ? "saved" : "idle",
@@ -164,12 +187,47 @@ export class DraftController {
     this.#timer = this.#timers.setTimeout(() => {
       this.#timer = null;
       void this.save();
-    }, this.#env.autosaveMs ?? AUTOSAVE_MS);
+    }, this.#state.encrypt ? (this.#env.encryptedAutosaveMs ?? ENCRYPTED_AUTOSAVE_MS) : (this.#env.autosaveMs ?? AUTOSAVE_MS));
   }
 
   #cancelTimer() {
     if (this.#timer !== null) this.#timers.clearTimeout(this.#timer);
     this.#timer = null;
+  }
+
+  /** Turns Sign or Encrypt on or off. Turning Encrypt off uploads the attachments kept in the browser. */
+  setSecurity(patch: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>): void {
+    const wasEncrypted = this.#state.encrypt;
+    this.update(patch);
+    if (wasEncrypted && patch.encrypt === false) {
+      for (const attachment of this.#state.attachments) {
+        if (attachment.local && !attachment.blobId) {
+          this.#patchAttachment(attachment.key, { status: "uploading" });
+          void this.#upload(attachment.key, attachment.local);
+        }
+      }
+    }
+  }
+
+  /** Bytes of an attachment for a protected message: kept here, or downloaded. */
+  async attachmentBytes(attachment: DraftAttachment): Promise<Uint8Array> {
+    if (attachment.local) return new Uint8Array(await attachment.local.arrayBuffer());
+    if (!attachment.blobId || !this.#env.download) throw new Error("attachment not available");
+    return new Uint8Array(await (await this.#env.download(attachment.blobId, attachment.name, attachment.type)).arrayBuffer());
+  }
+
+  get environment(): DraftEnvironment {
+    return this.#env;
+  }
+
+  /** Marks the state saved after a protected save stored `draftId`. */
+  protectedSaved(draftId: Id, version: number): void {
+    this.#savedVersion = version;
+    this.#set({ draftId, saveStatus: "saved", saveError: null, savedAt: this.#env.now?.() ?? Date.now(), dirty: this.#version !== this.#savedVersion });
+  }
+
+  get version(): number {
+    return this.#version;
   }
 
   identity(): Identity | undefined {
@@ -233,6 +291,24 @@ export class DraftController {
     const version = this.#version;
     const previous = this.#state.draftId;
     if (!this.#env.mailbox("drafts") || !this.identity()) return;
+    if (this.#state.encrypt) {
+      // Never a plain draft of an encrypted message (section 7.2).
+      if (!this.#env.protected) return;
+      this.#set({ saveStatus: "saving" });
+      try {
+        const result = await this.#env.protected.save(this);
+        if (!result.ok) {
+          this.#set({ saveStatus: "error", saveError: result.error });
+          return;
+        }
+        this.protectedSaved(result.draftId, version);
+        this.#env.onSaved?.();
+        if (this.#state.dirty) this.#schedule();
+      } catch (error) {
+        this.#set({ saveStatus: "error", saveError: { type: error instanceof ProblemError ? error.code : "serverFail" } });
+      }
+      return;
+    }
     this.#set({ saveStatus: "saving" });
     try {
       const response = await this.#env.client.call("Email/set", {
@@ -282,6 +358,18 @@ export class DraftController {
     if (this.#saving) await this.#saving.catch(() => {});
     const problem = this.problem();
     if (problem) return { ok: false, problem };
+    if ((this.#state.sign || this.#state.encrypt) && this.#env.protected) {
+      this.#set({ sending: true });
+      try {
+        const outcome = await this.#env.protected.send(this);
+        this.#set({ sending: false });
+        if (outcome.ok) this.dispose();
+        return outcome;
+      } catch (error) {
+        this.#set({ sending: false });
+        return { ok: false, error };
+      }
+    }
     const state = this.#state;
     const drafts = this.#env.mailbox("drafts")!;
     const sent = this.#env.mailbox("sent");
@@ -367,8 +455,22 @@ export class DraftController {
    * preview URL for the editor. Returns the new entries.
    */
   addFiles(files: { blob: Blob; name: string; type: string }[], inline = false): DraftAttachment[] {
+    const keep = this.#state.encrypt && Boolean(this.#env.protected);
     const added = files.map(({ blob, name, type }): DraftAttachment => {
       const tooLarge = blob.size > this.maxUploadBytes;
+      if (keep && !tooLarge) {
+        return {
+          key: nextKey(),
+          name,
+          type: type || "application/octet-stream",
+          size: blob.size,
+          status: "ready",
+          loaded: blob.size,
+          inline,
+          local: blob,
+          ...(inline ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {}),
+        };
+      }
       return {
         key: nextKey(),
         name,
@@ -385,6 +487,7 @@ export class DraftController {
     added.forEach((attachment, index) => {
       if (attachment.status === "uploading") void this.#upload(attachment.key, files[index]!.blob);
     });
+    if (keep) this.update({});
     return added;
   }
 
@@ -405,9 +508,10 @@ export class DraftController {
       previewUrl: entry.previewUrl,
     }));
     this.#set({ attachments: [...this.#state.attachments, ...added] });
+    const keep = this.#state.encrypt && Boolean(this.#env.protected);
     added.forEach((attachment, index) => {
       entries[index]!.bytes.then(
-        (blob) => this.#upload(attachment.key, blob),
+        (blob) => (keep ? this.#patchAttachment(attachment.key, { status: "ready", local: blob, loaded: blob.size }) : this.#upload(attachment.key, blob)),
         () => this.#patchAttachment(attachment.key, { status: "error", error: "failed" }),
       );
     });

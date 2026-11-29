@@ -20,6 +20,9 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { useCompose } from "../compose/context.ts";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { Mark } from "../brand/Mark.tsx";
+import { ProtectedBody } from "../crypto/reading/ProtectedBody.tsx";
+import { RAW_MESSAGE } from "../crypto/shortcuts.ts";
+import { useDecryptedSubject } from "../crypto/reading/useDecrypted.ts";
 import { stripCid } from "../sanitize/css.ts";
 import { Attachments } from "./Attachments.tsx";
 import { hasInvitation, InvitationBanner } from "./InvitationBanner.tsx";
@@ -144,7 +147,8 @@ function MessageView({ store, email, role, collapsible, defaultOpen = true }: { 
     [store],
   );
   const from = email.from?.[0];
-  const attachments = email.attachments.filter(
+  // Protected messages show their attachments from the decrypted or verified content.
+  const attachments = email.security ? [] : email.attachments.filter(
     (part) => !(part.cid && part.disposition !== "attachment" && usedCids.has(stripCid(part.cid).toLowerCase())),
   );
   const date = fullDate(email.receivedAt, intlLocale(locale));
@@ -208,8 +212,14 @@ function MessageView({ store, email, role, collapsible, defaultOpen = true }: { 
           </Box>
         )}
       </Box>
-      {hasInvitation(email) && <InvitationBanner email={email} role={role} />}
-      <MessageBody email={email} urlFor={urlFor} onUsedCids={setUsedCids} />
+      {email.security ? (
+        <ProtectedBody email={email} rawUrl={store.downloadUrl(email.blobId, RAW_MESSAGE.name, RAW_MESSAGE.type)} fallback={<MessageBody email={email} urlFor={urlFor} onUsedCids={setUsedCids} />} />
+      ) : (
+        <>
+          {hasInvitation(email) && <InvitationBanner email={email} role={role} />}
+          <MessageBody email={email} urlFor={urlFor} onUsedCids={setUsedCids} />
+        </>
+      )}
     </Box>
   );
 }
@@ -251,6 +261,7 @@ export function ReadingPane({ store, id, conversation = false }: { store: MailSt
   }, [store, conversation, threadId]);
 
   const email = entry?.email;
+  const decryptedSubject = useDecryptedSubject(id);
   if (!email) {
     if (entry?.status === "error") {
       return (
@@ -271,13 +282,13 @@ export function ReadingPane({ store, id, conversation = false }: { store: MailSt
   return (
     <Box
       component="article"
-      aria-label={email.subject ?? t`(no subject)`}
+      aria-label={decryptedSubject ?? email.subject ?? t`(no subject)`}
       sx={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}
     >
       <Box sx={{ px: { xs: 2, md: 3 }, pt: 2.5, flexShrink: 0 }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
           <Typography variant="h3" component="h2" dir="auto" sx={{ flex: 1, overflowWrap: "anywhere", textAlign: "start" }}>
-            {email.subject?.trim() || t`(no subject)`}
+            {decryptedSubject?.trim() || email.subject?.trim() || t`(no subject)`}
           </Typography>
           {thread && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, flexShrink: 0 }}>

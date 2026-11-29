@@ -45,3 +45,9 @@ export function subscribeReadCache(listener: () => void): () => void {
 export function readCacheVersion(): number {
   return version;
 }
+
+/** The subject the outside shows is a placeholder (RFC 9788 `[...]`, Thunderbird `...`). */
+export function isObscuredSubject(subject: string | null | undefined): boolean {
+  const value = (subject ?? "").trim();
+  return value === "[...]" || value === "..." || value === "…";
+}

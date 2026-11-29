@@ -5,6 +5,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
+import { CryptoHost } from "../crypto/CryptoHost.tsx";
 import { SettingsSheet } from "./SettingsSheet.tsx";
 import { ShellContext, type ShellContextValue } from "./ShellContext.tsx";
 import { ShellSkeleton } from "./ShellSkeleton.tsx";
@@ -71,6 +72,7 @@ export default function AppShell() {
       </Box>
       <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <CryptoHost />
     </ShellContext>
   );
 }

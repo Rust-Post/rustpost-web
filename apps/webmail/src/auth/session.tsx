@@ -1,6 +1,7 @@
 import { isAuthRequired, type Me } from "@rustpost/jmap-client";
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { auth } from "../api.ts";
+import { resetCryptoStores } from "../crypto/store.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
 
@@ -57,13 +58,18 @@ export function AuthGate() {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Unlocked keys and decrypted messages go with the session (crypto.md 7.4).
+    resetCryptoStores();
     try {
       await auth.logout();
     } finally {
       setState({ status: "anonymous", expired: false });
     }
   }, []);
-  const expire = useCallback(() => setState({ status: "anonymous", expired: true }), []);
+  const expire = useCallback(() => {
+    resetCryptoStores();
+    setState({ status: "anonymous", expired: true });
+  }, []);
 
   const me = state.status === "signed-in" ? state.me : null;
   const value = useMemo(() => (me ? { me, signOut, expire } : null), [me, signOut, expire]);

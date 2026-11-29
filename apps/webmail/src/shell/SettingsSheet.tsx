@@ -32,6 +32,7 @@ import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode }
 import { jmap } from "../api.ts";
 import { useSession } from "../auth/session.tsx";
 import { CalendarSettingsPage } from "../calendar/CalendarSettings.tsx";
+import { EncryptionSettingsRow } from "../crypto/settings/EncryptionSettingsRow.tsx";
 import { RichEditor } from "../compose/Editor.tsx";
 import { htmlToText, isBlankHtml } from "../compose/html.ts";
 import { signatureHtml } from "../compose/signature.ts";
@@ -146,6 +147,7 @@ function MailPage() {
           label={t`Conversation view`}
         />
       </Section>
+      <EncryptionSettingsRow />
     </>
   );
 }

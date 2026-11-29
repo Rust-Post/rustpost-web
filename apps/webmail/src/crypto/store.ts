@@ -24,6 +24,7 @@ import { cryptoClient, type CryptoClient } from "./client.ts";
 import { defaultKeyStorage, type KeyStorage } from "./keystore.ts";
 import { fromBase64, toBase64 } from "./mime/bytes.ts";
 import type { Argon2Params, ProtectedSecret } from "./protocol.ts";
+import { clearReadCache } from "./reading/cache.ts";
 
 export const DEFAULT_SETTINGS: CryptoSettings = {
   id: "singleton",
@@ -110,6 +111,10 @@ export class CryptoStore {
     this.accountId = accountId;
     this.crypto = crypto;
     this.keystore = keystore;
+    // Decrypted messages are forgotten whenever the keys are locked (section 7.3).
+    crypto.subscribe(() => {
+      if (crypto.getStatus().unlocked.length === 0) clearReadCache();
+    });
     crypto.setHost({
       pkiFetch: async (requests) => {
         const response = await this.client.call("CryptoPki/fetch", { accountId: this.accountId, requests });
@@ -318,7 +323,7 @@ export class CryptoStore {
    * Tries the passphrase on every locked own key (or the given ones). Keys
    * that opened from a server copy are kept in this browser afterwards.
    */
-  async unlock(passphrase: string, fingerprints?: string[], minutes = this.#state.settings.unlockMinutes): Promise<{ unlocked: string[]; failed: string[] }> {
+  async unlock(passphrase: string, fingerprints?: string[], minutes: number = this.#state.settings.unlockMinutes): Promise<{ unlocked: string[]; failed: string[] }> {
     const wanted = this.#state.keys.filter((key) => key.status !== "revoked" && (!fingerprints || fingerprints.includes(key.fingerprint.toUpperCase())) && !this.isUnlocked(key.fingerprint));
     const secrets: ProtectedSecret[] = [];
     const fromServer = new Set<string>();

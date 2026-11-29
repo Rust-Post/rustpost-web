@@ -12,7 +12,7 @@ import { CryptoError, type CertificateInfo, type ChainResult, type SignatureResu
 
 export const MAX_RAW_BYTES = 64 * 1024 * 1024;
 
-export interface SignerCandidate extends Pick<KeyCandidate, "type" | "source" | "verified" | "fingerprint" | "publicKey" | "chain" | "peerKeyId"> {}
+export type SignerCandidate = Pick<KeyCandidate, "type" | "source" | "verified" | "fingerprint" | "publicKey" | "chain" | "peerKeyId">;
 
 export interface OwnPgpKey {
   fingerprint: string;
@@ -360,8 +360,4 @@ export async function readProtected(raw: Uint8Array, outer: Email, deps: ReadDep
   });
 }
 
-/** The subject the outside shows is a placeholder (RFC 9788 `[...]`, Thunderbird `...`). */
-export function isObscuredSubject(subject: string | null | undefined): boolean {
-  const value = (subject ?? "").trim();
-  return value === "[...]" || value === "..." || value === "…";
-}
+export { isObscuredSubject } from "./cache.ts";
