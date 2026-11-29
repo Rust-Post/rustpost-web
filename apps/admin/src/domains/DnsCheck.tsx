@@ -9,21 +9,31 @@ import { MONO_STACK } from "@rustpost/ui";
 import type { DnsCheck, DnsPurpose, DnsRecordCheck } from "../api/types.ts";
 import { formatDateTime, formatRelative } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
-import { CopyCell, PURPOSES, RequiredBadge, SERVER_PURPOSES, mono } from "./DnsRecords.tsx";
-import { StatusBadge, explanation, recordTone, statusInfo, type Tone } from "./dnsStatus.tsx";
+import { CopyCell, Instruction, PURPOSES, RequiredBadge, SERVER_PURPOSES, mono } from "./DnsRecords.tsx";
+import { DNSSEC_FOUND, StatusBadge, explanation, recordTone, statusInfo, type Tone } from "./dnsStatus.tsx";
+import { isInstruction } from "./zone.ts";
 
 /** The records mail can't do without, in the order an administrator sets them up. */
 const MAIL_PURPOSES: DnsPurpose[] = ["mx", "spf", "dkim", "dmarc"];
 
-/** Splits the records into "required for mail" and the optional rest. */
-export function groupRecords(records: readonly DnsRecordCheck[]): { mail: DnsRecordCheck[]; optional: DnsRecordCheck[] } {
+/** Optional records that protect the domain rather than help mail apps. */
+const SECURITY_PURPOSES: DnsPurpose[] = ["dnssec"];
+
+/** Splits the records into "required for mail", the optional protection, and the optional rest. */
+export function groupRecords(records: readonly DnsRecordCheck[]): {
+  mail: DnsRecordCheck[];
+  security: DnsRecordCheck[];
+  optional: DnsRecordCheck[];
+} {
   const rank = (record: DnsRecordCheck) => MAIL_PURPOSES.indexOf(record.purpose as DnsPurpose);
   const isMail = (record: DnsRecordCheck) => rank(record) >= 0 || record.required;
+  const isSecurity = (record: DnsRecordCheck) => !isMail(record) && SECURITY_PURPOSES.includes(record.purpose as DnsPurpose);
   // Unknown but required purposes go last in the first group; sort is stable.
   const order = (record: DnsRecordCheck) => (rank(record) >= 0 ? rank(record) : MAIL_PURPOSES.length);
   return {
     mail: records.filter(isMail).sort((a, b) => order(a) - order(b)),
-    optional: records.filter((record) => !isMail(record)),
+    security: records.filter(isSecurity),
+    optional: records.filter((record) => !isMail(record) && !isSecurity(record)),
   };
 }
 
@@ -131,8 +141,10 @@ function CopyableValue({ value, label }: { value: string; label: string }) {
 function CheckedRecord({ record, server }: { record: DnsRecordCheck; server: boolean }) {
   const { t, i18n } = useLingui();
   const purpose = server ? SERVER_PURPOSES[record.purpose] : PURPOSES[record.purpose]?.label;
-  const help = explanation(record);
+  const help = explanation(record, server);
   const found = Array.isArray(record.found) ? record.found : [];
+  // A `dnssec` entry answers with one word, not records.
+  const words = record.purpose === "dnssec";
 
   return (
     <Box component="li" sx={{ px: { xs: 2, sm: 3 }, py: 2, borderTop: 1, borderColor: "divider" }}>
@@ -148,6 +160,12 @@ function CheckedRecord({ record, server }: { record: DnsRecordCheck; server: boo
         <Field label={<Trans>Name</Trans>}>
           <CopyableValue value={record.name} label={t`Copy name of ${record.type} record ${record.name}`} />
         </Field>
+        {/* DNSSEC has nothing to copy: the zone's signer makes the DS record. */}
+        {isInstruction(record) && (
+          <Field label={<Trans>What to do</Trans>}>
+            <Instruction server={server} />
+          </Field>
+        )}
         {/* Some checks expect no particular value (the server's address: any will do). */}
         {record.value !== "" && (
           <Field label={server ? <Trans>Expected</Trans> : <Trans>Recommended value</Trans>}>
@@ -159,11 +177,17 @@ function CheckedRecord({ record, server }: { record: DnsRecordCheck; server: boo
         <Field label={<Trans>Found in DNS</Trans>}>
           {found.length > 0 ? (
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-              {found.map((answer, index) => (
-                <Box component="li" key={index} dir="ltr" sx={{ ...mono, py: 0.25, textAlign: "start" }}>
-                  {answer}
-                </Box>
-              ))}
+              {found.map((answer, index) =>
+                words && DNSSEC_FOUND[answer] ? (
+                  <Typography component="li" key={index} variant="body2" sx={{ py: 0.25 }}>
+                    {i18n._(DNSSEC_FOUND[answer])}
+                  </Typography>
+                ) : (
+                  <Box component="li" key={index} dir="ltr" sx={{ ...mono, py: 0.25, textAlign: "start" }}>
+                    {answer}
+                  </Box>
+                ),
+              )}
             </Box>
           ) : (
             <Typography variant="body2" color="text.secondary">

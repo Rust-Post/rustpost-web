@@ -91,20 +91,44 @@ export const DETAILS: Record<string, MessageDescriptor> = {
   "dns.timeout": msg`The DNS lookup took too long. This is usually temporary: check again in a moment.`,
   "dns.failed": msg`The DNS lookup failed. The domain's name servers may be unreachable or misconfigured. Check again; if it keeps failing, look at the name servers set at the domain's registrar.`,
   "ptr.other_name": msg`This address resolves back to a different name. Many receivers reject mail from a server whose reverse DNS doesn't match its name. Ask whoever provides the server's IP address, usually the hosting company, to set the PTR record to the name shown here.`,
+  "dnssec.insecure": msg`The zone isn't signed with DNSSEC, or its DS record isn't at the registrar, so a forged answer about these records can't be detected. Turn on DNSSEC signing at your DNS provider and publish the DS record it gives you at your registrar.`,
+  "dnssec.bogus": msg`The zone is signed, but its signatures don't validate, so servers that check DNSSEC can't look these records up at all and mail fails. Usually the DS record at the registrar no longer matches the zone's key: update it, or fix the signing at your DNS provider.`,
+  "dnssec.unavailable": msg`This server's DNS resolver doesn't pass DNSSEC signatures along, so nothing could be validated, and the server can't use DANE for its own deliveries either. This isn't about the domain's records: point the server at a resolver that supports DNSSEC.`,
+  "dane.insecure": msg`There is a TLSA record, but its zone isn't signed with DNSSEC, so other servers ignore it. Sign the zone and publish its DS record at the registrar.`,
+  "dane.other_key": msg`The TLSA records are signed, but they describe a different key from the certificate this server uses, so servers that check DANE refuse to deliver mail here and keep it waiting. Publish the record shown here, and remove the old one once the new one is in DNS.`,
+  "dane.unusable": msg`The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here.`,
+  "dane.next_key": msg`The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up.`,
 };
 
-/** `missing` means something more specific for the server's own records. */
+/** `missing` means something more specific for some purposes. */
 const MISSING_BY_PURPOSE: Record<string, MessageDescriptor> = {
   host: msg`The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server.`,
   ptr: msg`This address has no reverse DNS. Many receivers reject mail from such a server. Ask whoever provides the server's IP address, usually the hosting company, to set the PTR record to the name shown here.`,
+  dnssec: msg`Nothing to judge yet: DNSSEC is checked on the domain's MX records, and there are none. Add the MX record first.`,
+  dane: msg`There is no TLSA record for this server. Mail still arrives, but senders that use DANE can't insist on encryption or tell the real server from an impostor. Publish the record shown here once the server's name is signed with DNSSEC.`,
+};
+
+/** The same for the server's own checks, where the purpose means something else. */
+const SERVER_MISSING_BY_PURPOSE: Record<string, MessageDescriptor> = {
+  dnssec: msg`Nothing to judge yet: DNSSEC is checked on the address record of the server's name, and there is none. Add that record first.`,
+};
+
+/** What the `found` word of a `dnssec` entry means. */
+export const DNSSEC_FOUND: Record<string, MessageDescriptor> = {
+  secure: msg`Signed, and the signatures are valid (secure)`,
+  insecure: msg`Not signed (insecure)`,
+  bogus: msg`Signed, but the signatures don't validate (bogus)`,
 };
 
 const UNKNOWN_DETAIL = msg`The server reported a problem this version of the console can't explain. Compare what DNS answered with the expected value.`;
 
 /** What to tell the administrator about a record, or null when all is well. */
-export function explanation(record: Pick<DnsRecordCheck, "status" | "detail" | "purpose">): MessageDescriptor | null {
+export function explanation(record: Pick<DnsRecordCheck, "status" | "detail" | "purpose">, server = false): MessageDescriptor | null {
   if (record.detail) return DETAILS[record.detail] ?? UNKNOWN_DETAIL;
-  if (record.status === "missing" && MISSING_BY_PURPOSE[record.purpose]) return MISSING_BY_PURPOSE[record.purpose]!;
+  if (record.status === "missing") {
+    const specific = (server ? SERVER_MISSING_BY_PURPOSE[record.purpose] : undefined) ?? MISSING_BY_PURPOSE[record.purpose];
+    if (specific) return specific;
+  }
   return statusInfo(record.status).explanation;
 }
 

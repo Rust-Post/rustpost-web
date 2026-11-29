@@ -6,14 +6,35 @@ import { getSettings, updateSettings } from "../settings/store.ts";
 
 export const PSEUDO_LOCALE = "pseudo";
 
+/**
+ * Test-only: English, laid out right to left, so that tests exercise the
+ * right-to-left layout without a right-to-left language. It can be set (in
+ * the settings, or by a test) in development and test builds only, and the
+ * language menu never offers it.
+ */
+export const PSEUDO_RTL_LOCALE = "pseudo-x-rtl";
+
+const DEVELOPMENT = import.meta.env.DEV || import.meta.env.MODE === "test";
+
 /** The pseudo-locale is a development tool; production builds do not offer it. */
-export const AVAILABLE_LOCALES: readonly string[] =
-  import.meta.env.DEV || import.meta.env.MODE === "test" ? [...SUPPORTED_LOCALES, PSEUDO_LOCALE] : SUPPORTED_LOCALES;
+export const AVAILABLE_LOCALES: readonly string[] = DEVELOPMENT ? [...SUPPORTED_LOCALES, PSEUDO_LOCALE] : SUPPORTED_LOCALES;
+
+/** What a saved setting may name: the offered locales, and the test-only one in development. */
+const ACCEPTED_LOCALES: readonly string[] = DEVELOPMENT ? [...AVAILABLE_LOCALES, PSEUDO_RTL_LOCALE] : AVAILABLE_LOCALES;
+
+const isPseudoRtl = (locale: string) => DEVELOPMENT && locale === PSEUDO_RTL_LOCALE;
+
+/** The writing direction of a locale. */
+export function localeDirection(locale: string): "ltr" | "rtl" {
+  return isPseudoRtl(locale) ? "rtl" : direction(locale);
+}
 
 const catalogs = import.meta.glob<{ messages: Messages }>("../../../../locales/*/messages.po");
 
 async function loadCatalog(locale: string): Promise<Messages> {
-  const load = Object.entries(catalogs).find(([path]) => path.endsWith(`/${locale}/messages.po`))?.[1];
+  // The right-to-left pseudo-locale mirrors English.
+  const catalog = isPseudoRtl(locale) ? "en" : locale;
+  const load = Object.entries(catalogs).find(([path]) => path.endsWith(`/${catalog}/messages.po`))?.[1];
   if (!load) throw new Error(`No catalog for ${locale}`);
   return (await load()).messages;
 }
@@ -23,21 +44,20 @@ export async function activateLocale(locale: string): Promise<void> {
   const messages = await loadCatalog(locale);
   i18n.loadAndActivate({ locale, messages });
   const root = document.documentElement;
-  root.lang = locale === PSEUDO_LOCALE ? "en-XA" : locale;
-  root.dir = direction(locale);
+  root.lang = locale === PSEUDO_LOCALE ? "en-XA" : isPseudoRtl(locale) ? "en-XB" : locale;
+  root.dir = localeDirection(locale);
 }
 
 /** User choice (persisted), then the browser languages, then English. */
 export function initialLocale(): string {
-  return resolveLocale(
-    { user: getSettings().locale, browser: typeof navigator === "undefined" ? [] : navigator.languages },
-    AVAILABLE_LOCALES,
-  );
+  const saved = getSettings().locale;
+  if (saved && ACCEPTED_LOCALES.includes(saved) && !AVAILABLE_LOCALES.includes(saved)) return saved;
+  return resolveLocale({ user: saved, browser: typeof navigator === "undefined" ? [] : navigator.languages }, AVAILABLE_LOCALES);
 }
 
-/** The locale for `Intl`; the pseudo-locale formats like English. */
+/** The locale for `Intl`; the pseudo-locales format like English. */
 export function intlLocale(locale: string): string {
-  return locale === PSEUDO_LOCALE ? "en" : locale;
+  return locale === PSEUDO_LOCALE || isPseudoRtl(locale) ? "en" : locale;
 }
 
 interface LocaleContextValue {
@@ -75,7 +95,7 @@ export function LocaleProvider({ children, locale: forced }: { children: ReactNo
   }, []);
 
   const value = useMemo<LocaleContextValue | null>(
-    () => (locale ? { locale, dir: direction(locale), setLocale } : null),
+    () => (locale ? { locale, dir: localeDirection(locale), setLocale } : null),
     [locale, setLocale],
   );
 
@@ -87,8 +107,10 @@ export function LocaleProvider({ children, locale: forced }: { children: ReactNo
   );
 }
 
-/** The language's own name, for the language menu: "Español", "العربية". */
+/** The language's own name, for the language menu: "Español", "English". */
 export function nativeLanguageName(locale: string): string {
+  // The right-to-left pseudo-locale is English.
+  if (isPseudoRtl(locale)) return nativeLanguageName("en");
   try {
     const name = new Intl.DisplayNames([locale], { type: "language" }).of(locale) ?? locale;
     return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);

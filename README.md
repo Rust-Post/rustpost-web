@@ -36,7 +36,7 @@ Logs page).
 | `packages/ui` | Shared design: Material 3 tonal theme, Emotion cache with CSP nonce and RTL, brand (logo, name mark), page header, empty state, confirm dialog, copy button (used by the console; the webmail uses only the brand, from `@rustpost/ui/brand`, and moves to the rest later) |
 | `packages/jmap-client` | Typed JMAP client: session, batched calls with result references, errors, polling, auth API |
 | `packages/i18n` | Locale resolution and text direction |
-| `locales/` | Lingui `.po` catalogs, `messages.po` (webmail) and `admin.po` (console): `en` (source), `es` (complete), `ar` (partial for the webmail, complete for the console), `pseudo` |
+| `locales/` | Lingui `.po` catalogs, `messages.po` (webmail) and `admin.po` (console): `en` (source), `es` (complete), `pseudo` |
 
 The contracts with the server are `docs/web-api.md` and `docs/admin-api.md`
 in the server repository.
@@ -143,10 +143,15 @@ The owner's artwork, used as supplied (never redrawn or vectorized):
 Every user-visible string must go through a Lingui catalog; ESLint fails
 otherwise. After changing text, run `npm run i18n:extract` and translate the
 new entries in `locales/*/messages.po` (webmail) or `locales/*/admin.po`
-(console and `packages/ui`). Spanish must stay complete in both. Arabic
-covers the main interface and proves the right-to-left layout; untranslated
-entries stay empty and fall back to English until a native speaker translates
-and reviews them. The pseudo-locale is offered only in development builds.
+(console and `packages/ui`). Spanish must stay complete in both. The
+pseudo-locale is offered only in development builds.
+
+Right-to-left layout works without a right-to-left language: the text
+direction comes from the locale's script (`packages/i18n`), styles use logical
+properties and Emotion flips the rest (`@mui/stylis-plugin-rtl`). Tests check
+it with `pseudo-x-rtl`, English laid out right to left, which development and
+test builds accept as a saved setting and no language menu offers. Adding a
+right-to-left language is adding its catalog and its tag to `SUPPORTED_LOCALES`.
 
 ## Security notes
 

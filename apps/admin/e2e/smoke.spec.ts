@@ -76,6 +76,30 @@ test("login, overview, domains and DNS records", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("DNSSEC and DANE in the DNS check", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.goto("./domains/example.org");
+  const signed = page.getByRole("list", { name: "Optional: signed DNS (DNSSEC)" });
+  await expect(signed).toContainText("Sign the zone with DNSSEC and publish its DS record at your registrar.");
+  await expect(signed).toContainText("Signed, and the signatures are valid (secure)");
+  const server = page.getByRole("list", { name: "Server checks" });
+  await expect(server.getByText("Encryption policy (DANE)")).toHaveCount(2);
+  await expect(server).toContainText("they describe a different key from the certificate this server uses");
+  await expect(server).toContainText("Publish this record next to the current one");
+  await page.getByRole("region", { name: "The mail server itself" }).scrollIntoViewIfNeeded();
+  await shot(page, "05c-dns-dane-rollover");
+  await signed.scrollIntoViewIfNeeded();
+  await shot(page, "05d-dns-dnssec");
+
+  // Unsigned: DNSSEC needs attention, and the TLSA record is ignored.
+  await page.goto("./domains/acme.example");
+  await expect(page.getByRole("list", { name: "Optional: signed DNS (DNSSEC)" })).toContainText("Not signed (insecure)");
+  await expect(page.getByRole("list", { name: "Server checks" })).toContainText("so other servers ignore it");
+  expect(errors).toEqual([]);
+});
+
 test("users: list, search, detail and create with errors", async ({ page }) => {
   const errors = watchConsole(page);
   await signIn(page);
@@ -162,16 +186,31 @@ test("Spanish interface", async ({ page }) => {
   await shot(page, "15-users-es");
 });
 
-test("Arabic interface is right to left", async ({ page }) => {
-  await settings(page, { locale: "ar" });
-  await signIn(page, "admin@rustpost.test", "admin", { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول" });
+/** Test-only: English laid out right to left (see `PSEUDO_RTL_LOCALE`). */
+const RTL = "pseudo-x-rtl";
+
+test("right-to-left layout", async ({ page }) => {
+  await settings(page, { locale: RTL });
+  await signIn(page);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { name: "نظرة عامة" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   // The navigation is on the right in RTL.
   const navBox = await page.getByRole("navigation").boundingBox();
   const mainBox = await page.getByRole("main").boundingBox();
   expect(navBox!.x).toBeGreaterThan(mainBox!.x);
-  await shot(page, "16-overview-ar-rtl");
+  // The language menu doesn't offer the test-only locale.
+  await page.getByRole("button", { name: /Language/ }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["English", "Español", "Pseudo-locale (testing)"]);
+  await page.keyboard.press("Escape");
+  await shot(page, "16-overview-rtl");
+
+  // DNSSEC and DANE, mirrored; records stay left to right.
+  await page.goto("./domains/example.org");
+  const server = page.getByRole("region", { name: "The mail server itself" });
+  await expect(server.getByText("Encryption policy (DANE)")).toHaveCount(2);
+  await expect(server.getByText("_25._tcp.mail.rustpost.test.").first()).toHaveAttribute("dir", "ltr");
+  await server.getByText("DNSSEC for the server's name").scrollIntoViewIfNeeded();
+  await shot(page, "16b-dns-dane-rtl");
 });
 
 test("mobile: navigation drawer, users and DNS records", async ({ page }) => {

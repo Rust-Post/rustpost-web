@@ -68,10 +68,10 @@ export type EventSeed = Partial<CalendarEvent> & {
 const person = (user: MockUser) => ({ name: user.name, email: user.login });
 const external = {
   lucia: { name: "Lucía Fernández", email: "lucia.fernandez@acme-iberia.es" },
-  priya: { name: "Priya Natarajan", email: "priya.n@contoso-labs.com" },
-  marcoRossi: { name: "Marco Rossi", email: "marco@northwind.io" },
-  daniel: { name: "Daniel Okafor", email: "daniel.okafor@tailspin.dev" },
-  kenji: { name: "Kenji Watanabe", email: "kenji@tailspin.dev" },
+  priya: { name: "Priya Natarajan", email: "priya.n@quillfern-labs.example" },
+  marcoRossi: { name: "Marco Rossi", email: "marco@brindlemoor.example" },
+  daniel: { name: "Daniel Okafor", email: "daniel.okafor@wrenhollow.example" },
+  kenji: { name: "Kenji Watanabe", email: "kenji@wrenhollow.example" },
   webinar: { name: "Webinar Hub", email: "events@webinar-hub.example" },
 };
 export const EXTERNAL_PEOPLE = external;
@@ -102,8 +102,8 @@ export function eventSeeds(): EventSeed[] {
     { calendar: "demo", day: 2, at: "15:00", minutes: 120, title: "Focus time", freeBusyStatus: "free" },
     { calendar: "demo", day: 3, at: "22:00", minutes: 180, title: "Release night: v0.2", description: "Deploy, watch the dashboards, roll back if needed." },
     { calendar: "demo", day: 4, at: "10:00", minutes: 30, title: "Vendor demo", status: "cancelled" },
-    { calendar: "demo", day: 4, at: "12:00", minutes: 60, title: "Contoso roadmap review", organizer: external.priya, attendees: [[demo, "accepted"], [external.kenji, "accepted"]], sequence: 1, uid: "contoso-roadmap-2026@contoso-labs.com" },
-    { calendar: "demo", day: 3, at: "10:00", minutes: 60, title: "Northwind sync", organizer: external.marcoRossi, attendees: [[demo, "accepted"]], uid: "northwind-sync@northwind.io" },
+    { calendar: "demo", day: 4, at: "12:00", minutes: 60, title: "Quillfern roadmap review", organizer: external.priya, attendees: [[demo, "accepted"], [external.kenji, "accepted"]], sequence: 1, uid: "quillfern-roadmap-2026@quillfern-labs.example" },
+    { calendar: "demo", day: 3, at: "10:00", minutes: 60, title: "Brindlemoor sync", organizer: external.marcoRossi, attendees: [[demo, "accepted"]], uid: "brindlemoor-sync@brindlemoor.example" },
     { calendar: "demo", day: 2, at: "17:00", minutes: 60, title: "Product marketing sync", organizer: external.lucia, attendees: [[demo, "declined"]], uid: "pm-sync@acme-iberia.es" },
     { calendar: "demo", day: 4, at: "16:00", minutes: 90, title: "Team offsite planning", organizer: person(ANA), attendees: [[demo, "needs-action"], [person(LUCAS), "accepted"]], uid: "offsite-planning@rustpost.test" },
     { calendar: "demo", day: 9, at: "09:00", minutes: 60, title: "Sprint planning", rule: { frequency: "weekly", interval: 2, byDay: [{ day: "we" }], count: 10 } },

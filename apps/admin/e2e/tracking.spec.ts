@@ -64,6 +64,30 @@ test("tracking: search, share the URL and read a timeline", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test("tracking: the TLS policy of delivery attempts", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await page.goto("./tracking?q=Signed%20deed&range=24h");
+  const table = page.getByRole("table", { name: "Messages" });
+  await expect(table.getByRole("link")).toHaveCount(1);
+  await table.getByRole("link").click();
+  const timeline = page.getByRole("dialog", { name: "Message details" }).getByRole("list", { name: "What happened" });
+  await expect(timeline).toContainText("TLS policy: DANE failed.");
+  await expect(timeline).toContainText("Why DANE ruled the server out");
+  await expect(timeline).toContainText("the certificate matches no TLSA record");
+  await timeline.getByText("TLS policy: DANE failed.").last().scrollIntoViewIfNeeded();
+  await shot(page, "21b-tracking-dane-fail");
+
+  await page.keyboard.press("Escape");
+  await page.goto("./tracking?recipient=partner.example&status=delivered&direction=outbound&range=30d");
+  await table.getByRole("link").first().click();
+  const dane = page.getByRole("dialog", { name: "Message details" }).getByText(/^TLS policy: DANE\. The recipient's domain publishes/);
+  await dane.scrollIntoViewIfNeeded();
+  await expect(dane).toBeVisible();
+  await shot(page, "21c-tracking-dane");
+  expect(errors).toEqual([]);
+});
+
 test("logs: follow, pause and the node's note", async ({ page }) => {
   const errors = watchConsole(page);
   await signIn(page);
@@ -94,10 +118,10 @@ test("a domain admin has Tracking but no Logs", async ({ page }) => {
   await expect(page.getByText("Only server administrators can see the server log")).toBeVisible();
 });
 
-test("phone width in Arabic: tracking and logs fit without scrolling sideways", async ({ page }) => {
+test("phone width, right to left: tracking and logs fit without scrolling sideways", async ({ page }) => {
   const errors = watchConsole(page);
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.addInitScript((json) => localStorage.setItem("rustpost.admin.settings", json), JSON.stringify({ locale: "ar" }));
+  await page.addInitScript((json) => localStorage.setItem("rustpost.admin.settings", json), JSON.stringify({ locale: "pseudo-x-rtl" }));
   await signIn(page);
   await page.goto("./tracking?range=7d");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -105,7 +129,7 @@ test("phone width in Arabic: tracking and logs fit without scrolling sideways", 
   await expect(first).toBeVisible();
   expect(await sideways(page)).toBe(0);
   await first.scrollIntoViewIfNeeded();
-  await shot(page, "23-tracking-phone-ar");
+  await shot(page, "23-tracking-phone-rtl");
 
   await page.getByRole("table").getByRole("link").nth(4).click();
   const details = page.getByRole("dialog");
@@ -113,7 +137,7 @@ test("phone width in Arabic: tracking and logs fit without scrolling sideways", 
   expect(await details.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   // Addresses, hosts and SMTP replies keep their left-to-right order.
   await expect(details.locator('[dir="ltr"]').first()).toBeVisible();
-  await shot(page, "24-tracking-details-phone-ar");
+  await shot(page, "24-tracking-details-phone-rtl");
   await page.keyboard.press("Escape");
 
   await page.goto("./logs");
@@ -122,6 +146,6 @@ test("phone width in Arabic: tracking and logs fit without scrolling sideways", 
   expect(await sideways(page)).toBe(0);
   expect(await log.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   await log.scrollIntoViewIfNeeded();
-  await shot(page, "25-logs-phone-ar");
+  await shot(page, "25-logs-phone-rtl");
   expect(errors).toEqual([]);
 });

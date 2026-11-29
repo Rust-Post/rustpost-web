@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { undoWindow } from "./CalendarModule.tsx";
+import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { ANA } from "../mock/calendarData.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
@@ -30,7 +31,7 @@ function setup(options: { locale?: string; settings?: Record<string, unknown> } 
 
 async function openCalendar(user: ReturnType<typeof userEvent.setup>, rail = "Calendar") {
   await user.click(await screen.findByRole("button", { name: rail }));
-  const grid = await screen.findByRole("grid", { name: /Week|Semana|أسبوع/ });
+  const grid = await screen.findByRole("grid", { name: /Week|Semana/ });
   await within(grid).findAllByRole("button", { name: /Daily standup/ });
   return grid;
 }
@@ -306,7 +307,7 @@ describe("sharing and free/busy", () => {
     expect(within(table).getByRole("cell", { name: /^Lucas Martin: busy 10:00 to 11:30, tentative 15:00 to 16:00/ })).toBeInTheDocument();
     expect(within(table).getByRole("cell", { name: "Daniel Okafor: no information" })).toBeInTheDocument();
     const freeBusy = jmapCalls(server).find(([name]) => name === "FreeBusy/get")![1];
-    expect(freeBusy).toMatchObject({ addresses: ["demo@rustpost.test", "ana.garcia@rustpost.test", "lucas.martin@rustpost.test", "daniel.okafor@tailspin.dev"], excludeUid: expect.any(String) });
+    expect(freeBusy).toMatchObject({ addresses: ["demo@rustpost.test", "ana.garcia@rustpost.test", "lucas.martin@rustpost.test", "daniel.okafor@wrenhollow.example"], excludeUid: expect.any(String) });
     const band = within(editor).getByRole("slider", { name: "Proposed time" });
     expect(band).toHaveAttribute("aria-valuetext", "11:00 – 12:00");
     act(() => band.focus());
@@ -327,7 +328,7 @@ describe("keyboard and right to left", () => {
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toHaveAccessibleName("Thursday, December 3, 10:00");
     await user.keyboard("{Tab}");
-    expect(document.activeElement).toHaveAccessibleName(/^Northwind sync/);
+    expect(document.activeElement).toHaveAccessibleName(/^Brindlemoor sync/);
     await user.keyboard("{Tab}");
     expect(document.activeElement).toHaveAccessibleName(/^Sprint demo/);
     await user.keyboard("{Enter}");
@@ -338,14 +339,14 @@ describe("keyboard and right to left", () => {
     expect(await screen.findByRole("dialog", { name: "Edit event" })).toBeInTheDocument();
   });
 
-  it("runs days right to left in Arabic, with arrows following the reading direction", async () => {
-    const { user } = setup({ locale: "ar" });
-    await user.click(await screen.findByRole("button", { name: "التقويم" }));
-    const grid = await screen.findByRole("grid", { name: /أسبوع/ });
+  it("runs days right to left in a right-to-left locale, with arrows following the reading direction", async () => {
+    const { user } = setup({ locale: PSEUDO_RTL_LOCALE });
+    await user.click(await screen.findByRole("button", { name: "Calendar" }));
+    const grid = await screen.findByRole("grid", { name: /Week/ });
     expect(document.documentElement.dir).toBe("rtl");
     const headers = within(grid).getAllByRole("columnheader").slice(1);
     // The week starts on Monday (the setting); columns run right to left.
-    expect(headers[0]).toHaveAccessibleName(/الاثنين/);
+    expect(headers[0]).toHaveAccessibleName(/Monday/);
     const cells = within(grid).getAllByRole("gridcell").filter((cell) => cell.dataset.slot === "20");
     act(() => cells[0]!.focus());
     await user.keyboard("{ArrowLeft}");

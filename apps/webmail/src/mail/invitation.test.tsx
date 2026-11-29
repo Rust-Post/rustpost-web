@@ -63,7 +63,7 @@ describe("invitation banner", () => {
 
   it("shows the latest version of an updated invitation", async () => {
     const { user } = setup();
-    const banner = await open(user, /^Priya Natarajan.*Invitation: Contoso roadmap review/);
+    const banner = await open(user, /^Priya Natarajan.*Invitation: Quillfern roadmap review/);
     expect(within(banner).getByText("This invitation was updated: showing the latest.")).toBeInTheDocument();
     expect(await within(banner).findByText("Friday, December 4, 12:00 – 13:00")).toBeInTheDocument();
     expect(within(banner).getByText("Your answer: Accepted")).toBeInTheDocument();
@@ -71,16 +71,16 @@ describe("invitation banner", () => {
 
   it("applies or removes a cancellation", async () => {
     const { user, server } = setup();
-    const banner = await open(user, /Cancelled: Northwind sync/);
+    const banner = await open(user, /Cancelled: Brindlemoor sync/);
     expect(within(banner).getByText("This event was cancelled.")).toBeInTheDocument();
     await user.click(within(banner).getByRole("button", { name: "Remove from calendar" }));
     expect(await within(banner).findByText("Removed from your calendar")).toBeInTheDocument();
-    expect(server.calendar.eventsOf(ACCOUNT_ID).some((event) => event.uid === "northwind-sync@northwind.io")).toBe(false);
+    expect(server.calendar.eventsOf(ACCOUNT_ID).some((event) => event.uid === "brindlemoor-sync@brindlemoor.example")).toBe(false);
   });
 
   it("says a cancellation of an event not in the calendar needs nothing", async () => {
     const { user } = setup();
-    const banner = await open(user, /Cancelled: Tailspin retro/);
+    const banner = await open(user, /Cancelled: Wrenhollow retro/);
     expect(within(banner).getByText("This event was cancelled.")).toBeInTheDocument();
     expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
   });
@@ -101,7 +101,7 @@ describe("invitation banner", () => {
 
   it("explains an invitation for someone else and one in Junk", async () => {
     const { user } = setup();
-    let banner = await open(user, /Fwd: Invitation: Tailspin architecture review/);
+    let banner = await open(user, /Fwd: Invitation: Wrenhollow architecture review/);
     expect(within(banner).getByText("This invitation is not addressed to you.")).toBeInTheDocument();
     expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
 

@@ -17,6 +17,14 @@ import { SERVER_HOSTNAME, type MockDomain } from "./data.ts";
  *   its creation and found from the second one on, as if the administrator
  *   had published it in between. Activating it before that answers
  *   409 `dkim.not_published`.
+ *
+ * DNSSEC and DANE (docs/dane.md 6): `rustpost.test` is signed and the
+ * server's TLSA record matches; `example.org` is signed, but the TLSA record
+ * holds an old key and the certificate file a new one (`dane.other_key`
+ * and `dane.next_key`); `acme.example` is unsigned, and its checks walk
+ * through the other DNSSEC and DANE codes. A real server's checks of its
+ * own name are the same for every domain; the mock varies them by domain
+ * so that each case can be seen.
  */
 
 type Outcome = Pick<DnsRecordCheck, "status" | "found" | "detail">;
@@ -71,6 +79,14 @@ function baseRecords(domain: string): KeyedRecord[] {
 
 const OTHER_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx0ldK3yFromAnotherMailProvider";
 
+/** Nothing to copy: the zone's signer makes the DS record. Last in the list. */
+function dnssecRecord(name: string): DnsRecord {
+  return { type: "DS", name, value: "", purpose: "dnssec", required: false };
+}
+
+const SECURE = out("ok", ["secure"]);
+const INSECURE = out("warning", ["insecure"], "dnssec.insecure");
+
 const STEADY: Scenario = {
   mx: out("warning", ["5 mx.backup-mail.example.", `10 ${HOST}`], "mx.not_first"),
   spf: out("warning", ["v=spf1 mx ~all"], "spf.soft_fail"),
@@ -79,11 +95,12 @@ const STEADY: Scenario = {
   autodiscover: out("mismatch", ["autodiscover.old-host.example."]),
   "srv.imaps": out("missing"),
   "srv.autodiscover": out("error", [], "dns.timeout"),
+  dnssec: SECURE,
 };
 
 /** One per check of the domain, in turn. Together with `STEADY` and the
  * server checks they cover every `detail` code. */
-const ROTATING: Scenario[] = [
+const ROUNDS: Scenario[] = [
   {
     mx: out("mismatch", ["10 mx1.oldmail.example.", "20 mx2.oldmail.example."], "mx.other_host"),
     spf: out("mismatch", ["v=spf1 ip4:198.51.100.7 -all"], "spf.not_authorized"),
@@ -108,6 +125,12 @@ const ROTATING: Scenario[] = [
   { spf: out("warning", ["v=spf1 mx +all"], "spf.pass_all") },
   { spf: out("warning", ["v=spf1 include:_spf.oldmail.example -all"], "spf.unverified_include") },
 ];
+// The zone is unsigned, except for a signing that went wrong and a resolver
+// that strips the signatures.
+const ROTATING: Scenario[] = ROUNDS.map((round, index) => ({
+  dnssec: index === 1 ? out("error", [], "dnssec.unavailable") : index === 2 ? out("mismatch", ["bogus"], "dnssec.bogus") : INSECURE,
+  ...round,
+}));
 
 /** A deterministic stand-in for key material: base64 text of `length`. */
 function fakeBase64(seed: string, length: number): string {
@@ -120,6 +143,11 @@ function fakeBase64(seed: string, length: number): string {
     text += alphabet[state >>> 26];
   }
   return text;
+}
+
+/** A deterministic stand-in for a SHA-256 digest, in hex. */
+function fakeSha256(seed: string): string {
+  return [...fakeBase64(seed, 64)].map((char) => (char.charCodeAt(0) % 16).toString(16)).join("");
 }
 
 function publicKey(algorithm: MockKey["algorithm"], seed: string): string {
@@ -201,23 +229,25 @@ export class MockDns {
     return [
       ...baseRecords(domain.name).map(({ key: _key, ...record }) => record),
       ...this.#listed(domain).map((key) => this.#record(domain.name, key)),
+      dnssecRecord(`${domain.name}.`),
     ];
   }
 
-  #scenario(domain: string): Scenario | "empty" {
-    if (!this.#seeded.has(domain)) return "empty";
-    const count = this.#checks.get(domain) ?? 0;
-    this.#checks.set(domain, count + 1);
-    if (domain === "example.org") return STEADY;
-    if (domain === "acme.example") return ROTATING[count % ROTATING.length]!;
-    return {};
+  /** The domain's scenario, and how many checks of it came before. */
+  #scenario(domain: string): { scenario: Scenario | "empty"; round: number } {
+    const round = this.#checks.get(domain) ?? 0;
+    if (!this.#seeded.has(domain)) return { scenario: "empty", round };
+    this.#checks.set(domain, round + 1);
+    if (domain === "example.org") return { scenario: STEADY, round };
+    if (domain === "acme.example") return { scenario: ROTATING[round % ROTATING.length]!, round };
+    return { scenario: {}, round };
   }
 
   check(domain: MockDomain, now: number): DnsCheck {
-    const scenario = this.#scenario(domain.name);
+    const { scenario, round } = this.#scenario(domain.name);
     const judge = (record: DnsRecord, key: string): DnsRecordCheck => ({
       ...record,
-      ...(scenario === "empty" ? out("missing") : (scenario[key] ?? out("ok", [record.value]))),
+      ...(scenario === "empty" ? out("missing") : (scenario[key] ?? (key === "dnssec" ? SECURE : out("ok", [record.value])))),
     });
     const records = baseRecords(domain.name).map(({ key, ...record }) => judge(record, key));
     for (const key of this.#listed(domain)) {
@@ -232,7 +262,9 @@ export class MockDns {
       key.seen = true;
       records.push({ ...record, ...(key.published ? out("ok", [record.value]) : out("missing")) });
     }
-    return { checkedAt: isoSeconds(now), records, server: serverChecks() };
+    records.push(judge(dnssecRecord(`${domain.name}.`), "dnssec"));
+    const server = this.#seeded.has(domain.name) ? domain.name : "rustpost.test";
+    return { checkedAt: isoSeconds(now), records, server: serverChecks(server, round) };
   }
 
   keys(domain: MockDomain): DkimKey[] {
@@ -288,8 +320,46 @@ export class MockDns {
   }
 }
 
-/** The server's own name: fine except for the IPv6 reverse DNS. */
-function serverChecks(): DnsRecordCheck[] {
+/** `3 1 1` records: the key the server serves, the new one in its certificate file, and an old one. */
+export const TLSA_SERVED = `3 1 1 ${fakeSha256("served")}`;
+export const TLSA_NEXT = `3 1 1 ${fakeSha256("next")}`;
+const TLSA_OLD = `3 1 1 ${fakeSha256("old")}`;
+/** PKIX-EE: senders that use DANE can't check a certificate with it. */
+const TLSA_PKIX = `1 0 1 ${fakeSha256("pkix")}`;
+
+/** DNSSEC of the server's name and its TLSA records, by domain (see the top of this file). */
+function daneChecks(domain: string, round: number): DnsRecordCheck[] {
+  const dnssec = dnssecRecord(HOST);
+  const dane = (value: string): DnsRecord => ({ type: "TLSA", name: `_25._tcp.${HOST}`, value, purpose: "dane", required: false });
+  if (domain === "example.org") {
+    return [
+      { ...dnssec, ...SECURE },
+      { ...dane(TLSA_SERVED), ...out("mismatch", [TLSA_OLD], "dane.other_key") },
+      { ...dane(TLSA_NEXT), ...out("warning", [TLSA_OLD], "dane.next_key") },
+    ];
+  }
+  if (domain === "acme.example") {
+    const rounds: [Outcome, Outcome][] = [
+      [INSECURE, out("warning", [TLSA_SERVED], "dane.insecure")],
+      [out("error", [], "dnssec.unavailable"), out("error", [], "dnssec.unavailable")],
+      [out("mismatch", ["bogus"], "dnssec.bogus"), out("mismatch", [], "dnssec.bogus")],
+      [SECURE, out("mismatch", [TLSA_PKIX], "dane.unusable")],
+      [SECURE, out("missing")],
+    ];
+    const [host, tlsa] = rounds[round % rounds.length]!;
+    return [
+      { ...dnssec, ...host },
+      { ...dane(TLSA_SERVED), ...tlsa },
+    ];
+  }
+  return [
+    { ...dnssec, ...SECURE },
+    { ...dane(TLSA_SERVED), ...out("ok", [TLSA_SERVED]) },
+  ];
+}
+
+/** The server's own name: fine except for the IPv6 reverse DNS, then DNSSEC and DANE. */
+function serverChecks(domain: string, round: number): DnsRecordCheck[] {
   const v6Reverse = "5.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa.";
   return [
     // Any address will do, so `host` entries recommend no value.
@@ -304,5 +374,6 @@ function serverChecks(): DnsRecordCheck[] {
       required: true,
       ...out("mismatch", ["static-25.hosting-provider.example."], "ptr.other_name"),
     },
+    ...daneChecks(domain, round),
   ];
 }

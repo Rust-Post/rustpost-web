@@ -6,8 +6,8 @@ import { checkAccessibility } from "./axe.ts";
 /**
  * OpenPGP and S/MIME in the webmail against the mock (docs/crypto.md 9.3):
  * reading every banner state, unlocking, composing with Sign and Encrypt and
- * per-recipient status, the Encryption settings page, by keyboard, in LTR and
- * Arabic RTL and on a phone.
+ * per-recipient status, the Encryption settings page, by keyboard, left to
+ * right and right to left (the test-only `pseudo-x-rtl`) and on a phone.
  */
 
 const SCREENS = process.env.SCREENSHOT_DIR ?? path.join("test-results", "screens");
@@ -233,11 +233,11 @@ test("Encryption settings page", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Import an S/MIME certificate" })).toBeVisible();
 });
 
-test.describe("Arabic, right to left", () => {
-  const labels = { username: "اسم المستخدم", password: "كلمة المرور", submit: "تسجيل الدخول" };
+test.describe("right to left", () => {
+  const rtl = { locale: "pseudo-x-rtl" };
 
   test("banners, compose toolbar with chip states and the settings page", async ({ page }) => {
-    await signIn(page, { locale: "ar" }, labels);
+    await signIn(page, rtl);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     const banner = page.locator("[data-security-banner]");
     await find(page, "Signed release notes");
@@ -250,7 +250,7 @@ test.describe("Arabic, right to left", () => {
     await shot(page, "rtl-banner-invalid");
     await checkAccessibility(page, "the banner, RTL");
 
-    await page.locator("button").filter({ hasText: /رسالة جديدة/ }).click();
+    await page.locator("button").filter({ hasText: /New message/ }).click();
     const composer = page.locator("[data-composer]");
     await composer.locator("input[role=combobox]").first().fill("bo@remote.test, eva@other.test, ");
     await composer.locator("[data-security-toggle=encrypt]").click();
@@ -262,7 +262,7 @@ test.describe("Arabic, right to left", () => {
   });
 
   test("settings page", async ({ page }) => {
-    await signIn(page, { locale: "ar" }, labels);
+    await signIn(page, rtl);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("rustpost:encryption-page")));
     await expect(page.locator("[data-key]")).toHaveCount(1, { timeout: 30_000 });
     await shot(page, "rtl-settings-page");

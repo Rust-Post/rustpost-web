@@ -109,7 +109,7 @@ export function DomainDetailPage({ name }: { name: string }) {
           <>
             {records.length > 0 && (
               <CopyButton
-                value={zoneFile(name, records)}
+                value={zoneFile(name, records, t`sign the zone with DNSSEC and publish its DS record at your registrar`)}
                 text={t`Copy all as zone file`}
                 onCopied={() => toast(t`Zone file copied. Paste it into your DNS provider's import, or add the records one by one.`)}
                 onFailed={() => toast(t`Couldn't copy. Select the text and copy it by hand.`)}
@@ -147,6 +147,17 @@ export function DomainDetailPage({ name }: { name: string }) {
               title={t`Required for mail`}
               description={<Trans>Where mail for the domain goes, and the proof that mail from it is genuine.</Trans>}
               records={groups.mail}
+              busy={check.loading}
+            />
+            <CheckedRecords
+              title={t`Optional: signed DNS (DNSSEC)`}
+              description={
+                <Trans>
+                  DNSSEC proves that the domain's records are genuine, and lets mail servers that use DANE insist on
+                  encrypted delivery. Mail works without it.
+                </Trans>
+              }
+              records={groups.security}
               busy={check.loading}
             />
             <CheckedRecords
@@ -189,7 +200,7 @@ export function DomainDetailPage({ name }: { name: string }) {
       )}
       {records.length > 0 && (
         <Surface title={t`What these records do`} padded>
-          <DnsExplanations records={records} />
+          <DnsExplanations records={records} server={checked?.server ?? []} />
         </Surface>
       )}
       {domain && (

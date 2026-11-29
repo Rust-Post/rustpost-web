@@ -126,7 +126,7 @@ describe("contacts mock: suggestions", () => {
     const group = analytics.list.find((item) => item.isGroup)!;
     expect(group).toMatchObject({ name: "Analytics team", email: null, isGroup: true, memberCount: 6, source: "personal" });
     const kenji = await client.call("Recipient/suggest", { accountId: ACCOUNT_ID, text: "kenji" });
-    expect(kenji.list[0]).toMatchObject({ email: "kenji@tailspin.dev", source: "recent", accountId: null, contactId: null });
+    expect(kenji.list[0]).toMatchObject({ email: "kenji@wrenhollow.example", source: "recent", accountId: null, contactId: null });
     await expect(client.call("Recipient/suggest", { accountId: ACCOUNT_ID, text: "" })).rejects.toMatchObject({ type: "invalidArguments" });
     await expect(client.call("Recipient/suggest", { accountId: DIR, text: "a" })).rejects.toMatchObject({ type: "accountNotSupportedByMethod" });
   });

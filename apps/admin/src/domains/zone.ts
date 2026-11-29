@@ -1,5 +1,13 @@
 import type { DnsRecord } from "../api/types.ts";
 
+/**
+ * Records with nothing to copy: a `DS` record is made by the zone's signer,
+ * so the console only says what to do.
+ */
+export function isInstruction(record: Pick<DnsRecord, "purpose" | "value">): boolean {
+  return record.purpose === "dnssec" && record.value === "";
+}
+
 const TTL = 3600;
 
 /** TXT data as zone-file strings: quoted, escaped, split at 255 bytes. */
@@ -9,10 +17,16 @@ function txtData(value: string): string {
   return (chunks.length > 0 ? chunks : [""]).map((chunk) => `"${chunk.replace(/(["\\])/g, "\\$1")}"`).join(" ");
 }
 
-/** The records in BIND zone-file syntax, aligned in columns, for pasting. */
-export function zoneFile(domain: string, records: readonly DnsRecord[]): string {
-  const rows = records.map((record) => [
-    record.name.endsWith(".") ? record.name : `${record.name}.`,
+/**
+ * The records in BIND zone-file syntax, aligned in columns, for pasting. A
+ * record with nothing to copy (the `DS` of DNSSEC, which the zone's signer
+ * makes) becomes a comment that says `note` instead.
+ */
+export function zoneFile(domain: string, records: readonly DnsRecord[], note = "sign the zone with DNSSEC and publish its DS record at your registrar"): string {
+  const absolute = (name: string) => (name.endsWith(".") ? name : `${name}.`);
+  const comments = records.filter(isInstruction).map((record) => `; ${absolute(record.name)} ${record.type}: ${note}`);
+  const rows = records.filter((record) => !isInstruction(record)).map((record) => [
+    absolute(record.name),
     String(TTL),
     "IN",
     record.type,
@@ -20,5 +34,5 @@ export function zoneFile(domain: string, records: readonly DnsRecord[]): string 
   ]);
   const widths = [0, 1, 2, 3].map((column) => Math.max(...rows.map((row) => row[column]!.length)));
   const lines = rows.map((row) => row.map((cell, column) => (column < 4 ? cell.padEnd(widths[column]!) : cell)).join("  "));
-  return [`; ${domain}`, ...lines, ""].join("\n");
+  return [`; ${domain}`, ...lines, ...comments, ""].join("\n");
 }

@@ -5,6 +5,7 @@ import { MockAdminServer } from "../mock/server.ts";
 import { problem, renderApp } from "../test/renderApp.tsx";
 import { groupRecords } from "./DnsCheck.tsx";
 import { DETAILS } from "./dnsStatus.tsx";
+import { TLSA_NEXT, TLSA_SERVED } from "../mock/dns.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -86,7 +87,7 @@ describe("DNS check", () => {
     const list = within(section).getByRole("list", { name: "Server checks" });
     expect(within(list).getAllByText("Server address")).toHaveLength(2);
     expect(within(list).getAllByText("Reverse DNS")).toHaveLength(2);
-    expect(within(list).getAllByText("Correct")).toHaveLength(3);
+    expect(within(list).getAllByText("Correct")).toHaveLength(4);
     const reverse = item(list, "static-25.hosting-provider.example.");
     expect(within(reverse).getByText("Wrong value")).toBeInTheDocument();
     expect(within(reverse).getByText("Expected")).toBeInTheDocument();
@@ -98,6 +99,65 @@ describe("DNS check", () => {
     expect(within(address).getByRole("button", { name: "Copy name of A record mail.rustpost.test." })).toBeInTheDocument();
     // The domain's summary does not count the server's records.
     expect(screen.getByText("1 of 4 required records are correct")).toBeInTheDocument();
+  });
+
+  it("shows DNSSEC as something to do, not a record to copy, and the server's DANE record", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/rustpost.test" });
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    const signed = await screen.findByRole("list", { name: "Optional: signed DNS (DNSSEC)" });
+    const ds = item(signed, "DS");
+    expect(within(ds).getByText("DS")).toBeInTheDocument();
+    expect(within(ds).getByText("DNSSEC")).toBeInTheDocument();
+    expect(within(ds).getByText("Correct")).toBeInTheDocument();
+    expect(within(ds).getByText("Recommended")).toBeInTheDocument();
+    expect(ds).toHaveTextContent("What to doSign the zone with DNSSEC and publish its DS record at your registrar.");
+    expect(within(ds).getByText("Signed, and the signatures are valid (secure)")).toBeInTheDocument();
+    // Only the name can be copied: the zone's signer makes the DS record.
+    expect(within(ds).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Copy name of DS record rustpost.test."]);
+    expect(within(ds).queryByRole("note")).not.toBeInTheDocument();
+    // DNSSEC is not counted as required.
+    expect(screen.getByText("4 of 4 required records are correct")).toBeInTheDocument();
+
+    const server = within(screen.getByRole("region", { name: "The mail server itself" })).getByRole("list", { name: "Server checks" });
+    const hostDnssec = within(server).getByText("DNSSEC for the server's name").closest<HTMLElement>("ul[aria-label] > li")!;
+    expect(hostDnssec).toHaveTextContent("Sign the zone of the server's name with DNSSEC and publish its DS record at its registrar.");
+    const dane = within(server).getByText("Encryption policy (DANE)").closest<HTMLElement>("ul[aria-label] > li")!;
+    expect(within(dane).getByText("TLSA")).toBeInTheDocument();
+    expect(within(dane).getByText("Correct")).toBeInTheDocument();
+    expect(within(dane).getByText("_25._tcp.mail.rustpost.test.", { selector: "div" })).toBeInTheDocument();
+    await user.click(within(dane).getByRole("button", { name: "Copy value of TLSA record _25._tcp.mail.rustpost.test." }));
+    expect(writeText).toHaveBeenLastCalledWith(TLSA_SERVED);
+    expect(within(dane).getByText(TLSA_SERVED, { selector: "li" })).toBeInTheDocument();
+
+    const about = screen.getByRole("region", { name: "What these records do" });
+    expect(about).toHaveTextContent("DNSSEC signs the domain's DNS records, so nobody can forge them");
+    expect(about).toHaveTextContent("DANE (TLSA)A TLSA record, signed with DNSSEC, says which key this server's certificate has.");
+  });
+
+  it("explains a TLSA record with an old key and a new key to publish before the restart", async () => {
+    renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
+    const server = within(await screen.findByRole("region", { name: "The mail server itself" })).getByRole("list", { name: "Server checks" });
+    const [current, next] = within(server)
+      .getAllByText("Encryption policy (DANE)")
+      .map((label) => label.closest<HTMLElement>("ul[aria-label] > li")!);
+    expect(within(current!).getByText("Wrong value")).toBeInTheDocument();
+    expect(within(current!).getByText(TLSA_SERVED)).toBeInTheDocument();
+    expect(within(current!).getByRole("note")).toHaveTextContent("they describe a different key from the certificate this server uses");
+    expect(within(next!).getByText("Needs attention")).toBeInTheDocument();
+    expect(within(next!).getByText(TLSA_NEXT)).toBeInTheDocument();
+    expect(within(next!).getByRole("note")).toHaveTextContent("Publish this record next to the current one, wait at least the record's TTL, then restart");
+  });
+
+  it("explains an unsigned domain", async () => {
+    renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const signed = await screen.findByRole("list", { name: "Optional: signed DNS (DNSSEC)" });
+    const ds = item(signed, "DS");
+    expect(within(ds).getByText("Needs attention")).toBeInTheDocument();
+    expect(within(ds).getByText("Not signed (insecure)")).toBeInTheDocument();
+    expect(within(ds).getByRole("note")).toHaveTextContent("The zone isn't signed with DNSSEC");
+    const server = within(screen.getByRole("region", { name: "The mail server itself" })).getByRole("list", { name: "Server checks" });
+    const dane = within(server).getByText("Encryption policy (DANE)").closest<HTMLElement>("ul[aria-label] > li")!;
+    expect(within(dane).getByRole("note")).toHaveTextContent("There is a TLSA record, but its zone isn't signed with DNSSEC, so other servers ignore it.");
   });
 
   it("explains every detail code, and unknown codes and statuses in general terms", async () => {
@@ -115,12 +175,15 @@ describe("DNS check", () => {
         record("ptr", "mismatch", "ptr.other_name"),
         record("ptr", "missing", null, { name: "ptr-missing.example." }),
         record("host", "missing", null, { name: "host-missing.example." }),
+        record("dnssec", "missing", null, { name: "server-dnssec-missing.example.", type: "DS", value: "", required: false }),
+        record("dane", "missing", null, { name: "dane-missing.example.", type: "TLSA", required: false }),
+        record("dnssec", "ok", null, { name: "odd-word.example.", type: "DS", value: "", required: false, found: ["maybe"] }),
       ],
     };
     renderApp({ signedInAs: ADMIN, path: "/domains/example.org", intercept: (url) => (url.endsWith("/dns/check") ? json(check) : null) });
     await screen.findByRole("list", { name: "Required for mail" });
 
-    expect(codes).toHaveLength(17);
+    expect(codes).toHaveLength(24);
     for (const code of codes) {
       const entry = screen.getByText(`${code}.example.org.`).closest<HTMLElement>("ul[aria-label] > li")!;
       expect(within(entry).getByRole("note")).toHaveTextContent(DETAILS[code]!.message!);
@@ -139,6 +202,15 @@ describe("DNS check", () => {
 
     expect(within(screen.getByText("ptr-missing.example.").closest<HTMLElement>("ul[aria-label] > li")!).getByRole("note")).toHaveTextContent("This address has no reverse DNS.");
     expect(within(screen.getByText("host-missing.example.").closest<HTMLElement>("ul[aria-label] > li")!).getByRole("note")).toHaveTextContent("The server's name has no address record");
+    expect(within(screen.getByText("server-dnssec-missing.example.").closest<HTMLElement>("ul[aria-label] > li")!).getByRole("note")).toHaveTextContent(
+      "DNSSEC is checked on the address record of the server's name",
+    );
+    const daneMissing = screen.getByText("dane-missing.example.").closest<HTMLElement>("ul[aria-label] > li")!;
+    expect(within(daneMissing).getByRole("note")).toHaveTextContent("There is no TLSA record for this server.");
+    // Optional and absent: worth knowing, not alarming.
+    expect(within(daneMissing).getByRole("note")).toHaveClass("MuiAlert-colorInfo");
+    // A word the console doesn't know shows as the server sent it.
+    expect(within(screen.getByText("odd-word.example.").closest<HTMLElement>("ul[aria-label] > li")!).getByText("maybe")).toBeInTheDocument();
   });
 
   it("summarizes the required records by the worst problem", async () => {
@@ -186,6 +258,9 @@ describe("DNS check", () => {
     const alert = await screen.findByText("The server had a problem. Try again later.");
     const table = await screen.findByRole("table", { name: "DNS records" });
     expect(within(table).getByText("_dmarc.example.org.")).toBeInTheDocument();
+    const ds = within(table).getByText("DS").closest("tr")!;
+    expect(ds).toHaveTextContent("Sign the zone with DNSSEC and publish its DS record at your registrar.");
+    expect(within(ds).getAllByRole("button")).toHaveLength(1);
     expect(within(table).getByText("rsa-20260901._domainkey.example.org.")).toBeInTheDocument();
     expect(screen.queryByText("Correct")).not.toBeInTheDocument();
 
@@ -204,6 +279,14 @@ describe("DNS check", () => {
       record("mx", "ok"),
     ]);
     expect(groups.mail.map((entry) => entry.purpose)).toEqual(["mx", "dkim", "dmarc", "new-thing"]);
+    expect(groups.security).toEqual([]);
+    expect(groups.optional.map((entry) => entry.purpose)).toEqual(["srv"]);
+  });
+
+  it("puts DNSSEC in a group of its own", () => {
+    const groups = groupRecords([record("srv", "ok", null, { required: false }), record("dnssec", "ok", null, { type: "DS", value: "", required: false }), record("mx", "ok")]);
+    expect(groups.mail.map((entry) => entry.purpose)).toEqual(["mx"]);
+    expect(groups.security.map((entry) => entry.purpose)).toEqual(["dnssec"]);
     expect(groups.optional.map((entry) => entry.purpose)).toEqual(["srv"]);
   });
 });

@@ -104,7 +104,7 @@ describe("week start and hour cycle per locale", () => {
     expect(weekInfo("en-US")).toMatchObject({ firstDay: 0, weekend: [6, 0] });
     expect(weekInfo("en-GB").firstDay).toBe(1);
     expect(weekInfo("es").firstDay).toBe(1);
-    expect(weekInfo("ar-EG")).toMatchObject({ firstDay: 6, weekend: [5, 6] });
+    expect(weekInfo("fa-IR")).toMatchObject({ firstDay: 6, weekend: [5] });
   });
 
   it("lets the setting override the locale", () => {
@@ -125,7 +125,7 @@ describe("week start and hour cycle per locale", () => {
   it("borrows the region from the browser's matching language", () => {
     expect(regionalLocale("en", ["en-GB", "es-ES"])).toBe("en-GB");
     expect(regionalLocale("es", ["en-GB", "es-MX"])).toBe("es-MX");
-    expect(regionalLocale("ar", ["en-US"])).toBe("ar");
+    expect(regionalLocale("he", ["en-US"])).toBe("he");
   });
 
   it("formats times, hours, weekdays and ranges with the locale", () => {

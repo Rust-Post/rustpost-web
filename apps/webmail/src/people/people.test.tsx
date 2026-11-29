@@ -205,7 +205,7 @@ describe("reading pane and compose", () => {
   it("adds a sender to contacts from the reading pane", async () => {
     const { user, server } = setup();
     await user.click(await screen.findByRole("option", { name: /Q3 report: numbers for the board/ }));
-    const chip = await screen.findByRole("button", { name: "Priya Natarajan <priya.n@contoso-labs.com>" });
+    const chip = await screen.findByRole("button", { name: "Priya Natarajan <priya.n@quillfern-labs.example>" });
     await user.click(chip);
     const popover = await screen.findByRole("dialog", { name: "Priya Natarajan" });
     await user.click(await within(popover).findByRole("menuitem", { name: "Add to contacts" }));

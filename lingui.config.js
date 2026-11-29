@@ -3,7 +3,7 @@ import { formatter } from "@lingui/format-po";
 /** @type {import('@lingui/conf').LinguiConfig} */
 export default {
   sourceLocale: "en",
-  locales: ["en", "es", "ar", "pseudo"],
+  locales: ["en", "es", "pseudo"],
   pseudoLocale: "pseudo",
   fallbackLocales: { default: "en" },
   // Origins without line numbers keep catalog diffs small.

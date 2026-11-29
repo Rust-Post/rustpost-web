@@ -77,11 +77,11 @@ describe("brand", () => {
   });
 
   it("keeps the symbol first and the wordmark left to right in RTL", () => {
-    withTheme(<NameMark suffix="مسؤول" />, { direction: "rtl" });
+    withTheme(<NameMark suffix="Admin" />, { direction: "rtl" });
     const row = wordmark().parentElement!;
     expect(row.firstElementChild?.tagName).toBe("IMG");
     expect(wordmark()).toHaveAttribute("dir", "ltr");
-    expect(row.lastElementChild).toHaveTextContent("مسؤول");
+    expect(row.lastElementChild).toHaveTextContent("Admin");
   });
 
   it("shows the full logo only in the light theme", () => {

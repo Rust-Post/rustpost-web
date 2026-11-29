@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { direction, resolveLocale } from "./index.ts";
 
 test("user preference beats organization and browser", () => {
-  const locale = resolveLocale({ user: "es", organization: "en", browser: ["ar"] });
+  const locale = resolveLocale({ user: "es", organization: "en", browser: ["de"] });
   assert.equal(locale, "es");
 });
 
@@ -26,8 +26,14 @@ test("falls back to English", () => {
   assert.equal(resolveLocale({ browser: ["de"] }), "en");
 });
 
-test("direction follows the language", () => {
-  assert.equal(direction("ar"), "rtl");
+test("direction follows the language's script", () => {
   assert.equal(direction("he-IL"), "rtl");
+  assert.equal(direction("fa"), "rtl");
+  assert.equal(direction("dv"), "rtl");
+  // An explicit script wins over the language's usual one.
+  assert.equal(direction("pa-Arab"), "rtl");
+  assert.equal(direction("pa"), "ltr");
   assert.equal(direction("es"), "ltr");
+  assert.equal(direction("pseudo"), "ltr");
+  assert.equal(direction("not a tag"), "ltr");
 });

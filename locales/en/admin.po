@@ -251,6 +251,10 @@ msgstr "A security check blocked the request. Reload the page and try again."
 msgid "A signal this version of the console doesn't know. Reload the page to get the latest console."
 msgstr "A signal this version of the console doesn't know. Reload the page to get the latest console."
 
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "A TLSA record, signed with DNSSEC, says which key this server's certificate has. Mail servers that use DANE then always encrypt mail to it and check the certificate, so nobody on the way can read the mail by removing the encryption or posing as this server."
+msgstr "A TLSA record, signed with DNSSEC, says which key this server's certificate has. Mail servers that use DANE then always encrypt mail to it and check the certificate, so nobody on the way can read the mail by removing the encryption or posing as this server."
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "A working blocklist lists this entry."
 msgstr "A working blocklist lists this entry."
@@ -761,6 +765,18 @@ msgstr "Custom blocklist…"
 msgid "Custom range"
 msgstr "Custom range"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "DANE"
+msgstr "DANE"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DANE (TLSA)"
+msgstr "DANE (TLSA)"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "DANE, encryption only"
+msgstr "DANE, encryption only"
+
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Dark"
 msgstr "Dark"
@@ -1021,6 +1037,22 @@ msgstr "DNS records for {0}"
 msgid "DNS zone"
 msgstr "DNS zone"
 
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DNSSEC"
+msgstr "DNSSEC"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DNSSEC for the server's name"
+msgstr "DNSSEC for the server's name"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "DNSSEC proves that the domain's records are genuine, and lets mail servers that use DANE insist on encrypted delivery. Mail works without it."
+msgstr "DNSSEC proves that the domain's records are genuine, and lets mail servers that use DANE insist on encrypted delivery. Mail works without it."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "DNSSEC signs the domain's DNS records, so nobody can forge them to send its mail somewhere else. Mail servers that use DANE rely on it to know that mail must reach this server encrypted."
+msgstr "DNSSEC signs the domain's DNS records, so nobody can forge them to send its mail somewhere else. Mail servers that use DANE rely on it to know that mail must reach this server encrypted."
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/components/ListToolbar.tsx
 #: apps/admin/src/components/ListToolbar.tsx
@@ -1117,6 +1149,14 @@ msgstr "Encrypted with <0>{version}</0>; the server's certificate was not checke
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Encrypted with <0>{version}</0>; the server's certificate was verified."
 msgstr "Encrypted with <0>{version}</0>; the server's certificate was verified."
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Encryption policy (DANE)"
+msgstr "Encryption policy (DANE)"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Encryption required (MTA-STS)"
+msgstr "Encryption required (MTA-STS)"
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -1940,6 +1980,10 @@ msgstr "Not listed"
 msgid "Not sent: automatic replies are turned off for this domain or the server."
 msgstr "Not sent: automatic replies are turned off for this domain or the server."
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Not signed (insecure)"
+msgstr "Not signed (insecure)"
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Not tested"
 msgstr "Not tested"
@@ -1959,6 +2003,14 @@ msgstr "Note (optional)"
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Nothing"
 msgstr "Nothing"
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Nothing to judge yet: DNSSEC is checked on the address record of the server's name, and there is none. Add that record first."
+msgstr "Nothing to judge yet: DNSSEC is checked on the address record of the server's name, and there is none. Add that record first."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Nothing to judge yet: DNSSEC is checked on the domain's MX records, and there are none. Add the MX record first."
+msgstr "Nothing to judge yet: DNSSEC is checked on the domain's MX records, and there are none. Add the MX record first."
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
@@ -2036,9 +2088,17 @@ msgstr "Open the webmail"
 msgid "Open webmail"
 msgstr "Open webmail"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Opportunistic"
+msgstr "Opportunistic"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Optional: setup for mail apps"
 msgstr "Optional: setup for mail apps"
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "Optional: signed DNS (DNSSEC)"
+msgstr "Optional: signed DNS (DNSSEC)"
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Optional. {typed} of 200 characters."
@@ -2293,6 +2353,10 @@ msgstr "Refuses this server"
 #: apps/admin/src/tracking/status.tsx
 msgid "Rejected"
 msgstr "Rejected"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Relay"
+msgstr "Relay"
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Remove"
@@ -2659,6 +2723,18 @@ msgstr "Sign in with another account"
 msgid "Sign out"
 msgstr "Sign out"
 
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Sign the zone of the server's name with DNSSEC and publish its DS record at its registrar."
+msgstr "Sign the zone of the server's name with DNSSEC and publish its DS record at its registrar."
+
+#: apps/admin/src/domains/DomainDetailPage.tsx
+msgid "sign the zone with DNSSEC and publish its DS record at your registrar"
+msgstr "sign the zone with DNSSEC and publish its DS record at your registrar"
+
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "Sign the zone with DNSSEC and publish its DS record at your registrar."
+msgstr "Sign the zone with DNSSEC and publish its DS record at your registrar."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Sign-in"
 msgstr "Sign-in"
@@ -2675,6 +2751,14 @@ msgstr "Signals"
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "signature of <0>{domain}</0>, selector <1>{selector}</1>"
 msgstr "signature of <0>{domain}</0>, selector <1>{selector}</1>"
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Signed, and the signatures are valid (secure)"
+msgstr "Signed, and the signatures are valid (secure)"
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "Signed, but the signatures don't validate (bogus)"
+msgstr "Signed, but the signatures don't validate (bogus)"
 
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Signing in…"
@@ -2877,6 +2961,10 @@ msgstr "The blocklist refuses queries from this server's DNS resolver. It is not
 #: apps/admin/src/antispam/text.tsx
 msgid "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
 msgstr "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
+msgstr "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The connection was not encrypted."
@@ -3110,6 +3198,10 @@ msgstr "The message was sent automatically (it has an Auto-Submitted header)."
 msgid "The message wasn't stored (it was discarded or refused)."
 msgstr "The message wasn't stored (it was discarded or refused)."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The message went through the relay (smarthost) set in the server's configuration, always encrypted and with its certificate checked."
+msgstr "The message went through the relay (smarthost) set in the server's configuration, always encrypted and with its certificate checked."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The name the sending server introduced itself with does not exist in DNS."
 msgstr "The name the sending server introduced itself with does not exist in DNS."
@@ -3141,6 +3233,22 @@ msgstr "The receiving server's last reply"
 #: apps/admin/src/tracking/status.tsx
 msgid "The receiving servers accepted the message for every recipient."
 msgstr "The receiving servers accepted the message for every recipient."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
+msgstr "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate."
+msgstr "The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's domain publishes its mail server's certificate in DNS, signed with DNSSEC, so the connection had to be encrypted and the certificate had to match. Nobody on the way could read or redirect the message."
+msgstr "The recipient's domain publishes its mail server's certificate in DNS, signed with DNSSEC, so the connection had to be encrypted and the certificate had to match. Nobody on the way could read or redirect the message."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's domain requires encryption through DNSSEC-signed TLSA records, but none of them can be used to check a certificate, so the connection was encrypted without knowing who was on the other end."
+msgstr "The recipient's domain requires encryption through DNSSEC-signed TLSA records, but none of them can be used to check a certificate, so the connection was encrypted without knowing who was on the other end."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's mailbox is on this server."
@@ -3348,6 +3456,14 @@ msgstr "The SPF record doesn't allow this server to send mail for the domain, so
 msgid "The tests below added up to a score over the limit."
 msgstr "The tests below added up to a score over the limit."
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The TLSA records are signed, but they describe a different key from the certificate this server uses, so servers that check DANE refuse to deliver mail here and keep it waiting. Publish the record shown here, and remove the old one once the new one is in DNS."
+msgstr "The TLSA records are signed, but they describe a different key from the certificate this server uses, so servers that check DANE refuse to deliver mail here and keep it waiting. Publish the record shown here, and remove the old one once the new one is in DNS."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here."
+msgstr "The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The user can't sign in to the webmail, IMAP or SMTP. Mail sent to them is still accepted."
 msgstr "The user can't sign in to the webmail, IMAP or SMTP. Mail sent to them is still accepted."
@@ -3376,6 +3492,14 @@ msgstr "The whole Message-ID header, with or without the angle brackets. Capital
 msgid "The zone does not list 127.0.0.2, the test entry every blocklist must have. The zone name is probably wrong, or this is not a blocklist."
 msgstr "The zone does not list 127.0.0.2, the test entry every blocklist must have. The zone name is probably wrong, or this is not a blocklist."
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The zone is signed, but its signatures don't validate, so servers that check DNSSEC can't look these records up at all and mail fails. Usually the DS record at the registrar no longer matches the zone's key: update it, or fix the signing at your DNS provider."
+msgstr "The zone is signed, but its signatures don't validate, so servers that check DNSSEC can't look these records up at all and mail fails. Usually the DS record at the registrar no longer matches the zone's key: update it, or fix the signing at your DNS provider."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "The zone isn't signed with DNSSEC, or its DS record isn't at the registrar, so a forged answer about these records can't be detected. Turn on DNSSEC signing at your DNS provider and publish the DS record it gives you at your registrar."
+msgstr "The zone isn't signed with DNSSEC, or its DS record isn't at the registrar, so a forged answer about these records can't be detected. Turn on DNSSEC signing at your DNS provider and publish the DS record it gives you at your registrar."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
 msgstr "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
@@ -3397,6 +3521,10 @@ msgstr "Theme"
 msgid "Theme and density"
 msgstr "Theme and density"
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "There is a TLSA record, but its zone isn't signed with DNSSEC, so other servers ignore it. Sign the zone and publish its DS record at the registrar."
+msgstr "There is a TLSA record, but its zone isn't signed with DNSSEC, so other servers ignore it. Sign the zone and publish its DS record at the registrar."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "There is already a blocklist with this zone."
 msgstr "There is already a blocklist with this zone."
@@ -3412,6 +3540,10 @@ msgstr "There is more than one DMARC record. Receivers ignore them all. Keep a s
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "There is more than one SPF record (TXT records that start with v=spf1). Receivers treat that as an error and ignore them all. Merge them into a single record."
 msgstr "There is more than one SPF record (TXT records that start with v=spf1). Receivers treat that as an error and ignore them all. Merge them into a single record."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "There is no TLSA record for this server. Mail still arrives, but senders that use DANE can't insist on encryption or tell the real server from an impostor. Publish the record shown here once the server's name is signed with DNSSEC."
+msgstr "There is no TLSA record for this server. Mail still arrives, but senders that use DANE can't insist on encryption or tell the real server from an impostor. Publish the record shown here once the server's name is signed with DNSSEC."
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "These checks are about this server's own name and addresses, not about {name}. They are the same for every domain, and the server's operator fixes them, usually with the hosting company."
@@ -3559,6 +3691,10 @@ msgstr "This server is listed, but another MX record has a lower number, and mai
 msgid "This server refused the message; the sender's server tells the sender."
 msgstr "This server refused the message; the sender's server tells the sender."
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "This server's DNS resolver doesn't pass DNSSEC signatures along, so nothing could be validated, and the server can't use DANE for its own deliveries either. This isn't about the domain's records: point the server at a resolver that supports DNSSEC."
+msgstr "This server's DNS resolver doesn't pass DNSSEC signatures along, so nothing could be validated, and the server can't use DANE for its own deliveries either. This isn't about the domain's records: point the server at a resolver that supports DNSSEC."
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "This server's last reply"
 msgstr "This server's last reply"
@@ -3593,6 +3729,18 @@ msgstr "Time"
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Time range"
 msgstr "Time range"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "TLS policy: {label}."
+msgstr "TLS policy: {label}."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "TLS policy: <0>{policy}</0>"
+msgstr "TLS policy: <0>{policy}</0>"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "TLS policy: DANE failed. The recipient's domain requires, through DNSSEC, an encrypted connection with a certificate its TLSA records describe, and that didn't work, so nothing was sent to this server. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their DNS or certificate."
+msgstr "TLS policy: DANE failed. The recipient's domain requires, through DNSSEC, an encrypted connection with a certificate its TLSA records describe, and that didn't work, so nothing was sent to this server. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their DNS or certificate."
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -3812,6 +3960,11 @@ msgstr "What the test asked"
 msgid "What these records do"
 msgstr "What these records do"
 
+#: apps/admin/src/domains/DnsCheck.tsx
+#: apps/admin/src/domains/DnsRecords.tsx
+msgid "What to do"
+msgstr "What to do"
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "When a sender is listed"
 msgstr "When a sender is listed"
@@ -3827,6 +3980,10 @@ msgstr "Where users of {name} may send copies of their mail."
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Whether users' filters run when mail arrives."
 msgstr "Whether users' filters run when mail arrives."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Why DANE ruled the server out"
+msgstr "Why DANE ruled the server out"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Why this entry exists, for whoever reads the list later."

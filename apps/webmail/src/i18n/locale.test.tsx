@@ -1,8 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../test/renderApp.tsx";
-import { initialLocale } from "./i18n.tsx";
+import { PSEUDO_RTL_LOCALE, initialLocale } from "./i18n.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,22 +20,31 @@ describe("locale", () => {
     expect(document.documentElement.lang).toBe("es");
     expect(JSON.parse(localStorage.getItem("rustpost.settings") ?? "{}").locale).toBe("es");
 
+    // The right-to-left pseudo-locale is for tests only: the menu never offers it.
     await user.click(screen.getByRole("button", { name: /Idioma/ }));
-    await user.click(await screen.findByRole("menuitem", { name: "العربية" }));
-    await waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
-    expect(document.documentElement.lang).toBe("ar");
-    expect(await screen.findByRole("heading", { name: "تسجيل الدخول" })).toBeInTheDocument();
+    const items = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+    expect(items).toEqual(["English", "Español", "Pseudoidioma (pruebas)"]);
   });
 
-  it("resolves the user choice first, then the browser languages", () => {
-    localStorage.setItem("rustpost.settings", JSON.stringify({ locale: "ar" }));
+  it("lays the page out right to left in the right-to-left pseudo-locale, in English", async () => {
+    renderApp({ locale: PSEUDO_RTL_LOCALE });
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(document.documentElement.lang).toBe("en-XB");
+  });
+
+  it("resolves the user choice first, then the browser languages, then English", () => {
+    localStorage.setItem("rustpost.settings", JSON.stringify({ locale: PSEUDO_RTL_LOCALE }));
     vi.stubGlobal("navigator", { languages: ["es-MX", "en"] });
     return import("../settings/store.ts").then(({ reloadSettings }) => {
       reloadSettings();
-      expect(initialLocale()).toBe("ar");
+      expect(initialLocale()).toBe(PSEUDO_RTL_LOCALE);
       localStorage.clear();
       reloadSettings();
       expect(initialLocale()).toBe("es");
+      // A language without a catalog falls back to English, right-to-left or not.
+      vi.stubGlobal("navigator", { languages: ["he-IL", "fa", "de"] });
+      expect(initialLocale()).toBe("en");
     });
   });
 });
