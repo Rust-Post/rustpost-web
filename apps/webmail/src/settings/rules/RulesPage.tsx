@@ -200,7 +200,7 @@ export default function RulesPage({ params, setDirty }: SettingsPageProps) {
   return (
     <Box sx={{ position: "relative" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2, flexWrap: "wrap" }}>
-        <Typography color="text.secondary" sx={{ flex: 1, minWidth: 200 }}>
+        <Typography color="text.secondary" sx={{ flex: 1, minWidth: 200, flexBasis: { xs: "100%", md: 0 } }}>
           {t`Rules run on the server when mail arrives, also when the webmail is closed.`}
         </Typography>
         {!raw && (
