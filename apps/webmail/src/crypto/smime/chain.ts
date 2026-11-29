@@ -149,6 +149,15 @@ export async function validateChain(input: ChainInput): Promise<ChainResult> {
   const signer = parseCertificate(input.signer);
   const anchors = input.anchors.map(parseCertificate);
   const certs = input.intermediates.map(parseCertificate);
+  // A certificate the user trusted for this address is an anchor by itself (section 7.3).
+  if (input.anchors.some((anchor) => equalBytes(anchor, input.signer))) {
+    const info = await certificateInfo(input.signer);
+    const inValidity = input.date >= new Date(info.notBefore) && input.date <= new Date(info.notAfter);
+    const path = [{ der: input.signer, info }];
+    if (!info.emailProtection) return { trusted: false, problem: "notEmailCert", message: "no emailProtection", path, revocation: "notChecked", revocationSource: null };
+    if (!inValidity) return { trusted: false, problem: "expired", message: "outside validity", path, revocation: "notChecked", revocationSource: null };
+    return { trusted: true, problem: null, message: "", path, revocation: "notChecked", revocationSource: null };
+  }
   let result = await runEngine(signer, certs, anchors, input.date);
   const fetchedAll: pkijs.Certificate[] = [];
   // One round of AIA: fetch the issuers the certificates name and try again.

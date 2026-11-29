@@ -57,8 +57,11 @@ const passphraseOk = (value: string, repeat: string) => value.length >= MIN_PASS
 export function CreateKeyDialog({ open, store, identities, mayEscrow, onClose, onCreated }: { open: boolean; store: CryptoStore; identities: Identity[]; mayEscrow: boolean; onClose: () => void; onCreated: (key: CryptoKey) => void }) {
   const { t, i18n } = useLingui();
   const primary = identities[0];
-  const [emails, setEmails] = useState<string[]>(primary ? [primary.email] : []);
-  const [name, setName] = useState(primary?.name ?? "");
+  // Identities can arrive after the dialog mounted: until changed, the primary address and name.
+  const [chosenEmails, setEmails] = useState<string[] | null>(null);
+  const [chosenName, setName] = useState<string | null>(null);
+  const emails = chosenEmails ?? (primary ? [primary.email] : []);
+  const name = chosenName ?? primary?.name ?? "";
   const [years, setYears] = useState(3);
   const [passphrase, setPassphrase] = useState("");
   const [repeat, setRepeat] = useState("");

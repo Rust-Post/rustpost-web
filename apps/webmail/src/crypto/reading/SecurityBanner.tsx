@@ -104,7 +104,7 @@ export function SecurityBanner({ model, reason, onDetails, actions }: { model: B
   const content = (
     <>
       <Icon aria-hidden fontSize="small" sx={{ color: colors.icon, flexShrink: 0 }} />
-      <Typography variant="body2" dir="auto" sx={{ flex: 1, minWidth: 0, fontWeight: 600, textAlign: "start", overflowWrap: "anywhere" }} noWrap={narrow}>
+      <Typography aria-hidden variant="body2" dir="auto" sx={{ flex: 1, minWidth: 0, fontWeight: 600, textAlign: "start", overflowWrap: "anywhere" }} noWrap={narrow}>
         {narrow ? text.short : text.full}
       </Typography>
     </>

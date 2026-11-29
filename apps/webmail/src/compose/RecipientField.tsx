@@ -114,7 +114,7 @@ export function RecipientField({
                   {...itemProps}
                   size="small"
                   label={address.name || address.email}
-                  icon={address.valid && chipStatus ? <>{chipStatus(address.email)}</> : undefined}
+                  icon={address.valid && chipStatus ? <Box component="span" sx={{ display: "inline-flex" }}>{chipStatus(address.email)}</Box> : undefined}
                   color={address.valid ? "default" : "error"}
                   variant={address.valid ? "filled" : "outlined"}
                   aria-invalid={!address.valid || undefined}

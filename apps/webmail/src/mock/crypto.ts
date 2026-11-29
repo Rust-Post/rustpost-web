@@ -84,6 +84,9 @@ interface Sample {
   unread?: boolean;
 }
 
+/** About four weeks back, below the messages other specs and screenshots use. */
+const OLD = 26 * 24 * 60;
+
 const SAMPLES: Sample[] = [
   {
     id: "Ecr1x1",
@@ -91,15 +94,15 @@ const SAMPLES: Sample[] = [
     subject: "Salary review — confidential",
     outerSubject: "[...]",
     security: "pgp-encrypted",
-    ago: 35,
+    ago: OLD + 35,
     text: "Hi,\n\nthe salary review for the platform team is attached as agreed. Please keep it to yourself until Friday.\n\nAna",
     unread: true,
   },
-  { id: "Ecr2x2", from: BO, subject: "Signed release notes 4.2", outerSubject: "Signed release notes 4.2", security: "pgp-signed", ago: 160, text: "Release 4.2 is out. Checksums are in the notes.\n\nBo" },
-  { id: "Ecr3x3", from: CY, subject: "Bank details for the invoice", outerSubject: "Bank details for the invoice", security: "pgp-signed", ago: 260, text: "Please pay invoice 2026-118 to the account below.\n\nCy" },
-  { id: "Ecr4x4", from: BO, subject: "Door code for the lab", outerSubject: "[...]", security: "pgp-encrypted", ago: 600, text: "The new door code is 4711.\n\nBo" },
-  { id: "Ecr5x5", from: MARTA, subject: "Contract countersigned", outerSubject: "Contract countersigned", security: "smime-signed", ago: 900, text: "Hello,\n\nthe countersigned contract is on its way by post.\n\nMarta Soler\nPartner Legal" },
-  { id: "Ecr6x6", from: BO, subject: "Inline signed note", outerSubject: "Inline signed note", security: "pgp-inline-signed", ago: 1500, text: "This note is signed inline." },
+  { id: "Ecr2x2", from: BO, subject: "Signed release notes 4.2", outerSubject: "Signed release notes 4.2", security: "pgp-signed", ago: OLD + 160, text: "Release 4.2 is out. Checksums are in the notes.\n\nBo" },
+  { id: "Ecr3x3", from: CY, subject: "Bank details for the invoice", outerSubject: "Bank details for the invoice", security: "pgp-signed", ago: OLD + 260, text: "Please pay invoice 2026-118 to the account below.\n\nCy" },
+  { id: "Ecr4x4", from: BO, subject: "Door code for the lab", outerSubject: "[...]", security: "pgp-encrypted", ago: OLD + 600, text: "The new door code is 4711.\n\nBo" },
+  { id: "Ecr5x5", from: MARTA, subject: "Contract countersigned", outerSubject: "Contract countersigned", security: "smime-signed", ago: OLD + 900, text: "Hello,\n\nthe countersigned contract is on its way by post.\n\nMarta Soler\nPartner Legal" },
+  { id: "Ecr6x6", from: BO, subject: "Inline signed note", outerSubject: "Inline signed note", security: "pgp-inline-signed", ago: OLD + 1500, text: "This note is signed inline." },
 ];
 
 const isoAgo = (now: number, minutes: number) => {
