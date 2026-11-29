@@ -1,0 +1,20 @@
+From: Bo Ek <bo@remote.test>
+To: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+Subject: Inline encrypted
+Date: Sat, 28 Nov 2026 09:00:00 +0100
+Message-ID: <gnupg-fixture-inline-encrypted@remote.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+
+-----BEGIN PGP MESSAGE-----
+
+hF4D8Tj2dQ9AaHgSAQdADLvtcJxf5mJqz2MsRiWAzkgEDEs6hnXj26Rdri2PoTMw
+xYZ1bHSDGa+HuovCHHdmzChyePErm71tnHLvuGFwdJGVdQr6oj74Y0r55rorcsuK
+0sA3AVa/+r97crPQBl3SY9KjFRc7PFocXy/mjpOgNlNwj1FEj9EvJOwuBMWGlg+a
+MMh6TEmxS71xevAF0FysYL5epnUGFwV55HFEO8G32smecBM/Gonxgl6BTP7AFjIw
++n3cY4CiDBWy2Bda+MXBcuNHD7HZc40iXC13x+kh7kaWwOv5QcUZ2j9pg3N7AGcB
+N5s2IdIxH9ZhfBSPjZSRhvQVxNdkulHyPiDLJFxmcs+j3emcH0W9wmsgvMrjEmDj
+uG3Nb4Oen+C8Jph3WmIGCvqkjyPJFu4fjMbtp3z5dUKUwtmPq4KTixUy+KFOHex/
+xRz4VfaW9BkwoA==
+=8eV5
+-----END PGP MESSAGE-----

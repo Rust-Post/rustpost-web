@@ -1,0 +1,26 @@
+From: Bo Ek <bo@remote.test>
+To: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+Subject: Inline signed
+Date: Sat, 28 Nov 2026 09:00:00 +0100
+Message-ID: <gnupg-fixture-inline-signed@remote.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+A line before the block.
+
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Hej Ana,
+this text is signed inline.
+
+Bo
+-----BEGIN PGP SIGNATURE-----
+
+iKEEARYIAEkWIQQSOCQsQdn4u5xnZDmb/YI3BjzG5wUCawtMgBsUgAAAAAAEAA5t
+YW51MiwyLjUrMS4xMiwwLDMPHGJvQHJlbW90ZS50ZXN0AAoJEJv9gjcGPMbnHc0B
+AKTq7M957/efR5tc7pwE8Ij9L9+IbWkc5vooY7Ap9EyVAP9El1pzV7tf2Gun7Xw4
+xmA8P0fz2ppK+qspixbVbaNZAQ==
+=mH+U
+-----END PGP SIGNATURE-----

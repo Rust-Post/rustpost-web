@@ -1,0 +1,39 @@
+From: Cy Nakamura <cy@remote.test>
+To: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+Subject: Signed with RSA
+Date: Sat, 28 Nov 2026 09:00:00 +0100
+Message-ID: <gnupg-fixture-signed-with-rsa@remote.test>
+MIME-Version: 1.0
+Content-Type: multipart/signed; micalg=pgp-sha512;
+ protocol="application/pgp-signature"; boundary="gpg-signed-boundary"
+
+This is an OpenPGP/MIME signed message (RFC 4880 and 3156)
+--gpg-signed-boundary
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hej Ana, h=C3=A4r =C3=A4r utkastet.
+
+-- 
+Bo
+--gpg-signed-boundary
+Content-Type: application/pgp-signature; name="signature.asc"
+Content-Description: OpenPGP digital signature
+
+-----BEGIN PGP SIGNATURE-----
+
+iQHfBAABCgBJFiEEisSXmN3tnbrEYzXvu+PeOe986QIFAmsLTIAbFIAAAAAABAAO
+bWFudTIsMi41KzEuMTIsMCwzDxxjeUByZW1vdGUudGVzdAAKCRC7494573zpAtpo
+C/99mqz8hTQhrWdfOPWUP4TXZFtcCC17TuRrTUYrepMioB8N2coad3vP1AIiA0E4
+75z4xlPtfyZR/a9KmhXy6d+uaHbW5YUqv64uPvZlPAI+rtCv445qyhGB8SxuRRsL
+2YUhc5crVR2H3ioLLjWhM5qYvtv22dYqAySEeIuHqbZ5NX533mBtnmI6nAwpM1dl
+z+dIEEENdowNy6c1ehnnnGxCBjQWLy1WbCk+GRt0zfOTH2RurmmcVDWcIOVz0YSi
+O6L90JEQLmXoEDeezxaTsvEb61A74nvzXGSI1JhUrusIERykwbenm5mx2wEJ3WL5
+8bWnW1vgT3BFVjRXSPYTeGlAqf/BwMqoqnWtmejBe5wZes/VI/Ie9m1/fIiaOAWU
+h6i70/qzzsmgDs/sXIim+rMGoLSc0ZY2A6ZU9SqgNzskZTqe+5oZbzphNu1uEDgk
+1b6EHP8s+qJHUxbDRqtj+DqOGeFn7fnxYc6LVSRoHE4ox78FLrgsuMLkrQOWbk0U
+qJE=
+=AxDy
+-----END PGP SIGNATURE-----
+
+--gpg-signed-boundary--

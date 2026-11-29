@@ -58,8 +58,14 @@ export default defineConfig(({ mode, command }) => {
       port: 5173,
       proxy: mock ? undefined : { "/api": proxy, "/jmap": proxy, "/.well-known": proxy },
     },
+    worker: {
+      // The crypto Worker splits OpenPGP.js's lazy chunks (Argon2), which needs ES module workers.
+      format: "es",
+    },
     test: {
       environment: "jsdom",
+      // OpenPGP.js's lightweight build is browser-only; Node gets the full build of the same version.
+      alias: { "openpgp/lightweight": "openpgp" },
       setupFiles: ["./src/test/setup.ts"],
       include: ["src/**/*.test.{ts,tsx}"],
       css: false,

@@ -1,0 +1,23 @@
+From: Alice <alice@smime.example>
+To: Bob <bob@smime.example>
+Subject: OpenSSL authenv
+Date: Sat, 28 Nov 2026 09:00:00 +0000
+Message-ID: <openssl-authenv@smime.example>
+MIME-Version: 1.0
+Content-Disposition: attachment; filename="smime.p7m"
+Content-Type: application/pkcs7-mime; smime-type=authEnveloped-data; name="smime.p7m"
+Content-Transfer-Encoding: base64
+
+MIICKgYLKoZIhvcNAQkQARegggIZMIICFQIBADGCAYgwggGEAgEAMGwwVTENMAsG
+A1UEChMESUVURjERMA8GA1UECxMITEFNUFMgV0cxMTAvBgNVBAMTKFNhbXBsZSBM
+QU1QUyBSU0EgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkCEzB8R0APhiY6HGLS64Mv
+lsDXhpQwDQYJKoZIhvcNAQEBBQAEggEAXfi16+JSopJHEBCattrj2i4jx09RlRT2
+hLpo/yRICppZX2r6e2bCyjoCKWGYnRultvyZZYiQwrNyZUvR/2IXJZCW0P8YOf+6
++qeVGP8EIQEcTaiYYSFraxPIp5o+a4dt+MyYVk5u719iJJG7Edd4VRol0ARHsxuZ
+LE5lA5mPZWqJUaM+Ycu/QIB2qGa/A3yvQeD4sIba1DuRyfEfOODHPDcETyP50f3u
+yv1QUPZarTs5MFSmFHRXi4MJbxF2USibfRLjI52pOu8TpUPOwscbAGr4BD5ddzYt
+XZuMrOsY4cquy9rkg8GR2XWSe4e78mhLtPPL7+AW2ktdR6gRDgdVljByBgkqhkiG
+9w0BBwEwHgYJYIZIAWUDBAEuMBEEDIAQQyXzhTvZ3MhKAwIBEIBFRLzoivUlaxwS
+dF1TRMa/VbwAhWAoK9vixRjX8vDp7Nl2tKWXH85ThdCwuKixAhQQQvIFQ7ji5NXR
+XQvhHDHdvxX4Vk7uBBDBAQFOBtuGW31FaGo3JCvB
+

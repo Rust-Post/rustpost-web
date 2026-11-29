@@ -1,0 +1,50 @@
+Content-Type: multipart/signed; boundary="rp-s-7beb8062a7b8aa98";
+ micalg=sha-256; protocol="application/pkcs7-signature"
+
+This is an S/MIME signed message (RFC 8551 and RFC 9788).
+--rp-s-7beb8062a7b8aa98
+Content-Type: multipart/mixed; boundary="rp-m-8902bb8a4bf569b0"; hp="cipher";
+ protected-headers="v1"
+From: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+To: Bo Ek <bo@remote.test>
+Subject: Contract draft
+Date: Sat, 28 Nov 2026 10:00:00 +0000
+Message-ID: <0193c1f0a1b27c3d9e8f@example.org>
+HP-Outer: From: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+HP-Outer: To: Bo Ek <bo@remote.test>
+HP-Outer: Subject: Contract draft
+HP-Outer: Date: Sat, 28 Nov 2026 10:00:00 +0000
+HP-Outer: Message-ID: <0193c1f0a1b27c3d9e8f@example.org>
+
+--rp-m-8902bb8a4bf569b0
+Content-Type: multipart/alternative; boundary="rp-a-32b1a1f84963f0f2"
+
+--rp-a-32b1a1f84963f0f2
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hola Bo, aqu=C3=AD va el borrador.
+--rp-a-32b1a1f84963f0f2
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<!DOCTYPE html><html><body><p>Hola Bo, aqu=C3=AD va el borrador.</p></body>=
+</html>
+--rp-a-32b1a1f84963f0f2--
+
+--rp-m-8902bb8a4bf569b0
+Content-Type: application/pdf; name="contract.pdf"
+Content-Disposition: attachment; filename="contract.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjcKJeLjz9MKZmFrZSBwZGYgZm9yIHRoZSBmaXh0dXJlCg==
+--rp-m-8902bb8a4bf569b0--
+
+--rp-s-7beb8062a7b8aa98
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Disposition: attachment; filename="smime.p7s"
+Content-Transfer-Encoding: base64
+
+AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB
+AQEBAQEBAQ==
+--rp-s-7beb8062a7b8aa98--

@@ -1,0 +1,13 @@
+From: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+To: Bo Ek <bo@remote.test>
+Subject: Contract draft
+Date: Sat, 28 Nov 2026 10:00:00 +0000
+Message-ID: <0193c1f0a1b27c3d9e8f@example.org>
+MIME-Version: 1.0
+Content-Type: application/pkcs7-mime; smime-type=enveloped-data;
+ name="smime.p7m"
+Content-Disposition: attachment; filename="smime.p7m"
+Content-Transfer-Encoding: base64
+
+CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJ
+CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQ==

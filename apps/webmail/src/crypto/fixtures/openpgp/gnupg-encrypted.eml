@@ -1,0 +1,42 @@
+From: Bo Ek <bo@remote.test>
+To: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+Subject: ...
+Date: Sat, 28 Nov 2026 09:00:00 +0100
+Message-ID: <gnupg-fixture-...@remote.test>
+MIME-Version: 1.0
+Content-Type: multipart/encrypted; protocol="application/pgp-encrypted";
+ boundary="gpg-encrypted-boundary"
+
+This is an OpenPGP/MIME encrypted message (RFC 4880 and 3156)
+--gpg-encrypted-boundary
+Content-Type: application/pgp-encrypted
+Content-Description: PGP/MIME version identification
+
+Version: 1
+
+--gpg-encrypted-boundary
+Content-Type: application/octet-stream; name="encrypted.asc"
+Content-Description: OpenPGP encrypted message
+Content-Disposition: inline; filename="encrypted.asc"
+
+-----BEGIN PGP MESSAGE-----
+
+hF4D8Tj2dQ9AaHgSAQdABXX8XWyjdGMFrdyFwK2adL9E/9khmkX1GLhlWIEMrE4w
+pjZpFDxW3JtrxYJkhqsnKlcL0raEORqRHm0TbQ2Bcu6JqHZMrl0oVRu5lkpm0JCo
+hF4DsXlQSkxDu3sSAQdA1OFHpmjSDpPoazw9oqBNLI07K4RlAcLXJS8aiSRHMTUw
+M+k6aWeK0q1iyy4+SbF3XkcEkGDCtH8AVosc4GszkKZM4230mT+NubRrmF/+XD/m
+0sEzAaBMe8k3uRZGXMTv++i8o4SEL6Rc4PZS+fz+l+sPmXTobpQ3VjrGA1zd5jQX
+EBh/DQ1i6ZXvNCbacqvJX0W9jhJsEDHZKAbFgfAtAqmnuI622UTZCPff1JtL1OGn
+lNojnAbOx6Wx5FafL1Ra7eAZfeKKgO8KPstiIyv0P46xOUG0Ix+5xZpCsBVfzAPo
+cbs8hxauw4o2ZUpOJooIi7YkhVhTrRURI8EBptM3Fk1YY+7oyQPY96ZK99fippWc
+AbWtloqDqxK8+wANUBnnkZ9Prrv5JpGn7xJH8ho/eqgyLKpkoKMucAYB5P1kFO03
+pDSpud3vF3GvCUWgerPUzOJYkqwW0HWJB7vq2tMmGnmRMNcYhyMGQhGDeeZcPMBP
+OxI55/CwXmPl1QZm1a1RfXYSnRaIVjZ+kKUj4fPe8qLrDYdqdGyVSJ+DxWp/EVyM
+WYe3P/N54eI9XtoZEIWdMlVY+gBtLqwBXul+fcNmwDH4ITiKhNzfbXNMxFR95nlU
+Tg2qeRuf6mwCDI6zn2nsMVU+HwoqvFHUHYEAqAhbD7VLV0jgqkSl+7xIJUGw05JQ
+sdW4apr2AL+4Hxn93VqQR8S5XY4Q5/ji+0DvwtBPrE7NspQ4S/cYpO+wf9V6cSl/
+ACv1AcKJ8fTmhS7Gol8Ql8qkK6wYlA==
+=0soW
+-----END PGP MESSAGE-----
+
+--gpg-encrypted-boundary--

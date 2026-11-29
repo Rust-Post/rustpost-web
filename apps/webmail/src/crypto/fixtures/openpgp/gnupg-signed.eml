@@ -1,0 +1,32 @@
+From: Bo Ek <bo@remote.test>
+To: =?utf-8?Q?Ana_Garc=C3=ADa?= <ana@example.org>
+Subject: Signed by GnuPG
+Date: Sat, 28 Nov 2026 09:00:00 +0100
+Message-ID: <gnupg-fixture-signed-by-gnupg@remote.test>
+MIME-Version: 1.0
+Content-Type: multipart/signed; micalg=pgp-sha256;
+ protocol="application/pgp-signature"; boundary="gpg-signed-boundary"
+
+This is an OpenPGP/MIME signed message (RFC 4880 and 3156)
+--gpg-signed-boundary
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hej Ana, h=C3=A4r =C3=A4r utkastet.
+
+-- 
+Bo
+--gpg-signed-boundary
+Content-Type: application/pgp-signature; name="signature.asc"
+Content-Description: OpenPGP digital signature
+
+-----BEGIN PGP SIGNATURE-----
+
+iKEEABYIAEkWIQQSOCQsQdn4u5xnZDmb/YI3BjzG5wUCawtMgBsUgAAAAAAEAA5t
+YW51MiwyLjUrMS4xMiwwLDMPHGJvQHJlbW90ZS50ZXN0AAoJEJv9gjcGPMbn3voB
+AO4jml7QH1RkeYZfquhtgqZjweNizuU+6hAjBKUvNATyAP4lz97sqkHywWmtYf7n
+x4Yy4D6OVWSWp8nYbFjCajoYAQ==
+=tOHg
+-----END PGP SIGNATURE-----
+
+--gpg-signed-boundary--
