@@ -2,6 +2,7 @@ import {
   LOG_LEVELS,
   TRACE_DIRECTIONS,
   TRACE_STATUSES,
+  type AttemptTls,
   type Delivery,
   type LogLine,
   type Trace,
@@ -79,15 +80,27 @@ interface Remote {
   ip: string;
   mx: string;
   people: string[];
+  /** What DANE says about its MX host (docs/dane.md 3). */
+  tlsPolicy: "dane" | "dane-encrypt-only" | "opportunistic";
 }
 
 /** Other mail systems, on documentation addresses (RFC 5737, RFC 3849). */
 const REMOTES: Remote[] = [
-  { domain: "partner.example", helo: "mx1.partner.example", ip: "198.51.100.24", mx: "mx1.partner.example", people: ["marta.keller", "purchasing", "s.okoye"] },
-  { domain: "university.example", helo: "smtp.university.example", ip: "2001:db8:40::25", mx: "mail.university.example", people: ["registrar", "j.alvarez", "library"] },
-  { domain: "shop.example", helo: "out-7.mailer.shop.example", ip: "203.0.113.80", mx: "inbound.shop.example", people: ["orders", "support", "newsletter"] },
-  { domain: "cityhall.example", helo: "relay.cityhall.example", ip: "198.51.100.140", mx: "mx.cityhall.example", people: ["permits", "info", "t.nguyen"] },
+  { domain: "partner.example", helo: "mx1.partner.example", ip: "198.51.100.24", mx: "mx1.partner.example", people: ["marta.keller", "purchasing", "s.okoye"], tlsPolicy: "dane" },
+  { domain: "university.example", helo: "smtp.university.example", ip: "2001:db8:40::25", mx: "mail.university.example", people: ["registrar", "j.alvarez", "library"], tlsPolicy: "opportunistic" },
+  { domain: "shop.example", helo: "out-7.mailer.shop.example", ip: "203.0.113.80", mx: "inbound.shop.example", people: ["orders", "support", "newsletter"], tlsPolicy: "opportunistic" },
+  { domain: "cityhall.example", helo: "relay.cityhall.example", ip: "198.51.100.140", mx: "mx.cityhall.example", people: ["permits", "info", "t.nguyen"], tlsPolicy: "dane-encrypt-only" },
 ];
+
+/**
+ * The TLS of a session with `remote`. DANE decides it where the domain uses
+ * it: the certificate matched (`dane`), or was not checked (`dane-encrypt-only`).
+ */
+function remoteTls(remote: Remote, otherwise: AttemptTls): { tls: AttemptTls; tlsPolicy: string } {
+  if (remote.tlsPolicy === "dane") return { tls: { version: "TLSv1.3", verified: true }, tlsPolicy: "dane" };
+  if (remote.tlsPolicy === "dane-encrypt-only") return { tls: { version: "TLSv1.3", verified: null }, tlsPolicy: "dane-encrypt-only" };
+  return { tls: otherwise, tlsPolicy: "opportunistic" };
+}
 
 const SUSPECTS = [
   { domain: "win-prizes.example", helo: "host-203-0-113-66.dyn.example", ip: "203.0.113.66" },
@@ -506,7 +519,7 @@ function outboundRemote({ n, at, now }: Seed): Trace {
       local: false,
       remoteHost: remote.mx,
       remoteIp: remote.ip,
-      tls: { version: "TLSv1.3", verified: true },
+      ...remoteTls(remote, { version: "TLSv1.3", verified: true }),
       reply,
       nextAttemptAt: null,
     },
@@ -518,7 +531,7 @@ function outboundLocal({ n, at, now }: Seed): Trace {
   const recipient = pick(LOCALS, n + 3);
   const reply = "250 2.0.0 delivered to the mailbox";
   return outbound({ n, at, now }, sender, [recipient], true, { status: "delivered", deliveries: [{ recipient, status: "delivered", reply, nextAttemptAt: null }] }, [
-    { time: iso(at + 1000), kind: "attempt", recipient, result: "delivered", local: true, remoteHost: null, remoteIp: null, tls: null, reply, nextAttemptAt: null },
+    { time: iso(at + 1000), kind: "attempt", recipient, result: "delivered", local: true, remoteHost: null, remoteIp: null, tls: null, tlsPolicy: null, reply, nextAttemptAt: null },
   ]);
 }
 
@@ -554,6 +567,8 @@ function outboundDeferred({ n, at, now }: Seed): Trace {
       remoteHost: null,
       remoteIp: null,
       tls: null,
+      // The host was tried, but didn't answer.
+      tlsPolicy: remoteTls(remote, null).tlsPolicy,
       reply: null,
       nextAttemptAt: iso(second),
     },
@@ -565,7 +580,7 @@ function outboundDeferred({ n, at, now }: Seed): Trace {
       local: false,
       remoteHost: remote.mx,
       remoteIp: remote.ip,
-      tls: { version: "TLSv1.2", verified: null },
+      ...remoteTls(remote, { version: "TLSv1.2", verified: null }),
       reply,
       nextAttemptAt: iso(next),
     },
@@ -586,7 +601,7 @@ function outboundBounced({ n, at, now }: Seed): Trace {
       local: false,
       remoteHost: remote.mx,
       remoteIp: remote.ip,
-      tls: false,
+      ...remoteTls(remote, false),
       reply,
       nextAttemptAt: null,
     },
@@ -610,12 +625,13 @@ function outboundExpired({ n, at, now }: Seed): Trace {
     remoteHost: null,
     remoteIp: null,
     tls: null,
+    tlsPolicy: "opportunistic",
     reply,
     nextAttemptAt: iso(Math.min(at + (attempts[index + 1] ?? 3 * DAY), last)),
   }));
   if (attempts.length > 3) events.splice(4, 0, { time: iso(at + 4 * HOUR + 1000), kind: "dsn", recipient, notice: "delay", to: sender });
   events.push(
-    { time: iso(last), kind: "attempt", recipient, result: "bounced", local: false, remoteHost: null, remoteIp: null, tls: null, reply, nextAttemptAt: null },
+    { time: iso(last), kind: "attempt", recipient, result: "bounced", local: false, remoteHost: null, remoteIp: null, tls: null, tlsPolicy: "opportunistic", reply, nextAttemptAt: null },
     { time: iso(last + 1000), kind: "dsn", recipient, notice: "failure", to: sender },
   );
   return outbound({ n, at, now }, sender, [recipient], false, { status: "bounced", deliveries: [{ recipient, status: "bounced", reply, nextAttemptAt: null }] }, events);
@@ -647,7 +663,7 @@ function outboundMixed({ n, at, now }: Seed): Trace {
       ],
     },
     [
-      { time: iso(at + 1000), kind: "attempt", recipient: local, result: "delivered", local: true, remoteHost: null, remoteIp: null, tls: null, reply: stored, nextAttemptAt: null },
+      { time: iso(at + 1000), kind: "attempt", recipient: local, result: "delivered", local: true, remoteHost: null, remoteIp: null, tls: null, tlsPolicy: null, reply: stored, nextAttemptAt: null },
       {
         time: iso(at + 4000),
         kind: "attempt",
@@ -656,7 +672,7 @@ function outboundMixed({ n, at, now }: Seed): Trace {
         local: false,
         remoteHost: first.mx,
         remoteIp: first.ip,
-        tls: { version: "TLSv1.3", verified: false },
+        ...remoteTls(first, { version: "TLSv1.3", verified: false }),
         reply: accepted,
         nextAttemptAt: null,
       },
@@ -668,11 +684,46 @@ function outboundMixed({ n, at, now }: Seed): Trace {
         local: false,
         remoteHost: second.mx,
         remoteIp: second.ip,
-        tls: { version: "TLSv1.3", verified: true },
+        ...remoteTls(second, { version: "TLSv1.3", verified: true }),
         reply: busy,
         nextAttemptAt: iso(next),
       },
     ],
+  );
+}
+
+/**
+ * DANE ruled the only MX host out: its signed TLSA records don't match the
+ * certificate it presents (a key change done wrong), so the message waits.
+ */
+function outboundDaneFailed({ n, at, now }: Seed): Trace {
+  const sender = pick(LOCALS, n);
+  const recipient = "escrow@notary.example";
+  const host = "mx.notary.example";
+  const reply = `451 4.7.5 TLS handshake with ${host} failed: the certificate matches no TLSA record`;
+  const times = [at + 3000, at + 16 * MINUTE, at + 76 * MINUTE].filter((time) => time < now - MINUTE);
+  const next = Math.max(at + 5 * HOUR, now + 25 * MINUTE);
+  return outbound(
+    { n, at, now },
+    sender,
+    [recipient],
+    false,
+    { status: "deferred", subject: "Signed deed, final version", deliveries: [{ recipient, status: "deferred", reply, nextAttemptAt: iso(next) }] },
+    times.map((time, index) => ({
+      time: iso(time),
+      kind: "attempt",
+      recipient,
+      result: "deferred",
+      local: false,
+      // No connection the first time: the TLSA lookup failed before it.
+      remoteHost: index === 0 ? null : host,
+      remoteIp: index === 0 ? null : "203.0.113.25",
+      tls: null,
+      // The policy holds the reason; the first time it came from the TLSA lookup.
+      tlsPolicy: index === 0 ? `dane-fail: TLSA lookup for _25._tcp.${host} failed: SERVFAIL` : `dane-fail: ${reply}`,
+      reply: index === 0 ? `451 4.7.5 ${host} cannot be used: TLSA lookup for _25._tcp.${host} failed: SERVFAIL` : reply,
+      nextAttemptAt: iso(times[index + 1] ?? next),
+    })),
   );
 }
 
@@ -796,6 +847,9 @@ const FILTERED: [minutesAgo: number, scenario: Scenario][] = [
   [705, inboundScriptError],
 ];
 
+/** DANE traces, after the mail-filter ones and with their own numbers like them. */
+const DANE: [minutesAgo: number, scenario: Scenario][] = [[712, outboundDaneFailed]];
+
 /** The newest traces: one of every kind within the last hours. */
 const RECENT: [minutesAgo: number, scenario: Scenario][] = [
   [2, outboundQueued],
@@ -849,6 +903,7 @@ const HISTORY_COUNT = 110;
 export function buildTraces(now: number): Trace[] {
   const traces = RECENT.map(([minutes, scenario], n) => scenario({ n, at: now - minutes * MINUTE - 17_000, now }));
   traces.push(...FILTERED.map(([minutes, scenario], index) => scenario({ n: 900 + index, at: now - minutes * MINUTE - 17_000, now })));
+  traces.push(...DANE.map(([minutes, scenario], index) => scenario({ n: 950 + index, at: now - minutes * MINUTE - 17_000, now })));
   for (let index = 0; index < HISTORY_COUNT; index += 1) {
     const age = 12 * HOUR + (29.5 * DAY - 12 * HOUR) * (index / (HISTORY_COUNT - 1)) ** 1.4;
     const n = RECENT.length + index;

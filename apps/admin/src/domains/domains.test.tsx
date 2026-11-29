@@ -84,6 +84,18 @@ describe("zone file", () => {
     );
   });
 
+  it("says what to do for DNSSEC instead of writing an empty DS record", () => {
+    const text = zoneFile(
+      "example.org",
+      [
+        { type: "MX", name: "example.org.", value: "10 mail.example.org.", purpose: "mx", required: true },
+        { type: "DS", name: "example.org.", value: "", purpose: "dnssec", required: false },
+      ],
+      "firmar la zona",
+    );
+    expect(text).toBe(["; example.org", "example.org.  3600  IN  MX  10 mail.example.org.", "; example.org. DS: firmar la zona", ""].join("\n"));
+  });
+
   it("splits long TXT data into 255-character strings", () => {
     const text = zoneFile("example.org", [{ type: "TXT", name: "k._domainkey.example.org.", value: "a".repeat(300), purpose: "dkim", required: true }]);
     expect(text).toContain(`"${"a".repeat(255)}" "${"a".repeat(45)}"`);

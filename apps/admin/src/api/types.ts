@@ -31,7 +31,11 @@ export interface Domain {
   createdAt: string;
 }
 
-export type DnsPurpose = "mx" | "spf" | "dmarc" | "dkim" | "autoconfig" | "srv";
+/**
+ * `dnssec` is a `DS` entry with an empty `value`: there is nothing to copy,
+ * the zone's signer makes the DS record (docs/dane.md 5).
+ */
+export type DnsPurpose = "mx" | "spf" | "dmarc" | "dkim" | "autoconfig" | "srv" | "dnssec";
 
 export interface DnsRecord {
   type: string;
@@ -42,14 +46,17 @@ export interface DnsRecord {
 }
 
 /** Purposes that only appear in the `server` part of a DNS check. */
-export type ServerDnsPurpose = "host" | "ptr";
+export type ServerDnsPurpose = "host" | "ptr" | "dnssec" | "dane";
 
 export type DnsStatus = "ok" | "warning" | "missing" | "mismatch" | "error";
 
 /** A record with what a live lookup found for it. */
 export interface DnsRecordCheck extends DnsRecord {
   status: DnsStatus | (string & {});
-  /** What DNS answered, in zone-file syntax; empty when nothing. */
+  /**
+   * What DNS answered, in zone-file syntax; empty when nothing. For `dnssec`
+   * entries one word instead: `secure`, `insecure` or `bogus`.
+   */
   found: string[];
   /** A stable code that says what is wrong, or null. */
   detail: string | null;

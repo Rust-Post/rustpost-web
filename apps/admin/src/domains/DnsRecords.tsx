@@ -15,6 +15,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { CopyButton, MONO_STACK } from "@rustpost/ui";
 import type { DnsRecord } from "../api/types.ts";
 import { useToast } from "../shell/toasts.tsx";
+import { isInstruction } from "./zone.ts";
 
 /** What each kind of record is for, in plain words. */
 export const PURPOSES: Record<string, { label: MessageDescriptor; description: MessageDescriptor }> = {
@@ -42,13 +43,40 @@ export const PURPOSES: Record<string, { label: MessageDescriptor; description: M
     label: msg`Service location`,
     description: msg`SRV records point mail apps to the ports for sending (submission) and reading (IMAP) mail.`,
   },
+  dnssec: {
+    label: msg`DNSSEC`,
+    description: msg`DNSSEC signs the domain's DNS records, so nobody can forge them to send its mail somewhere else. Mail servers that use DANE rely on it to know that mail must reach this server encrypted.`,
+  },
 };
 
 /** Purposes of the checks about the server itself. */
 export const SERVER_PURPOSES: Record<string, MessageDescriptor> = {
   host: msg`Server address`,
   ptr: msg`Reverse DNS`,
+  dnssec: msg`DNSSEC for the server's name`,
+  dane: msg`Encryption policy (DANE)`,
 };
+
+/** What the server's own checks are for, where it takes more than their name. */
+export const SERVER_DESCRIPTIONS: Record<string, { label: MessageDescriptor; description: MessageDescriptor }> = {
+  dane: {
+    label: msg`DANE (TLSA)`,
+    description: msg`A TLSA record, signed with DNSSEC, says which key this server's certificate has. Mail servers that use DANE then always encrypt mail to it and check the certificate, so nobody on the way can read the mail by removing the encryption or posing as this server.`,
+  },
+};
+
+/** What to do for a record without a value to copy. */
+export function Instruction({ server = false }: { server?: boolean }) {
+  return (
+    <Typography variant="body2" sx={{ pt: 0.5 }}>
+      {server ? (
+        <Trans>Sign the zone of the server's name with DNSSEC and publish its DS record at its registrar.</Trans>
+      ) : (
+        <Trans>Sign the zone with DNSSEC and publish its DS record at your registrar.</Trans>
+      )}
+    </Typography>
+  );
+}
 
 export const mono = { fontFamily: MONO_STACK, fontSize: 13, overflowWrap: "anywhere" as const };
 
@@ -94,14 +122,18 @@ export function DnsRecordsTable({ records }: { records: DnsRecord[] }) {
               <CopyCell value={record.name} label={t`Copy name of ${record.type} record ${record.name}`} />
             </Box>
             <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-              <Trans>Value</Trans>
+              {isInstruction(record) ? <Trans>What to do</Trans> : <Trans>Value</Trans>}
             </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <Box dir="ltr" sx={{ ...mono, flex: 1 }}>
-                {record.value}
+            {isInstruction(record) ? (
+              <Instruction />
+            ) : (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <Box dir="ltr" sx={{ ...mono, flex: 1 }}>
+                  {record.value}
+                </Box>
+                <CopyCell value={record.value} label={t`Copy value of ${record.type} record ${record.name}`} />
               </Box>
-              <CopyCell value={record.value} label={t`Copy value of ${record.type} record ${record.name}`} />
-            </Box>
+            )}
           </Box>
         ))}
       </Box>
@@ -142,12 +174,16 @@ export function DnsRecordsTable({ records }: { records: DnsRecord[] }) {
                 </Box>
               </TableCell>
               <TableCell sx={{ verticalAlign: "top" }}>
-                <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
-                  <Box dir="ltr" sx={{ ...mono, flex: 1, pt: 0.5 }}>
-                    {record.value}
+                {isInstruction(record) ? (
+                  <Instruction />
+                ) : (
+                  <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
+                    <Box dir="ltr" sx={{ ...mono, flex: 1, pt: 0.5 }}>
+                      {record.value}
+                    </Box>
+                    <CopyCell value={record.value} label={t`Copy value of ${record.type} record ${record.name}`} />
                   </Box>
-                  <CopyCell value={record.value} label={t`Copy value of ${record.type} record ${record.name}`} />
-                </Box>
+                )}
               </TableCell>
               <TableCell sx={{ verticalAlign: "top", whiteSpace: "nowrap" }}>
                 <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.75 }}>
@@ -165,20 +201,24 @@ export function DnsRecordsTable({ records }: { records: DnsRecord[] }) {
   );
 }
 
-/** One short paragraph per kind of record in the list. */
-export function DnsExplanations({ records }: { records: DnsRecord[] }) {
+/** One short paragraph per kind of record in the lists (the domain's, then the server's). */
+export function DnsExplanations({ records, server = [] }: { records: readonly DnsRecord[]; server?: readonly DnsRecord[] }) {
   const { i18n } = useLingui();
   const c = useTheme().m3;
-  const purposes = [...new Set(records.map((record) => record.purpose))].filter((purpose) => PURPOSES[purpose]);
+  const unique = (list: readonly DnsRecord[]) => [...new Set(list.map((record) => record.purpose))];
+  const entries = [
+    ...unique(records).flatMap((purpose) => (PURPOSES[purpose] ? [{ key: purpose, ...PURPOSES[purpose] }] : [])),
+    ...unique(server).flatMap((purpose) => (SERVER_DESCRIPTIONS[purpose] ? [{ key: `server:${purpose}`, ...SERVER_DESCRIPTIONS[purpose] }] : [])),
+  ];
   return (
     <Box component="dl" sx={{ m: 0, display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
-      {purposes.map((purpose) => (
-        <Box key={purpose} sx={{ p: 2, borderRadius: "14px", backgroundColor: c.surfaceContainerLow }}>
+      {entries.map((entry) => (
+        <Box key={entry.key} sx={{ p: 2, borderRadius: "14px", backgroundColor: c.surfaceContainerLow }}>
           <Typography component="dt" sx={{ fontWeight: 700, mb: 0.5 }}>
-            {i18n._(PURPOSES[purpose]!.label)}
+            {i18n._(entry.label)}
           </Typography>
           <Typography component="dd" variant="body2" color="text.secondary" sx={{ m: 0 }}>
-            {i18n._(PURPOSES[purpose]!.description)}
+            {i18n._(entry.description)}
           </Typography>
         </Box>
       ))}

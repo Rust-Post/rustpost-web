@@ -76,6 +76,30 @@ test("login, overview, domains and DNS records", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("DNSSEC and DANE in the DNS check", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.goto("./domains/example.org");
+  const signed = page.getByRole("list", { name: "Optional: signed DNS (DNSSEC)" });
+  await expect(signed).toContainText("Sign the zone with DNSSEC and publish its DS record at your registrar.");
+  await expect(signed).toContainText("Signed, and the signatures are valid (secure)");
+  const server = page.getByRole("list", { name: "Server checks" });
+  await expect(server.getByText("Encryption policy (DANE)")).toHaveCount(2);
+  await expect(server).toContainText("they describe a different key from the certificate this server uses");
+  await expect(server).toContainText("Publish this record next to the current one");
+  await page.getByRole("region", { name: "The mail server itself" }).scrollIntoViewIfNeeded();
+  await shot(page, "05c-dns-dane-rollover");
+  await signed.scrollIntoViewIfNeeded();
+  await shot(page, "05d-dns-dnssec");
+
+  // Unsigned: DNSSEC needs attention, and the TLSA record is ignored.
+  await page.goto("./domains/acme.example");
+  await expect(page.getByRole("list", { name: "Optional: signed DNS (DNSSEC)" })).toContainText("Not signed (insecure)");
+  await expect(page.getByRole("list", { name: "Server checks" })).toContainText("so other servers ignore it");
+  expect(errors).toEqual([]);
+});
+
 test("users: list, search, detail and create with errors", async ({ page }) => {
   const errors = watchConsole(page);
   await signIn(page);

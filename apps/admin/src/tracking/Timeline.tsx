@@ -255,6 +255,71 @@ function AttemptTlsLine({ tls }: { tls: AttemptTls }) {
   );
 }
 
+/** The TLS policies of an `attempt` (docs/dane.md 3 and 4), apart from `dane-fail: <why>`. */
+const TLS_POLICIES: Record<string, { label: MessageDescriptor; explanation: MessageDescriptor }> = {
+  dane: {
+    label: msg`DANE`,
+    explanation: msg`The recipient's domain publishes its mail server's certificate in DNS, signed with DNSSEC, so the connection had to be encrypted and the certificate had to match. Nobody on the way could read or redirect the message.`,
+  },
+  "dane-encrypt-only": {
+    label: msg`DANE, encryption only`,
+    explanation: msg`The recipient's domain requires encryption through DNSSEC-signed TLSA records, but none of them can be used to check a certificate, so the connection was encrypted without knowing who was on the other end.`,
+  },
+  opportunistic: {
+    label: msg`Opportunistic`,
+    explanation: msg`The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption.`,
+  },
+  required: {
+    label: msg`Encryption required (MTA-STS)`,
+    explanation: msg`The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate.`,
+  },
+  smarthost: {
+    label: msg`Relay`,
+    explanation: msg`The message went through the relay (smarthost) set in the server's configuration, always encrypted and with its certificate checked.`,
+  },
+};
+
+const DANE_FAIL = "dane-fail:";
+
+/** The TLS policy of an attempt: what protected the connection, or why DANE ruled the host out. */
+function TlsPolicyLine({ policy, reply }: { policy: string | null | undefined; reply: string | null }) {
+  const { i18n } = useLingui();
+  if (!policy) return null;
+  if (policy.startsWith(DANE_FAIL)) {
+    const why = policy.slice(DANE_FAIL.length).trim();
+    return (
+      <>
+        <Detail>
+          <Trans>
+            TLS policy: DANE failed. The recipient's domain requires, through DNSSEC, an encrypted connection with a
+            certificate its TLSA records describe, and that didn't work, so nothing was sent to this server. The
+            message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their DNS
+            or certificate.
+          </Trans>
+        </Detail>
+        {/* A failed connection's reason is often the reply shown below already. */}
+        {why && why !== reply && <Reply label={<Trans>Why DANE ruled the server out</Trans>}>{why}</Reply>}
+      </>
+    );
+  }
+  const known = TLS_POLICIES[policy];
+  if (!known) {
+    return (
+      <Detail>
+        <Trans>
+          TLS policy: <Ltr code>{policy}</Ltr>
+        </Trans>
+      </Detail>
+    );
+  }
+  const label = i18n._(known.label);
+  return (
+    <Detail>
+      <Trans>TLS policy: {label}.</Trans> {i18n._(known.explanation)}
+    </Detail>
+  );
+}
+
 interface Step {
   icon: ComponentType<SvgIconProps>;
   tone: Tone;
@@ -555,6 +620,7 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
               )}
             </Detail>
             <AttemptTlsLine tls={event.tls} />
+            <TlsPolicyLine policy={event.tlsPolicy} reply={event.reply} />
             {event.reply &&
               (event.local || !remoteHost ? (
                 <Reply label={<Trans>Result</Trans>}>{event.reply}</Reply>

@@ -64,6 +64,30 @@ test("tracking: search, share the URL and read a timeline", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test("tracking: the TLS policy of delivery attempts", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await page.goto("./tracking?q=Signed%20deed&range=24h");
+  const table = page.getByRole("table", { name: "Messages" });
+  await expect(table.getByRole("link")).toHaveCount(1);
+  await table.getByRole("link").click();
+  const timeline = page.getByRole("dialog", { name: "Message details" }).getByRole("list", { name: "What happened" });
+  await expect(timeline).toContainText("TLS policy: DANE failed.");
+  await expect(timeline).toContainText("Why DANE ruled the server out");
+  await expect(timeline).toContainText("the certificate matches no TLSA record");
+  await timeline.getByText("TLS policy: DANE failed.").last().scrollIntoViewIfNeeded();
+  await shot(page, "21b-tracking-dane-fail");
+
+  await page.keyboard.press("Escape");
+  await page.goto("./tracking?recipient=partner.example&status=delivered&direction=outbound&range=30d");
+  await table.getByRole("link").first().click();
+  const dane = page.getByRole("dialog", { name: "Message details" }).getByText(/^TLS policy: DANE\. The recipient's domain publishes/);
+  await dane.scrollIntoViewIfNeeded();
+  await expect(dane).toBeVisible();
+  await shot(page, "21c-tracking-dane");
+  expect(errors).toEqual([]);
+});
+
 test("logs: follow, pause and the node's note", async ({ page }) => {
   const errors = watchConsole(page);
   await signIn(page);

@@ -422,11 +422,11 @@ describe("trace details", () => {
         { time: "2026-11-27T10:00:01Z", kind: "queued", recipient: null, queueId: "4f2a9c1e" },
         {
           time: "2026-11-27T10:00:02Z", kind: "attempt", recipient: "eva@remote.test", result: "delivered", local: false,
-          remoteHost: "mx.remote.test", remoteIp: "198.51.100.24", tls: { version: "TLSv1.3", verified: true }, reply: "250 2.0.0 OK", nextAttemptAt: null,
+          remoteHost: "mx.remote.test", remoteIp: "198.51.100.24", tls: { version: "TLSv1.3", verified: true }, tlsPolicy: "dane", reply: "250 2.0.0 OK", nextAttemptAt: null,
         },
         {
           time: "2026-11-27T10:00:03Z", kind: "attempt", recipient: "bruno@example.org", result: "delivered", local: true,
-          remoteHost: null, remoteIp: null, tls: null, reply: "250 2.0.0 delivered", nextAttemptAt: null,
+          remoteHost: null, remoteIp: null, tls: null, tlsPolicy: null, reply: "250 2.0.0 delivered", nextAttemptAt: null,
         },
         {
           time: "2026-11-27T10:00:04Z", kind: "attempt", recipient: "slow@remote.test", result: "deferred", local: false,
@@ -434,15 +434,15 @@ describe("trace details", () => {
         },
         {
           time: "2026-11-27T10:00:05Z", kind: "attempt", recipient: "slow@remote.test", result: "deferred", local: false,
-          remoteHost: "mx2.remote.test", remoteIp: "198.51.100.25", tls: { version: "TLSv1.2", verified: false }, reply: "451 4.7.1 greylisted", nextAttemptAt: next,
+          remoteHost: "mx2.remote.test", remoteIp: "198.51.100.25", tls: { version: "TLSv1.2", verified: false }, tlsPolicy: "opportunistic", reply: "451 4.7.1 greylisted", nextAttemptAt: next,
         },
         {
           time: "2026-11-27T10:00:06Z", kind: "attempt", recipient: "gone@remote.test", result: "bounced", local: false,
-          remoteHost: "mx.remote.test", remoteIp: "198.51.100.24", tls: false, reply: "550 5.1.1 user unknown", nextAttemptAt: null,
+          remoteHost: "mx.remote.test", remoteIp: "198.51.100.24", tls: false, tlsPolicy: "carrier-pigeon", reply: "550 5.1.1 user unknown", nextAttemptAt: null,
         },
         {
           time: "2026-11-27T10:00:07Z", kind: "attempt", recipient: "eva@remote.test", result: "delivered", local: false,
-          remoteHost: "mx.remote.test", remoteIp: "198.51.100.24", tls: { version: "TLSv1.3", verified: null }, reply: "250 2.0.0 OK", nextAttemptAt: null,
+          remoteHost: "mx.remote.test", remoteIp: "198.51.100.24", tls: { version: "TLSv1.3", verified: null }, tlsPolicy: "dane-encrypt-only", reply: "250 2.0.0 OK", nextAttemptAt: null,
         },
         { time: "2026-11-27T10:00:08Z", kind: "dsn", recipient: "gone@remote.test", notice: "failure", to: "ana@example.org" },
         { time: "2026-11-27T10:00:09Z", kind: "dsn", recipient: "slow@remote.test", notice: "delay", to: "ana@example.org" },
@@ -462,25 +462,32 @@ describe("trace details", () => {
     expect(steps[4]).toHaveTextContent("Delivered to eva@remote.test.");
     expect(steps[4]).toHaveTextContent("Receiving server: mx.remote.test (198.51.100.24).");
     expect(steps[4]).toHaveTextContent("Encrypted with TLSv1.3; the server's certificate was verified.");
+    expect(steps[4]).toHaveTextContent("TLS policy: DANE. The recipient's domain publishes its mail server's certificate in DNS, signed with DNSSEC");
     expect(steps[4]).toHaveTextContent("The receiving server answered250 2.0.0 OK");
 
     expect(steps[5]).toHaveTextContent("Delivered to bruno@example.org.");
     expect(steps[5]).toHaveTextContent("The recipient's mailbox is on this server.");
     expect(steps[5]).not.toHaveTextContent("Encrypted");
+    expect(steps[5]).not.toHaveTextContent("TLS policy");
 
     expect(steps[6]).toHaveTextContent("Delivery to slow@remote.test failed for now; the queue will try again.");
     expect(steps[6]).toHaveTextContent("No mail server of the recipient's domain could be reached.");
     expect(steps[6]).toHaveTextContent(/Next attempt: .*\(in 1[45] minutes\)/);
     expect(within(steps[6]!).getByText(/in 1[45] minutes/).closest("time")).toHaveAttribute("datetime", next);
+    // Traces written before DANE have no policy.
+    expect(steps[6]).not.toHaveTextContent("TLS policy");
 
     expect(steps[7]).toHaveTextContent("Receiving server: mx2.remote.test (198.51.100.25).");
     expect(steps[7]).toHaveTextContent("Encrypted with TLSv1.2, but the server's certificate could not be verified.");
     expect(steps[7]).toHaveTextContent("The receiving server answered451 4.7.1 greylisted");
+    expect(steps[7]).toHaveTextContent("TLS policy: Opportunistic. The recipient's domain doesn't use DANE");
 
     expect(steps[8]).toHaveTextContent("Delivery to gone@remote.test failed for good.");
     expect(steps[8]).toHaveTextContent("The connection was not encrypted.");
     expect(steps[8]).toHaveTextContent("550 5.1.1 user unknown");
+    expect(steps[8]).toHaveTextContent("TLS policy: carrier-pigeon");
     expect(steps[9]).toHaveTextContent("Encrypted with TLSv1.3; the server's certificate was not checked.");
+    expect(steps[9]).toHaveTextContent("TLS policy: DANE, encryption only.");
 
     expect(steps[10]).toHaveTextContent("Sent a failure notice about gone@remote.test to ana@example.org.");
     expect(steps[11]).toHaveTextContent("Sent a delay notice about slow@remote.test to ana@example.org: the message is still being retried.");
@@ -495,6 +502,28 @@ describe("trace details", () => {
     expect(recipients[2]).toHaveTextContent(/slow@remote\.testDeferred.*451 4\.7\.1 greylisted.*Next attempt: .*\(in 1[45] minutes\)/);
     expect(recipients[3]).toHaveTextContent("gone@remote.testBounced");
     expect(recipients[4]).toHaveTextContent(/^waiting@remote\.testQueued$/);
+  });
+
+  it("says why DANE ruled a server out", async () => {
+    const server = new MockAdminServer();
+    const trace = server.tracking.traces.find((candidate) =>
+      candidate.events.some((event) => event.kind === "attempt" && event.tlsPolicy?.startsWith("dane-fail: ")),
+    )!;
+    renderTrace(trace);
+    const dialog = await screen.findByRole("dialog", { name: "Message details" });
+    const timeline = await within(dialog).findByRole("list", { name: "What happened" });
+    const attempts = within(timeline)
+      .getAllByRole("listitem")
+      .filter((item) => item.parentElement === timeline && item.textContent!.includes("TLS policy"));
+    expect(attempts.length).toBeGreaterThan(0);
+    // The reason, unless the reply already says it.
+    const [first, last] = [attempts[0]!, attempts.at(-1)!];
+    expect(first).toHaveTextContent("Why DANE ruled the server outTLSA lookup for _25._tcp.mx.notary.example failed: SERVFAIL");
+    expect(last).toHaveTextContent("Receiving server: mx.notary.example (203.0.113.25).");
+    expect(last).toHaveTextContent("Delivery to escrow@notary.example failed for now; the queue will try again.");
+    expect(last).toHaveTextContent("TLS policy: DANE failed.");
+    expect(last).toHaveTextContent("The receiving server answered451 4.7.5 TLS handshake with mx.notary.example failed: the certificate matches no TLSA record");
+    expect(last).not.toHaveTextContent("Why DANE ruled the server out");
   });
 
   it("shows a refusal without a message, a bounce's empty sender and a verdict without its step", async () => {
@@ -595,6 +624,9 @@ describe("mock traces", () => {
     has((trace) => trace.status === "bounced" && event(trace, "dsn")?.notice === "delay");
     has((trace) => trace.status === "queued" && trace.deliveries.every((delivery) => delivery.reply === null) && Boolean(trace.queueId));
     has((trace) => trace.direction === "outbound" && new Set(trace.deliveries.map((delivery) => delivery.status)).size > 1);
+    // Every TLS policy of docs/dane.md the mock can have: none for local delivery.
+    const policies = new Set(traces.flatMap((trace) => trace.events.flatMap((entry) => (entry.kind === "attempt" ? [entry.local ? `local:${entry.tlsPolicy}` : (entry.tlsPolicy ?? "none").replace(/^dane-fail: .*/, "dane-fail")] : []))));
+    expect([...policies].sort()).toEqual(["dane", "dane-encrypt-only", "dane-fail", "local:null", "opportunistic"]);
     // Spread over the whole month, with something in the last hour.
     expect(Date.now() - Date.parse(traces[0]!.time)).toBeLessThan(3_600_000);
     expect(Date.now() - Date.parse(traces[traces.length - 1]!.time)).toBeGreaterThan(29 * 86_400_000);
