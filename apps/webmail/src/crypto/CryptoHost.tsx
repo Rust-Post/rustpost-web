@@ -1,22 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useShell } from "../shell/ShellContext.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import { onEncryptionPageRequest, useCryptoStore } from "./hooks.ts";
-import { EncryptionDialog } from "./settings/EncryptionDialog.tsx";
-import type { EncryptionSection } from "./settings/EncryptionPage.tsx";
 
 /**
- * Mounted once in the shell: opens the Encryption page when asked (from the
- * settings sheet, the composer or the reading pane) and locks the keys on
- * Alt+Shift+L anywhere (docs/crypto.md 7.6).
+ * Mounted once in the shell: opens the Encryption settings page when the
+ * composer or the reading pane asks, and locks the keys on Alt+Shift+L
+ * anywhere (docs/crypto.md 7.6).
  */
 export function CryptoHost() {
   const { t } = useLingui();
   const toast = useToast();
   const store = useCryptoStore();
-  const [page, setPage] = useState<{ open: boolean; section?: EncryptionSection }>({ open: false });
+  const { openSettings } = useShell();
 
-  useEffect(() => onEncryptionPageRequest((section) => setPage({ open: true, section: section as EncryptionSection | undefined })), []);
+  useEffect(() => onEncryptionPageRequest((section) => openSettings(ENCRYPTION_PAGE, section ? { section } : undefined)), [openSettings]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -29,5 +28,7 @@ export function CryptoHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [store, toast, t]);
 
-  return <EncryptionDialog open={page.open} section={page.section} onClose={() => setPage({ open: false })} />;
+  return null;
 }
+
+const ENCRYPTION_PAGE = "encryption";

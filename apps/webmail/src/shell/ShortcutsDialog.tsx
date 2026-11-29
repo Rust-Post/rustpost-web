@@ -11,6 +11,8 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { CALENDAR_KEYS } from "../calendar/shortcuts.ts";
 import { CRYPTO_KEYS } from "../crypto/shortcuts.ts";
 import { SHORTCUT_KEYS } from "../mail/shortcuts.ts";
+import { PEOPLE_KEYS } from "../people/shortcuts.ts";
+import { RULE_KEYS } from "../settings/rules/shortcuts.ts";
 
 type Row = [keys: string[], description: string];
 
@@ -98,6 +100,29 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     [[cal.resizeEvent], t`Change when the event ends`],
     [[t`Esc`], t`Close the event, or cancel a drag`],
   ];
+  const ppl = PEOPLE_KEYS;
+  const people: Row[] = [
+    [[ppl.new], t`New contact`],
+    [[ppl.newGroup], t`New group`],
+    [[ppl.next, ppl.previous, "↑", "↓"], t`Next or previous contact`],
+    [[t`Enter`], t`Open the contact`],
+    [[ppl.edit], t`Edit the contact`],
+    [[ppl.message], t`New message to the contact or the selection`],
+    [[t`Del`, ppl.deleteAlt], t`Delete, after a confirmation`],
+    [[ppl.toggleSelect, t`Space`], t`Select or unselect the contact`],
+    [[t`A letter`], t`Go to the first contact starting with it (Shift+letter for j, k, n…)`],
+    [[t`Esc`], t`Close the editor, or clear the selection`],
+  ];
+  const rules: Row[] = [
+    [["↑", "↓"], t`Move between rules`],
+    [[RULE_KEYS.moveUp, RULE_KEYS.moveDown], t`Move the rule up or down`],
+    [[t`Space`], t`Turn the rule on or off`],
+    [[t`Enter`], t`Edit the rule`],
+    [[t`Del`], t`Delete the rule`],
+    [[RULE_KEYS.menu], t`Open the rule's menu`],
+    [[RULE_KEYS.save], t`Save the rule or the script`],
+    [[t`Esc`], t`Close the dialog`],
+  ];
   // docs/crypto.md 7.6.
   const encryption: Row[] = [
     [[...CRYPTO_KEYS.encrypt], t`Encrypt or not (in a message)`],
@@ -116,6 +141,8 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <Group title={t`Write`} rows={write} />
         <Group title={t`Folders`} rows={folders} />
         <Group title={t`Calendar`} rows={calendar} />
+        <Group title={t`People`} rows={people} />
+        <Group title={t`Rules`} rows={rules} />
         <Group title={t`Encryption`} rows={encryption} />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

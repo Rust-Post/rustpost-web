@@ -676,6 +676,126 @@ function outboundMixed({ n, at, now }: Seed): Trace {
   );
 }
 
+// ── Mail filters (docs/sieve.md 3.9) ──────────────────────────────────────
+
+/** A newsletter the recipient's rules file into a folder. */
+function inboundFiledByRules({ n, at, now }: Seed): Trace {
+  const recipient = "ana@example.org";
+  const sender = "newsletter@shop.example";
+  const remote = REMOTES[2]!;
+  return base(
+    { n, at, now },
+    "inbound",
+    {
+      status: "delivered",
+      sender,
+      recipients: [recipient],
+      subject: "This week at the shop: winter sale",
+      spamScore: 0,
+      client: { ip: remote.ip, helo: remote.helo, tls: true },
+      verdict: cleanVerdict(remote.domain),
+      deliveries: [{ recipient, status: "delivered", reply: "250 2.0.0 message accepted", nextAttemptAt: null }],
+      events: [
+        { time: iso(at), kind: "received", recipient: null, clientIp: remote.ip, helo: remote.helo, tls: true },
+        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "accept", score: 0 },
+        { time: iso(at + 1000), kind: "sieve", recipient, script: "rustpost-rules", result: "filed", mailboxes: [{ path: "Newsletters", role: null }], notes: [], error: null, steps: 14 },
+        { time: iso(at + 1000), kind: "delivered", recipient, mailbox: "other", path: "Newsletters" },
+      ],
+    },
+  );
+}
+
+/** A forward by the rules and an out-of-office reply. */
+function inboundForwardedWithReply({ n, at, now }: Seed): Trace {
+  const recipient = "kenji@acme.example";
+  const remote = REMOTES[0]!;
+  const sender = `purchasing@${remote.domain}`;
+  return base(
+    { n, at, now },
+    "inbound",
+    {
+      status: "delivered",
+      sender,
+      recipients: [recipient],
+      subject: "Invoice 2026-1204 for November",
+      spamScore: 0,
+      client: { ip: remote.ip, helo: remote.helo, tls: true },
+      verdict: cleanVerdict(remote.domain),
+      deliveries: [{ recipient, status: "delivered", reply: "250 2.0.0 message accepted", nextAttemptAt: null }],
+      events: [
+        { time: iso(at), kind: "received", recipient: null, clientIp: remote.ip, helo: remote.helo, tls: true },
+        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "accept", score: 0 },
+        { time: iso(at + 1000), kind: "sieve", recipient, script: "rustpost-rules", result: "kept", mailboxes: [{ path: "INBOX", role: "inbox" }], notes: [], error: null, steps: 9 },
+        { time: iso(at + 1000), kind: "redirected", recipient, to: ["accounting@acme.example"], queueId: queueId(n) },
+        { time: iso(at + 1000), kind: "autoreply", recipient, source: "vacation_response", to: sender, sent: true, reason: null, queueId: queueId(n + 1) },
+        { time: iso(at + 1000), kind: "delivered", recipient, mailbox: "inbox", path: "INBOX" },
+      ],
+    },
+  );
+}
+
+/** A hand-written script that discards the message: nothing is stored. */
+function inboundDiscardedByScript({ n, at, now }: Seed): Trace {
+  const recipient = "bruno@example.org";
+  const remote = REMOTES[3]!;
+  const sender = `info@${remote.domain}`;
+  return base(
+    { n, at, now },
+    "inbound",
+    {
+      status: "discarded",
+      sender,
+      recipients: [recipient],
+      subject: "Road works on Calle Mayor",
+      spamScore: 0,
+      client: { ip: remote.ip, helo: remote.helo, tls: true },
+      verdict: cleanVerdict(remote.domain),
+      deliveries: [{ recipient, status: "discarded", reply: "250 2.0.0 message accepted", nextAttemptAt: null }],
+      events: [
+        { time: iso(at), kind: "received", recipient: null, clientIp: remote.ip, helo: remote.helo, tls: true },
+        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "accept", score: 0 },
+        { time: iso(at + 1000), kind: "sieve", recipient, script: "roundcube", result: "discarded", mailboxes: [], notes: [], error: null, steps: 6 },
+        { time: iso(at + 1000), kind: "autoreply", recipient, source: "script", to: sender, sent: false, reason: "not_stored", queueId: null },
+      ],
+    },
+  );
+}
+
+/** The same script failing: the message is kept, the error is recorded. */
+function inboundScriptError({ n, at, now }: Seed): Trace {
+  const recipient = "bruno@example.org";
+  const remote = REMOTES[1]!;
+  const sender = `j.alvarez@${remote.domain}`;
+  return base(
+    { n, at, now },
+    "inbound",
+    {
+      status: "delivered",
+      sender,
+      recipients: [recipient],
+      subject: "[seminar] Slides for Tuesday",
+      spamScore: 0,
+      client: { ip: remote.ip, helo: remote.helo, tls: true },
+      verdict: cleanVerdict(remote.domain),
+      deliveries: [{ recipient, status: "delivered", reply: "250 2.0.0 message accepted", nextAttemptAt: null }],
+      events: [
+        { time: iso(at), kind: "received", recipient: null, clientIp: remote.ip, helo: remote.helo, tls: true },
+        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "accept", score: 0 },
+        { time: iso(at + 1000), kind: "sieve", recipient, script: "roundcube", result: "error", mailboxes: [{ path: "INBOX", role: "inbox" }], notes: ["missing_mailbox"], error: 'line 6, column 5: folder "Lists/" does not exist', steps: 4 },
+        { time: iso(at + 1000), kind: "delivered", recipient, mailbox: "inbox", path: "INBOX" },
+      ],
+    },
+  );
+}
+
+/** Mail-filter traces, between the recent ones and the history (their own numbers keep the others unchanged). */
+const FILTERED: [minutesAgo: number, scenario: Scenario][] = [
+  [640, inboundFiledByRules],
+  [655, inboundForwardedWithReply],
+  [680, inboundDiscardedByScript],
+  [705, inboundScriptError],
+];
+
 /** The newest traces: one of every kind within the last hours. */
 const RECENT: [minutesAgo: number, scenario: Scenario][] = [
   [2, outboundQueued],
@@ -728,6 +848,7 @@ const HISTORY_COUNT = 110;
 /** Every sample trace, newest first. */
 export function buildTraces(now: number): Trace[] {
   const traces = RECENT.map(([minutes, scenario], n) => scenario({ n, at: now - minutes * MINUTE - 17_000, now }));
+  traces.push(...FILTERED.map(([minutes, scenario], index) => scenario({ n: 900 + index, at: now - minutes * MINUTE - 17_000, now })));
   for (let index = 0; index < HISTORY_COUNT; index += 1) {
     const age = 12 * HOUR + (29.5 * DAY - 12 * HOUR) * (index / (HISTORY_COUNT - 1)) ** 1.4;
     const n = RECENT.length + index;

@@ -22,6 +22,12 @@ msgstr "---------- Forwarded message ----------"
 msgid "“{0}” is not a valid address"
 msgstr "“{0}” is not a valid address"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+msgid "(no name)"
+msgstr "(no name)"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "(no recipients)"
 msgstr "(no recipients)"
@@ -47,9 +53,30 @@ msgstr "(no title)"
 msgid "(unknown sender)"
 msgstr "(unknown sender)"
 
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "(unnamed group)"
+msgstr "(unnamed group)"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
 msgstr "[Draft]"
+
+#. placeholder {0}: list.length
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {# contact deleted} other {# contacts deleted}}"
+msgstr "{0, plural, one {# contact deleted} other {# contacts deleted}}"
+
+#. placeholder {0}: item.count
+#. placeholder {0}: list.total
+#. placeholder {0}: target.count
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {# contact} other {# contacts}}"
+msgstr "{0, plural, one {# contact} other {# contacts}}"
 
 #. placeholder {0}: minutes / 1440
 #: apps/webmail/src/calendar/labels.ts
@@ -65,6 +92,17 @@ msgstr "{0, plural, one {# event} other {# events}}"
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# hour before} other {# hours before}}"
 msgstr "{0, plural, one {# hour before} other {# hours before}}"
+
+#. placeholder {0}: members.unresolved.length
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{0, plural, one {# member could not be found} other {# members could not be found}}"
+msgstr "{0, plural, one {# member could not be found} other {# members could not be found}}"
+
+#. placeholder {0}: memberCount(card)
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, one {# member} other {# members}}"
 
 #. placeholder {0}: thread.length
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -85,6 +123,11 @@ msgstr "{0, plural, one {# of {total} attendees is busy at this time} other {# o
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# week before} other {# weeks before}}"
 msgstr "{0, plural, one {# week before} other {# weeks before}}"
+
+#. placeholder {0}: confirm.cards.length
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{0, plural, one {Delete # contact?} other {Delete # contacts?}}"
+msgstr "{0, plural, one {Delete # contact?} other {Delete # contacts?}}"
 
 #. placeholder {0}: dialog.ids.length
 #: apps/webmail/src/mail/actions.tsx
@@ -116,6 +159,28 @@ msgstr "{0}, all day"
 msgid "{0}, not a valid address"
 msgstr "{0}, not a valid address"
 
+#. placeholder {0}: rule.name
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "{0}: {text}, {state}, position {position} of {total}"
+msgstr "{0}: {text}, {state}, position {position} of {total}"
+
+#. placeholder {0}: text.full
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "{0}. Show security details"
+msgstr "{0}. Show security details"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{added} added to {groupName}"
+msgstr "{added} added to {groupName}"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{address} removed from suggestions"
+msgstr "{address} removed from suggestions"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "{address}'s key has changed since you last wrote to them"
+msgstr "{address}'s key has changed since you last wrote to them"
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# draft} other {# drafts}}"
 msgstr "{badge, plural, one {# draft} other {# drafts}}"
@@ -123,6 +188,18 @@ msgstr "{badge, plural, one {# draft} other {# drafts}}"
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "{badge, plural, one {# unread message} other {# unread messages}}"
 msgstr "{badge, plural, one {# unread message} other {# unread messages}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} deleted"
+msgstr "{bookName} deleted"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} is now the default address book"
+msgstr "{bookName} is now the default address book"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{bookName} removed from your list"
+msgstr "{bookName} removed from your list"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{calendar} calendar"
@@ -132,13 +209,33 @@ msgstr "{calendar} calendar"
 msgid "{calendarName} ({ownerName})"
 msgstr "{calendarName} ({ownerName})"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "{conditions}, except if {exceptions}"
+msgstr "{conditions}, except if {exceptions}"
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr "{count, plural, one {{text}, once} other {{text}, # times}}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
+msgstr "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {# contact moved to {bookName}} other {# contacts moved to {bookName}}}"
+msgstr "{count, plural, one {# contact moved to {bookName}} other {# contacts moved to {bookName}}}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{count, plural, one {# member} other {# members}}"
+msgstr "{count, plural, one {# member} other {# members}}"
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "{count, plural, one {# message selected} other {# messages selected}}"
 msgstr "{count, plural, one {# message selected} other {# messages selected}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{count, plural, one {Group {name} created with # contact} other {Group {name} created with # contacts}}"
+msgstr "{count, plural, one {Group {name} created with # contact} other {Group {name} created with # contacts}}"
 
 #: apps/webmail/src/mail/actions.tsx
 msgid "{count, plural, one {Message archived} other {# messages archived}}"
@@ -177,6 +274,18 @@ msgstr "{count, plural, one {Send an invitation to # attendee?} other {Send invi
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "{count} recipients have no encryption key: {list}"
+msgstr "{count} recipients have no encryption key: {list}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{created, plural, one {# contact imported into {bookName}} other {# contacts imported into {bookName}}}"
+msgstr "{created, plural, one {# contact imported into {bookName}} other {# contacts imported into {bookName}}}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{created, plural, one {# imported} other {# imported}}"
+msgstr "{created, plural, one {# imported} other {# imported}}"
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "{day} to {last}, all day"
 msgstr "{day} to {last}, all day"
@@ -200,6 +309,14 @@ msgstr "{dayName}, has events"
 #: apps/webmail/src/calendar/labels.ts
 msgid "{daysBefore, plural, one {# day before at {time}} other {# days before at {time}}}"
 msgstr "{daysBefore, plural, one {# day before at {time}} other {# days before at {time}}}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{failed, plural, one {# could not be read} other {# could not be read}}"
+msgstr "{failed, plural, one {# could not be read} other {# could not be read}}"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "{forgotten, plural, one {# suggested address cleared.} other {# suggested addresses cleared.}}"
+msgstr "{forgotten, plural, one {# suggested address cleared.} other {# suggested addresses cleared.}}"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{from} – {to}"
@@ -245,9 +362,17 @@ msgstr "{interval, plural, one {Weekly on {on}} other {Every # weeks on {on}}}"
 msgid "{interval, plural, one {Yearly on {date}} other {Every # years on {date}}}"
 msgstr "{interval, plural, one {Yearly on {date}} other {Every # years on {date}}}"
 
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{label}, {count}"
+msgstr "{label}, {count}"
+
 #: apps/webmail/src/shell/Rail.tsx
 msgid "{label}: coming soon"
 msgstr "{label}: coming soon"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "{memberName} removed from {groupName}"
+msgstr "{memberName} removed from {groupName}"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{minutes, plural, one {# minute before} other {# minutes before}}"
@@ -257,11 +382,17 @@ msgstr "{minutes, plural, one {# minute before} other {# minutes before}}"
 msgid "{name} accepted."
 msgstr "{name} accepted."
 
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "{name} added to {bookName}"
+msgstr "{name} added to {bookName}"
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "{name} answered."
 msgstr "{name} answered."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "{name} created"
 msgstr "{name} created"
 
@@ -270,8 +401,14 @@ msgid "{name} declined."
 msgstr "{name} declined."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "{name} deleted"
 msgstr "{name} deleted"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "{name} moved to position {position} of {total}"
+msgstr "{name} moved to position {position} of {total}"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "{name} removed from your list"
@@ -281,6 +418,22 @@ msgstr "{name} removed from your list"
 msgid "{name} tentatively accepted."
 msgstr "{name} tentatively accepted."
 
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "{name} turned off"
+msgstr "{name} turned off"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "{name} turned on"
+msgstr "{name} turned on"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "{name}, {members, plural, one {# member} other {# members}}"
+msgstr "{name}, {members, plural, one {# member} other {# members}}"
+
+#: apps/webmail/src/people/ContactList.tsx
+msgid "{name}, group, {members}"
+msgstr "{name}, group, {members}"
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{name}: free all day"
 msgstr "{name}: free all day"
@@ -289,9 +442,34 @@ msgstr "{name}: free all day"
 msgid "{name}: no information"
 msgstr "{name}: no information"
 
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "{original} (copy)"
+msgstr "{original} (copy)"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "{original} duplicated"
+msgstr "{original} duplicated"
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "{processed} of {total} checked, {matched} matched"
+msgstr "{processed} of {total} checked, {matched} matched"
+
 #: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "{selectionCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectionCount, plural, one {# selected} other {# selected}}"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "{size} · changed {changed}"
+msgstr "{size} · changed {changed}"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "{sizeText} of {maxText}"
+msgstr "{sizeText} of {maxText}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "{skipped, plural, one {# skipped (already there)} other {# skipped (already there)}}"
+msgstr "{skipped, plural, one {# skipped (already there)} other {# skipped (already there)}}"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "{start} – {end}"
@@ -337,9 +515,17 @@ msgstr "{title} moved to {day}, {time}"
 msgid "{unknown, plural, one {# has no information} other {# have no information}}"
 msgstr "{unknown, plural, one {# has no information} other {# have no information}}"
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "{unresolved, plural, one {# member has no address} other {# members have no address}}"
+msgstr "{unresolved, plural, one {# member has no address} other {# members have no address}}"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "{viewName}: {rangeLabel}"
 msgstr "{viewName}: {rangeLabel}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "{when} · {actions}"
+msgstr "{when} · {actions}"
 
 #: apps/webmail/src/calendar/TimeGrid.tsx
 msgid "+{hidden}"
@@ -349,9 +535,21 @@ msgstr "+{hidden}"
 msgid "+{hidden} more"
 msgstr "+{hidden} more"
 
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "1 hour"
+msgstr "1 hour"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "1 recipient has no encryption key: {list}"
+msgstr "1 recipient has no encryption key: {list}"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "12-hour"
 msgstr "12-hour"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "15 minutes"
+msgstr "15 minutes"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "24-hour"
@@ -361,13 +559,49 @@ msgstr "24-hour"
 msgid "3 days"
 msgstr "3 days"
 
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "5 minutes"
+msgstr "5 minutes"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "A comment is not closed"
+msgstr "A comment is not closed"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "A contact with the same identifier already exists."
+msgstr "A contact with the same identifier already exists."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "A copy of your key is on the server, protected by your passphrase."
+msgstr "A copy of your key is on the server, protected by your passphrase."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "A folder with this name already exists here."
 msgstr "A folder with this name already exists here."
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "A letter"
+msgstr "A letter"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "A script with this name exists already."
+msgstr "A script with this name exists already."
+
 #: apps/webmail/src/auth/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "A security check blocked the request. Reload the page and try again."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "A string is not closed"
+msgstr "A string is not closed"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "a user of this server"
+msgstr "a user of this server"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "A user of this server"
+msgstr "A user of this server"
 
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/mail/InvitationBanner.tsx
@@ -381,10 +615,12 @@ msgid "Accepted"
 msgstr "Accepted"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access"
 msgstr "Access"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access for {personName}"
 msgstr "Access for {personName}"
 
@@ -394,18 +630,72 @@ msgstr "Access for {personName}"
 msgid "Account: {0}"
 msgstr "Account: {0}"
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Action"
+msgstr "Action"
+
+#. placeholder {0}: index + 1
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Action {0}"
+msgstr "Action {0}"
+
 #. placeholder {0}: folderName(menuMailbox)
+#. placeholder {0}: peer.email
+#. placeholder {0}: primaryUserId(key)
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Actions for {name}"
+msgstr "Actions for {name}"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Active"
+msgstr "Active"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Active · {size} · changed {changed}"
+msgstr "Active · {size} · changed {changed}"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Active script"
+msgstr "Active script"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Add a CalDAV account in your phone's or computer's calendar app with these details and your password."
 msgstr "Add a CalDAV account in your phone's or computer's calendar app with these details and your password."
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Add a CardDAV account in your phone's or computer's contacts app with these details and your password."
+msgstr "Add a CardDAV account in your phone's or computer's contacts app with these details and your password."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add a name, an organization or an email address."
+msgstr "Add a name, an organization or an email address."
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Add a subject"
 msgstr "Add a subject"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Add action"
+msgstr "Add action"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add address"
+msgstr "Add address"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Add at least one action."
+msgstr "Add at least one action."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Add at least one condition."
+msgstr "Add at least one condition."
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/errors.ts
@@ -417,26 +707,125 @@ msgstr "Add at least one recipient."
 msgid "Add calendar"
 msgstr "Add calendar"
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Add condition"
+msgstr "Add condition"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add email"
+msgstr "Add email"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Add exception"
+msgstr "Add exception"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Add keyword"
+msgstr "Add keyword"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Add keyword {keyword}"
+msgstr "Add keyword {keyword}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Add members"
+msgstr "Add members"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Add people"
 msgstr "Add people"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add people you write to, or import them from another address book."
+msgstr "Add people you write to, or import them from another address book."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add phone"
+msgstr "Add phone"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add photo"
+msgstr "Add photo"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Add reminder"
 msgstr "Add reminder"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Add to contacts"
+msgstr "Add to contacts"
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add to group"
+msgstr "Add to group"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Add to my contacts"
+msgstr "Add to my contacts"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Add website"
+msgstr "Add website"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Added to new events that have a time. All-day events get none."
 msgstr "Added to new events that have a time. All-day events get none."
 
 #. placeholder {0}: identity.email
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Added to new messages, replies and forwards sent from {0}."
 msgstr "Added to new messages, replies and forwards sent from {0}."
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Address"
 msgstr "Address"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Address book"
+msgstr "Address book"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Address book home"
+msgstr "Address book home"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Address books"
+msgstr "Address books"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Address copied"
+msgstr "Address copied"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Addresses"
+msgstr "Addresses"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Addresses to include"
+msgstr "Addresses to include"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Addresses you sent to are no longer suggested until you write to them again. Your contacts and the directory are not affected."
+msgstr "Addresses you sent to are no longer suggested until you write to them again. Your contacts and the directory are not affected."
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Addresses you sent to are suggested when you write a message, on every device. They are not contacts and nobody else sees them."
+msgstr "Addresses you sent to are suggested when you write a message, on every device. They are not contacts and nobody else sees them."
 
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Admin"
@@ -454,6 +843,15 @@ msgstr "After"
 msgid "Agenda"
 msgstr "Agenda"
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "all"
+msgstr "all"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "All contacts"
+msgstr "All contacts"
+
 #: apps/webmail/src/calendar/QuickCreate.tsx
 msgid "all day"
 msgstr "all day"
@@ -469,14 +867,62 @@ msgstr "All day"
 msgid "All events"
 msgstr "All events"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "All keys are locked."
+msgstr "All keys are locked."
+
+#: apps/webmail/src/settings/SettingsSheet.tsx
+msgid "All settings"
+msgstr "All settings"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Also tells others' mail programs that you prefer encrypted mail (Autocrypt)."
+msgstr "Also tells others' mail programs that you prefer encrypted mail (Autocrypt)."
+
+#. placeholder {0}: limits.suspendReason
+#. placeholder {0}: policy.suspendReason
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "An administrator paused your filters and automatic replies: {0}"
+msgstr "An administrator paused your filters and automatic replies: {0}"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "An administrator paused your filters and automatic replies."
+msgstr "An administrator paused your filters and automatic replies."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "An attachment is no longer available. Remove it and attach it again."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "An extension is used without “require”"
+msgstr "An extension is used without “require”"
+
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "An OpenPGP public key (.asc, .gpg) or an S/MIME certificate (.cer, .crt, .pem) of someone you write to."
+msgstr "An OpenPGP public key (.asc, .gpg) or an S/MIME certificate (.cer, .crt, .pem) of someone you write to."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Another rule is already running on a folder. Try again when it has finished."
+msgstr "Another rule is already running on a folder. Try again when it has finished."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Answered tentative"
 msgstr "Answered tentative"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "any"
+msgstr "any"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
+msgstr "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Apple Contacts shows your default address book; the directory is searched as you type."
+msgstr "Apple Contacts shows your default address book; the directory is searched as you type."
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Apply"
@@ -506,6 +952,10 @@ msgstr "Arrow keys move through days and half hours, Enter creates or opens, Tab
 msgid "Arrow keys move through days, Enter creates an event, Tab goes through the day's events"
 msgstr "Arrow keys move through days, Enter creates an event, Tab goes through the day's events"
 
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "At least 12 characters. A few unrelated words work well."
+msgstr "At least 12 characters. A few unrelated words work well."
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "At the start"
 msgstr "At the start"
@@ -515,6 +965,10 @@ msgstr "At the start"
 msgid "Attach files"
 msgstr "Attach files"
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Attach my public key"
+msgstr "Attach my public key"
+
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "attachment"
 msgstr "attachment"
@@ -523,6 +977,10 @@ msgstr "attachment"
 #: apps/webmail/src/mail/Attachments.tsx
 msgid "Attachments"
 msgstr "Attachments"
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Attachments over 50 MB can't be sent encrypted."
+msgstr "Attachments over 50 MB can't be sent encrypted."
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/EventEditor.tsx
@@ -541,11 +999,60 @@ msgstr "Attendees get an email saying the event was cancelled, and it is marked 
 msgid "Attendees get an email with the event, and people on this server see it in their calendars."
 msgstr "Attendees get an email with the event, and people on this server see it in their calendars."
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Auto: original subject"
+msgstr "Auto: original subject"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Autocrypt"
+msgstr "Autocrypt"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Autocrypt (Level 1, without gossip)"
+msgstr "Autocrypt (Level 1, without gossip)"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
 msgid "Automatic"
 msgstr "Automatic"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Automatic keeps the name each contact was saved with."
+msgstr "Automatic keeps the name each contact was saved with."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/shell/AccountMenu.tsx
+msgid "Automatic replies"
+msgstr "Automatic replies"
+
+#: apps/webmail/src/settings/out-of-office/text.ts
+msgid "Automatic replies are on"
+msgstr "Automatic replies are on"
+
+#: apps/webmail/src/settings/out-of-office/text.ts
+msgid "Automatic replies are on until {date}"
+msgstr "Automatic replies are on until {date}"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
+msgid "Automatic replies could not be turned off."
+msgstr "Automatic replies could not be turned off."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Automatic replies saved"
+msgstr "Automatic replies saved"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Automatic replies saved and turned on"
+msgstr "Automatic replies saved and turned on"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
+msgid "Automatic replies turned off"
+msgstr "Automatic replies turned off"
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Availability"
@@ -565,20 +1072,46 @@ msgstr "Availability on {dayName}"
 msgid "Back"
 msgstr "Back"
 
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Back to rules"
+msgstr "Back to rules"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Back to the list"
+msgstr "Back to the list"
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Bcc"
 msgstr "Bcc"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Birthday"
+msgstr "Birthday"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Blue"
 msgstr "Blue"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Body {value}"
+msgstr "Body {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Body contains {value}"
+msgstr "Body contains {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Body doesn't contain {value}"
+msgstr "Body doesn't contain {value}"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Bold"
 msgstr "Bold"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Bottom"
 msgstr "Bottom"
 
@@ -601,8 +1134,17 @@ msgstr "busy {from} to {to}"
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/QuickCreate.tsx
 #: apps/webmail/src/shell/modules.ts
-#: apps/webmail/src/shell/SettingsSheet.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Calendar"
+msgstr "Calendar"
+
+#: apps/webmail/src/settings/pages.ts
+msgctxt "settings group"
+msgid "Calendar"
+msgstr "Calendar"
+
+#: apps/webmail/src/settings/pages.ts
+msgctxt "settings page"
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -619,15 +1161,27 @@ msgstr "Calendars"
 msgid "Calendars and views"
 msgstr "Calendars and views"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Call"
+msgstr "Call"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Can edit"
 msgstr "Can edit"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Can view"
 msgstr "Can view"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Can't decrypt"
+msgstr "Can't decrypt"
 
 #: apps/webmail/src/auth/problems.ts
 msgid "Can't reach the server. Check your connection and try again."
@@ -644,15 +1198,43 @@ msgstr "Can't reach the server. Retrying in a moment."
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+#: apps/webmail/src/crypto/ui/Unlock.tsx
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/Dialogs.tsx
 #: apps/webmail/src/mail/MoveDialog.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "cancelled"
 msgstr "cancelled"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Card {number}: {reason}"
+msgstr "Card {number}: {reason}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Card {number}: already in your contacts"
+msgstr "Card {number}: already in your contacts"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
@@ -664,6 +1246,22 @@ msgstr "Cc"
 msgid "Cc:"
 msgstr "Cc:"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Certificate fingerprint"
+msgstr "Certificate fingerprint"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Certificate not trusted"
+msgstr "Certificate not trusted"
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Certificate trusted for {address}"
+msgstr "Certificate trusted for {address}"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Chain"
+msgstr "Chain"
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Change"
 msgstr "Change"
@@ -672,9 +1270,106 @@ msgstr "Change"
 msgid "Change a recurring event"
 msgstr "Change a recurring event"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Change photo"
+msgstr "Change photo"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Change when the event ends"
 msgstr "Change when the event ends"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Check"
+msgstr "Check"
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Checking the message's protection"
+msgstr "Checking the message's protection"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Checking…"
+msgstr "Checking…"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Choose"
+msgstr "Choose"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a .vcf file"
+msgstr "Choose a .vcf file"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a .vcf file."
+msgstr "Choose a .vcf file."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a day and a month, or clear the birthday."
+msgstr "Choose a day and a month, or clear the birthday."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose a file"
+msgstr "Choose a file"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Choose a folder"
+msgstr "Choose a folder"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Choose a folder."
+msgstr "Choose a folder."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Choose a folder…"
+msgstr "Choose a folder…"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a photo"
+msgstr "Choose a photo"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a picture file."
+msgstr "Choose a picture file."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Choose a picture under 20 MB."
+msgstr "Choose a picture under 20 MB."
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Choose another file"
+msgstr "Choose another file"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Choose at least one action."
+msgstr "Choose at least one action."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Choose at least one condition."
+msgstr "Choose at least one condition."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Choose the file of your secret key (.asc, .gpg, .pgp, .key) or paste it."
+msgstr "Choose the file of your secret key (.asc, .gpg, .pgp, .key) or paste it."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Choose the PKCS #12 file (.p12, .pfx) your certificate authority gave you."
+msgstr "Choose the PKCS #12 file (.p12, .pfx) your certificate authority gave you."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "City"
+msgstr "City"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear"
+msgstr "Clear"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Clear formatting"
@@ -687,20 +1382,48 @@ msgstr "Clear search"
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "Clear selection"
 msgstr "Clear selection"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear suggested addresses"
+msgstr "Clear suggested addresses"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Clear suggested addresses?"
+msgstr "Clear suggested addresses?"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close"
 msgstr "Close"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
 msgid "Close settings"
 msgstr "Close settings"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close the dialog"
+msgstr "Close the dialog"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Close the editor, or clear the selection"
+msgstr "Close the editor, or clear the selection"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Close the event, or cancel a drag"
@@ -714,6 +1437,10 @@ msgstr "Close the message, clear the selection or the search"
 msgid "Collapse {name}"
 msgstr "Collapse {name}"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Collect keys from incoming messages"
+msgstr "Collect keys from incoming messages"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/CalendarList.tsx
@@ -725,7 +1452,7 @@ msgstr "Colour"
 msgid "Colour of {name}"
 msgstr "Colour of {name}"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Comfortable"
 msgstr "Comfortable"
 
@@ -733,47 +1460,194 @@ msgstr "Comfortable"
 msgid "Coming soon"
 msgstr "Coming soon"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Compact"
 msgstr "Compact"
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Compare fingerprints"
+msgstr "Compare fingerprints"
+
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "Compare this with the fingerprint your correspondent gives you, for example by phone or in person."
+msgstr "Compare this with the fingerprint your correspondent gives you, for example by phone or in person."
+
+#. placeholder {0}: index + 1
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Condition {0}"
+msgstr "Condition {0}"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Connect a device"
 msgstr "Connect a device"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact"
+msgstr "Contact"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact created"
+msgstr "Contact created"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contact saved"
+msgstr "Contact saved"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts"
+msgstr "Contacts"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts can only be added to a group of their own address book. Select contacts from one address book."
+msgstr "Contacts can only be added to a group of their own address book. Select contacts from one address book."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Contacts in {selectionName}"
+msgstr "Contacts in {selectionName}"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Contacts that are already there"
+msgstr "Contacts that are already there"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "contains"
+msgstr "contains"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Conversation view"
 msgstr "Conversation view"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Conversations"
 msgstr "Conversations"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copied"
 msgstr "Copied"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Copied to the clipboard"
+msgstr "Copied to the clipboard"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copied to the clipboard."
 msgstr "Copied to the clipboard."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copy"
 msgstr "Copy"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Copy {label}"
 msgstr "Copy {label}"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Copy address"
+msgstr "Copy address"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Copy kept on the server"
+msgstr "Copy kept on the server"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Copy on server"
+msgstr "Copy on server"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Copy the address"
+msgstr "Copy the address"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Copy the command"
+msgstr "Copy the command"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Copy to {folder}"
+msgstr "Copy to {folder}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Copy to folder"
+msgstr "Copy to folder"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Copy to my contacts"
+msgstr "Copy to my contacts"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Correspondents who look the key up learn that it must not be used any more. This can't be undone."
+msgstr "Correspondents who look the key up learn that it must not be used any more. This can't be undone."
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Correspondents' keys"
+msgstr "Correspondents' keys"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Could not be checked"
+msgstr "Could not be checked"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Country"
+msgstr "Country"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Create"
 msgstr "Create"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Create an event on a slot, or open the event"
 msgstr "Create an event on a slot, or open the event"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Create an OpenPGP key"
+msgstr "Create an OpenPGP key"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Create key"
+msgstr "Create key"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Create or import a key to sign and encrypt"
+msgstr "Create or import a key to sign and encrypt"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Create rule"
+msgstr "Create rule"
+
+#: apps/webmail/src/mail/MessageMenu.tsx
+msgid "Create rule…"
+msgstr "Create rule…"
+
+#. placeholder {0}: dates.day(key.createdAt)
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Created {0}"
+msgstr "Created {0}"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Creating…"
+msgstr "Creating…"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Current passphrase"
+msgstr "Current passphrase"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
@@ -800,7 +1674,7 @@ msgstr "Cyan"
 msgid "Daily"
 msgstr "Daily"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Dark"
 msgstr "Dark"
 
@@ -809,6 +1683,7 @@ msgid "Date:"
 msgstr "Date:"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Day"
 msgstr "Day"
 
@@ -822,6 +1697,7 @@ msgid "Day, work week, week, month view"
 msgstr "Day, work week, week, month view"
 
 #: apps/webmail/src/calendar/RecurrenceField.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "days"
 msgstr "days"
 
@@ -859,18 +1735,33 @@ msgid "Declined events"
 msgstr "Declined events"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "Default"
 msgstr "Default"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Default address book"
+msgstr "Default address book"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Default calendar"
 msgstr "Default calendar"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Default for new messages"
+msgstr "Default for new messages"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Default key changed"
+msgstr "Default key changed"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Default reminder"
 msgstr "Default reminder"
 
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Del"
@@ -885,12 +1776,33 @@ msgstr "Delegated"
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/settings/rules/RuleList.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Delete"
 msgstr "Delete"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgctxt "rule action"
+msgid "Delete"
+msgstr "Delete"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete “{dialogBookName}”?"
+msgstr "Delete “{dialogBookName}”?"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Delete “{name}”?"
@@ -900,9 +1812,22 @@ msgstr "Delete “{name}”?"
 msgid "Delete “{title}”?"
 msgstr "Delete “{title}”?"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Delete (to Deleted items)"
+msgstr "Delete (to Deleted items)"
+
+#. placeholder {0}: script.name
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Delete {0}"
+msgstr "Delete {0}"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Delete a recurring event"
 msgstr "Delete a recurring event"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Delete address book"
+msgstr "Delete address book"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Delete calendar"
@@ -915,6 +1840,10 @@ msgstr "Delete folder"
 #: apps/webmail/src/mail/actions.tsx
 msgid "Delete folder and messages"
 msgstr "Delete folder and messages"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Delete it anyway"
+msgstr "Delete it anyway"
 
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
@@ -934,6 +1863,37 @@ msgstr "Delete the folder"
 msgid "Delete the folder “{0}”?"
 msgstr "Delete the folder “{0}”?"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete the group? The contacts stay"
+msgstr "Delete the group? The contacts stay"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Delete the rule"
+msgstr "Delete the rule"
+
+#. placeholder {0}: deleting.name
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Delete the rule “{0}”?"
+msgstr "Delete the rule “{0}”?"
+
+#. placeholder {0}: deleting.name
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Delete the script “{0}”?"
+msgstr "Delete the script “{0}”?"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Delete this key?"
+msgstr "Delete this key?"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Delete undone"
+msgstr "Delete undone"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Delete, after a confirmation"
+msgstr "Delete, after a confirmation"
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Deleted"
 msgstr "Deleted"
@@ -942,39 +1902,102 @@ msgstr "Deleted"
 msgid "Demo mode: sign in as <0>{username}</0> with password <1>{password}</1>."
 msgstr "Demo mode: sign in as <0>{username}</0> with password <1>{password}</1>."
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Density"
 msgstr "Density"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Department"
+msgstr "Department"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Description"
 msgstr "Description"
 
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Details"
+msgstr "Details"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Different signer"
+msgstr "Different signer"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Directory"
+msgstr "Directory"
+
 #: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
 msgid "Discard"
 msgstr "Discard"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Discard changes"
+msgstr "Discard changes"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
+msgid "Discard changes?"
+msgstr "Discard changes?"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Discard draft"
 msgstr "Discard draft"
 
+#: apps/webmail/src/settings/rules/labels.ts
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Discard permanently"
+msgstr "Discard permanently"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Discard this draft?"
 msgstr "Discard this draft?"
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Discarded messages cannot be recovered."
+msgstr "Discarded messages cannot be recovered."
+
 #: apps/webmail/src/shell/toasts.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "Display and language"
+msgstr "Display and language"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Display name"
+msgstr "Display name"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Do the following"
+msgstr "Do the following"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Dock"
 msgstr "Dock"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Does not expire"
+msgstr "Does not expire"
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "Does not repeat"
 msgstr "Does not repeat"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "doesn't contain"
+msgstr "doesn't contain"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "doesn't exist"
+msgstr "doesn't exist"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Don't send"
@@ -982,12 +2005,42 @@ msgstr "Don't send"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Done"
 msgstr "Done"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Download"
+msgstr "Download"
+
+#. placeholder {0}: script.name
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Download {0}"
+msgstr "Download {0}"
 
 #: apps/webmail/src/mail/Attachments.tsx
 msgid "Download {name}, {size}"
 msgstr "Download {name}, {size}"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Download a backup"
+msgstr "Download a backup"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Download public key"
+msgstr "Download public key"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Download revocation certificate"
+msgstr "Download revocation certificate"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Download secret key"
+msgstr "Download secret key"
 
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "Draft discarded"
@@ -1010,14 +2063,32 @@ msgstr "Draft saved in Drafts"
 msgid "Drafts"
 msgstr "Drafts"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Drop a .vcf file here"
+msgstr "Drop a .vcf file here"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Drop files to attach them"
 msgstr "Drop files to attach them"
 
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Duplicate"
+msgstr "Duplicate"
+
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/calendar/EventPopover.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/settings/rules/RuleList.tsx
 msgid "Edit"
 msgstr "Edit"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Edit as script"
+msgstr "Edit as script"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Edit contact"
+msgstr "Edit contact"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
@@ -1028,9 +2099,36 @@ msgstr "Edit draft"
 msgid "Edit event"
 msgstr "Edit event"
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Edit rule"
+msgstr "Edit rule"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Edit the contact"
+msgstr "Edit the contact"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Edit the event"
 msgstr "Edit the event"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Edit the rule"
+msgstr "Edit the rule"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "Email"
+msgstr "Email"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Email {position}"
+msgstr "Email {position}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Email group"
+msgstr "Email group"
 
 #. placeholder {0}: folderName(dialog.mailbox)
 #: apps/webmail/src/mail/actions.tsx
@@ -1042,7 +2140,76 @@ msgstr "Empty “{0}”?"
 msgid "Empty folder"
 msgstr "Empty folder"
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Encrypt"
+msgstr "Encrypt"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Encrypt or not (in a message)"
+msgstr "Encrypt or not (in a message)"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Encrypt when possible"
+msgstr "Encrypt when possible"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "encrypted"
+msgstr "encrypted"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Encrypted"
+msgstr "Encrypted"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Encrypted · not signed"
+msgstr "Encrypted · not signed"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Encrypted · not signed: the sender is not proven"
+msgstr "Encrypted · not signed: the sender is not proven"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Encrypted · Signed"
+msgstr "Encrypted · Signed"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Encrypted · Signed by {address} · key not verified"
+msgstr "Encrypted · Signed by {address} · key not verified"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Encrypted · Signed by {who}"
+msgstr "Encrypted · Signed by {who}"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Encrypted · Signed, not verified"
+msgstr "Encrypted · Signed, not verified"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Encrypted end to end; decrypted in this browser"
+msgstr "Encrypted end to end; decrypted in this browser"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Encrypted message"
+msgstr "Encrypted message"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/settings/pages.ts
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Encryption"
+msgstr "Encryption"
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Encryption is on because all recipients prefer encrypted mail."
+msgstr "Encryption is on because all recipients prefer encrypted mail."
+
+#. placeholder {0}: source[key.chosen?.source ?? ""] ?? ""
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "encryption key found ({0})"
+msgstr "encryption key found ({0})"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "End"
 msgstr "End"
 
@@ -1061,6 +2228,8 @@ msgstr "Ends"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Enter"
 msgstr "Enter"
 
@@ -1068,14 +2237,53 @@ msgstr "Enter"
 msgid "Enter a folder name."
 msgstr "Enter a folder name."
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Enter a header name, such as X-Mailer."
+msgstr "Enter a header name, such as X-Mailer."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Enter a name."
 msgstr "Enter a name."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Enter a number of days from {minDays} to {maxDays}."
+msgstr "Enter a number of days from {minDays} to {maxDays}."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Enter a size larger than 0."
+msgstr "Enter a size larger than 0."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Enter a start or an end."
+msgstr "Enter a start or an end."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Enter a value."
+msgstr "Enter a value."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Enter an address."
+msgstr "Enter an address."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Enter valid addresses, such as ana@example.org."
+msgstr "Enter valid addresses, such as ana@example.org."
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Enter your passphrase to read it. Your key stays in this browser."
+msgstr "Enter your passphrase to read it. Your key stays in this browser."
 
 #: apps/webmail/src/auth/problems.ts
 msgid "Enter your username and password."
 msgstr "Enter your username and password."
 
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Error:"
+msgstr "Error:"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Esc"
@@ -1109,6 +2317,19 @@ msgstr "Every message in this folder will be deleted permanently. You can't undo
 msgid "Every weekday"
 msgstr "Every weekday"
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Except if any of these"
+msgstr "Except if any of these"
+
+#. placeholder {0}: index + 1
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Exception {0}"
+msgstr "Exception {0}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "exists"
+msgstr "exists"
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Expand {name}"
 msgstr "Expand {name}"
@@ -1117,9 +2338,100 @@ msgstr "Expand {name}"
 msgid "Expand or collapse a folder"
 msgstr "Expand or collapse a folder"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Expired"
+msgstr "Expired"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Expires"
+msgstr "Expires"
+
+#. placeholder {0}: dates.day(key.expiresAt)
+#. placeholder {0}: dates.relative(key.expiresAt)
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Expires {0}"
+msgstr "Expires {0}"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Expires soon"
+msgstr "Expires soon"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Expiry extended"
+msgstr "Expiry extended"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "Export"
+msgstr "Export"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Export (.vcf)"
+msgstr "Export (.vcf)"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Export (PKCS #12)"
+msgstr "Export (PKCS #12)"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Export public key"
+msgstr "Export public key"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Export secret key"
+msgstr "Export secret key"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Export the certificate with its private key"
+msgstr "Export the certificate with its private key"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Export the secret key"
+msgstr "Export the secret key"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Extend expiry by {years} years"
+msgstr "Extend expiry by {years} years"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Extend expiry by 1 year"
+msgstr "Extend expiry by 1 year"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Extend the selection"
 msgstr "Extend the selection"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Fair"
+msgstr "Fair"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Fax"
+msgstr "Fax"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Field"
+msgstr "Field"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Filled in from the name."
+msgstr "Filled in from the name."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "Fingerprint"
+msgstr "Fingerprint"
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Finished: {processed} checked, {matched} matched."
+msgstr "Finished: {processed} checked, {matched} matched."
 
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "first"
@@ -1133,8 +2445,24 @@ msgstr "First day"
 msgid "First day of the week"
 msgstr "First day of the week"
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "First Last"
+msgstr "First Last"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "First name"
+msgstr "First name"
+
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/MessageRow.tsx
+msgid "Flag"
+msgstr "Flag"
+
+#: apps/webmail/src/settings/rules/labels.ts
+#: apps/webmail/src/settings/rules/labels.ts
+msgctxt "rule action"
 msgid "Flag"
 msgstr "Flag"
 
@@ -1152,6 +2480,10 @@ msgstr "Flagged"
 #: apps/webmail/src/calendar/fields.tsx
 msgid "Floating time (no time zone)"
 msgstr "Floating time (no time zone)"
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Folder"
+msgstr "Folder"
 
 #. placeholder {0}: folderName(mailbox)
 #: apps/webmail/src/mail/actions.tsx
@@ -1176,6 +2508,10 @@ msgstr "Folder name"
 msgid "Folder names can't contain “/”."
 msgstr "Folder names can't contain “/”."
 
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Folder: {folderLabel}"
+msgstr "Folder: {folderLabel}"
+
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/MailModule.tsx
@@ -1196,6 +2532,34 @@ msgstr "Formatting"
 msgid "Forward"
 msgstr "Forward"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Forward to"
+msgstr "Forward to"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Forward to {addresses}"
+msgstr "Forward to {addresses}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Forward to {addresses} without keeping a copy"
+msgstr "Forward to {addresses} without keeping a copy"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Forward to at most 4 addresses."
+msgstr "Forward to at most 4 addresses."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Forwarding is not done for existing messages."
+msgstr "Forwarding is not done for existing messages."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Forwarding is turned off for your account."
+msgstr "Forwarding is turned off for your account."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Forwarding to your own address would make a loop."
+msgstr "Forwarding to your own address would make a loop."
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "fourth"
 msgstr "fourth"
@@ -1212,17 +2576,60 @@ msgstr "Free software under the GNU AGPL."
 msgid "From"
 msgstr "From"
 
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgctxt "rule condition"
+msgid "From"
+msgstr "From"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "From {value}"
+msgstr "From {value}"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "From a signed message"
+msgstr "From a signed message"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "From contains {value}"
+msgstr "From contains {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "From doesn't contain {value}"
+msgstr "From doesn't contain {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "From is {value}"
+msgstr "From is {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "From isn't {value}"
+msgstr "From isn't {value}"
+
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "From:"
 msgstr "From:"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/pages.ts
+msgctxt "settings group"
 msgid "General"
 msgstr "General"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Give the rule a name."
+msgstr "Give the rule a name."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "GnuPG and Thunderbird can't read messages signed or encrypted with version 6 keys yet."
+msgstr "GnuPG and Thunderbird can't read messages signed or encrypted with version 6 keys yet."
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Go through the events of the day"
 msgstr "Go through the events of the day"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Go to the first contact starting with it (Shift+letter for j, k, n…)"
+msgstr "Go to the first contact starting with it (Shift+letter for j, k, n…)"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Go to today"
@@ -1232,21 +2639,93 @@ msgstr "Go to today"
 msgid "Green"
 msgstr "Green"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Group"
+msgstr "Group"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Group · {members, plural, one {# member} other {# members}}"
+msgstr "Group · {members, plural, one {# member} other {# members}}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Group {name} created"
+msgstr "Group {name} created"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Group messages that belong to the same conversation into one row, and show them together when you open it."
 msgstr "Group messages that belong to the same conversation into one row, and show them together when you open it."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Group name"
+msgstr "Group name"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Groups"
+msgstr "Groups"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "has a reminder"
 msgstr "has a reminder"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Has an attachment"
+msgstr "Has an attachment"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Has attachment"
+msgstr "Has attachment"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Has attachments"
 msgstr "Has attachments"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Has no attachment"
+msgstr "Has no attachment"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header"
+msgstr "Header"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header {name} contains {value}"
+msgstr "Header {name} contains {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header {name} doesn't contain {value}"
+msgstr "Header {name} doesn't contain {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header {name} doesn't exist"
+msgstr "Header {name} doesn't exist"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header {name} exists"
+msgstr "Header {name} exists"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header {name} is {value}"
+msgstr "Header {name} is {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Header {name} isn't {value}"
+msgstr "Header {name} isn't {value}"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Header name"
+msgstr "Header name"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Hex colour"
 msgstr "Hex colour"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Hide details"
+msgstr "Hide details"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Hide month"
@@ -1256,9 +2735,114 @@ msgstr "Hide month"
 msgid "Hide password"
 msgstr "Hide password"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Hide the subject of encrypted S/MIME messages"
+msgstr "Hide the subject of encrypted S/MIME messages"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Home"
+msgstr "Home"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "I am away and will read your message when I return."
+msgstr "I am away and will read your message when I return."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "I no longer use it"
+msgstr "I no longer use it"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "I replaced it with a new key"
+msgstr "I replaced it with a new key"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
 msgstr "image.png"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Import"
+msgstr "Import"
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Import a key"
+msgstr "Import a key"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Import a key…"
+msgstr "Import a key…"
+
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "Import a public key"
+msgstr "Import a public key"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Import an OpenPGP key"
+msgstr "Import an OpenPGP key"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Import an S/MIME certificate"
+msgstr "Import an S/MIME certificate"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Import certificate (.p12, .pfx)"
+msgstr "Import certificate (.p12, .pfx)"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Import contacts"
+msgstr "Import contacts"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Import into"
+msgstr "Import into"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Import key"
+msgstr "Import key"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Import public key"
+msgstr "Import public key"
+
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+msgid "Import…"
+msgstr "Import…"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Imported"
+msgstr "Imported"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Importing"
+msgstr "Importing"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Importing…"
+msgstr "Importing…"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "In 1 year"
+msgstr "In 1 year"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "In 2 years"
+msgstr "In 2 years"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "In 3 years"
+msgstr "In 3 years"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "In Outlook, use CalDav Synchronizer with the address of one address book; the address book home lists them all."
+msgstr "In Outlook, use CalDav Synchronizer with the address of one address book; the address book home lists them all."
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "In your time zone: {displayTimes}"
@@ -1280,18 +2864,154 @@ msgstr "Insert a link"
 msgid "Interval"
 msgstr "Interval"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Invalid argument"
+msgstr "Invalid argument"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Invalid encoded character"
+msgstr "Invalid encoded character"
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Invitation: {title}"
 msgstr "Invitation: {title}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgctxt "rule operator"
+msgid "is"
+msgstr "is"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Is not spam"
+msgstr "Is not spam"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Is spam"
+msgstr "Is spam"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "isn't"
+msgstr "isn't"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Issuer"
+msgstr "Issuer"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "It is removed from the server and from this browser."
+msgstr "It is removed from the server and from this browser."
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "It is removed from the server. Download it first to keep a copy."
+msgstr "It is removed from the server. Download it first to keep a copy."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "It is stored under the same passphrase unless you choose another one here (at least 12 characters)."
+msgstr "It is stored under the same passphrase unless you choose another one here (at least 12 characters)."
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Italic"
 msgstr "Italic"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Job title"
+msgstr "Job title"
+
+#: apps/webmail/src/people/ContactList.tsx
+msgid "Jump to letter"
+msgstr "Jump to letter"
+
 #: apps/webmail/src/mail/folders.tsx
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Junk"
 msgstr "Junk"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "KB"
+msgstr "KB"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Keep a copy here"
+msgstr "Keep a copy here"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keep a copy on the server"
+msgstr "Keep a copy on the server"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Keep a copy on the server so you can use this certificate on other devices"
+msgstr "Keep a copy on the server so you can use this certificate on other devices"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Keep a copy on the server so you can use this key on other devices"
+msgstr "Keep a copy on the server so you can use this key on other devices"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Keep both"
+msgstr "Keep both"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
+msgid "Keep editing"
+msgstr "Keep editing"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keep keys unlocked for"
+msgstr "Keep keys unlocked for"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Keep the old key"
+msgstr "Keep the old key"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Keep unlocked for"
+msgstr "Keep unlocked for"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Key created"
+msgstr "Key created"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Key deleted"
+msgstr "Key deleted"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Key expired"
+msgstr "Key expired"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Key fingerprint"
+msgstr "Key fingerprint"
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Key found"
+msgstr "Key found"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Key from"
+msgstr "Key from"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Key ID"
+msgstr "Key ID"
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "Key lookups are turned off."
+msgstr "Key lookups are turned off."
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Key marked as verified"
+msgstr "Key marked as verified"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Key revoked"
+msgstr "Key revoked"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/TopBar.tsx
@@ -1299,7 +3019,55 @@ msgstr "Junk"
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Keys it was encrypted for"
+msgstr "Keys it was encrypted for"
+
+#: apps/webmail/src/crypto/CryptoHost.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keys locked"
+msgstr "Keys locked"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keys of people you write to appear here when you import them, receive them or encrypt to them."
+msgstr "Keys of people you write to appear here when you import them, receive them or encrypt to them."
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keys removed from this browser"
+msgstr "Keys removed from this browser"
+
+#. placeholder {0}: state.browserKeys.length
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keys stored in this browser: {0}"
+msgstr "Keys stored in this browser: {0}"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Keys to unlock"
+msgstr "Keys to unlock"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Keys with a copy on the server stay usable after unlocking; the others need your backup."
+msgstr "Keys with a copy on the server stay usable after unlocking; the others need your backup."
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "keys.openpgp.org"
+msgstr "keys.openpgp.org"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "keys.openpgp.org learns which addresses you write to. The request comes from this server, not from your browser."
+msgstr "keys.openpgp.org learns which addresses you write to. The request comes from this server, not from your browser."
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Keyword"
+msgstr "Keyword"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Labels"
+msgstr "Labels"
+
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Language"
 msgstr "Language"
 
@@ -1307,6 +3075,19 @@ msgstr "Language"
 #: apps/webmail/src/shell/LanguageMenu.tsx
 msgid "Language: {0}"
 msgstr "Language: {0}"
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Large attachments make encrypted sending slow."
+msgstr "Large attachments make encrypted sending slow."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "larger than"
+msgstr "larger than"
+
+#: apps/webmail/src/settings/rules/labels.ts
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Larger than {size}"
+msgstr "Larger than {size}"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Larger than the {limit} limit"
@@ -1320,14 +3101,37 @@ msgstr "last"
 msgid "Last day"
 msgstr "Last day"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Last name"
+msgstr "Last name"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Last, First"
+msgstr "Last, First"
+
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
 msgid "Layout"
 msgstr "Layout"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/pages.ts
+msgctxt "settings page"
+msgid "Layout"
+msgstr "Layout"
+
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Light"
 msgstr "Light"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Line {line}, column {column}"
+msgstr "Line {line}, column {column}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Line {line}, column {column}: {text}"
+msgstr "Line {line}, column {column}: {text}"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Link"
@@ -1337,10 +3141,25 @@ msgstr "Link"
 msgid "Link address"
 msgstr "Link address"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "List {value}"
+msgstr "List {value}"
+
+#: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 #: apps/webmail/src/shell/ShellSkeleton.tsx
 msgid "Loading"
 msgstr "Loading"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Loading address books"
+msgstr "Loading address books"
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Loading availability…"
@@ -1349,6 +3168,14 @@ msgstr "Loading availability…"
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Loading calendars"
 msgstr "Loading calendars"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Loading contacts"
+msgstr "Loading contacts"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Loading encryption settings"
+msgstr "Loading encryption settings"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Loading events"
@@ -1378,12 +3205,76 @@ msgstr "Loading the invitation"
 msgid "Location"
 msgstr "Location"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Lock now"
+msgstr "Lock now"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Lock your keys now"
+msgstr "Lock your keys now"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Look up key"
+msgstr "Look up key"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Look up keys on keys.openpgp.org"
+msgstr "Look up keys on keys.openpgp.org"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Look up recipients' keys on their domain (WKD)"
+msgstr "Look up recipients' keys on their domain (WKD)"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Looked up"
+msgstr "Looked up"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Looking in your contacts…"
+msgstr "Looking in your contacts…"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "looking up the encryption key"
+msgstr "looking up the encryption key"
+
 #: apps/webmail/src/shell/modules.ts
-#: apps/webmail/src/shell/SettingsSheet.tsx
 msgid "Mail"
 msgstr "Mail"
 
+#: apps/webmail/src/settings/pages.ts
+msgctxt "settings group"
+msgid "Mail"
+msgstr "Mail"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Mailing list"
+msgstr "Mailing list"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Mailing list contains {value}"
+msgstr "Mailing list contains {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Mailing list doesn't contain {value}"
+msgstr "Mailing list doesn't contain {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Mailing list is {value}"
+msgstr "Mailing list is {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Mailing list isn't {value}"
+msgstr "Mailing list isn't {value}"
+
+#. placeholder {0}: script.name
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Make {0} active"
+msgstr "Make {0} active"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Make default"
 msgstr "Make default"
 
@@ -1396,6 +3287,9 @@ msgid "Mark as junk, or not junk in Junk"
 msgstr "Mark as junk, or not junk in Junk"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+#: apps/webmail/src/settings/rules/labels.ts
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Mark as read"
 msgstr "Mark as read"
@@ -1409,10 +3303,32 @@ msgstr "Mark as read or unread"
 msgid "Mark as unread"
 msgstr "Mark as unread"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "Mark as verified"
+msgstr "Mark as verified"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Match all or any of the conditions"
+msgstr "Match all or any of the conditions"
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Maximize"
 msgstr "Maximize"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "MB"
+msgstr "MB"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Members"
+msgstr "Members"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Message"
+msgstr "Message"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Message actions"
@@ -1420,6 +3336,7 @@ msgstr "Message actions"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/MessageBody.tsx
+#: apps/webmail/src/settings/rules/labels.ts
 msgid "Message body"
 msgstr "Message body"
 
@@ -1439,6 +3356,18 @@ msgstr "Messages in {currentName}"
 msgid "Messages in this folder will show up here."
 msgstr "Messages in this folder will show up here."
 
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Messages that match: {actions}."
+msgstr "Messages that match: {actions}."
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Messages the spam filter puts in Junk stay in Junk. Add a spam verdict condition to handle them yourself."
+msgstr "Messages the spam filter puts in Junk stay in Junk. Add a spam verdict condition to handle them yourself."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Middle name"
+msgstr "Middle name"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Midnight"
 msgstr "Midnight"
@@ -1448,11 +3377,17 @@ msgstr "Midnight"
 msgid "Minimize"
 msgstr "Minimize"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Mobile"
+msgstr "Mobile"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Monday"
 msgstr "Monday"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "Month"
 msgstr "Month"
 
@@ -1474,12 +3409,40 @@ msgstr "months"
 
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/mail/CommandBar.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "More actions"
 msgstr "More actions"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "More actions for {groupName}"
+msgstr "More actions for {groupName}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "More actions for {name}"
+msgstr "More actions for {name}"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "More details"
+msgstr "More details"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "More forwards than are done for one message"
+msgstr "More forwards than are done for one message"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "More name fields"
+msgstr "More name fields"
+
 #: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 msgid "More options"
 msgstr "More options"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "More rule options"
+msgstr "More rule options"
 
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/actions.tsx
@@ -1492,6 +3455,14 @@ msgid "Move “{0}” to"
 msgstr "Move “{0}” to"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Move between rules"
+msgstr "Move between rules"
+
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Move down"
+msgstr "Move down"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Move in the message list"
 msgstr "Move in the message list"
 
@@ -1500,12 +3471,31 @@ msgid "Move the event by 15 minutes or a day"
 msgstr "Move the event by 15 minutes or a day"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Move the rule up or down"
+msgstr "Move the rule up or down"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Move through days and half hours"
 msgstr "Move through days and half hours"
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Move to"
+msgstr "Move to"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Move to {folder}"
+msgstr "Move to {folder}"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Move to a folder"
 msgstr "Move to a folder"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Move to folder"
+msgstr "Move to folder"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Move to…"
@@ -1515,6 +3505,10 @@ msgstr "Move to…"
 msgid "Move undone"
 msgstr "Move undone"
 
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Move up"
+msgstr "Move up"
+
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Move…"
 msgstr "Move…"
@@ -1523,19 +3517,49 @@ msgstr "Move…"
 msgid "My calendars"
 msgstr "My calendars"
 
+#: apps/webmail/src/people/BookList.tsx
+msgid "My contacts"
+msgstr "My contacts"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "My OpenPGP keys"
+msgstr "My OpenPGP keys"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "My S/MIME certificates"
+msgstr "My S/MIME certificates"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "Name"
 msgstr "Name"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Name or address"
 msgstr "Name or address"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Name or address in this address book"
+msgstr "Name or address in this address book"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Navigate"
 msgstr "Navigate"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Nested too deeply"
+msgstr "Nested too deeply"
+
 #: apps/webmail/src/calendar/RecurrenceField.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/settings/common.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Never"
 msgstr "Never"
 
@@ -1543,9 +3567,22 @@ msgstr "Never"
 msgid "New"
 msgstr "New"
 
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "New address book"
+msgstr "New address book"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "New calendar"
 msgstr "New calendar"
+
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New contact"
+msgstr "New contact"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -1566,12 +3603,48 @@ msgstr "New folder"
 msgid "New folder in {0}"
 msgstr "New folder in {0}"
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New group"
+msgstr "New group"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "New group…"
+msgstr "New group…"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "New key"
+msgstr "New key"
+
 #: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
 msgstr "New message"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "New message to {address}"
+msgstr "New message to {address}"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "New message to the contact or the selection"
+msgstr "New message to the contact or the selection"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "New passphrase"
+msgstr "New passphrase"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "New rule"
+msgstr "New rule"
 
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "New subfolder"
@@ -1595,8 +3668,28 @@ msgid "Next month"
 msgstr "Next month"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Next or previous contact"
+msgstr "Next or previous contact"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Next period"
 msgstr "Next period"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "No — compare the fingerprint with the sender"
+msgstr "No — compare the fingerprint with the sender"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "No contacts in this address book match"
+msgstr "No contacts in this address book match"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No contacts yet"
+msgstr "No contacts yet"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "no encryption key"
+msgstr "no encryption key"
 
 #: apps/webmail/src/calendar/AgendaView.tsx
 msgid "No events"
@@ -1610,17 +3703,55 @@ msgstr "No folders match."
 msgid "No information"
 msgstr "No information"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "No key matches."
+msgstr "No key matches."
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "No key was found for this signature."
+msgstr "No key was found for this signature."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No other address book"
+msgstr "No other address book"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "No problems found."
+msgstr "No problems found."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "No results"
+msgstr "No results"
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "No results for “{search}”"
 msgstr "No results for “{search}”"
 
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "No rules yet"
+msgstr "No rules yet"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
 msgid "None"
 msgstr "None"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "None (filters off)"
+msgstr "None (filters off)"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Not allowed when running on a folder"
+msgstr "Not allowed when running on a folder"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Not allowed: {description}"
 msgstr "Not allowed: {description}"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Not an email certificate"
+msgstr "Not an email certificate"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "not answered"
@@ -1630,13 +3761,73 @@ msgstr "not answered"
 msgid "Not answered"
 msgstr "Not answered"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Not checked"
+msgstr "Not checked"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "not encrypted"
+msgstr "not encrypted"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Not encrypted"
+msgstr "Not encrypted"
+
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Not junk"
 msgstr "Not junk"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Not on this browser — import your backup"
+msgstr "Not on this browser — import your backup"
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Not part of the protected message"
+msgstr "Not part of the protected message"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Not revoked"
+msgstr "Not revoked"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "not signed"
+msgstr "not signed"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Not signed"
+msgstr "Not signed"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Not spam"
+msgstr "Not spam"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Not trusted"
+msgstr "Not trusted"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Not valid"
+msgstr "Not valid"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "not your address"
+msgstr "not your address"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Notes"
+msgstr "Notes"
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Nothing here"
 msgstr "Nothing here"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Nothing matches “{search}” in {selectionName}."
+msgstr "Nothing matches “{search}” in {selectionName}."
 
 #: apps/webmail/src/calendar/AgendaView.tsx
 msgid "Nothing planned"
@@ -1654,7 +3845,22 @@ msgstr "Occurrences"
 msgid "Ochre"
 msgstr "Ochre"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "of these conditions"
+msgstr "of these conditions"
+
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "off"
+msgstr "off"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#: apps/webmail/src/settings/out-of-office/text.ts
+#: apps/webmail/src/settings/out-of-office/text.ts
+msgid "Off"
+msgstr "Off"
+
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgctxt "rule state"
 msgid "Off"
 msgstr "Off"
 
@@ -1662,11 +3868,20 @@ msgstr "Off"
 msgid "OK"
 msgstr "OK"
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Old key"
+msgstr "Old key"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Olive"
 msgstr "Olive"
 
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "on"
+msgstr "on"
+
 #: apps/webmail/src/calendar/RecurrenceField.tsx
+#: apps/webmail/src/settings/out-of-office/text.ts
 msgid "On"
 msgstr "On"
 
@@ -1674,28 +3889,112 @@ msgstr "On"
 msgid "On {date}, {who} wrote:"
 msgstr "On {date}, {who} wrote:"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "On Android with DAVx5, choose “Groups are separate vCards”."
+msgstr "On Android with DAVx5, choose “Groups are separate vCards”."
+
+#: apps/webmail/src/settings/out-of-office/text.ts
+msgid "On from {date}"
+msgstr "On from {date}"
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "On the day at {time}"
 msgstr "On the day at {time}"
 
+#: apps/webmail/src/settings/out-of-office/text.ts
+msgid "On until {date}"
+msgstr "On until {date}"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Only addresses on this server"
+msgstr "Only addresses on this server"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Only during this period"
+msgstr "Only during this period"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "only expired or revoked keys"
+msgstr "only expired or revoked keys"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Only http and https addresses can be saved."
+msgstr "Only http and https addresses can be saved."
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Only part of this message is protected"
+msgstr "Only part of this message is protected"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Only people with an account on this server can be added."
 msgstr "Only people with an account on this server can be added."
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Only the active script runs when mail arrives. Out of office works whichever script is active."
+msgstr "Only the active script runs when mail arrives. Out of office works whichever script is active."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Only the group is deleted; its members stay in your contacts."
+msgstr "Only the group is deleted; its members stay in your contacts."
+
+#: apps/webmail/src/people/ShareBookDialog.tsx
+msgid "Only you can see this address book."
+msgstr "Only you can see this address book."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "Only you can see this calendar."
 msgstr "Only you can see this calendar."
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "Open contact"
+msgstr "Open contact"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Open Encryption settings"
+msgstr "Open Encryption settings"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the actions menu"
 msgstr "Open the actions menu"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Open the contact"
+msgstr "Open the contact"
+
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "Open the draft and unlock your key to edit it."
+msgstr "Open the draft and unlock your key to edit it."
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Open the rule's menu"
+msgstr "Open the rule's menu"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the selected message"
 msgstr "Open the selected message"
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "OpenPGP"
+msgstr "OpenPGP"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "OpenPGP key"
+msgstr "OpenPGP key"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Operator"
+msgstr "Operator"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Options (Shift+F10)"
+msgstr "Options (Shift+F10)"
+
+#. placeholder {0}: menu.book.book.name
 #. placeholder {0}: menu.calendar.calendar.name
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Options for {0}"
 msgstr "Options for {0}"
 
@@ -1703,9 +4002,25 @@ msgstr "Options for {0}"
 msgid "Options for {name}"
 msgstr "Options for {name}"
 
+#. placeholder {0}: menuRule.name
+#. placeholder {0}: rule.name
+#: apps/webmail/src/settings/rules/RuleList.tsx
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Options for rule {0}"
+msgstr "Options for rule {0}"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "Or paste the key"
+msgstr "Or paste the key"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Orange"
 msgstr "Orange"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Organization"
+msgstr "Organization"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Organize"
@@ -1720,23 +4035,77 @@ msgstr "organizer"
 msgid "Organizer: {organizerName}"
 msgstr "Organizer: {organizerName}"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Other"
+msgstr "Other"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "Out of office"
+msgstr "Out of office"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Outlook and Apple Mail then show only “[...]” as the subject."
+msgstr "Outlook and Apple Mail then show only “[...]” as the subject."
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Pager"
+msgstr "Pager"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Partly protected"
+msgstr "Partly protected"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Parts of this message outside the protected part are shown separately and are not covered by the signature or the encryption."
+msgstr "Parts of this message outside the protected part are shown separately and are not covered by the signature or the encryption."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Passphrase"
+msgstr "Passphrase"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Passphrase for the file"
+msgstr "Passphrase for the file"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Passphrase of the file"
+msgstr "Passphrase of the file"
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Password"
 msgstr "Password"
 
+#: apps/webmail/src/settings/pages.ts
 #: apps/webmail/src/shell/modules.ts
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "People"
 msgstr "People"
 
+#: apps/webmail/src/people/PeopleCommandBar.tsx
+msgid "People commands"
+msgstr "People commands"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "People on this server only."
 msgstr "People on this server only."
+
+#: apps/webmail/src/people/ShareBookDialog.tsx
+msgid "People who can edit can add, change and delete contacts in this address book. Sharing sends no email."
+msgstr "People who can edit can add, change and delete contacts in this address book. Sharing sends no email."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "People who can edit can create, change and delete events, except events with attendees and private events, which only you can change."
 msgstr "People who can edit can create, change and delete events, except events with attendees and private events, which only you can change."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "People with access"
 msgstr "People with access"
 
@@ -1744,9 +4113,42 @@ msgstr "People with access"
 msgid "Person"
 msgstr "Person"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Phone"
+msgstr "Phone"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Phone {position}"
+msgstr "Phone {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Photo preview. Drag or use the arrow keys to move it."
+msgstr "Photo preview. Drag or use the arrow keys to move it."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Pink"
 msgstr "Pink"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Position the photo"
+msgstr "Position the photo"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Postal code"
+msgstr "Postal code"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Preferences"
+msgstr "Preferences"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Prefix"
+msgstr "Prefix"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Press Enter after each label."
+msgstr "Press Enter after each label."
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
@@ -1765,6 +4167,10 @@ msgstr "Previous month"
 msgid "Previous period"
 msgstr "Previous period"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Principal address"
+msgstr "Principal address"
+
 #: apps/webmail/src/calendar/labels.ts
 msgid "private"
 msgstr "private"
@@ -1774,13 +4180,46 @@ msgstr "private"
 msgid "Private"
 msgstr "Private"
 
+#. placeholder {0}: diagnostics.length
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Problems ({0})"
+msgstr "Problems ({0})"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Problems in the script"
+msgstr "Problems in the script"
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Progress"
+msgstr "Progress"
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Proposed time"
 msgstr "Proposed time"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Protected header fields"
+msgstr "Protected header fields"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Protection removed"
+msgstr "Protection removed"
+
 #: apps/webmail/src/shell/LanguageMenu.tsx
 msgid "Pseudo-locale (testing)"
 msgstr "Pseudo-locale (testing)"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Publish"
+msgstr "Publish"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Publish in the directory"
+msgstr "Publish in the directory"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Published"
+msgstr "Published"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
@@ -1794,7 +4233,7 @@ msgstr "Quote"
 msgid "Read-only"
 msgstr "Read-only"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Reading pane"
 msgstr "Reading pane"
 
@@ -1810,6 +4249,10 @@ msgstr "Reading pane off"
 msgid "Reading pane on the right"
 msgstr "Reading pane on the right"
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Recently used"
+msgstr "Recently used"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Red"
 msgstr "Red"
@@ -1817,6 +4260,10 @@ msgstr "Red"
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Redo"
 msgstr "Redo"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Region"
+msgstr "Region"
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Reminder"
@@ -1835,34 +4282,112 @@ msgstr "Reminders are saved with the event for your phone and desktop calendar a
 msgid "Remote images were blocked to protect your privacy."
 msgstr "Remote images were blocked to protect your privacy."
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Remove {memberName} from {groupName}"
+msgstr "Remove {memberName} from {groupName}"
+
 #: apps/webmail/src/compose/AttachmentList.tsx
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Remove {name}"
 msgstr "Remove {name}"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access"
 msgstr "Remove access"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access for {personName}"
 msgstr "Remove access for {personName}"
+
+#. placeholder {0}: index + 1
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Remove action {0}"
+msgstr "Remove action {0}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove address {position}"
+msgstr "Remove address {position}"
+
+#. placeholder {0}: index + 1
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Remove condition {0}"
+msgstr "Remove condition {0}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove email {position}"
+msgstr "Remove email {position}"
+
+#. placeholder {0}: index + 1
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Remove exception {0}"
+msgstr "Remove exception {0}"
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Remove from calendar"
 msgstr "Remove from calendar"
 
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "Remove from group"
+msgstr "Remove from group"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Remove from list"
 msgstr "Remove from list"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Remove from suggestions"
+msgstr "Remove from suggestions"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Remove from suggestions (Shift+Delete)"
+msgstr "Remove from suggestions (Shift+Delete)"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Remove from the directory"
+msgstr "Remove from the directory"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Remove keys from this browser"
+msgstr "Remove keys from this browser"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Remove keys from this browser?"
+msgstr "Remove keys from this browser?"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Remove link"
 msgstr "Remove link"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove phone {position}"
+msgstr "Remove phone {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove photo"
+msgstr "Remove photo"
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Remove reminder"
 msgstr "Remove reminder"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Remove server copy"
+msgstr "Remove server copy"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Remove them"
+msgstr "Remove them"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Remove website {position}"
+msgstr "Remove website {position}"
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Removed from your calendar"
@@ -1873,8 +4398,23 @@ msgstr "Removed from your calendar"
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/mail/actions.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "Rename"
 msgstr "Rename"
+
+#. placeholder {0}: script.name
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Rename {0}"
+msgstr "Rename {0}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Rename address book"
+msgstr "Rename address book"
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Rename calendar"
@@ -1884,13 +4424,35 @@ msgstr "Rename calendar"
 msgid "Rename folder"
 msgstr "Rename folder"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Rename group"
+msgstr "Rename group"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Rename script"
+msgstr "Rename script"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Rename the folder"
 msgstr "Rename the folder"
 
+#. placeholder {0}: rule.name
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Reorder rule {0}"
+msgstr "Reorder rule {0}"
+
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "Repeat"
 msgstr "Repeat"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Repeat replies"
+msgstr "Repeat replies"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Repeat the passphrase"
+msgstr "Repeat the passphrase"
 
 #: apps/webmail/src/calendar/labels.ts
 msgid "repeats"
@@ -1906,13 +4468,22 @@ msgstr "Repeats"
 msgid "repeats: {0}"
 msgstr "repeats: {0}"
 
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Replace"
+msgstr "Replace"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Replied"
 msgstr "Replied"
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Replies are not sent to mailing lists, automated mail, messages in Junk, or people who wrote to you only in Bcc."
+msgstr "Replies are not sent to mailing lists, automated mail, messages in Junk, or people who wrote to you only in Bcc."
+
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Reply"
 msgstr "Reply"
@@ -1924,9 +4495,25 @@ msgstr "Reply"
 msgid "Reply all"
 msgstr "Reply all"
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Reply to each sender once every"
+msgstr "Reply to each sender once every"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Reply to people who write to you while you are away."
+msgstr "Reply to people who write to you while you are away."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Resize the address book pane"
+msgstr "Resize the address book pane"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Resize the calendar pane"
 msgstr "Resize the calendar pane"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Resize the contact list"
+msgstr "Resize the contact list"
 
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Resize the folder pane"
@@ -1950,13 +4537,121 @@ msgstr "Results for “{0}”"
 msgid "Results in {currentName}"
 msgstr "Results in {currentName}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Results in {selectionName}"
+msgstr "Results in {selectionName}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Results in Directory"
+msgstr "Results in Directory"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
 msgstr "Retry"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Revocation"
+msgstr "Revocation"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Revoke"
+msgstr "Revoke"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Revoke this key?"
+msgstr "Revoke this key?"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Revoked"
+msgstr "Revoked"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Right"
 msgstr "Right"
+
+#: apps/webmail/src/settings/rules/RunWatcher.tsx
+msgid "Rule “{name}” could not finish on the folder."
+msgstr "Rule “{name}” could not finish on the folder."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Rule “{name}” created"
+msgstr "Rule “{name}” created"
+
+#: apps/webmail/src/settings/rules/RunWatcher.tsx
+msgid "Rule “{name}” finished: {count} messages"
+msgstr "Rule “{name}” finished: {count} messages"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Rule “{name}” is running on this folder."
+msgstr "Rule “{name}” is running on this folder."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Rule {name} created"
+msgstr "Rule {name} created"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Rule {name} saved"
+msgstr "Rule {name} saved"
+
+#: apps/webmail/src/settings/pages.ts
+#: apps/webmail/src/settings/rules/RuleList.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Rules"
+msgstr "Rules"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Rules are not running because another script is active."
+msgstr "Rules are not running because another script is active."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Rules are not running because no script is active."
+msgstr "Rules are not running because no script is active."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Rules run on the server when mail arrives, also when the webmail is closed."
+msgstr "Rules run on the server when mail arrives, also when the webmail is closed."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Rules sort, flag or forward mail as it arrives."
+msgstr "Rules sort, flag or forward mail as it arrives."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Run"
+msgstr "Run"
+
+#. placeholder {0}: rule.name
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Run “{0}” on a folder"
+msgstr "Run “{0}” on a folder"
+
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Run on a folder…"
+msgstr "Run on a folder…"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Run on this folder now"
+msgstr "Run on this folder now"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "S/MIME"
+msgstr "S/MIME"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "S/MIME certificate"
+msgstr "S/MIME certificate"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "S/MIME certificates come from a certificate authority, usually as a .p12 or .pfx file."
+msgstr "S/MIME certificates come from a certificate authority, usually as a .p12 or .pfx file."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "S/MIME copies on the server resist passphrase guessing less well than OpenPGP keys; choose a long passphrase."
+msgstr "S/MIME copies on the server resist passphrase guessing less well than OpenPGP keys; choose a long passphrase."
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Saturday"
@@ -1965,6 +4660,12 @@ msgstr "Saturday"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/QuickCreate.tsx
+#: apps/webmail/src/mail/AddressChip.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Save"
 msgstr "Save"
 
@@ -1973,7 +4674,7 @@ msgstr "Save"
 msgid "Save and close"
 msgstr "Save and close"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Save signature"
 msgstr "Save signature"
 
@@ -1981,10 +4682,37 @@ msgstr "Save signature"
 msgid "Save the draft"
 msgstr "Save the draft"
 
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Save the rule or the script"
+msgstr "Save the rule or the script"
+
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Saving"
+msgstr "Saving"
+
 #: apps/webmail/src/compose/Composer.tsx
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Script"
+msgstr "Script"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Script file"
+msgstr "Script file"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Script saved"
+msgstr "Script saved"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Scripts"
+msgstr "Scripts"
 
 #: apps/webmail/src/mail/MailModule.tsx
 #: apps/webmail/src/shell/AppShell.tsx
@@ -1996,6 +4724,18 @@ msgstr "Search"
 msgid "Search {currentName}"
 msgstr "Search {currentName}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search {selectionName}"
+msgstr "Search {selectionName}"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Search by address, name or fingerprint"
+msgstr "Search by address, name or fingerprint"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Search correspondents' keys"
+msgstr "Search correspondents' keys"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Search events"
 msgstr "Search events"
@@ -2005,11 +4745,20 @@ msgstr "Search events"
 msgid "Search folders"
 msgstr "Search folders"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search people"
+msgstr "Search people"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "Search results"
 msgstr "Search results"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Search the directory"
+msgstr "Search the directory"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Searching"
 msgstr "Searching"
 
@@ -2017,9 +4766,43 @@ msgstr "Searching"
 msgid "second"
 msgstr "second"
 
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Secret key downloaded"
+msgstr "Secret key downloaded"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Security"
+msgstr "Security"
+
+#: apps/webmail/src/settings/pages.ts
+msgctxt "settings group"
+msgid "Security"
+msgstr "Security"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Security details"
+msgstr "Security details"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Security details…"
+msgstr "Security details…"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Security options"
+msgstr "Security options"
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Select"
 msgstr "Select"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Select a contact to see the details"
+msgstr "Select a contact to see the details"
 
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Select a message to read it"
@@ -2030,6 +4813,11 @@ msgstr "Select a message to read it"
 msgid "Select all messages in this view"
 msgstr "Select all messages in this view"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Select contacts"
+msgstr "Select contacts"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Select message from {who}"
 msgstr "Select message from {who}"
@@ -2038,6 +4826,10 @@ msgstr "Select message from {who}"
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "Select messages"
 msgstr "Select messages"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Select or unselect the contact"
+msgstr "Select or unselect the contact"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Select or unselect the message"
@@ -2056,9 +4848,25 @@ msgstr "Send (in a message)"
 msgid "Send anyway"
 msgstr "Send anyway"
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Send automatic replies"
+msgstr "Send automatic replies"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Send my public key with messages"
+msgstr "Send my public key with messages"
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Send the quoted text without encryption?"
+msgstr "Send the quoted text without encryption?"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Send without a subject?"
 msgstr "Send without a subject?"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Send without encryption"
+msgstr "Send without encryption"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Sending…"
@@ -2068,27 +4876,56 @@ msgstr "Sending…"
 msgid "Sent"
 msgstr "Sent"
 
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Sent to"
+msgstr "Sent to"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Server address"
 msgstr "Server address"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Server copy removed"
+msgstr "Server copy removed"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Set as default"
+msgstr "Set as default"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
+#: apps/webmail/src/shell/AccountMenu.tsx
 #: apps/webmail/src/shell/TopBar.tsx
 #: apps/webmail/src/shell/TopBar.tsx
 msgid "Settings"
 msgstr "Settings"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/SettingsSheet.tsx
 msgid "Settings sections"
 msgstr "Settings sections"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Share “{name}”"
 msgstr "Share “{name}”"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "Share…"
 msgstr "Share…"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Shared"
+msgstr "Shared"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Shared by {owner}"
+msgstr "Shared by {owner}"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "Shared contacts"
+msgstr "Shared contacts"
 
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Shift+F10 opens the actions menu"
@@ -2102,9 +4939,18 @@ msgstr "Shift+F10 opens the folder menu"
 msgid "Show {name}"
 msgstr "Show {name}"
 
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "Show all"
+msgstr "Show all"
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Show as"
 msgstr "Show as"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Show details"
+msgstr "Show details"
 
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Show events I declined, struck through"
@@ -2123,6 +4969,14 @@ msgstr "Show message from {0}, {date}"
 msgid "Show month"
 msgstr "Show month"
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Show names as"
+msgstr "Show names as"
+
+#: apps/webmail/src/crypto/ui/PassphraseField.tsx
+msgid "Show passphrase"
+msgstr "Show passphrase"
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Show password"
 msgstr "Show password"
@@ -2135,62 +4989,213 @@ msgstr "shown as free"
 msgid "Shown on a lighter background, and where the day view opens."
 msgstr "Shown on a lighter background, and where the day view opens."
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Shown outside"
+msgstr "Shown outside"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Sign"
+msgstr "Sign"
+
 #: apps/webmail/src/auth/LoginPage.tsx
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Sign messages by default"
+msgstr "Sign messages by default"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Sign or not (in a message)"
+msgstr "Sign or not (in a message)"
+
 #: apps/webmail/src/shell/AccountMenu.tsx
 msgid "Sign out"
 msgstr "Sign out"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Signature"
 msgstr "Signature"
 
 #. placeholder {0}: identity.email
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Signature for {0}"
 msgstr "Signature for {0}"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signature not valid"
+msgstr "Signature not valid"
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Signature saved"
 msgstr "Signature saved"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/reading/SignerBadge.tsx
+msgid "Signature verified"
+msgstr "Signature verified"
+
+#: apps/webmail/src/settings/pages.ts
 msgid "Signatures"
 msgstr "Signatures"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "signed"
+msgstr "signed"
+
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "Signed"
+msgstr "Signed"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed · not verified"
+msgstr "Signed · not verified"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed · verified"
+msgstr "Signed · verified"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Signed by"
+msgstr "Signed by"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed by {address} · key not verified"
+msgstr "Signed by {address} · key not verified"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed by {who}"
+msgstr "Signed by {who}"
+
+#: apps/webmail/src/crypto/reading/SignerBadge.tsx
+msgid "Signed by a different address"
+msgstr "Signed by a different address"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed by a different address: {address}"
+msgstr "Signed by a different address: {address}"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Signed on"
+msgstr "Signed on"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed with a certificate that is not trusted"
+msgstr "Signed with a certificate that is not trusted"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed with a certificate that isn't meant for email"
+msgstr "Signed with a certificate that isn't meant for email"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed with a key that had expired"
+msgstr "Signed with a key that had expired"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed with a key that was revoked"
+msgstr "Signed with a key that was revoked"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Signed with an unknown key"
+msgstr "Signed with an unknown key"
+
+#: apps/webmail/src/crypto/reading/SignerBadge.tsx
+msgid "Signed, key not verified"
+msgstr "Signed, key not verified"
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Signing in…"
 msgstr "Signing in…"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Size"
+msgstr "Size"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgctxt "rule condition"
+msgid "Size"
+msgstr "Size"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Skip"
+msgstr "Skip"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "smaller than"
+msgstr "smaller than"
+
+#: apps/webmail/src/settings/rules/labels.ts
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Smaller than {size}"
+msgstr "Smaller than {size}"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr "Some addresses are not valid. Correct or remove the ones in red."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
 msgstr "Some details were refused: {fields}."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused."
 msgstr "Some details were refused."
 
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Some fields need attention."
+msgstr "Some fields need attention."
+
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/crypto/errors.ts
 msgid "Something went wrong. Try again."
 msgstr "Something went wrong. Try again."
 
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Sort by"
+msgstr "Sort by"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Space"
 msgstr "Space"
+
+#: apps/webmail/src/people/BookList.tsx
+msgid "Space shows or hides it in All contacts; Shift+F10 opens its options"
+msgstr "Space shows or hides it in All contacts; Shift+F10 opens its options"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Spam"
+msgstr "Spam"
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Spam conditions never match existing messages; forwarding is not done for existing messages."
+msgstr "Spam conditions never match existing messages; forwarding is not done for existing messages."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Spam conditions never match existing messages."
+msgstr "Spam conditions never match existing messages."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Spam verdict"
+msgstr "Spam verdict"
 
 #: apps/webmail/src/mail/errors.ts
 msgid "Special folders can't be renamed, moved or deleted."
 msgstr "Special folders can't be renamed, moved or deleted."
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Standard"
+msgstr "Standard"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Start"
 msgstr "Start"
 
@@ -2198,28 +5203,115 @@ msgstr "Start"
 msgid "Start date"
 msgstr "Start date"
 
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Start over"
+msgstr "Start over"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Start over with rules"
+msgstr "Start over with rules"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Start over with rules?"
+msgstr "Start over with rules?"
+
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Start time"
 msgstr "Start time"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Status"
+msgstr "Status"
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Stop"
+msgstr "Stop"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Stop processing more rules"
+msgstr "Stop processing more rules"
+
 #: apps/webmail/src/mail/MailModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Stop selecting"
 msgstr "Stop selecting"
 
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Stopped after {processed} of {total}."
+msgstr "Stopped after {processed} of {total}."
+
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Stops"
+msgstr "Stops"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Street (address {position})"
+msgstr "Street (address {position})"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Strong"
+msgstr "Strong"
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Subject"
 msgstr "Subject"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgctxt "rule condition"
+msgid "Subject"
+msgstr "Subject"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Subject {value}"
+msgstr "Subject {value}"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Subject contains"
+msgstr "Subject contains"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Subject contains {value}"
+msgstr "Subject contains {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Subject doesn't contain {value}"
+msgstr "Subject doesn't contain {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Subject is {value}"
+msgstr "Subject is {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Subject isn't {value}"
+msgstr "Subject isn't {value}"
 
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "Subject:"
 msgstr "Subject:"
 
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Suffix"
+msgstr "Suffix"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "Suggested addresses"
+msgstr "Suggested addresses"
+
 #: apps/webmail/src/calendar/CalendarSettings.tsx
 msgid "Sunday"
 msgstr "Sunday"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Syntax error"
+msgstr "Syntax error"
+
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "System"
 msgstr "System"
 
@@ -2250,6 +5342,26 @@ msgstr "tentative {from} to {to}"
 msgid "the {nth} {weekday}"
 msgstr "the {nth} {weekday}"
 
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "The active script cannot be deleted"
+msgstr "The active script cannot be deleted"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The active script cannot be deleted."
+msgstr "The active script cannot be deleted."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The address book and all its contacts are deleted, here and on your devices. People it is shared with lose access."
+msgstr "The address book and all its contacts are deleted, here and on your devices. People it is shared with lose access."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The address book still has contacts."
+msgstr "The address book still has contacts."
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The address could not be copied."
+msgstr "The address could not be copied."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
@@ -2263,17 +5375,55 @@ msgid "The calendar shows every time in this zone. Automatic follows this device
 msgstr "The calendar shows every time in this zone. Automatic follows this device ({browserZone})."
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/crypto/errors.ts
+#: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "The change could not be saved. Try again."
 msgstr "The change could not be saved. Try again."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "The change was refused ({type})."
 msgstr "The change was refused ({type})."
 
 #. placeholder {0}: failure.setError.description ?? failure.setError.type
 #: apps/webmail/src/calendar/ShareDialog.tsx
+#: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "The change was refused: {0}"
 msgstr "The change was refused: {0}"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The change was refused: {description}"
+msgstr "The change was refused: {description}"
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The contact could not be saved. Try again."
+msgstr "The contact could not be saved. Try again."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contact no longer exists."
+msgstr "The contact no longer exists."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contact or its photo is too large."
+msgstr "The contact or its photo is too large."
+
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "The contact was refused ({reason})."
+msgstr "The contact was refused ({reason})."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "The contacts could not be loaded."
+msgstr "The contacts could not be loaded."
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "the directory"
+msgstr "the directory"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "The directory"
+msgstr "The directory"
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
@@ -2299,6 +5449,14 @@ msgstr "The draft will be deleted. You can't undo this."
 msgid "The Drafts folder is missing, so the message can't be prepared."
 msgstr "The Drafts folder is missing, so the message can't be prepared."
 
+#: apps/webmail/src/crypto/errors.ts
+msgid "The encryption component stopped. Reload the page."
+msgstr "The encryption component stopped. Reload the page."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "The end must be after the start."
+msgstr "The end must be after the start."
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "The event is deleted here and on your devices."
 msgstr "The event is deleted here and on your devices."
@@ -2315,6 +5473,42 @@ msgstr "The event must end after it starts."
 msgid "The event no longer exists."
 msgstr "The event no longer exists."
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The extension “{name}” is not supported"
+msgstr "The extension “{name}” is not supported"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "The file could not be imported. Try again."
+msgstr "The file could not be imported. Try again."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "The file holds no certificate for its private key."
+msgstr "The file holds no certificate for its private key."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "The file holds no private key."
+msgstr "The file holds no private key."
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "The file is larger than {megabytes} MB."
+msgstr "The file is larger than {megabytes} MB."
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "The file is larger than the {size} a script may have."
+msgstr "The file is larger than the {size} a script may have."
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "The file is not UTF-8 text."
+msgstr "The file is not UTF-8 text."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "The file uses the protection GnuPG and Thunderbird import."
+msgstr "The file uses the protection GnuPG and Thunderbird import."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The folder “{name}” does not exist"
+msgstr "The folder “{name}” does not exist"
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The folder can't be moved there."
 msgstr "The folder can't be moved there."
@@ -2328,6 +5522,18 @@ msgstr "The folder could not be changed. Try again."
 msgid "The folder will be deleted. You can't undo this."
 msgstr "The folder will be deleted. You can't undo this."
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "the key has changed"
+msgstr "the key has changed"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "The key is revoked. Create a new one to keep signing and encrypting."
+msgstr "The key is revoked. Create a new one to keep signing and encrypting."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "The key was compromised"
+msgstr "The key was compromised"
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "the last day"
 msgstr "the last day"
@@ -2335,6 +5541,18 @@ msgstr "the last day"
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "The last day can't be before the first one."
 msgstr "The last day can't be before the first one."
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "The members of {name} could not be added. Try again."
+msgstr "The members of {name} could not be added. Try again."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "The message could not be decrypted with your key."
+msgstr "The message could not be decrypted with your key."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "The message could not be loaded."
+msgstr "The message could not be loaded."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The message could not be prepared for sending. Check the recipients and attachments, then try again."
@@ -2348,6 +5566,15 @@ msgstr "The message could not be sent. Try again."
 msgid "The message is too large to send."
 msgstr "The message is too large to send."
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "The message is too long."
+msgstr "The message is too long."
+
+#. placeholder {0}: outcome.bccFailed.join(", ")
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The message was sent, but not to {0}."
+msgstr "The message was sent, but not to {0}."
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "The messages could not be loaded. They will be retried automatically."
 msgstr "The messages could not be loaded. They will be retried automatically."
@@ -2355,6 +5582,79 @@ msgstr "The messages could not be loaded. They will be retried automatically."
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "The organizer is told you declined, and the event is removed from your calendar."
 msgstr "The organizer is told you declined, and the event is removed from your calendar."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "The passphrases don't match."
+msgstr "The passphrases don't match."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "The protected part of this message is damaged."
+msgstr "The protected part of this message is damaged."
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "The recipient's domain learns that someone at this server writes to that address; your IP address is not revealed."
+msgstr "The recipient's domain learns that someone at this server writes to that address; your IP address is not revealed."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The reply interval is outside the allowed range and will be adjusted"
+msgstr "The reply interval is outside the allowed range and will be adjusted"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "The revocation certificate lets you withdraw the key if you lose it or its passphrase."
+msgstr "The revocation certificate lets you withdraw the key if you lose it or its passphrase."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "The rule could not be started."
+msgstr "The rule could not be started."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "The run failed."
+msgstr "The run failed."
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "The script could not be checked."
+msgstr "The script could not be checked."
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "The script could not be downloaded."
+msgstr "The script could not be downloaded."
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "The script could not be loaded."
+msgstr "The script could not be loaded."
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "The script could not be saved."
+msgstr "The script could not be saved."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The script has an error."
+msgstr "The script has an error."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The script has an error. {detail}"
+msgstr "The script has an error. {detail}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The script is larger than the {size} allowed."
+msgstr "The script is larger than the {size} allowed."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The script no longer exists."
+msgstr "The script no longer exists."
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "The sender's domain (WKD)"
+msgstr "The sender's domain (WKD)"
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "The server copy of a secret key must be protected with a passphrase."
+msgstr "The server copy of a secret key must be protected with a passphrase."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "The server could not be reached. Try again."
+msgstr "The server could not be reached. Try again."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The server does not accept this sender address. Choose another one in From."
@@ -2368,15 +5668,35 @@ msgstr "The server had a problem. Try again later."
 msgid "The server refused this message."
 msgstr "The server refused this message."
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "The signature could not be checked (the text is not in UTF-8)"
+msgstr "The signature could not be checked (the text is not in UTF-8)"
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "The signature could not be saved."
 msgstr "The signature could not be saved."
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "The signature is not valid: this message may have been changed"
+msgstr "The signature is not valid: this message may have been changed"
+
+#: apps/webmail/src/people/PeopleSettings.tsx
+msgid "The suggested addresses could not be cleared. Try again."
+msgstr "The suggested addresses could not be cleared. Try again."
+
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "The suggestion could not be removed. Try again."
+msgstr "The suggestion could not be removed. Try again."
 
 #: apps/webmail/src/auth/problems.ts
 msgid "The username or password is incorrect."
 msgstr "The username or password is incorrect."
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "their domain"
+msgstr "their domain"
+
+#: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Theme"
 msgstr "Theme"
 
@@ -2384,9 +5704,45 @@ msgstr "Theme"
 msgid "There is no address to send from."
 msgstr "There is no address to send from."
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "There is no copy on the server. Without a backup, mail encrypted to this key can never be read again."
+msgstr "There is no copy on the server. Without a backup, mail encrypted to this key can never be read again."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "There is no key to encrypt to."
+msgstr "There is no key to encrypt to."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "These arguments cannot be used together"
+msgstr "These arguments cannot be used together"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "These contacts have no email address."
+msgstr "These contacts have no email address."
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "These filters were written by hand or by another program, so they are shown as a script. You can edit them here, or start over with rules; the script is then kept as a backup."
+msgstr "These filters were written by hand or by another program, so they are shown as a script. You can edit them here, or start over with rules; the script is then kept as a backup."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "They are deleted here and on your devices. You can undo for a few seconds."
+msgstr "They are deleted here and on your devices. You can undo for a few seconds."
+
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "They match"
+msgstr "They match"
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "third"
 msgstr "third"
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "This address book is empty."
+msgstr "This address book is empty."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "This address book is full."
+msgstr "This address book is full."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "This and following events"
@@ -2396,9 +5752,37 @@ msgstr "This and following events"
 msgid "This answer is for an event you don't organize."
 msgstr "This answer is for an event you don't organize."
 
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "This browser"
+msgstr "This browser"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "This calendar is full."
 msgstr "This calendar is full."
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "This can mean that they made a new key, or that someone is trying to read their mail. If you can, ask them for their fingerprint."
+msgstr "This can mean that they made a new key, or that someone is trying to read their mail. If you can, ask them for their fingerprint."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This certificate isn't valid for email (it lacks email protection or your address)."
+msgstr "This certificate isn't valid for email (it lacks email protection or your address)."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "This command is not allowed here"
+msgstr "This command is not allowed here"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "This contact has an encryption key."
+msgstr "This contact has an encryption key."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This contact has more details from another app; they are kept."
+msgstr "This contact has more details from another app; they are kept."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This does not look like an email address; it is kept as typed."
+msgstr "This does not look like an email address; it is kept as typed."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "This event"
@@ -2407,6 +5791,18 @@ msgstr "This event"
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This event was cancelled."
 msgstr "This event was cancelled."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This file holds no secret key. Import public keys under “Correspondents' keys”."
+msgstr "This file holds no secret key. Import public keys under “Correspondents' keys”."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This file uses old encryption that this webmail can't open."
+msgstr "This file uses old encryption that this webmail can't open."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "This file uses old encryption that this webmail can't open. Convert it with:"
+msgstr "This file uses old encryption that this webmail can't open. Convert it with:"
 
 #: apps/webmail/src/mail/errors.ts
 msgid "This folder has subfolders. Delete or move them first."
@@ -2420,6 +5816,14 @@ msgstr "This folder no longer exists."
 msgid "This folder still contains messages."
 msgstr "This folder still contains messages."
 
+#: apps/webmail/src/compose/RecipientField.tsx
+msgid "This group has {count} members; a message can go to at most {MAX_RECIPIENTS}"
+msgstr "This group has {count} members; a message can go to at most {MAX_RECIPIENTS}"
+
+#: apps/webmail/src/people/ContactDetail.tsx
+msgid "This group has no members yet."
+msgstr "This group has no members yet."
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This invitation is not addressed to you."
 msgstr "This invitation is not addressed to you."
@@ -2428,9 +5832,84 @@ msgstr "This invitation is not addressed to you."
 msgid "This invitation was updated: showing the latest."
 msgstr "This invitation was updated: showing the latest."
 
+#: apps/webmail/src/crypto/errors.ts
+msgid "This is a different key than the one it should replace."
+msgstr "This is a different key than the one it should replace."
+
 #: apps/webmail/src/calendar/EventPopover.tsx
 msgid "This is a private event. Only its time is shown."
 msgstr "This is a private event. Only its time is shown."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "This is a public key. Public keys of other people go under “Correspondents' keys”."
+msgstr "This is a public key. Public keys of other people go under “Correspondents' keys”."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This is a secret key. Import it under “My keys”, not as a public key."
+msgstr "This is a secret key. Import it under “My keys”, not as a public key."
+
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "This is a secret key. Import it under “My OpenPGP keys”."
+msgstr "This is a secret key. Import it under “My OpenPGP keys”."
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "This is the only copy of the key"
+msgstr "This is the only copy of the key"
+
+#: apps/webmail/src/crypto/errors.ts
+#: apps/webmail/src/crypto/errors.ts
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "This isn't a key or certificate that can be read."
+msgstr "This isn't a key or certificate that can be read."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This isn't a PKCS #12 file (.p12, .pfx)."
+msgstr "This isn't a PKCS #12 file (.p12, .pfx)."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This isn't allowed on this server."
+msgstr "This isn't allowed on this server."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This key can't be used for encryption."
+msgstr "This key can't be used for encryption."
+
+#: apps/webmail/src/crypto/settings/PeerDialogs.tsx
+msgid "This key contains no address."
+msgstr "This key contains no address."
+
+#: apps/webmail/src/crypto/errors.ts
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "This key doesn't contain any of your addresses."
+msgstr "This key doesn't contain any of your addresses."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This key doesn't contain that address."
+msgstr "This key doesn't contain that address."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "This key has no passphrase. Choose one to protect it here."
+msgstr "This key has no passphrase. Choose one to protect it here."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This key isn't protected. Choose a passphrase for it."
+msgstr "This key isn't protected. Choose a passphrase for it."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This key no longer exists."
+msgstr "This key no longer exists."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "This key or certificate is too large."
+msgstr "This key or certificate is too large."
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "This message cannot be decrypted"
+msgstr "This message cannot be decrypted"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "This message cannot be decrypted: {reason}"
+msgstr "This message cannot be decrypted: {reason}"
 
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "This message could not be opened."
@@ -2444,9 +5923,39 @@ msgstr "This message has no text."
 msgid "This message has too many recipients. The limit is 100."
 msgstr "This message has too many recipients. The limit is 100."
 
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "This message is encrypted"
+msgstr "This message is encrypted"
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This message is in Junk; move it to respond."
 msgstr "This message is in Junk; move it to respond."
+
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "This message was encrypted for keys you don't have here"
+msgstr "This message was encrypted for keys you don't have here"
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "This message will be encrypted"
+msgstr "This message will be encrypted"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "This message's protection was removed or changed in transit"
+msgstr "This message's protection was removed or changed in transit"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This picture could not be read."
+msgstr "This picture could not be read."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "This picture stays too large even when made smaller."
+msgstr "This picture stays too large even when made smaller."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "This rule has nothing to do on existing messages."
+msgstr "This rule has nothing to do on existing messages."
 
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "This rule was made in another app and can't be edited here. Keep it, or pick another option to replace it."
@@ -2455,6 +5964,10 @@ msgstr "This rule was made in another app and can't be edited here. Keep it, or 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This sender could not be verified. Answer only if you expected this invitation."
 msgstr "This sender could not be verified. Answer only if you expected this invitation."
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "This server doesn't offer encryption for your account."
+msgstr "This server doesn't offer encryption for your account."
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/TimeGrid.tsx
@@ -2476,6 +5989,10 @@ msgstr "Time zone"
 msgid "Time zone: {0}"
 msgstr "Time zone: {0}"
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Times are in {zone}."
+msgstr "Times are in {zone}."
+
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "Tip: press <0>j</0> and <1>k</1> to move between messages, and <2>?</2> for all shortcuts."
 msgstr "Tip: press <0>j</0> and <1>k</1> to move between messages, and <2>?</2> for all shortcuts."
@@ -2489,6 +6006,34 @@ msgstr "Title"
 msgid "To"
 msgstr "To"
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "To {value}"
+msgstr "To {value}"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "To keep it under another passphrase, enter a new one (optional)."
+msgstr "To keep it under another passphrase, enter a new one (optional)."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "To or Cc"
+msgstr "To or Cc"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "To or Cc contains {value}"
+msgstr "To or Cc contains {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "To or Cc doesn't contain {value}"
+msgstr "To or Cc doesn't contain {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "To or Cc is {value}"
+msgstr "To or Cc is {value}"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "To or Cc isn't {value}"
+msgstr "To or Cc isn't {value}"
+
 #: apps/webmail/src/compose/ComposeProvider.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
 msgid "To:"
@@ -2500,6 +6045,23 @@ msgstr "To:"
 msgid "Today"
 msgstr "Today"
 
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Too large"
+msgstr "Too large"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Too large to decrypt in the browser (over 64 MB)"
+msgstr "Too large to decrypt in the browser (over 64 MB)"
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "Too large to decrypt in the browser (over 64 MB)."
+msgstr "Too large to decrypt in the browser (over 64 MB)."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Too many commands and tests"
+msgstr "Too many commands and tests"
+
 #: apps/webmail/src/auth/problems.ts
 msgid "Too many requests. Wait a moment and try again."
 msgstr "Too many requests. Wait a moment and try again."
@@ -2508,13 +6070,73 @@ msgstr "Too many requests. Wait a moment and try again."
 msgid "Too many sign-in attempts. Wait a few minutes and try again."
 msgstr "Too many sign-in attempts. Wait a few minutes and try again."
 
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Too many variables"
+msgstr "Too many variables"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Too short: use at least 12 characters"
+msgstr "Too short: use at least 12 characters"
+
 #: apps/webmail/src/mail/MoveDialog.tsx
 msgid "Top level (no parent folder)"
 msgstr "Top level (no parent folder)"
 
+#. placeholder {0}: signature.signerAddress
+#: apps/webmail/src/crypto/reading/ProtectedBody.tsx
+msgid "Trust it for {0}"
+msgstr "Trust it for {0}"
+
+#. placeholder {0}: signature.signerAddress
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Trust this certificate for {0}"
+msgstr "Trust this certificate for {0}"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Trusted root"
+msgstr "Trusted root"
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Try again"
+msgstr "Try again"
+
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "Try other words, or search a different folder."
 msgstr "Try other words, or search a different folder."
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Turn encryption off"
+msgstr "Turn encryption off"
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficeBar.tsx
+msgid "Turn off"
+msgstr "Turn off"
+
+#. placeholder {0}: rule.name
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Turn off rule {0}"
+msgstr "Turn off rule {0}"
+
+#. placeholder {0}: rule.name
+#: apps/webmail/src/settings/rules/RuleList.tsx
+msgid "Turn on rule {0}"
+msgstr "Turn on rule {0}"
+
+#: apps/webmail/src/shell/ShortcutsDialog.tsx
+msgid "Turn the rule on or off"
+msgstr "Turn the rule on or off"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of address {position}"
+msgstr "Type of address {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of email {position}"
+msgstr "Type of email {position}"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Type of phone {position}"
+msgstr "Type of phone {position}"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Underline"
@@ -2523,6 +6145,7 @@ msgstr "Underline"
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/compose/Editor.tsx
 #: apps/webmail/src/mail/actions.tsx
+#: apps/webmail/src/people/PeopleModule.tsx
 msgid "Undo"
 msgstr "Undo"
 
@@ -2532,8 +6155,64 @@ msgid "Unflag"
 msgstr "Unflag"
 
 #: apps/webmail/src/calendar/RecurrenceField.tsx
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Unit"
 msgstr "Unit"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Unknown"
+msgstr "Unknown"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Unknown argument “{name}”"
+msgstr "Unknown argument “{name}”"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Unknown command “{name}”"
+msgstr "Unknown command “{name}”"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Unknown comparator “{name}”"
+msgstr "Unknown comparator “{name}”"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Unknown key"
+msgstr "Unknown key"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Unknown test “{name}”"
+msgstr "Unknown test “{name}”"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Unlock"
+msgstr "Unlock"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Unlock the key to change it."
+msgstr "Unlock the key to change it."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "Unlock your key first."
+msgstr "Unlock your key first."
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Unlock your keys"
+msgstr "Unlock your keys"
+
+#. placeholder {0}: unlock.unlocked.length
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Unlocked now: {0}"
+msgstr "Unlocked now: {0}"
+
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Unlocking…"
+msgstr "Unlocking…"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Unpublish"
+msgstr "Unpublish"
 
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "Unread"
@@ -2543,13 +6222,29 @@ msgstr "Unread"
 msgid "Until {end}"
 msgstr "Until {end}"
 
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Until I sign out"
+msgstr "Until I sign out"
+
 #: apps/webmail/src/mail/Attachments.tsx
 msgid "Untitled attachment"
 msgstr "Untitled attachment"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Unverified"
+msgstr "Unverified"
+
+#: apps/webmail/src/people/PeopleDialogs.tsx
+msgid "Up to {megabytes} MB, exported from any address book."
+msgstr "Up to {megabytes} MB, exported from any address book."
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Update my calendar"
 msgstr "Update my calendar"
+
+#: apps/webmail/src/settings/rules/ScriptsDialog.tsx
+msgid "Upload a script"
+msgstr "Upload a script"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Upload failed"
@@ -2558,6 +6253,30 @@ msgstr "Upload failed"
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Uploading, {progress}%"
 msgstr "Uploading, {progress}%"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Use at most 100 characters."
+msgstr "Use at most 100 characters."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Use at most 255 characters on one line."
+msgstr "Use at most 255 characters on one line."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Use letters, digits and symbols without spaces or ( ) { ] % * \" \\."
+msgstr "Use letters, digits and symbols without spaces or ( ) { ] % * \" \\."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Use my rules"
+msgstr "Use my rules"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Use only one of Move to folder, Delete and Discard permanently."
+msgstr "Use only one of Move to folder, Delete and Discard permanently."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Use photo"
+msgstr "Use photo"
 
 #: apps/webmail/src/shell/Splitter.tsx
 msgid "Use the arrow keys to resize"
@@ -2571,17 +6290,50 @@ msgstr "Use the commands above, drag the messages to a folder, or right-click fo
 msgid "Use the form #RRGGBB."
 msgstr "Use the form #RRGGBB."
 
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Use the new key"
+msgstr "Use the new key"
+
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Use your email address and password."
 msgstr "Use your email address and password."
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "User IDs"
+msgstr "User IDs"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
+#: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "User name"
 msgstr "User name"
 
 #: apps/webmail/src/auth/LoginPage.tsx
 msgid "Username"
 msgstr "Username"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Valid"
+msgstr "Valid"
+
+#. placeholder {0}: dates.day(key.expiresAt)
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Valid until {0}"
+msgstr "Valid until {0}"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Value"
+msgstr "Value"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Verified"
+msgstr "Verified"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "verified encryption key"
+msgstr "verified encryption key"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -2592,13 +6344,44 @@ msgstr "View"
 msgid "View in calendar"
 msgstr "View in calendar"
 
+#: apps/webmail/src/mail/AddressChip.tsx
+msgid "View in directory"
+msgstr "View in directory"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
+#: apps/webmail/src/people/BookList.tsx
+#: apps/webmail/src/people/BookList.tsx
 msgid "View only"
 msgstr "View only"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Wait until the attachments finish uploading."
 msgstr "Wait until the attachments finish uploading."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "Waiting to start…"
+msgstr "Waiting to start…"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Warning:"
+msgstr "Warning:"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Weak: add words or different characters"
+msgstr "Weak: add words or different characters"
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "Webmail encryption protects your mail from everyone but the operator of this server, who serves the code that does the encryption. If that is not enough for you, use a desktop mail program or the Mailvelope browser extension."
+msgstr "Webmail encryption protects your mail from everyone but the operator of this server, who serves the code that does the encryption. If that is not enough for you, use a desktop mail program or the Mailvelope browser extension."
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Website"
+msgstr "Website"
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Website {position}"
+msgstr "Website {position}"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Week"
@@ -2616,9 +6399,43 @@ msgstr "Weekly on {weekday}"
 msgid "weeks"
 msgstr "weeks"
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "When"
+msgstr "When"
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "When a message arrives that matches"
+msgstr "When a message arrives that matches"
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "When a message arrives that matches all of these"
+msgstr "When a message arrives that matches all of these"
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Why?"
+msgstr "Why?"
+
 #: apps/webmail/src/calendar/EventPopover.tsx
 msgid "Will you attend?"
 msgstr "Will you attend?"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "With attachments"
+msgstr "With attachments"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Without attachments"
+msgstr "Without attachments"
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "Without their key, the message can only be sent unencrypted. “Send without encryption” turns Encrypt off and keeps Sign."
+msgstr "Without their key, the message can only be sent unencrypted. “Send without encryption” turns Encrypt off and keeps Sign."
+
+#: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Work"
+msgstr "Work"
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Work week"
@@ -2632,13 +6449,26 @@ msgstr "Working hours"
 msgid "Write"
 msgstr "Write"
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Write a signature"
 msgstr "Write a signature"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Write your message"
 msgstr "Write your message"
+
+#: apps/webmail/src/crypto/reading/SecurityBanner.tsx
+msgid "Wrong certificate"
+msgstr "Wrong certificate"
+
+#: apps/webmail/src/crypto/errors.ts
+#: apps/webmail/src/crypto/ui/Unlock.tsx
+msgid "Wrong passphrase."
+msgstr "Wrong passphrase."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Year (optional)"
+msgstr "Year (optional)"
 
 #: apps/webmail/src/calendar/recurrence.ts
 #: apps/webmail/src/calendar/recurrence.ts
@@ -2649,6 +6479,18 @@ msgstr "Yearly on {date}"
 msgid "years"
 msgstr "years"
 
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Yes"
+msgstr "Yes"
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "You already have this key."
+msgstr "You already have this key."
+
+#: apps/webmail/src/people/PeopleModule.tsx
+msgid "You are not allowed to change this address book."
+msgstr "You are not allowed to change this address book."
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "You are not allowed to make this change."
 msgstr "You are not allowed to make this change."
@@ -2658,19 +6500,51 @@ msgstr "You are not allowed to make this change."
 msgid "You are not allowed to send from this address. Choose another one in From."
 msgstr "You are not allowed to send from this address. Choose another one in From."
 
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
+msgstr "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
+
+#: apps/webmail/src/settings/rules/RunDialog.tsx
+msgid "You can close this window; the rule keeps running on the server."
+msgstr "You can close this window; the rule keeps running on the server."
+
 #: apps/webmail/src/mail/actions.tsx
 msgid "You can't undo this."
 msgstr "You can't undo this."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "You have as many scripts as allowed. Delete one first."
+msgstr "You have as many scripts as allowed. Delete one first."
+
+#: apps/webmail/src/crypto/settings/EncryptionPage.tsx
+msgid "You have no OpenPGP key yet. Create one to sign and encrypt, or import the one you use elsewhere."
+msgstr "You have no OpenPGP key yet. Create one to sign and encrypt, or import the one you use elsewhere."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "You have reached the folder limit."
 msgstr "You have reached the folder limit."
 
+#: apps/webmail/src/crypto/errors.ts
+msgid "You have reached the limit of keys."
+msgstr "You have reached the limit of keys."
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "You have something else then: {names}."
 msgstr "You have something else then: {names}."
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "You need your own OpenPGP key to sign and encrypt. Encrypted messages are encrypted to it too, so you can read your sent copy."
+msgstr "You need your own OpenPGP key to sign and encrypt. Encrypted messages are encrypted to it too, so you can read your sent copy."
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "You need your own S/MIME certificate to sign and encrypt with S/MIME."
+msgstr "You need your own S/MIME certificate to sign and encrypt with S/MIME."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "You'll need this to read your encrypted mail. We can't recover it."
+msgstr "You'll need this to read your encrypted mail. We can't recover it."
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Your account has no sending addresses."
 msgstr "Your account has no sending addresses."
 
@@ -2678,9 +6552,17 @@ msgstr "Your account has no sending addresses."
 msgid "Your account is not allowed to send mail. Contact your administrator."
 msgstr "Your account is not allowed to send mail. Contact your administrator."
 
-#: apps/webmail/src/shell/SettingsSheet.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Your addresses could not be loaded. Try again later."
 msgstr "Your addresses could not be loaded. Try again later."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "Your administrator doesn't allow keeping secret keys on the server."
+msgstr "Your administrator doesn't allow keeping secret keys on the server."
+
+#: apps/webmail/src/crypto/errors.ts
+msgid "Your administrator doesn't allow key server lookups."
+msgstr "Your administrator doesn't allow key server lookups."
 
 #: apps/webmail/src/calendar/EventPopover.tsx
 msgid "Your answer"
@@ -2694,6 +6576,19 @@ msgstr "Your answer: {answer}"
 msgid "Your answer: {answered}"
 msgstr "Your answer: {answered}"
 
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Your automatic replies are paused by an administrator."
+msgstr "Your automatic replies are paused by an administrator."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Your automatic replies could not be loaded."
+msgstr "Your automatic replies could not be loaded."
+
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+#: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
+msgid "Your automatic replies could not be saved. Try again."
+msgstr "Your automatic replies could not be saved. Try again."
+
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Your calendar already shows it as cancelled."
 msgstr "Your calendar already shows it as cancelled."
@@ -2706,11 +6601,95 @@ msgstr "Your calendar already shows this answer."
 msgid "Your calendar is updated"
 msgstr "Your calendar is updated"
 
+#: apps/webmail/src/settings/SettingsSheet.tsx
+msgid "Your changes on this page have not been saved."
+msgstr "Your changes on this page have not been saved."
+
+#: apps/webmail/src/settings/rules/RuleEditor.tsx
+msgid "Your changes to this rule have not been saved."
+msgstr "Your changes to this rule have not been saved."
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "your contacts"
+msgstr "your contacts"
+
+#: apps/webmail/src/compose/RecipientField.tsx
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Your contacts"
+msgstr "Your contacts"
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Your filters are paused by an administrator."
+msgstr "Your filters are paused by an administrator."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Your key is only in this browser. Download the backup now and keep it somewhere safe: without it, losing this browser means losing your encrypted mail."
+msgstr "Your key is only in this browser. Download the backup now and keep it somewhere safe: without it, losing this browser means losing your encrypted mail."
+
+#: apps/webmail/src/crypto/settings/KeyDialogs.tsx
+msgid "Your key is ready"
+msgstr "Your key is ready"
+
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Your key must be unlocked to sign this message."
+msgstr "Your key must be unlocked to sign this message."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "Your mailbox is full. Delete some messages and try again."
 msgstr "Your mailbox is full. Delete some messages and try again."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Your rules are running again."
+msgstr "Your rules are running again."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Your rules could not be loaded."
+msgstr "Your rules could not be loaded."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Your rules could not be saved. Try again."
+msgstr "Your rules could not be saved. Try again."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Your rules failed on {errorCount} messages, last on {errorDate}. Those messages were kept in the Inbox."
+msgstr "Your rules failed on {errorCount} messages, last on {errorDate}. Those messages were kept in the Inbox."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Your rules start empty and become active. The current script stays on the server as a backup, so you can go back to it under Scripts."
+msgstr "Your rules start empty and become active. The current script stays on the server as a backup, so you can go back to it under Scripts."
+
+#: apps/webmail/src/settings/rules/RulesPage.tsx
+msgid "Your rules start empty now. The previous script was kept."
+msgstr "Your rules start empty now. The previous script was kept."
+
+#: apps/webmail/src/settings/rules/labels.ts
+msgid "Your rules were changed elsewhere; showing the latest"
+msgstr "Your rules were changed elsewhere; showing the latest"
+
+#: apps/webmail/src/settings/rules/ScriptEditor.tsx
+msgid "Your rules were changed outside the webmail, so they are shown as a script. You can edit them here, or start over with rules; the script is then kept as a backup."
+msgstr "Your rules were changed outside the webmail, so they are shown as a script. You can edit them here, or start over with rules; the script is then kept as a backup."
+
+#: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
+msgid "Your rules were changed outside the webmail. Open Settings → Rules to see them."
+msgstr "Your rules were changed outside the webmail. Open Settings → Rules to see them."
+
+#: apps/webmail/src/crypto/compose/SecurityControls.tsx
+msgid "your saved keys"
+msgstr "your saved keys"
+
+#: apps/webmail/src/crypto/reading/DetailsDialog.tsx
+msgid "Your saved keys"
+msgstr "Your saved keys"
 
 #: apps/webmail/src/auth/LoginPage.tsx
 #: apps/webmail/src/auth/problems.ts
 msgid "Your session has ended. Sign in again."
 msgstr "Your session has ended. Sign in again."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Zoom"
+msgstr "Zoom"

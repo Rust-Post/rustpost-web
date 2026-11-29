@@ -20,7 +20,8 @@ import { useAuthLost, useSession } from "../auth/session.tsx";
 import { ComposeProvider } from "../compose/ComposeProvider.tsx";
 import { useCompose } from "../compose/context.ts";
 import { useLocale } from "../i18n/i18n.tsx";
-import { updateSettings, useSettings } from "../settings.ts";
+import { OutOfOfficeBar } from "../settings/out-of-office/OutOfOfficeBar.tsx";
+import { updateSettings, useSettings } from "../settings/store.ts";
 import { onIdentityChanged } from "../shell/identityEvents.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
@@ -83,7 +84,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   const settings = useSettings();
   const actions = useMailActions();
   const compose = useCompose();
-  const { searchText, setSearchText, setSearchPlaceholder } = useShell();
+  const { searchText, setSearchText, setSearchPlaceholder, composeIntent, takeComposeIntent } = useShell();
 
   const mailboxStatus = useMailState(store, (state) => state.mailboxStatus);
   const mailboxId = useMailState(store, (state) => state.mailboxId);
@@ -111,6 +112,12 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   const multiple = selection.length > 1;
   // Commands act on the selection, or on the open message.
   const targets = rows.expand(multiple || !openId ? (selection.length > 0 ? selection : selectedId ? [selectedId] : []) : [openId]);
+
+  // "New message" from People: a waiting intent opens a composer here.
+  useEffect(() => {
+    const draft = takeComposeIntent();
+    if (draft) compose.newMessage(draft.to ?? [], draft.cc ?? []);
+  }, [composeIntent, takeComposeIntent, compose]);
 
   useEffect(() => {
     setSearchPlaceholder(currentName ? t`Search ${currentName}` : t`Search`);
@@ -356,6 +363,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         {view === "list" && (
           <>
             {(multiple || checkboxMode) && commandBar}
+            <OutOfOfficeBar />
             {listHeader}
             {list}
             <Fab
@@ -411,6 +419,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
                   : { flex: 1 }),
               }}
             >
+              <OutOfOfficeBar />
               {listHeader}
               {list}
             </Box>

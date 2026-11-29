@@ -20,6 +20,8 @@ export interface HttpOptions {
 
 export interface UploadOptions {
   signal?: AbortSignal;
+  /** The account the blob is for; the primary mail account by default. */
+  accountId?: string;
   /** Called with bytes sent and total bytes; `total` is 0 when unknown. */
   onProgress?: (loaded: number, total: number) => void;
 }

@@ -2,13 +2,15 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import Typography from "@mui/material/Typography";
 import type { Id, Mailbox } from "@rustpost/jmap-client";
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useToast } from "../shell/toasts.tsx";
 import { ConfirmDialog, DialogError, FolderNameDialog } from "./Dialogs.tsx";
 import { folderErrorMessage } from "./errors.ts";
 import { subtreeIds } from "./folders.tsx";
 import { MoveDialog } from "./MoveDialog.tsx";
 import type { KeywordPatch, MailStore, MoveReceipt } from "./store.ts";
+
+const CreateRuleDialog = lazy(() => import("../settings/rules/CreateRuleDialog.tsx").then((module) => ({ default: module.CreateRuleDialog })));
 
 /** Everything that organizes mail or folders, with its dialogs and undo toasts. */
 export interface MailActions {
@@ -29,6 +31,8 @@ export interface MailActions {
   deleteFolder: (mailbox: Mailbox) => void;
   emptyFolder: (mailbox: Mailbox) => void;
   markAllRead: (mailbox: Mailbox) => void;
+  /** "Create rule…" from one message (sieve.md 7.4). */
+  createRule: (id: Id) => void;
 }
 
 const MailActionsContext = createContext<MailActions | null>(null);
@@ -64,6 +68,7 @@ export function MailActionsProvider({
   const toast = useToast();
   const [dialog, setDialog] = useState<Dialog>({ kind: "none" });
   const [busy, setBusy] = useState(false);
+  const [ruleFrom, setRuleFrom] = useState<Id | null>(null);
   const close = useCallback(() => setDialog({ kind: "none" }), []);
 
   /** Moves, then offers to undo. `undoKeywords` reverses keyword changes made with it. */
@@ -171,6 +176,7 @@ export function MailActionsProvider({
           .then(() => store.touched())
           .catch(store.report);
       },
+      createRule: (id) => setRuleFrom(id),
     };
   }, [store, folderName, moveWithUndo, toast, t, i18n]);
 
@@ -216,6 +222,11 @@ export function MailActionsProvider({
   return (
     <MailActionsContext value={actions}>
       {children}
+      {ruleFrom && (
+        <Suspense fallback={null}>
+          <CreateRuleDialog emailId={ruleFrom} mailboxId={currentId} onClose={() => setRuleFrom(null)} />
+        </Suspense>
+      )}
       <MoveDialog
         open={dialog.kind === "move"}
         title={dialog.kind === "move" ? plural(dialog.ids.length, { one: "Move message to", other: "Move # messages to" }) : ""}

@@ -25,6 +25,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import type { CryptoKey, CryptoSettings, Identity, PeerKey } from "@rustpost/jmap-client";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
+import type { SettingsPageProps } from "../../settings/pages.ts";
 import { useToast } from "../../shell/toasts.tsx";
 import { cryptoErrorMessage } from "../errors.ts";
 import { useCryptoLoad, useCryptoStore } from "../hooks.ts";
@@ -167,9 +168,10 @@ function SettingSwitch({ checked, label, description, onChange, disabled }: { ch
 /**
  * The Encryption settings page (docs/crypto.md 7.4): own OpenPGP keys, own
  * S/MIME certificates, preferences, correspondents' keys and this browser.
- * Self-contained, so the settings shell can register it as one page.
+ * Registered as one page of the settings area (settings/pages.ts).
  */
-export function EncryptionPage({ initialSection }: { initialSection?: EncryptionSection }) {
+export function EncryptionPage({ params }: SettingsPageProps) {
+  const initialSection = typeof params?.section === "string" ? (params.section as EncryptionSection) : undefined;
   const { t, i18n } = useLingui();
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("md"));

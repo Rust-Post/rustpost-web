@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
@@ -38,6 +39,12 @@ export function StatusChip({ disabled }: { disabled: boolean }) {
   ) : (
     <Chip size="small" label={t`Active`} variant="outlined" sx={{ fontWeight: 600 }} />
   );
+}
+
+/** The user is left out of the directory (global address list). */
+export function HiddenChip() {
+  const { t } = useLingui();
+  return <Chip size="small" variant="outlined" icon={<VisibilityOffOutlinedIcon />} label={t`Hidden from directory`} sx={{ fontWeight: 600 }} />;
 }
 
 /** Used storage, against the quota when there is one. */

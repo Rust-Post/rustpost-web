@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { checkAccessibility } from "./axe.ts";
 
 /**
  * OpenPGP and S/MIME in the webmail against the mock (docs/crypto.md 9.3):
@@ -61,6 +62,7 @@ test("reading: verified, not verified, invalid, S/MIME untrusted, partial, and d
   const panel = page.getByRole("region", { name: "This message is encrypted" });
   await expect(panel).toBeVisible({ timeout: 30_000 });
   await shot(page, "unlock-panel");
+  await checkAccessibility(page, "the unlock panel");
   await panel.getByLabel("Passphrase", { exact: true }).fill("wrong passphrase");
   await panel.getByLabel("Passphrase", { exact: true }).press("Enter");
   await expect(panel.getByRole("alert")).toHaveText("Wrong passphrase.", { timeout: 30_000 });
@@ -76,6 +78,7 @@ test("reading: verified, not verified, invalid, S/MIME untrusted, partial, and d
   const details = page.getByRole("dialog", { name: "Security details" });
   await expect(details.getByText("Subject: [...]")).toBeVisible();
   await shot(page, "details-dialog");
+  await checkAccessibility(page, "the details dialog");
   await page.keyboard.press("Escape");
 
   // Signed by a WKD key: valid, not verified.
@@ -84,6 +87,7 @@ test("reading: verified, not verified, invalid, S/MIME untrusted, partial, and d
   await expect(banner).toHaveAttribute("data-security-banner", "unverified", { timeout: 30_000 });
   await expect(banner.getByRole("status")).toHaveText("Signed by bo@remote.test · key not verified");
   await shot(page, "banner-unverified");
+  await checkAccessibility(page, "the banner, not verified");
 
   // Changed in transit: invalid.
   await find(page, "Bank details");
@@ -91,6 +95,7 @@ test("reading: verified, not verified, invalid, S/MIME untrusted, partial, and d
   await expect(banner).toHaveAttribute("data-security-banner", "invalid", { timeout: 30_000 });
   await expect(page.getByRole("alert").filter({ hasText: "The signature is not valid" })).toHaveCount(1);
   await shot(page, "banner-invalid");
+  await checkAccessibility(page, "the banner, invalid");
 
   // S/MIME from an untrusted CA, with "Trust it".
   await find(page, "Contract countersigned");
@@ -127,15 +132,13 @@ test("by keyboard: create a key, send a signed and encrypted reply, read it back
   });
   await signIn(page);
 
-  // Settings → Mail → Encryption… → Create key.
+  // Settings → Security → Encryption → Create key.
   await page.getByRole("button", { name: "Settings" }).focus();
   await page.keyboard.press("Enter");
   const sheet = page.getByRole("dialog", { name: "Settings" });
-  await sheet.getByRole("tab", { name: "Mail" }).focus();
+  await sheet.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Encryption" }).focus();
   await page.keyboard.press("Enter");
-  await sheet.getByRole("button", { name: "Encryption…" }).focus();
-  await page.keyboard.press("Enter");
-  const encryption = page.getByRole("dialog", { name: "Encryption" });
+  const encryption = sheet.getByRole("region", { name: "Encryption" });
   await expect(encryption.getByText("You have no OpenPGP key yet.", { exact: false })).toBeVisible({ timeout: 30_000 });
   await encryption.getByRole("button", { name: "Create key" }).focus();
   await page.keyboard.press("Enter");
@@ -159,8 +162,7 @@ test("by keyboard: create a key, send a signed and encrypted reply, read it back
   await page.keyboard.press("Enter");
   await expect(encryption.getByRole("list", { name: "My OpenPGP keys" }).getByRole("listitem")).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(encryption).toBeHidden();
-  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 
   // Reply to Bo with Sign and Encrypt (Alt+Shift+S, Alt+Shift+E), send with Ctrl+Enter.
   await find(page, "Signed release notes");
@@ -180,6 +182,7 @@ test("by keyboard: create a key, send a signed and encrypted reply, read it back
   await page.keyboard.press("Control+Enter");
   const unlock = page.getByRole("dialog", { name: "Unlock your keys" });
   await expect(unlock.getByLabel("Passphrase", { exact: true })).toBeFocused({ timeout: 30_000 });
+  await checkAccessibility(page, "the unlock dialog");
   await page.keyboard.type("correct horse battery staple");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Message sent")).toBeVisible({ timeout: 60_000 });
@@ -206,6 +209,7 @@ test("compose: recipient key states and the dialog for missing keys", async ({ p
   await expect(composer.getByRole("button", { name: /bo@remote\.test, encryption key found/ })).toBeVisible();
   await expect(composer.getByRole("button", { name: /ana\.garcia@rustpost\.test, encryption key found/ })).toBeVisible();
   await shot(page, "compose-chip-states");
+  await checkAccessibility(page, "the compose toolbar with chip states");
   await composer.getByRole("button", { name: "Send", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: /1 recipient has no encryption key: eva@other\.test/ });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
@@ -217,12 +221,12 @@ test("compose: recipient key states and the dialog for missing keys", async ({ p
 test("Encryption settings page", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("tab", { name: "Mail" }).click();
-  await page.getByRole("button", { name: "Encryption…" }).click();
-  const encryption = page.getByRole("dialog", { name: "Encryption" });
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Encryption" }).click();
+  const encryption = page.getByRole("region", { name: "Encryption" });
   await expect(encryption.getByRole("list", { name: "My OpenPGP keys" }).getByRole("listitem")).toHaveCount(1, { timeout: 30_000 });
   await expect(encryption.getByText("Copy on server")).toBeVisible();
   await shot(page, "settings-page");
+  await checkAccessibility(page, "the Encryption page");
   await encryption.getByRole("heading", { name: "Preferences" }).scrollIntoViewIfNeeded();
   await shot(page, "settings-preferences");
   await encryption.getByRole("button", { name: "Import certificate (.p12, .pfx)" }).click();
@@ -244,6 +248,7 @@ test.describe("Arabic, right to left", () => {
     await page.getByRole("option", { name: /Bank details for the invoice/ }).click();
     await expect(banner).toHaveAttribute("data-security-banner", "invalid", { timeout: 30_000 });
     await shot(page, "rtl-banner-invalid");
+    await checkAccessibility(page, "the banner, RTL");
 
     await page.locator("button").filter({ hasText: /رسالة جديدة/ }).click();
     const composer = page.locator("[data-composer]");
@@ -252,6 +257,7 @@ test.describe("Arabic, right to left", () => {
     await expect(composer.locator("[data-chip-status=missing]")).toBeVisible({ timeout: 30_000 });
     await expect(composer.locator("[data-chip-status=ready]")).toBeVisible();
     await shot(page, "rtl-compose");
+    await checkAccessibility(page, "the compose toolbar, RTL");
     await page.keyboard.press("Escape");
   });
 
@@ -260,6 +266,7 @@ test.describe("Arabic, right to left", () => {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("rustpost:encryption-page")));
     await expect(page.locator("[data-key]")).toHaveCount(1, { timeout: 30_000 });
     await shot(page, "rtl-settings-page");
+    await checkAccessibility(page, "the Encryption page, RTL");
   });
 });
 
@@ -279,11 +286,11 @@ test.describe("phone", () => {
     await page.getByRole("button", { name: "Close" }).first().click();
 
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("rustpost:encryption-page")));
-    const encryption = page.getByRole("dialog", { name: "Encryption" });
+    const encryption = page.locator("[data-settings-page=encryption]");
     await expect(encryption.getByRole("button", { name: "My OpenPGP keys" })).toBeVisible({ timeout: 30_000 });
     await expect(encryption.locator("[data-key]")).toHaveCount(1, { timeout: 30_000 });
     await shot(page, "phone-settings");
-    await page.getByRole("button", { name: "Close encryption settings" }).click();
+    await page.getByRole("button", { name: "Close settings" }).click();
   });
 
   test("compose: Sign and Encrypt in the overflow menu", async ({ page }) => {

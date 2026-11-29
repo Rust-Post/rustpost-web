@@ -6,10 +6,11 @@ import { request } from "./http.ts";
  */
 
 export type TraceDirection = "inbound" | "outbound";
-export type TraceStatus = "delivered" | "junk" | "rejected" | "deferred" | "queued" | "bounced";
+/** `discarded`: every recipient's mail filter discarded or refused the message (docs/sieve.md 3.9). */
+export type TraceStatus = "delivered" | "junk" | "rejected" | "deferred" | "queued" | "bounced" | "discarded";
 
 export const TRACE_DIRECTIONS: readonly TraceDirection[] = ["inbound", "outbound"];
-export const TRACE_STATUSES: readonly TraceStatus[] = ["delivered", "junk", "rejected", "deferred", "queued", "bounced"];
+export const TRACE_STATUSES: readonly TraceStatus[] = ["delivered", "junk", "rejected", "deferred", "queued", "bounced", "discarded"];
 
 export interface TraceSummary {
   /** 32 hex digits. */
@@ -79,7 +80,8 @@ export type AttemptTls = { version: string; verified: boolean | null } | false |
 export type TraceEvent =
   | (EventBase & { kind: "received"; clientIp: string; helo: string; tls: boolean })
   | (EventBase & { kind: "filtered"; action: string; score: number })
-  | (EventBase & { kind: "delivered"; mailbox: string })
+  /** `mailbox` is the folder's role (`inbox`, `junk`, `trash`, `archive`, …) or `other`; `path` the folder's path. */
+  | (EventBase & { kind: "delivered"; mailbox: string; path?: string | null })
   | (EventBase & { kind: "rejected"; stage: string; reason: string; reply: string })
   | (EventBase & { kind: "deferred"; reply: string })
   | (EventBase & { kind: "submitted"; account: string; source: string; clientIp: string | null; tls: boolean })
@@ -94,7 +96,39 @@ export type TraceEvent =
       reply: string | null;
       nextAttemptAt: string | null;
     })
-  | (EventBase & { kind: "dsn"; notice: string; to: string });
+  | (EventBase & { kind: "dsn"; notice: string; to: string })
+  /** What a recipient's mail filter decided (docs/sieve.md 3.9). */
+  | (EventBase & {
+      kind: "sieve";
+      /** The script's name; null when none ran. */
+      script: string | null;
+      /** kept | filed | discarded | rejected | error | skipped */
+      result: string;
+      mailboxes: SieveMailbox[];
+      /** Codes: missing_mailbox, create_limit, junk_kept, redirect_policy, redirect_limit, redirect_daily_limit, redirect_junk, suspended, disabled. */
+      notes: string[];
+      /** `line 4, column 9: …`, or null. */
+      error: string | null;
+      steps: number | null;
+    })
+  /** Copies a filter forwarded; each copy has its own outbound trace. */
+  | (EventBase & { kind: "redirected"; to: string[]; queueId: string | null })
+  /** An automatic reply that was or was not sent. */
+  | (EventBase & {
+      kind: "autoreply";
+      /** vacation_response | script */
+      source: string;
+      to: string | string[] | null;
+      sent: boolean;
+      /** Why not (docs/sieve.md 3.6); null when sent. */
+      reason: string | null;
+      queueId: string | null;
+    });
+
+export interface SieveMailbox {
+  path: string;
+  role: string | null;
+}
 
 export interface Trace extends TraceSummary {
   /** smtp | web */

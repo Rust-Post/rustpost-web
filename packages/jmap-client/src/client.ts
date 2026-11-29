@@ -4,8 +4,10 @@ import {
   RUSTPOST_CALENDARS_CAPABILITY,
   type CalendarAccountCapability,
 } from "./calendar.ts";
+import { CONTACTS_CAPABILITY, RUSTPOST_CONTACTS_CAPABILITY, type ContactsAccountCapability } from "./contacts.ts";
 import { CRYPTO_CAPABILITY } from "./crypto.ts";
 import { MethodError } from "./errors.ts";
+import { RUSTPOST_SIEVE_CAPABILITY, SIEVE_CAPABILITY, SIEVE_SCRIPT_EXTRA_PROPERTIES, VACATION_CAPABILITY } from "./sieve.ts";
 import { Http, type HttpOptions } from "./http.ts";
 import {
   CORE_CAPABILITY,
@@ -93,7 +95,13 @@ export class BatchResult {
  * The capabilities a request needs: core and mail always, submission when it
  * calls `Identity/*` or `EmailSubmission/*` (the server refuses those without
  * it), the calendar capabilities for the calendar methods (calendar.md 5.1),
- * and the crypto capability for the crypto methods (crypto.md 5.1).
+ * the contacts capabilities for the contacts methods (contacts.md 5.1),
+ * and the filter capabilities for the filter methods (sieve.md 7.12). The
+ * RustPost filter capability goes along with `SieveRun/*`, with a
+ * `SieveScript/get` that asks for (or does not limit) the extra properties,
+ * with `SieveScript/validate` (for its warnings) and with `VacationResponse/*`
+ * (for `replyIntervalDays`). The crypto capability goes along with the
+ * crypto methods and with `Email/get` asking for `security` (crypto.md 5.1).
  */
 export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
@@ -102,6 +110,18 @@ export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   if (calls("Calendar/", "CalendarEvent/", "ParticipantIdentity/")) using.push(CALENDARS_CAPABILITY);
   if (calls("Principal/")) using.push(PRINCIPALS_CAPABILITY);
   if (calls("FreeBusy/", "CalendarInvite/")) using.push(RUSTPOST_CALENDARS_CAPABILITY);
+  if (calls("AddressBook/", "ContactCard/")) using.push(CONTACTS_CAPABILITY);
+  if (calls("Recipient/", "ContactGroup/", "ContactIndex/", "ContactKey/", "ContactCard/import")) using.push(RUSTPOST_CONTACTS_CAPABILITY);
+  if (calls("SieveScript/")) using.push(SIEVE_CAPABILITY);
+  if (calls("VacationResponse/")) using.push(VACATION_CAPABILITY);
+  const extras = methodCalls.some(([name, args]) => {
+    if (name === "SieveScript/get") {
+      const properties = args.properties;
+      return !Array.isArray(properties) || properties.some((property) => (SIEVE_SCRIPT_EXTRA_PROPERTIES as readonly unknown[]).includes(property));
+    }
+    return name === "SieveScript/validate" || name.startsWith("SieveRun/") || name.startsWith("VacationResponse/");
+  });
+  if (extras) using.push(RUSTPOST_SIEVE_CAPABILITY);
   // The crypto methods, and `Email/get` asking for `security` (crypto.md 5.2).
   const wantsSecurity = methodCalls.some(([name, args]) => name === "Email/get" && Array.isArray(args.properties) && args.properties.includes("security"));
   if (wantsSecurity || calls("CryptoKey/", "PeerKey/", "KeyLookup/", "CryptoSettings/", "CryptoPki/", "CryptoTrust/")) using.push(CRYPTO_CAPABILITY);
@@ -130,6 +150,36 @@ export function calendarAccounts(session: Session): CalendarAccount[] {
       return capability ? [{ id, name: account.name, isPersonal: account.isPersonal, isReadOnly: account.isReadOnly, capability }] : [];
     })
     .sort((a, b) => Number(b.id === own) - Number(a.id === own) || Number(b.isPersonal) - Number(a.isPersonal) || a.name.localeCompare(b.name));
+}
+
+/** An account of the session that holds address books (contacts.md 5.1). */
+export interface ContactsAccount {
+  id: Id;
+  /** The owner's login, or the server's name for the directory. */
+  name: string;
+  kind: "own" | "shared" | "directory";
+  isReadOnly: boolean;
+  capability: ContactsAccountCapability;
+}
+
+/**
+ * The accounts with address books: the user's own first, then one per user
+ * who shares a book with them (by name), then the organization's directory.
+ * Accounts that only carry calendars are left out.
+ */
+export function contactsAccounts(session: Session): ContactsAccount[] {
+  const own = session.primaryAccounts[CONTACTS_CAPABILITY];
+  const rustpost = own ? (session.accounts[own]?.accountCapabilities[RUSTPOST_CONTACTS_CAPABILITY] as { directoryAccountId?: string } | undefined) : undefined;
+  const directory = rustpost?.directoryAccountId;
+  const rank = { own: 0, shared: 1, directory: 2 } as const;
+  return Object.entries(session.accounts)
+    .flatMap(([id, account]): ContactsAccount[] => {
+      const capability = account.accountCapabilities[CONTACTS_CAPABILITY] as ContactsAccountCapability | undefined;
+      if (!capability) return [];
+      const kind = id === own ? "own" : id === directory ? "directory" : account.isPersonal ? "own" : "shared";
+      return [{ id, name: account.name, kind, isReadOnly: account.isReadOnly, capability }];
+    })
+    .sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name));
 }
 
 export class Batch {
@@ -220,7 +270,7 @@ export class JmapClient {
   /** Uploads a file to the session's `uploadUrl` (RFC 8620 §6.1). */
   async upload(body: Blob, type: string, options: UploadOptions = {}): Promise<UploadResponse> {
     const session = await this.session();
-    const accountId = await this.accountId();
+    const accountId = options.accountId ?? (await this.accountId());
     const path = expandUriTemplate(session.uploadUrl, { accountId });
     return this.http.upload<UploadResponse>(path, body, type, options);
   }

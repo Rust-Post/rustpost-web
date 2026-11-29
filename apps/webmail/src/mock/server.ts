@@ -10,9 +10,11 @@ import type {
 } from "@rustpost/jmap-client";
 import { MOCK_BLOBS, MOCK_SESSION_COOKIE } from "./blobs.ts";
 import { CALENDARS, MockCalendar, PRINCIPALS, RUSTPOST_CALENDARS } from "./calendar.ts";
+import { CONTACTS, MockContacts, RUSTPOST_CONTACTS } from "./contacts.ts";
 import { CRYPTO, MockCrypto, cryptoSampleEmails, type MockCryptoOptions } from "./crypto.ts";
 import { emailFromRaw, removeTopBcc } from "./cryptoDetect.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
+import { listIdOf, MockSieve, RUSTPOST_SIEVE, SIEVE, VACATION, type MockSieveOptions } from "./sieve.ts";
 import {
   ACCOUNT_ID,
   ME,
@@ -49,6 +51,8 @@ export interface MockServerOptions {
   serveSampleBlobs?: boolean;
   /** The zone the sample calendar events are written in (the browser's by default). */
   calendarZone?: string;
+  /** Filters and out of office: sample scripts, policy, suspension (sieve.md 5). */
+  sieve?: Partial<Pick<MockSieveOptions, "seed" | "suspended" | "filters" | "vacation" | "redirect" | "runDurationMs">>;
   /** OpenPGP and S/MIME (docs/crypto.md 5); false hides the capability. */
   crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
 }
@@ -60,8 +64,8 @@ const SUBMISSION = "urn:ietf:params:jmap:submission";
 export const MAX_UPLOAD_BYTES = 50_000_000;
 const MAX_RECIPIENTS = 100;
 const MAX_KEYWORDS = 30;
-/** "1-<n>": n is the calendar share state (calendar.md 5.1). */
-const SESSION_STATE = "1-1";
+/** "1-<c>-<a>": the calendar and address book share states (contacts.md 5.1). */
+const SESSION_STATE = "1-1-1";
 
 type Json = Record<string, unknown>;
 type SetError = { type: string; description?: string; properties?: string[]; notFound?: string[] };
@@ -170,6 +174,8 @@ export class MockServer {
   #arrived = false;
   #startedAt: number;
   readonly calendar: MockCalendar;
+  readonly contacts: MockContacts;
+  readonly sieve: MockSieve;
   readonly crypto: MockCrypto | null;
   /** Every JMAP request body, in order, for tests. */
   readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
@@ -196,8 +202,20 @@ export class MockServer {
             ownAddresses: () => this.#identities.map((identity) => identity.email),
             storeBlob: (id, data, type) => this.#blobs.set(id, { id, type, size: data.length, data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer }),
           });
+    this.contacts = new MockContacts({
+      now: () => this.#now(),
+      blob: (id) => this.#blobs.get(id),
+      sessionAccounts: () => this.calendar.sharers().map((user) => user.accountId),
+    });
     const inbox = this.#mailboxes.find((mailbox) => mailbox.role === "inbox")!.id;
     this.#emails = [...buildEmails(now), ...this.calendar.emails(), ...(this.crypto && options.crypto && options.crypto.samples ? cryptoSampleEmails(now, inbox) : [])];
+    this.sieve = new MockSieve({
+      ...options.sieve,
+      now: () => this.#now(),
+      mailboxes: () => this.#mailboxes,
+      blob: (id) => this.#blobs.get(id)?.data,
+      countIn: (mailboxId) => this.#emails.filter((email) => email.mailboxIds[mailboxId]).length,
+    });
     this.#identities = buildIdentities();
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
@@ -257,8 +275,10 @@ export class MockServer {
     const upload = /^\/jmap\/upload\/([^/]+)\/?$/.exec(pathname);
     if (upload && method === "POST") {
       if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
-      if (decodeURIComponent(upload[1] ?? "") !== ACCOUNT_ID) return problem(404, "not_found", "Not found");
-      return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream");
+      const target = decodeURIComponent(upload[1] ?? "");
+      // A shared account takes uploads when the user may write one of its books (contacts.md 5.8).
+      if (target !== ACCOUNT_ID && !this.contacts.mayUploadTo(target)) return problem(404, "not_found", "Not found");
+      return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream", target);
     }
     if (method === "POST" && !headers.get("Content-Type")?.startsWith("application/json")) {
       return problem(400, "request.invalid", "Expected a JSON body");
@@ -292,12 +312,12 @@ export class MockServer {
     return problem(404, "not_found", "Not found");
   }
 
-  async #upload(body: unknown, type: string): Promise<Response> {
+  async #upload(body: unknown, type: string, accountId = ACCOUNT_ID): Promise<Response> {
     const data = await bytesOf(body);
     if (data.byteLength > MAX_UPLOAD_BYTES) return problem(413, "request.invalid", "Upload too large");
     const id = this.#nextId("B");
     this.#blobs.set(id, { id, type, size: data.byteLength, data });
-    return json({ accountId: ACCOUNT_ID, blobId: id, type, size: data.byteLength }, 201);
+    return json({ accountId, blobId: id, type, size: data.byteLength }, 201);
   }
 
   #download(pathname: string): Response | null {
@@ -316,6 +336,24 @@ export class MockServer {
           "Content-Security-Policy": "sandbox",
         },
       });
+    }
+    const contact = this.#signedIn ? this.contacts.download(blobId) : null;
+    if (contact) {
+      const body = typeof contact.body === "string" ? new TextEncoder().encode(contact.body) : contact.body;
+      return new Response(body.slice(0), {
+        status: 200,
+        headers: {
+          "Content-Type": contact.type,
+          "Content-Disposition": "attachment",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox",
+        },
+      });
+    }
+    const script = this.sieve.download(blobId);
+    if (script !== null) {
+      if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
+      return new Response(new TextEncoder().encode(script), { status: 200, headers: { "Content-Type": "application/sieve", "X-Content-Type-Options": "nosniff" } });
     }
     const sample = MOCK_BLOBS.find((candidate) => candidate.id === blobId);
     if (sample && this.#options.serveSampleBlobs) {
@@ -365,6 +403,9 @@ export class MockServer {
         [CALENDARS]: {},
         [PRINCIPALS]: {},
         [RUSTPOST_CALENDARS]: {},
+        [CONTACTS]: {},
+        [RUSTPOST_CONTACTS]: {},
+        ...this.sieve.sessionCapabilities(),
         ...(this.crypto ? { [CRYPTO]: this.crypto.sessionCapability() } : {}),
       },
       accounts: {
@@ -372,13 +413,10 @@ export class MockServer {
           name: USERNAME,
           isPersonal: true,
           isReadOnly: false,
-          accountCapabilities: {
-            [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} },
-            ...this.calendar.ownCapabilities(),
-            ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}),
-          },
+          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities(), ...this.sieve.ownCapabilities(), ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}) },
         },
-        ...this.calendar.sharedAccounts(),
+        ...this.#sharedAccounts(),
+        ...this.contacts.directoryAccount(),
       },
       primaryAccounts: {
         "urn:ietf:params:jmap:core": ACCOUNT_ID,
@@ -387,6 +425,11 @@ export class MockServer {
         [CALENDARS]: ACCOUNT_ID,
         [PRINCIPALS]: ACCOUNT_ID,
         [RUSTPOST_CALENDARS]: ACCOUNT_ID,
+        [CONTACTS]: ACCOUNT_ID,
+        [RUSTPOST_CONTACTS]: ACCOUNT_ID,
+        [SIEVE]: ACCOUNT_ID,
+        [VACATION]: ACCOUNT_ID,
+        [RUSTPOST_SIEVE]: ACCOUNT_ID,
         ...(this.crypto ? { [CRYPTO]: ACCOUNT_ID } : {}),
       },
       username: USERNAME,
@@ -396,6 +439,27 @@ export class MockServer {
       eventSourceUrl: "/jmap/eventsource?types={types}&closeafter={closeafter}&ping={ping}",
       state: SESSION_STATE,
     };
+  }
+
+  /**
+   * One account per user who shares a calendar or an address book. A user who
+   * shares both gets one account with both capabilities; it is read-only only
+   * when every share from that owner is read-only (contacts.md 5.1).
+   */
+  #sharedAccounts(): Record<string, Json> {
+    const merged: Record<string, Json> = {};
+    const calendars = this.calendar.sharedAccounts() as Record<string, { name: string; isReadOnly: boolean; accountCapabilities: Json }>;
+    const contacts = this.contacts.sharedAccounts();
+    for (const id of new Set([...Object.keys(calendars), ...Object.keys(contacts)])) {
+      const parts = [calendars[id], contacts[id]].filter((part) => part !== undefined);
+      merged[id] = {
+        name: parts[0]!.name,
+        isPersonal: false,
+        isReadOnly: parts.every((part) => part.isReadOnly),
+        accountCapabilities: Object.assign({}, ...parts.map((part) => part.accountCapabilities)),
+      };
+    }
+    return merged;
   }
 
   #maybeDeliver() {
@@ -459,7 +523,9 @@ export class MockServer {
   }
 
   async #call(name: string, args: Json, created: Map<string, string>, using: string[]): Promise<[string, Json][]> {
+    if (this.contacts.handles(name)) return this.contacts.call(name, args, created, using);
     if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
+    if (this.sieve.handles(name)) return this.sieve.call(name, args, created, using);
     if (this.crypto?.handles(name)) {
       if (!using.includes(CRYPTO)) throw new Error("unknownMethod");
       return this.crypto.call(name, args);
@@ -491,7 +557,11 @@ export class MockServer {
           // `security` exists only with the crypto capability in `using` (crypto.md 5.2).
           const properties = Array.isArray(args.properties) ? (args.properties as string[]) : Object.keys(copy).filter((key) => key !== "security");
           if (properties.includes("security") && !(this.crypto && using.includes(CRYPTO))) throw new Error("invalidArguments");
-          list.push(this.#pick(copy, properties) as Json);
+          const unknownHeader = properties.find((property) => property.startsWith("header:") && property !== "header:List-Id:asText");
+          if (unknownHeader) throw new Error("invalidArguments");
+          const picked = this.#pick(copy, properties) as Json;
+          if (properties.includes("header:List-Id:asText")) picked["header:List-Id:asText"] = listIdOf(email);
+          list.push(picked);
         }
         return [[name, { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound }]];
       }
@@ -948,6 +1018,7 @@ export class MockServer {
         };
         this.#submissions.push(submission);
         succeeded.set(creationId, submission);
+        this.#recordRecipients(email, unique);
         // Mail to the demo user lands in their own inbox, without the Bcc header.
         if (unique.includes(ME.email.toLowerCase())) {
           const delay = this.#options.deliveryDelayMs ?? 0;
@@ -976,6 +1047,14 @@ export class MockServer {
       responses.push(["Email/set", this.#emailSet({ accountId: ACCOUNT_ID, update, destroy }, created)]);
     }
     return responses;
+  }
+
+  /** Feeds the recent recipients (contacts.md 2.10): names from To and Cc, none for Bcc. */
+  #recordRecipients(email: Email, recipients: string[]) {
+    const own = new Set(this.#identities.map((identity) => identity.email.toLowerCase()));
+    const names = new Map<string, string>();
+    for (const address of [...(email.to ?? []), ...(email.cc ?? [])]) if (address.name) names.set(address.email.toLowerCase(), address.name);
+    this.contacts.recordSent(recipients.filter((address) => !own.has(address)).map((address) => ({ address, name: names.get(address) ?? null })));
   }
 
   #deliver(sent: Email) {

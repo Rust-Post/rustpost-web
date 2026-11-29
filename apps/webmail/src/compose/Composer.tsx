@@ -285,13 +285,14 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             value={recipients(state.to)}
             onChange={(to) => controller.update({ to })}
             book={book}
+            otherCount={state.cc.length + state.bcc.length}
             autoFocus={focus === "to"}
             end={ccToggles}
             chipStatus={security.chipStatus}
             chipStatusLabel={security.chipLabel}
           />
-          {showCc && <RecipientField label={t`Cc`} value={recipients(state.cc)} onChange={(cc) => controller.update({ cc })} book={book} chipStatus={security.chipStatus} chipStatusLabel={security.chipLabel} />}
-          {showBcc && <RecipientField label={t`Bcc`} value={recipients(state.bcc)} onChange={(bcc) => controller.update({ bcc })} book={book} chipStatus={security.chipStatus} chipStatusLabel={security.chipLabel} />}
+          {showCc && <RecipientField label={t`Cc`} value={recipients(state.cc)} onChange={(cc) => controller.update({ cc })} book={book} otherCount={state.to.length + state.bcc.length} chipStatus={security.chipStatus} chipStatusLabel={security.chipLabel} />}
+          {showBcc && <RecipientField label={t`Bcc`} value={recipients(state.bcc)} onChange={(bcc) => controller.update({ bcc })} book={book} otherCount={state.to.length + state.cc.length} chipStatus={security.chipStatus} chipStatusLabel={security.chipLabel} />}
           <Box sx={{ display: "flex", alignItems: "center", px: 2, minHeight: 44, borderBottom: 1, borderColor: "divider" }}>
             <InputBase
               fullWidth
