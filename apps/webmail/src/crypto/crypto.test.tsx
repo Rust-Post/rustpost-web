@@ -201,10 +201,12 @@ describe("composing protected mail against the mock", () => {
     await user.type(within(root).getByRole("combobox", { name: "To" }), "bo@remote.test, eva@other.test, ");
     await user.click(within(root).getByRole("button", { name: "Bcc" }));
     await user.type(within(root).getByRole("combobox", { name: "Bcc" }), "cy@remote.test, ");
-    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Lab access");
-    act(() => editorOf(root).commands.setContent("<p>The door code is 4711.</p>"));
+    // Encryption goes on before the secret is written: a draft autosaved
+    // earlier would rightly be plain, and slow runners autosave sooner.
     await user.click(within(root).getByRole("button", { name: "Encrypt" }));
     expect(within(root).getByRole("button", { name: "Encrypt" })).toHaveAttribute("aria-pressed", "true");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Lab access");
+    act(() => editorOf(root).commands.setContent("<p>The door code is 4711.</p>"));
     expect(await within(root).findByRole("button", { name: "eva@other.test, no encryption key" }, { timeout: 20_000 })).toBeInTheDocument();
     expect(within(root).getByRole("button", { name: "bo@remote.test, encryption key found (their domain)" })).toBeInTheDocument();
     await user.click(within(root).getByRole("button", { name: "Send" }));
