@@ -32,6 +32,11 @@ function currentPath(): string {
   return path;
 }
 
+/** The first-run setup wizard lives at `/admin/setup`, outside the signed-in console. */
+export function isSetupPath(): boolean {
+  return typeof window !== "undefined" && currentPath().replace(/\/+$/, "") === "/setup";
+}
+
 export function parseRoute(location: string): Route {
   const [path = "/", search = ""] = location.split("?");
   const domain = new URLSearchParams(search).get("domain") || undefined;

@@ -41,8 +41,11 @@ function DemoHint() {
   );
 }
 
-/** The centered card on a soft tonal background, shared with the "no access" page. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+/**
+ * The centered card on a soft tonal background, shared with the "no access"
+ * page and the setup wizard (wider, with its own badge).
+ */
+export function AuthLayout({ children, maxWidth = 440, badge }: { children: ReactNode; maxWidth?: number; badge?: ReactNode }) {
   const theme = useTheme();
   const c = theme.m3;
   const dark = theme.palette.mode === "dark";
@@ -67,7 +70,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           elevation={0}
           sx={{
             width: "100%",
-            maxWidth: 440,
+            maxWidth,
             p: { xs: 3, sm: 5 },
             borderRadius: "28px",
             backgroundColor: c.surfaceContainerLowest,
@@ -101,8 +104,12 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 color: c.onTertiaryContainer,
               }}
             >
-              <AdminPanelSettingsOutlinedIcon sx={{ fontSize: 14 }} />
-              <Trans>Admin</Trans>
+              {badge ?? (
+                <>
+                  <AdminPanelSettingsOutlinedIcon sx={{ fontSize: 14 }} />
+                  <Trans>Admin</Trans>
+                </>
+              )}
             </Box>
           </Box>
           {children}

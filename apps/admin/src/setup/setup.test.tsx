@@ -1,0 +1,199 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
+import { MOCK_SETUP_TOKEN } from "../mock/setup.ts";
+import { renderApp } from "../test/renderApp.tsx";
+import type { SetupState } from "./api.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const LINK = `/setup#token=${MOCK_SETUP_TOKEN}`;
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+
+/** The setup calls sent, as `METHOD path`. */
+function setupCalls(requests: () => string[]) {
+  return requests().filter((request) => request.includes("/api/setup/"));
+}
+
+async function next(user: ReturnType<typeof renderApp>["user"]) {
+  await user.click(screen.getByRole("button", { name: "Next" }));
+}
+
+describe("setup wizard", () => {
+  it("takes the token from the link, hides it, and sends it with every call but no cookie", async () => {
+    const { fetchMock } = renderApp({ path: LINK });
+    const heading1 = await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    await waitFor(() => expect(heading1).toHaveFocus());
+    // The token left the address bar; it is kept for this tab only.
+    expect(window.location.hash).toBe("");
+    expect(sessionStorage.getItem("rustpost.setup.token")).toBe(MOCK_SETUP_TOKEN);
+    const [, init] = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/setup/state"))!;
+    expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${MOCK_SETUP_TOKEN}`);
+    expect(init?.credentials).toBe("omit");
+    // The session API of the console is never asked.
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/"))).toBe(false);
+  });
+
+  it("asks for the link when opened without it, and refuses a wrong token", async () => {
+    const { user } = renderApp({ path: "/setup" });
+    const field = await screen.findByLabelText("Setup link or token");
+    await user.type(field, "https://mail.example.org:8443/admin/setup#token=nope");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This page needs the setup link from the server's log.");
+    await user.clear(screen.getByLabelText("Setup link or token"));
+    await user.type(screen.getByLabelText("Setup link or token"), `https://h/admin/setup#token=${MOCK_SETUP_TOKEN}`);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("heading", { name: "Step 1 of 6: Database" })).toBeInTheDocument();
+  });
+
+  it("walks through every step with the keyboard and shows the DNS records at the end", async () => {
+    const { user, server, requests } = renderApp({ path: LINK });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+
+    // 1. A failing database shows the reason, with the server's own words.
+    const url = screen.getByLabelText("PostgreSQL address");
+    expect(url).toHaveValue("postgres://rustpost@postgres:5432/rustpost");
+    expect(screen.getByText("The password can be left out: the server has one in PGPASSWORD.")).toBeInTheDocument();
+    await user.clear(url);
+    await user.type(url, "postgres://rustpost@db/fail");
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+    const failure = await screen.findByRole("alert");
+    expect(failure).toHaveTextContent("Couldn't use the database.");
+    expect(failure).toHaveTextContent('password authentication failed for user "rustpost"');
+    await user.clear(url);
+    await user.type(url, "postgres://rustpost@postgres:5432/rustpost{Enter}");
+
+    // 2. Field errors land under their fields; Enter submits the step.
+    const heading2 = await screen.findByRole("heading", { name: "Step 2 of 6: Server and domain" });
+    await waitFor(() => expect(heading2).toHaveFocus());
+    const hostname = screen.getByLabelText("Server host name");
+    await user.clear(hostname);
+    await user.type(hostname, "not a host{Enter}");
+    expect(await screen.findByText("Enter a full host name, such as mail.example.org.")).toBeInTheDocument();
+    await user.clear(hostname);
+    await user.type(hostname, "MAIL.example.org{Enter}");
+
+    // 3. Storage: S3, with a bucket that is not there, then one that is.
+    expect(await screen.findByRole("heading", { name: "Step 3 of 6: Message storage" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Directory")).toHaveValue("/var/lib/rustpost/blobs");
+    await user.click(screen.getByRole("radio", { name: /An S3 bucket/ }));
+    await user.type(screen.getByLabelText("Bucket"), "missing");
+    await user.type(screen.getByLabelText("Endpoint"), "https://s3.example.net");
+    await user.type(screen.getByLabelText("Access key ID"), "AKEXAMPLE");
+    await user.type(screen.getByLabelText("Secret access key"), "s3cr3t");
+    await user.click(screen.getByRole("button", { name: "Test storage" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The test write to the message storage failed.");
+    await user.clear(screen.getByLabelText("Bucket"));
+    await user.type(screen.getByLabelText("Bucket"), "rustpost-mail");
+    await user.click(screen.getByRole("button", { name: "Test storage" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Test passed: a test message was written to s3://rustpost-mail");
+    await next(user);
+
+    // 4. TLS: no ACME yet, said plainly; a certificate for another name warns.
+    expect(await screen.findByRole("heading", { name: "Step 4 of 6: Certificate" })).toBeInTheDocument();
+    expect(screen.getByText(/Automatic certificates \(ACME, such as Let's Encrypt\) are not available yet/)).toBeInTheDocument();
+    const cert = screen.getByLabelText("Certificate chain (PEM)");
+    await user.clear(cert);
+    await user.type(cert, "/etc/rustpost/other.pem");
+    await user.click(screen.getByRole("button", { name: "Check certificate" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("names other.example.net and not mail.example.org");
+    await user.click(screen.getByRole("radio", { name: "Make a self-signed certificate now" }));
+    expect(screen.getByText(/Browsers and mail apps will warn/)).toBeInTheDocument();
+    await next(user);
+
+    // 5. The administrator: the address is suggested; the passwords must match.
+    expect(await screen.findByRole("heading", { name: "Step 5 of 6: Administrator" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Address")).toHaveValue("admin@example.org");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.type(screen.getByLabelText("Password again"), "correct horse batter");
+    await next(user);
+    expect(await screen.findByText("The two passwords are different.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Password again"), "y");
+    await next(user);
+
+    // 6. The summary hides the secrets, then Finish shows the records.
+    expect(await screen.findByRole("heading", { name: "Step 6 of 6: Review" })).toBeInTheDocument();
+    expect(screen.getByText("s3://rustpost-mail (https://s3.example.net)")).toBeInTheDocument();
+    expect(screen.queryByText(/s3cr3t|correct horse/)).not.toBeInTheDocument();
+    // Going back keeps what was typed.
+    await user.click(screen.getByRole("tab", { name: "Server and domain" }));
+    expect(await screen.findByLabelText("Server host name")).toHaveValue("mail.example.org");
+    await next(user);
+    await next(user);
+    await next(user);
+    await next(user);
+    await user.click(await screen.findByRole("button", { name: "Finish setup" }));
+
+    const heading3 = await screen.findByRole("heading", { name: "RustPost is set up" });
+    await waitFor(() => expect(heading3).toHaveFocus());
+    expect(screen.getByRole("status")).toHaveTextContent("/etc/rustpost/rustpost.toml");
+    expect(screen.getAllByText("10 mail.example.org.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Copy as a zone file" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the admin console" })).toHaveAttribute("href", "https://mail.example.org/admin/");
+    expect(server.setup.finished?.storage).toEqual({
+      backend: "s3",
+      bucket: "rustpost-mail",
+      endpoint: "https://s3.example.net",
+      accessKeyId: "AKEXAMPLE",
+      secretAccessKey: "s3cr3t",
+    });
+    expect(server.setup.finished?.tls).toEqual({ mode: "selfSigned" });
+    expect(setupCalls(requests).at(-1)).toBe("POST /api/setup/finish");
+    // The token is forgotten once it is spent.
+    expect(sessionStorage.getItem("rustpost.setup.token")).toBeNull();
+  });
+
+  it("says when the configuration cannot be written, and does not offer Finish", async () => {
+    const { user } = renderApp({
+      path: LINK,
+      intercept: (url) => {
+        if (!url.endsWith("/api/setup/state")) return null;
+        const state: Partial<SetupState> = {
+          configPath: "/etc/rustpost/rustpost.toml",
+          configWritable: false,
+          layout: "container",
+          defaults: { storeUrl: "postgres://x@db/y", hostname: "mail.example.org", domain: "example.org", blobPath: "/b", tlsCert: "/c", tlsKey: "/k" },
+          acme: false,
+          pgPasswordFromEnv: false,
+          s3CredentialsFromEnv: false,
+          minPasswordLength: 10,
+        };
+        return json(state);
+      },
+    });
+    expect(await screen.findByText(/The server can't write its configuration file/)).toHaveTextContent("mount it without :ro");
+    expect(screen.getByText("For example postgres://rustpost:password@localhost/rustpost")).toBeInTheDocument();
+    // Jump to the end through each step.
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    for (const title of ["Server and domain", "Message storage", "Certificate"]) {
+      await screen.findByRole("heading", { name: new RegExp(title) });
+      if (title === "Certificate") await user.click(screen.getByRole("radio", { name: "Make a self-signed certificate now" }));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+    }
+    await screen.findByRole("heading", { name: /Administrator/ });
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.type(screen.getByLabelText("Password again"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("button", { name: "Finish setup" })).toBeDisabled();
+  });
+
+  it("is translated into Spanish", async () => {
+    renderApp({ path: LINK, locale: "es" });
+    expect(await screen.findByRole("heading", { name: "Paso 1 de 6: Base de datos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Probar la conexión" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Siguiente" })).toBeInTheDocument();
+  });
+
+  it("lays out right to left, with addresses and paths still left to right", async () => {
+    renderApp({ path: LINK, locale: PSEUDO_RTL_LOCALE });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    await waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
+    expect(screen.getByLabelText("PostgreSQL address")).toHaveAttribute("dir", "ltr");
+    const steps = screen.getByLabelText("Setup steps");
+    expect(within(steps).getByText("Database")).toBeInTheDocument();
+  });
+});

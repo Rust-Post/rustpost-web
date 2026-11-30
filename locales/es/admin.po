@@ -42,8 +42,15 @@ msgstr ""
 msgid "{0, plural, one {# alias} other {# aliases}}"
 msgstr "{0, plural, one {# alias} other {# alias}}"
 
+#. placeholder {0}: report?.domains ?? 0
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "{0, plural, one {# domain} other {# domains}}"
+msgstr "{0, plural, one {# dominio} other {# dominios}}"
+
 #. placeholder {0}: domain.users
+#. placeholder {0}: report?.users ?? 0
 #: apps/admin/src/domains/DomainDetailPage.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
 msgid "{0, plural, one {# user} other {# users}}"
 msgstr "{0, plural, one {# usuario} other {# usuarios}}"
 
@@ -238,6 +245,10 @@ msgstr "<0>{recipient}</0> no tiene ningún filtro de correo activo."
 msgid "A blocklist answers with an address in 127.0.0.0/8 that says why a sender is listed. With no rows, every answer counts as a listing. With rows, only answers inside one of them count, so you can leave out the parts of a list you don't want to act on."
 msgstr "Una lista de bloqueo responde con una dirección dentro de 127.0.0.0/8 que dice por qué figura un remitente. Sin filas, cualquier respuesta cuenta como un listado. Con filas, solo cuentan las respuestas que caen dentro de alguna, así puedes dejar fuera las partes de una lista sobre las que no quieres actuar."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "A directory on this server (simplest, for one server)"
+msgstr "Un directorio en este servidor (lo más sencillo, para un solo servidor)"
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "A DNS blocklist (RBL or DNSBL) is a list of servers or domains known for sending spam, kept by a third party. When another server delivers mail, this server asks each enabled blocklist about it. A blocklist that doesn't answer, or refuses the question, never blocks mail. Read a blocklist's terms of use before you enable it: most are free only for small volumes."
 msgstr "Una lista de bloqueo DNS (RBL o DNSBL) es una lista de servidores o dominios conocidos por enviar spam, mantenida por un tercero. Cuando otro servidor entrega correo, este servidor pregunta por él a cada lista de bloqueo activada. Una lista que no responde, o que rechaza la consulta, nunca bloquea correo. Lee las condiciones de uso de una lista antes de activarla: la mayoría solo son gratuitas para volúmenes pequeños."
@@ -282,6 +293,10 @@ msgstr "Un registro TLSA, firmado con DNSSEC, indica qué clave tiene el certifi
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "A working blocklist lists this entry."
 msgstr "Una lista de bloqueo que funciona incluye esta entrada."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Access key ID"
+msgstr "ID de la clave de acceso"
 
 #: apps/admin/src/shell/AccountMenu.tsx
 #: apps/admin/src/shell/AccountMenu.tsx
@@ -376,6 +391,10 @@ msgstr "Añade el primer dominio para empezar a recibir correo para él."
 msgid "Add the first user to give them a mailbox."
 msgstr "Añade el primer usuario para darle un buzón."
 
+#: apps/admin/src/setup/Done.tsx
+msgid "Add them at your DNS provider. Until they are published, other servers can't deliver mail here. The admin console checks them for you under Domains."
+msgstr "Añádelos en tu proveedor de DNS. Hasta que estén publicados, otros servidores no pueden entregar correo aquí. La consola de administración los comprueba por ti en Dominios."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Add to the score"
 msgstr "Sumar a la puntuación"
@@ -395,6 +414,7 @@ msgid "Added {0}"
 msgstr "Añadido el {0}"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Address"
 msgstr "Dirección"
@@ -431,6 +451,11 @@ msgstr "Roles de administración guardados."
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Admin sections"
 msgstr "Secciones de administración"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Administrator"
+msgstr "Administrador"
 
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
@@ -489,6 +514,10 @@ msgstr "Ya la usa un usuario o un alias."
 msgid "Also check IPv6 clients"
 msgstr "Comprobar también clientes IPv6"
 
+#: apps/admin/src/setup/messages.ts
+msgid "An account with this address exists already. Choose another address."
+msgstr "Ya existe una cuenta con esta dirección. Elige otra dirección."
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "An administrator paused this user's filters."
 msgstr "Un administrador pausó los filtros de este usuario."
@@ -500,6 +529,10 @@ msgstr "Un alias es una dirección adicional para un buzón; por ejemplo, ventas
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "An allowed address or domain only counts when the message proves it really comes from that domain: SPF passes for the sender the delivering server names, or a DKIM signature of the domain in the From line verifies. Anyone can write any sender address on a message, so without that proof the entry is ignored and the message is filtered like any other. Otherwise forging an allowed sender would be a way around the filter."
 msgstr "Una dirección o un dominio permitidos solo cuentan cuando el mensaje demuestra que de verdad viene de ese dominio: SPF pasa para el remitente que indica el servidor que entrega, o se verifica una firma DKIM del dominio de la línea De. Cualquiera puede escribir cualquier dirección de remitente en un mensaje, así que sin esa prueba la entrada se ignora y el mensaje se filtra como cualquier otro. De lo contrario, falsificar un remitente permitido sería una forma de saltarse el filtro."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "An S3 bucket: AWS or a compatible service such as Garage, Cloudflare R2 or Backblaze B2 (needed for several servers)"
+msgstr "Un bucket S3: AWS o un servicio compatible como Garage, Cloudflare R2 o Backblaze B2 (necesario para varios servidores)"
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
@@ -534,6 +567,14 @@ msgstr "Cualquier resultado"
 msgid "Arrived through"
 msgstr "Llegó por"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+#~ msgid "At least {0} characters."
+#~ msgstr ""
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "At least {minimum} characters."
+msgstr "Al menos {minimum} caracteres."
+
 #: apps/admin/src/users/fields.tsx
 msgid "At least 10 characters. Longer is stronger; a few random words work well."
 msgstr "Al menos 10 caracteres. Cuanto más larga, más segura; unas cuantas palabras al azar funcionan bien."
@@ -546,6 +587,10 @@ msgstr "Al menos un destinatario espera otro intento de entrega."
 msgid "Autoconfig and autodiscover let mail apps such as Thunderbird and Outlook find the server settings from just an address."
 msgstr "Autoconfig y autodiscover permiten que aplicaciones como Thunderbird y Outlook encuentren la configuración del servidor solo con la dirección."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now."
+msgstr "Los certificados automáticos (ACME, como Let's Encrypt) aún no están disponibles. Usa un certificado que ya tengas o, de momento, uno autofirmado."
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Automatic replies"
@@ -554,6 +599,10 @@ msgstr "Respuestas automáticas"
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Automatic setup"
 msgstr "Configuración automática"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Back"
+msgstr "Atrás"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -590,9 +639,25 @@ msgstr "Ambos sentidos"
 msgid "Bounced"
 msgstr "Devuelto"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Browsers and mail apps will warn about a self-signed certificate until you replace it with one from a certificate authority."
+msgstr "Los navegadores y las aplicaciones de correo avisarán de un certificado autofirmado hasta que lo sustituyas por uno de una autoridad de certificación."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Bucket"
+msgstr "Bucket"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Can be left empty: the server has keys in its environment."
+msgstr "Puede quedar vacío: el servidor tiene claves en su entorno."
+
 #: apps/admin/src/api/problems.ts
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Can't reach the server. If it restarted, open the new setup link from its log."
+msgstr "No se puede contactar con el servidor. Si se reinició, abre el nuevo enlace de configuración de su registro."
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -604,9 +669,31 @@ msgstr "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a 
 msgid "Cancel"
 msgstr "Cancelar"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Certificate"
+msgstr "Certificado"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Certificate chain (PEM)"
+msgstr "Cadena de certificados (PEM)"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Certificate files on this server"
+msgstr "Archivos de certificado en este servidor"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Certificate for {hostname}"
+msgstr "Certificado para {hostname}"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Check again"
 msgstr "Comprobar de nuevo"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Check certificate"
+msgstr "Comprobar el certificado"
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Checked <0>{relative}</0>"
@@ -657,9 +744,25 @@ msgstr "Próximamente"
 msgid "Compact"
 msgstr "Compacta"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Configuration file"
+msgstr "Archivo de configuración"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Connected, and the tables are up to date. The database is empty."
+msgstr "Conectado, y las tablas están al día. La base de datos está vacía."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Connected, and the tables are up to date. This database already has {domains} and {users}; setup adds to them."
+msgstr "Conectado, y las tablas están al día. Esta base de datos ya tiene {domains} y {users}; lo que configures se añadirá a lo que ya hay."
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Content of {name}"
 msgstr "Contenido de {name}"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Continue"
+msgstr "Continuar"
 
 #: packages/ui/src/components/CopyButton.tsx
 #: packages/ui/src/components/CopyButton.tsx
@@ -688,6 +791,10 @@ msgstr "Copiar dirección"
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Copy all as zone file"
 msgstr "Copiar todo como archivo de zona"
+
+#: apps/admin/src/setup/Done.tsx
+msgid "Copy as a zone file"
+msgstr "Copiar como archivo de zona"
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Copy link"
@@ -745,12 +852,17 @@ msgstr "No se pudo comprobar"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
+#: apps/admin/src/setup/Done.tsx
 msgid "Couldn't copy. Select the text and copy it by hand."
 msgstr "No se pudo copiar. Selecciona el texto y cópialo a mano."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Couldn't store the message for <0>{recipient}</0>, and asked the sending server to try again later."
 msgstr "No se pudo guardar el mensaje para <0>{recipient}</0> y se pidió al servidor emisor que lo intente más tarde."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Couldn't use the database. Check the address, the user name and the password."
+msgstr "No se pudo usar la base de datos. Comprueba la dirección, el nombre de usuario y la contraseña."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Create a DKIM key"
@@ -808,6 +920,11 @@ msgstr "Oscuro"
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Data Query Service key"
 msgstr "Clave de Data Query Service"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Database"
+msgstr "Base de datos"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Debug and more severe"
@@ -969,6 +1086,7 @@ msgstr "No se envió la respuesta de fuera de la oficina de <0>{recipient}</0>."
 msgid "Direction"
 msgstr "Sentido"
 
+#: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
@@ -1182,6 +1300,10 @@ msgstr "Política de cifrado (DANE)"
 msgid "Encryption required (MTA-STS)"
 msgstr "Cifrado obligatorio (MTA-STS)"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Endpoint"
+msgstr "Endpoint"
+
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Enter a display name."
@@ -1193,9 +1315,17 @@ msgstr "Escribe un nombre visible."
 msgid "Enter a domain name such as example.org."
 msgstr "Escribe un nombre de dominio como example.org."
 
+#: apps/admin/src/setup/messages.ts
+msgid "Enter a domain name, such as example.org."
+msgstr "Escribe un nombre de dominio, como example.org."
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Enter a domain name."
 msgstr "Escribe un nombre de dominio."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Enter a full host name, such as mail.example.org."
+msgstr "Escribe un nombre de host completo, como mail.example.org."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter a number above 0, up to 1000."
@@ -1219,6 +1349,10 @@ msgstr "Introduce un número, como 5 o 2,5."
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Enter a password or generate one."
 msgstr "Escribe una contraseña o genera una."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Enter a valid address, such as admin@example.org."
+msgstr "Escribe una dirección válida, como admin@example.org."
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
@@ -1363,6 +1497,18 @@ msgstr "Busca un mensaje y mira qué pasó con él: quién lo envió, qué decid
 msgid "Find a message of the domains you manage and see what happened to it. Recipients in other domains are left out unless the sender is yours."
 msgstr "Busca un mensaje de los dominios que administras y mira qué pasó con él. Los destinatarios de otros dominios se omiten, salvo que el remitente sea tuyo."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Finish setup"
+msgstr "Terminar la configuración"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Finishing creates the domain and the administrator, writes the configuration file and starts the mail server with it."
+msgstr "Al terminar se crean el dominio y el administrador, se escribe el archivo de configuración y se inicia con él el servidor de correo."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "First mail domain"
+msgstr "Primer dominio de correo"
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Following: new lines appear by themselves."
 msgstr "Siguiendo: las líneas nuevas aparecen solas."
@@ -1373,6 +1519,14 @@ msgstr "Siguiendo: las líneas nuevas aparecen solas."
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "for <0>{0}</0>"
 msgstr "para <0>{0}</0>"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "For example postgres://rustpost:password@localhost/rustpost"
+msgstr "Por ejemplo postgres://rustpost:contraseña@localhost/rustpost"
+
+#: apps/admin/src/setup/Done.tsx
+msgid "For this server (DANE)"
+msgstr "Para este servidor (DANE)"
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Forwarding"
@@ -1466,6 +1620,10 @@ msgstr "Oculto en el directorio"
 msgid "Hidden users can still receive mail and sign in; other users cannot find them in the directory."
 msgstr "Los usuarios ocultos pueden seguir recibiendo correo e iniciando sesión; los demás usuarios no los encuentran en el directorio."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Hide {label}"
+msgstr "Ocultar {label}"
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
 msgid "Hide password"
@@ -1486,6 +1644,14 @@ msgstr "Cómo verifica y filtra este servidor el correo que recibe. Los cambios 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr "Si la activas de todos modos, el correo se firmará con una clave que los servidores de destino no pueden consultar, y podría rechazarse o acabar en spam hasta que se publique el registro."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+#~ msgid "In {0}."
+#~ msgstr ""
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "In {domain}."
+msgstr "En {domain}."
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Inbound"
@@ -1551,6 +1717,10 @@ msgstr "El correo no deseado nunca se reenvía."
 msgid "KB"
 msgstr "KB"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Key prefix"
+msgstr "Prefijo de las claves"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Kind"
 msgstr "Tipo"
@@ -1609,6 +1779,10 @@ msgstr "Último inicio de sesión: {0}."
 msgid "Last tested {checked}."
 msgstr "Última prueba: {checked}."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Leave empty for AWS. For other services, their address, such as https://s3.example.net."
+msgstr "Déjalo vacío para AWS. Para otros servicios, su dirección, como https://s3.example.net."
+
 #: apps/admin/src/users/fields.tsx
 msgid "Leave empty for unlimited."
 msgstr "Déjalo vacío para que sea ilimitada."
@@ -1663,6 +1837,7 @@ msgid "Load more"
 msgstr "Cargar más"
 
 #: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -1703,6 +1878,10 @@ msgstr "Resultados de la consulta"
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Mail delivery"
 msgstr "Entrega de correo"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Mail domain"
+msgstr "Dominio de correo"
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Mail filter settings"
@@ -1771,6 +1950,10 @@ msgstr "El correo enviado a cualquiera de estas direcciones llega a este buzón.
 msgid "Mail works, but the records marked below could protect the domain better."
 msgstr "El correo funciona, pero los registros señalados abajo podrían proteger mejor el dominio."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Make a self-signed certificate now"
+msgstr "Crear ahora un certificado autofirmado"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Manage aliases"
 msgstr "Gestionar alias"
@@ -1790,6 +1973,11 @@ msgstr "Significado"
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Message details"
 msgstr "Detalles del mensaje"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Message storage"
+msgstr "Almacenamiento de mensajes"
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -1836,6 +2024,10 @@ msgstr "MX indica a otros servidores de correo dónde entregar el correo del dom
 msgid "Name"
 msgstr "Nombre"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Name (optional)"
+msgstr "Nombre (opcional)"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
 msgstr "Los nombres terminan en punto porque son nombres completos: si tu proveedor solo pide la parte anterior al dominio, no vuelvas a añadirlo."
@@ -1871,6 +2063,11 @@ msgstr "Nueva contraseña establecida. Se ha cerrado la sesión de {address} en 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Newer, with a much shorter record. Some receivers ignore it, so use it next to an RSA key, not instead of one."
 msgstr "Más moderna y con un registro mucho más corto. Algunos servidores de destino la ignoran, así que úsala junto a una clave RSA, no en su lugar."
+
+#: apps/admin/src/setup/Done.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Next"
+msgstr "Siguiente"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Next attempt: <0/>"
@@ -2055,6 +2252,10 @@ msgstr "Desactivado: los filtros no pueden reenviar correo"
 msgid "On"
 msgstr "Activado"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "On a local disk; back it up together with the database."
+msgstr "En un disco local; haz copia de seguridad de él junto con la base de datos."
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "On from {from}"
 msgstr "Activado desde el {from}"
@@ -2099,9 +2300,17 @@ msgstr "Solo direcciones de este servidor"
 msgid "Only server administrators can see the server log"
 msgstr "Solo los administradores del servidor pueden ver el registro del servidor"
 
+#: apps/admin/src/setup/Done.tsx
+msgid "Open it at this address"
+msgstr "Abrirla en esta dirección"
+
 #: apps/admin/src/shell/TopBar.tsx
 msgid "Open navigation"
 msgstr "Abrir navegación"
+
+#: apps/admin/src/setup/Done.tsx
+msgid "Open the admin console"
+msgstr "Abrir la consola de administración"
 
 #: apps/admin/src/auth/NotAuthorized.tsx
 msgid "Open the webmail"
@@ -2115,6 +2324,10 @@ msgstr "Abrir correo web"
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Opportunistic"
 msgstr "Oportunista"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Optional: keys start with this, to share a bucket."
+msgstr "Opcional: las claves empiezan por esto, para compartir un bucket."
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Optional: setup for mail apps"
@@ -2179,9 +2392,14 @@ msgid "Pass"
 msgstr "Correcto"
 
 #: apps/admin/src/auth/LoginPage.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Password"
 msgstr "Contraseña"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Password again"
+msgstr "Repite la contraseña"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Pause"
@@ -2224,6 +2442,10 @@ msgstr "Error permanente"
 msgid "Placed in the outbound queue as <0>{id}</0>."
 msgstr "Puesto en la cola de salida como <0>{id}</0>."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "PostgreSQL address"
+msgstr "Dirección de PostgreSQL"
+
 #: apps/admin/src/components/Pager.tsx
 #: apps/admin/src/components/Pager.tsx
 msgid "Previous page"
@@ -2237,6 +2459,10 @@ msgstr "Principal"
 msgid "Primary address, can't be removed"
 msgstr "Dirección principal, no se puede quitar"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Private key (PEM)"
+msgstr "Clave privada (PEM)"
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Profile"
 msgstr "Perfil"
@@ -2244,6 +2470,10 @@ msgstr "Perfil"
 #: apps/admin/src/shell/LanguageMenu.tsx
 msgid "Pseudo-locale (testing)"
 msgstr "Pseudoidioma (pruebas)"
+
+#: apps/admin/src/setup/Done.tsx
+msgid "Publish these DNS records"
+msgstr "Publica estos registros DNS"
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Publish these records at the DNS provider of {name}. Each one is looked up live and compared with what this server needs. Changes can take a few hours to spread."
@@ -2374,6 +2604,10 @@ msgstr "Rechaza el correo cuyo dominio remitente o nombre de servidor está list
 msgid "Refuses this server"
 msgstr "Rechaza a este servidor"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Region"
+msgstr "Región"
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Rejected"
 msgstr "Rechazado"
@@ -2489,6 +2723,10 @@ msgstr "Códigos de respuesta"
 msgid "Reverse DNS"
 msgstr "DNS inverso"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Review"
+msgstr "Revisión"
+
 #: apps/admin/src/components/Pager.tsx
 msgid "Rows per page"
 msgstr "Filas por página"
@@ -2521,6 +2759,14 @@ msgstr "En marcha desde hace"
 msgid "RustPost Admin: overview"
 msgstr "RustPost Admin: resumen"
 
+#: apps/admin/src/setup/Done.tsx
+msgid "RustPost is set up"
+msgstr "RustPost está configurado"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "RustPost keeps everything but message bodies in PostgreSQL. Testing connects and creates or updates its tables."
+msgstr "RustPost guarda en PostgreSQL todo menos el contenido de los mensajes. La prueba se conecta y crea o actualiza sus tablas."
+
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Same as the system"
 msgstr "Igual que el sistema"
@@ -2550,6 +2796,10 @@ msgstr "Guardar cuota"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save roles"
 msgstr "Guardar roles"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Saved in a file of its own next to the configuration, readable only by the server."
+msgstr "Se guarda en un archivo propio junto a la configuración, que solo puede leer el servidor."
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Script <0>{name}</0>"
@@ -2587,9 +2837,17 @@ msgstr "Buscar mensajes"
 msgid "Searching…"
 msgstr "Buscando…"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Secret access key"
+msgstr "Clave de acceso secreta"
+
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "See which of your enabled blocklists has an IP address or a domain, and what its answer means. Useful when a sender says their mail was refused."
 msgstr "Mira cuáles de tus listas de bloqueo activadas tienen una dirección IP o un dominio, y qué significa su respuesta. Útil cuando un remitente dice que su correo fue rechazado."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Self-signed, made now"
+msgstr "Autofirmado, creado ahora"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -2653,6 +2911,10 @@ msgstr "Admin. del servidor"
 msgid "Server administrator"
 msgstr "Administrador del servidor"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Server and domain"
+msgstr "Servidor y dominio"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Server checks"
 msgstr "Comprobaciones del servidor"
@@ -2668,6 +2930,11 @@ msgstr "Predeterminado del servidor"
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Server default ({value})"
 msgstr "Predeterminado del servidor ({value})"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Server host name"
+msgstr "Nombre de host del servidor"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Server log"
@@ -2693,6 +2960,11 @@ msgstr "fijado para este dominio"
 msgid "Set password"
 msgstr "Establecer contraseña"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Set up RustPost"
+msgstr "Configurar RustPost"
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Setting a new password signs the user out of their other web sessions. Tell them the new password in person or another safe way."
 msgstr "Al establecer una contraseña nueva se cierran las otras sesiones web del usuario. Comunícale la contraseña en persona o por otra vía segura."
@@ -2702,9 +2974,25 @@ msgstr "Al establecer una contraseña nueva se cierran las otras sesiones web de
 msgid "Settings"
 msgstr "Configuración"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Setup"
+msgstr "Configuración"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Setup link or token"
+msgstr "Enlace o token de configuración"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Setup steps"
+msgstr "Pasos de la configuración"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Shortcuts"
 msgstr "Accesos directos"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Show {label}"
+msgstr "Mostrar {label}"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Show in the global address list"
@@ -2738,6 +3026,10 @@ msgstr "Iniciar sesión"
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Sign in to the admin console"
 msgstr "Inicia sesión en la consola de administración"
+
+#: apps/admin/src/setup/Done.tsx
+msgid "Sign in to the admin console with the administrator account. Once DNS points to this server it is at <0>{adminUrl}</0>; until then, use this server's address. The browser will show the server's own certificate from now on."
+msgstr "Inicia sesión en la consola de administración con la cuenta de administrador. Cuando el DNS apunte a este servidor, estará en <0>{adminUrl}</0>; hasta entonces, usa la dirección de este servidor. A partir de ahora el navegador mostrará el certificado propio del servidor."
 
 #: apps/admin/src/auth/NotAuthorized.tsx
 msgid "Sign in with another account"
@@ -2805,6 +3097,10 @@ msgstr "Falla leve"
 msgid "Some of the values aren't in the expected format."
 msgstr "Algunos valores no tienen el formato esperado."
 
+#: apps/admin/src/setup/messages.ts
+msgid "Some of the values aren't valid. Check the fields marked below."
+msgstr "Algunos valores no son válidos. Revisa los campos marcados abajo."
+
 #: apps/admin/src/api/problems.ts
 msgid "Some of the values aren't valid. Check the form and try again."
 msgstr "Algunos valores no son válidos. Revisa el formulario y vuelve a intentarlo."
@@ -2814,6 +3110,8 @@ msgid "Some records couldn't be checked. Check again in a moment."
 msgstr "Algunos registros no se pudieron comprobar. Vuelve a comprobarlos en un momento."
 
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/setup/messages.ts
+#: apps/admin/src/setup/messages.ts
 msgid "Something went wrong. Try again."
 msgstr "Algo salió mal. Vuelve a intentarlo."
 
@@ -2850,6 +3148,10 @@ msgstr "Estadísticas"
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Status"
 msgstr "Estado"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Step {number} of {total}: {title}"
+msgstr "Paso {number} de {total}: {title}"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Steps the filter took: {steps}"
@@ -2918,6 +3220,14 @@ msgstr "Probar"
 msgid "Test {0}"
 msgstr "Probar {0}"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Test connection"
+msgstr "Probar la conexión"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Test passed: a test message was written to {location}, read back and deleted in {milliseconds} ms."
+msgstr "Prueba superada: se escribió un mensaje de prueba en {location}, se volvió a leer y se borró en {milliseconds} ms."
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Test result of {name}"
 msgstr "Resultado de la prueba de {name}"
@@ -2925,6 +3235,10 @@ msgstr "Resultado de la prueba de {name}"
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Test result: {label}"
 msgstr "Resultado de la prueba: {label}"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Test storage"
+msgstr "Probar el almacenamiento"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Tests that fired"
@@ -2946,9 +3260,17 @@ msgstr "La dirección y el puerto en los que escucha el servicio se configuran e
 msgid "The address may be mistyped, or the item was deleted."
 msgstr "Puede que la dirección esté mal escrita o que el elemento se haya eliminado."
 
+#: apps/admin/src/setup/messages.ts
+msgid "The address must be in the mail domain of the previous step."
+msgstr "La dirección debe estar en el dominio de correo del paso anterior."
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "The address of the delivering server, or a network in CIDR notation such as 192.0.2.0/24."
 msgstr "La dirección del servidor que entrega, o una red en notación CIDR como 192.0.2.0/24."
+
+#: apps/admin/src/setup/Done.tsx
+msgid "The administrator account existed already, from an earlier attempt; its password was kept."
+msgstr "La cuenta de administrador ya existía, de un intento anterior; se ha mantenido su contraseña."
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "The blocklist answered {answers}, but none of its return-code rules covers that answer, so it doesn't count as a listing."
@@ -2986,9 +3308,33 @@ msgstr "La lista de bloqueo rechaza las consultas del resolvedor DNS de este ser
 msgid "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
 msgstr "La lista de bloqueo funciona con direcciones IPv4, pero su entrada de prueba IPv6 no está listada, así que no tiene datos IPv6. Edítala y desactiva \"Comprobar también clientes IPv6\"."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The certificate and key load, but the certificate names {names} and not {hostname}. Mail apps will refuse it."
+msgstr "El certificado y la clave se cargan, pero el certificado nombra {names} y no {hostname}. Las aplicaciones de correo lo rechazarán."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The certificate and key load. The certificate names {names} and expires on {expires}."
+msgstr "El certificado y la clave se cargan. El certificado nombra {names} y caduca el {expires}."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The certificate and key load. The certificate names {names}."
+msgstr "El certificado y la clave se cargan. El certificado nombra {names}."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
 msgstr "El archivo del certificado tiene ahora una clave nueva, que el servidor empezará a usar en su próximo reinicio. Publica este registro junto al actual, espera al menos el TTL del registro y después reinicia; si reinicias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice."
+
+#: apps/admin/src/setup/messages.ts
+msgid "The certificate or its key couldn't be loaded."
+msgstr "No se pudo cargar el certificado o su clave."
+
+#: apps/admin/src/setup/messages.ts
+msgid "The configuration file couldn't be written."
+msgstr "No se pudo escribir el archivo de configuración."
+
+#: apps/admin/src/setup/Done.tsx
+msgid "The configuration was written to <0>{configPath}</0> and the mail server is starting with it. This page's temporary certificate goes away with the setup mode."
+msgstr "La configuración se escribió en <0>{configPath}</0> y el servidor de correo se está iniciando con ella. El certificado temporal de esta página desaparece con el modo de configuración."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The connection was not encrypted."
@@ -3034,6 +3380,10 @@ msgstr "El dominio todavía tiene usuarios o alias. Elimínalos o muévelos prim
 msgid "The domain the blocklist is queried under. Its operator's documentation names it."
 msgstr "El dominio bajo el que se consulta la lista de bloqueo. Lo indica la documentación de su operador."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The domain to receive mail for, such as example.org. Add more in the admin console later."
+msgstr "El dominio para el que recibir correo, como example.org. Añade más después en la consola de administración."
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "The domains this server receives mail for. Each one needs a few DNS records."
 msgstr "Los dominios para los que este servidor recibe correo. Cada uno necesita algunos registros DNS."
@@ -3057,6 +3407,10 @@ msgstr "El filtro reenvía a más direcciones de las permitidas para un mensaje;
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The filter may not create more folders, so the message went to the default folder."
 msgstr "El filtro no puede crear más carpetas, así que el mensaje fue a la carpeta predeterminada."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The full chain, server certificate first, such as fullchain.pem."
+msgstr "La cadena completa, con el certificado del servidor primero, como fullchain.pem."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The global address list: what other users of the organization see when they look this user up."
@@ -3238,6 +3592,10 @@ msgstr "El nombre con el que se presentó el servidor emisor no existe en DNS."
 msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
 msgstr "La clave nueva empieza como pendiente: no se firma nada con ella hasta que publiques su registro y la actives."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The password can be left out: the server has one in PGPASSWORD."
+msgstr "Se puede omitir la contraseña: el servidor tiene una en PGPASSWORD."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The policy is \"p=none\": receivers only send reports and still deliver forged mail. That is fine while you watch the reports; change it to \"p=quarantine\" or \"p=reject\" once your real mail passes."
 msgstr "La política es \"p=none\": los servidores de destino solo envían informes y siguen entregando el correo falsificado. Está bien mientras revisas los informes; cámbiala a \"p=quarantine\" o \"p=reject\" cuando tu correo legítimo pase las comprobaciones."
@@ -3245,6 +3603,10 @@ msgstr "La política es \"p=none\": los servidores de destino solo envían infor
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The primary address is the sign-in name. It can't be removed; delete or disable the user instead."
 msgstr "La dirección principal es el nombre de inicio de sesión. No se puede quitar; elimina o desactiva el usuario."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The public name of this server, which MX records point to, such as mail.example.org."
+msgstr "El nombre público de este servidor, al que apuntan los registros MX, como mail.example.org."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The receiving server answered"
@@ -3387,6 +3749,14 @@ msgstr "La dirección del servidor emisor no tiene nombre DNS inverso."
 msgid "The sending server's address is on a blocklist."
 msgstr "La dirección del servidor emisor está en una lista de bloqueo."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+#~ msgid "The server can't write its configuration file <0>{0}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
+#~ msgstr ""
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The server can't write its configuration file <0>{configPath}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
+msgstr "El servidor no puede escribir su archivo de configuración <0>{configPath}</0>. Haz que ese directorio admita escritura para el servidor (con Docker: móntalo sin :ro y con propietario uid 999) y vuelve a cargar esta página."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
 msgstr "El servidor no conoce esta lista de bloqueo."
@@ -3398,6 +3768,10 @@ msgstr "El servidor no conoce esta señal."
 #: apps/admin/src/api/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr "El servidor tuvo un problema. Vuelve a intentarlo más tarde."
+
+#: apps/admin/src/setup/messages.ts
+msgid "The server had a problem. Try again; the details below may say why."
+msgstr "El servidor tuvo un problema. Inténtalo de nuevo; los detalles de abajo pueden decir por qué."
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "The server keeps these records for a limited time (30 days unless its configuration says otherwise) and writes them in the background. Under heavy load or after a crash a record can be missing or incomplete even though the mail itself is safe."
@@ -3476,6 +3850,14 @@ msgstr "El filtro antispam calificó el mensaje como spam."
 msgid "The SPF record doesn't allow this server to send mail for the domain, so its mail can be rejected or land in spam. Add \"mx\" to the record, or replace it with the recommended value."
 msgstr "El registro SPF no permite a este servidor enviar correo del dominio, así que su correo puede rechazarse o acabar en spam. Añade \"mx\" al registro o sustitúyelo por el valor recomendado."
 
+#: apps/admin/src/setup/messages.ts
+msgid "The storage settings aren't valid."
+msgstr "Los ajustes del almacenamiento no son válidos."
+
+#: apps/admin/src/setup/messages.ts
+msgid "The test write to the message storage failed."
+msgstr "Falló la escritura de prueba en el almacenamiento de mensajes."
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The tests below added up to a score over the limit."
 msgstr "Las pruebas de abajo sumaron una puntuación superior al límite."
@@ -3487,6 +3869,10 @@ msgstr "Los registros TLSA están firmados, pero describen una clave distinta de
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here."
 msgstr "Los registros TLSA solo usan tipos con los que los servidores de correo no pueden comprobar un certificado (usos 0 y 1, o desconocidos), así que los remitentes exigen cifrado pero no pueden distinguir el servidor real de un impostor. Sustitúyelos por el registro que se muestra aquí."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The two passwords are different."
+msgstr "Las dos contraseñas son distintas."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "The user can't sign in to the webmail, IMAP or SMTP. Mail sent to them is still accepted."
@@ -3589,6 +3975,10 @@ msgstr "Se comprueban antes que nada, en este orden: direcciones IP permitidas, 
 msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
 msgstr "Ya no podrá iniciar sesión en el correo web, IMAP ni SMTP, y sus sesiones web abiertas se cerrarán. El correo que se le envíe se seguirá aceptando y guardando. Puedes volver a activar la cuenta cuando quieras."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "This account can manage the whole server. It can also receive mail."
+msgstr "Esta cuenta puede administrar todo el servidor. También puede recibir correo."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "This account is active"
 msgstr "Esta cuenta está activa"
@@ -3639,6 +4029,7 @@ msgid "This domain has already been added."
 msgstr "Este dominio ya se ha añadido."
 
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/setup/messages.ts
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
 
@@ -3674,6 +4065,10 @@ msgstr "Esta clave ya no está pendiente. Recarga la página para ver su estado 
 msgid "This key was never used to sign mail. If you already published its record, remove it from DNS too."
 msgstr "Esta clave nunca se usó para firmar correo. Si ya publicaste su registro, quítalo también del DNS."
 
+#: apps/admin/src/setup/messages.ts
+msgid "This page needs the setup link from the server's log. Open that link, or paste its token below."
+msgstr "Esta página necesita el enlace de configuración del registro del servidor. Abre ese enlace o pega su token abajo."
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "This sender already got a reply in the current period."
 msgstr "Este remitente ya recibió una respuesta en el periodo actual."
@@ -3707,6 +4102,10 @@ msgstr "Este servidor no aloja este dominio."
 msgid "This server has no ManageSieve listener. Add a [managesieve] section with a listen address to rustpost.toml and restart it to offer the service."
 msgstr "Este servidor no escucha ManageSieve. Añade una sección [managesieve] con una dirección de escucha a rustpost.toml y reinícialo para ofrecer el servicio."
 
+#: apps/admin/src/setup/messages.ts
+msgid "This server is already set up. Sign in to the admin console instead."
+msgstr "Este servidor ya está configurado. Inicia sesión en la consola de administración."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "This server is listed, but another MX record has a lower number, and mail goes to the lowest number first. Give this server's MX record the lowest number, or remove the others."
 msgstr "Este servidor aparece, pero otro registro MX tiene un número más bajo, y el correo va primero al número más bajo. Pon el número más bajo en el registro MX de este servidor o quita los demás."
@@ -3733,6 +4132,7 @@ msgstr "Este usuario ya no existe. Elige otro."
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/setup/messages.ts
 #: apps/admin/src/sieve/text.tsx
 msgid "This value isn't valid."
 msgstr "Este valor no es válido."
@@ -3779,9 +4179,21 @@ msgstr "Hasta (opcional)"
 msgid "To stop mail to it, disable or delete the user."
 msgstr "Para dejar de recibir correo en ella, desactiva o elimina el usuario."
 
+#: apps/admin/src/setup/messages.ts
+msgid "Too long for a password."
+msgstr "Demasiado larga para una contraseña."
+
 #: apps/admin/src/api/problems.ts
 msgid "Too many attempts. Wait a few minutes and try again."
 msgstr "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Too many wrong setup tokens came from this address. Wait a few minutes and try again."
+msgstr "Llegaron demasiados tokens de configuración incorrectos desde esta dirección. Espera unos minutos y vuelve a intentarlo."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Too short for a password."
+msgstr "Demasiado corta para una contraseña."
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -3836,6 +4248,18 @@ msgstr "Ilimitada"
 msgid "Until time"
 msgstr "Hasta"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "us-east-1 when empty; Cloudflare R2 uses auto."
+msgstr "us-east-1 si está vacío; Cloudflare R2 usa auto."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Use a full path that starts with /."
+msgstr "Usa una ruta completa que empiece por /."
+
+#: apps/admin/src/setup/messages.ts
+msgid "Use a PostgreSQL address that starts with postgres://"
+msgstr "Usa una dirección de PostgreSQL que empiece por postgres://"
+
 #: apps/admin/src/api/problems.ts
 msgid "Use at least 10 characters for the password."
 msgstr "Usa al menos 10 caracteres para la contraseña."
@@ -3851,6 +4275,10 @@ msgstr "Usa solo dígitos, espacios y + ( ) - . /, con 40 caracteres como máxim
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
 msgstr "Usa letras, números, puntos, guiones, guiones bajos o signos más."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Use path-style addresses (bucket in the path, not in the host name)"
+msgstr "Usar direcciones de estilo ruta (el bucket en la ruta, no en el nombre de host)"
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Use server default"
@@ -3993,9 +4421,17 @@ msgstr "Qué hacer"
 msgid "When a sender is listed"
 msgstr "Cuando un remitente está listado"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "When the server started without a configuration, it wrote a one-time setup link to its log (for Docker: <0>docker compose logs rustpost</0>). Open that link, or paste it or its token here."
+msgstr "Cuando el servidor arrancó sin configuración, escribió en su registro un enlace de configuración de un solo uso (con Docker: <0>docker compose logs rustpost</0>). Abre ese enlace, o pega aquí el enlace o su token."
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Where mail for the domain goes, and the proof that mail from it is genuine."
 msgstr "Adónde va el correo del dominio y la prueba de que el correo que envía es auténtico."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Where message bodies are kept"
+msgstr "Dónde se guarda el contenido de los mensajes"
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Where users of {name} may send copies of their mail."

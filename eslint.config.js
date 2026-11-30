@@ -194,6 +194,8 @@ export default tseslint.config(
       "apps/admin/src/format.ts",
       "apps/admin/src/main.tsx",
       "apps/admin/src/domains/zone.ts",
+      "apps/admin/src/setup/api.ts",
+      "apps/admin/src/setup/form.ts",
       "apps/admin/src/components/styles.ts",
       "apps/admin/src/users/password.ts",
       "packages/ui/src/theme/**",
