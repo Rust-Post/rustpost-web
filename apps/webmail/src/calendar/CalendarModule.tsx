@@ -41,7 +41,7 @@ import { useCalendarPrefs, type CalendarPrefs } from "./locale.ts";
 import { MiniMonth } from "./MiniMonth.tsx";
 import { attendeeCount, calendarRefs, eventsOnDay, hasAttendees, myParticipant, sortEvents, toViewEvent, type CalendarRef, type ViewEvent } from "./model.ts";
 import { MonthView } from "./MonthView.tsx";
-import { takeOpenEventRequest } from "./navigation.ts";
+import { pendingOpenEventRequest, settleOpenEventRequest } from "./navigation.ts";
 import {
   createEvent,
   defaultAlerts,
@@ -292,7 +292,10 @@ export default function CalendarModule() {
   const ruleText = useCallback((view: ViewEvent) => ruleTextFor(view, rules, prefs.locale), [rules, prefs.locale]);
 
   // Open requests from mail ("View in calendar").
-  const [openRequest, setOpenRequest] = useState(() => takeOpenEventRequest());
+  const [openRequest, setOpenRequest] = useState(() => pendingOpenEventRequest());
+  // The event is looked for only once the view has moved to its day: a
+  // popover opened before that would be dropped when the grid re-renders.
+  const [openAnchored, setOpenAnchored] = useState(false);
   useEffect(() => {
     if (!openRequest || status !== "ready") return;
     const accountId = openRequest.accountId ?? store.ownAccountId;
@@ -302,12 +305,14 @@ export default function CalendarModule() {
       .then((event) => {
         if (cancelled) return;
         if (!event) {
+          settleOpenEventRequest(openRequest);
           setOpenRequest(null);
           return;
         }
         const day = event.showWithoutTime ? localDateOf(event.start) : localDateOf(toLocal(Date.parse(event.utcStart), prefs.zone));
         setAnchor(day);
         if (!narrow && settings.calendarView !== "month") updateSettings({ calendarView: WEEK });
+        setOpenAnchored(true);
       })
       .catch(store.report);
     return () => {
@@ -315,17 +320,19 @@ export default function CalendarModule() {
     };
   }, [openRequest, status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!openRequest || eventsStatus !== "ready") return;
+    if (!openRequest || !openAnchored || eventsStatus !== "ready") return;
     const accountId = openRequest.accountId ?? store.ownAccountId;
     const match = events.find((view) => view.accountId === accountId && (view.event.id === openRequest.eventId || view.event.baseEventId === openRequest.eventId));
     if (!match) return;
     const element = eventElement(match.key);
     if (element) {
+      settleOpenEventRequest(openRequest);
       setOpenRequest(null);
+      setOpenAnchored(false);
       element.focus();
       setPopover({ key: match.key, anchor: element });
     }
-  }, [openRequest, eventsStatus, events, store]);
+  }, [openRequest, openAnchored, eventsStatus, events, store]);
 
   // Questions ---------------------------------------------------------------------
 

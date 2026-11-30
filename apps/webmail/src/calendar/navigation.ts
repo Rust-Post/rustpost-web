@@ -15,8 +15,16 @@ export function requestOpenEvent(request: OpenEventRequest): void {
   pending = request;
 }
 
-export function takeOpenEventRequest(): OpenEventRequest | null {
-  const request = pending;
-  pending = null;
-  return request;
+/**
+ * The request waiting, if any. It stays until `settleOpenEventRequest`:
+ * the module can mount twice in a row (a remount while it loads, or React's
+ * strict mode), and a request taken by the first mount would be lost.
+ */
+export function pendingOpenEventRequest(): OpenEventRequest | null {
+  return pending;
+}
+
+/** Marks `request` handled, unless a newer one has replaced it. */
+export function settleOpenEventRequest(request: OpenEventRequest): void {
+  if (pending === request) pending = null;
 }
