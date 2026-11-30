@@ -11,6 +11,7 @@ import {
 } from "./data.ts";
 import { MockAntispam } from "./antispam.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
+import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
 import { MockTracking } from "./tracking.ts";
 
@@ -84,6 +85,7 @@ export class MockAdminServer {
   #antispam: MockAntispam;
   #tracking: MockTracking;
   #sieve: MockSieve;
+  #setup = new MockSetup();
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
@@ -113,6 +115,11 @@ export class MockAdminServer {
     return this.#sieve;
   }
 
+  /** The first-run setup API, as a server in setup mode answers it. */
+  get setup(): MockSetup {
+    return this.#setup;
+  }
+
   /** The tracking center and the log, with their test helpers. */
   get tracking(): MockTracking {
     return this.#tracking;
@@ -130,6 +137,8 @@ export class MockAdminServer {
 
     const method = (init.method ?? "GET").toUpperCase();
     const headers = new Headers(init.headers);
+    // Setup mode has its own token instead of sessions (docs/setup.md).
+    if (pathname.startsWith("/api/setup/")) return this.#setup.handle(method, pathname, headers, init.body);
     let body: Json = {};
     if (method !== "GET") {
       if (headers.get("X-RustPost-Request") !== "1") {
