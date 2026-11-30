@@ -27,6 +27,22 @@ and module filters, pause and copy. Server admins see everything; domain
 admins see only their domains (their mail in the tracking center, and no
 Logs page).
 
+### First-run setup wizard
+
+`/admin/setup` is the wizard a server without a configuration serves
+(`docs/setup.md` in the server repository): database, host name and first
+domain, message storage (a directory or an S3 bucket, each with a test),
+TLS certificate, first administrator, then a review; finishing shows the DNS
+records to publish. It is part of the console build (a lazily loaded chunk),
+so the server image needs nothing new, and it runs outside the sign-in: it
+talks only to `/api/setup/*`, with the one-time token from the server's log
+as a bearer token. The link carries the token in the URL fragment
+(`/admin/setup#token=…`), which never reaches the server's logs; the page
+moves it to session storage and out of the address bar. In mock mode open
+`/admin/setup#token=demo-setup-token`; a database URL containing `fail`,
+the S3 bucket `missing` and a certificate path containing `wrong` show the
+error paths.
+
 ## Layout
 
 | Path | What |
