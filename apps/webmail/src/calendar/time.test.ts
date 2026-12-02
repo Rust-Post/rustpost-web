@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatHour, formatRangeLabel, formatTime, offsetLabel, weekdayNames } from "./format.ts";
+import { formatHour, formatRangeLabel, formatTime, offsetLabel, weekdayNames, zoneName } from "./format.ts";
 import { regionalLocale, resolveFirstDay, resolveHourCycle, weekInfo } from "./locale.ts";
 import {
   addDays,
@@ -36,6 +36,13 @@ describe("time.ts across zones", () => {
     expect(zoneOffset(utc("2026-07-15T12:00:00Z"), "Asia/Kathmandu") / 60_000).toBe(345);
     expect(offsetLabel("America/St_Johns", utc("2026-01-15T12:00:00Z"))).toBe("UTC−03:30");
     expect(offsetLabel("Etc/UTC")).toBe("UTC");
+  });
+
+  it("names zones, and falls back to the IANA name when the locale only has an offset", () => {
+    expect(zoneName("Europe/Madrid", "en")).toBe("Central European Time");
+    // ICU calls fixed-offset zones "GMT-03:00": not a name.
+    expect(zoneName("Etc/GMT+3", "en")).toBe("Etc/GMT+3");
+    expect(zoneName("Etc/GMT-5", "en")).toBe("Etc/GMT-5");
   });
 
   it("takes the offset before a spring-forward gap (02:30 becomes 03:30)", () => {

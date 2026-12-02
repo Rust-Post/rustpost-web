@@ -110,7 +110,8 @@ export function zoneName(zone: string, locale: string, at = Date.now()): string 
     const part = dateTimeFormat(locale, { timeZone: zone, timeZoneName: "longGeneric" })
       .formatToParts(new Date(at))
       .find((candidate) => candidate.type === "timeZoneName");
-    if (part?.value && !/^GMT[+-−]/.test(part.value)) return part.value;
+    // An offset ("GMT-03:00", "GMT−3") is not a name: plus, hyphen-minus or minus sign.
+    if (part?.value && !/^GMT[+\-−]/.test(part.value)) return part.value;
   } catch {
     // Fall back to the IANA name.
   }
