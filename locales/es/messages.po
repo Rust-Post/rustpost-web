@@ -535,6 +535,10 @@ msgstr "+{hidden}"
 msgid "+{hidden} more"
 msgstr "+{hidden} más"
 
+#: apps/webmail/src/auth/LoginPage.tsx
+msgid "<0>RustPost</0> is free software under the GNU AGPL."
+msgstr "<0>RustPost</0> es software libre bajo la licencia GNU AGPL."
+
 #: apps/webmail/src/crypto/ui/Unlock.tsx
 msgid "1 hour"
 msgstr "1 hora"
@@ -2569,8 +2573,8 @@ msgid "Free"
 msgstr "Libre"
 
 #: apps/webmail/src/auth/LoginPage.tsx
-msgid "Free software under the GNU AGPL."
-msgstr "Software libre bajo la licencia GNU AGPL."
+#~ msgid "Free software under the GNU AGPL."
+#~ msgstr "Software libre bajo la licencia GNU AGPL."
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "From"

@@ -241,6 +241,10 @@ msgstr "<0>{helo}</0> (<1>{ip}</1>), sin cifrar"
 msgid "<0>{recipient}</0> has no active mail filter."
 msgstr "<0>{recipient}</0> no tiene ningún filtro de correo activo."
 
+#: apps/admin/src/auth/LoginPage.tsx
+msgid "<0>RustPost</0> is free software under the GNU AGPL."
+msgstr "<0>RustPost</0> es software libre bajo la licencia GNU AGPL."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "A blocklist answers with an address in 127.0.0.0/8 that says why a sender is listed. With no rows, every answer counts as a listing. With rows, only answers inside one of them count, so you can leave out the parts of a list you don't want to act on."
 msgstr "Una lista de bloqueo responde con una dirección dentro de 127.0.0.0/8 que dice por qué figura un remitente. Sin filas, cualquier respuesta cuenta como un listado. Con filas, solo cuentan las respuestas que caen dentro de alguna, así puedes dejar fuera las partes de una lista sobre las que no quieres actuar."
@@ -1541,8 +1545,8 @@ msgid "Found in DNS"
 msgstr "Encontrado en el DNS"
 
 #: apps/admin/src/auth/LoginPage.tsx
-msgid "Free software under the GNU AGPL."
-msgstr "Software libre bajo la licencia GNU AGPL."
+#~ msgid "Free software under the GNU AGPL."
+#~ msgstr "Software libre bajo la licencia GNU AGPL."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx

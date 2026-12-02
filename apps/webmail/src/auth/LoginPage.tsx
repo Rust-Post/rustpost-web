@@ -7,6 +7,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
+import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -163,7 +164,12 @@ export function LoginPage({ onSignedIn, expired }: { onSignedIn: (me: Me) => voi
         </Paper>
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", pb: 3 }}>
-        <Trans>Free software under the GNU AGPL.</Trans>
+        <Trans>
+          <Link href="https://www.rustpost.org/" target="_blank" rel="noopener noreferrer" color="inherit">
+            RustPost
+          </Link>{" "}
+          is free software under the GNU AGPL.
+        </Trans>
       </Typography>
     </Box>
   );
