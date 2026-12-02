@@ -554,9 +554,9 @@ export class MockContacts {
 
   // Dispatch -----------------------------------------------------------------------
 
-  call(name: string, args: Json, created: Map<string, string>, using: string[]): [string, Json][] {
+  call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): [string, Json][] {
     const rustpostMethod = /^(ContactIndex|ContactGroup|ContactKey|Recipient)\//.test(name) || name === "ContactCard/import";
-    if (!using.includes(rustpostMethod ? RUSTPOST_CONTACTS : CONTACTS)) throw new Error("unknownMethod");
+    if (!using.has(rustpostMethod ? RUSTPOST_CONTACTS : CONTACTS)) throw new Error("unknownMethod");
     if (["AddressBook/changes", "ContactCard/changes", "ContactCard/queryChanges"].includes(name)) throw new Error("cannotCalculateChanges");
     const known = [
       "AddressBook/get", "AddressBook/set", "ContactCard/get", "ContactCard/query", "ContactCard/set", "ContactCard/import", "ContactIndex/get",

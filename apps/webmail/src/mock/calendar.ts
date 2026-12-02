@@ -252,9 +252,9 @@ export class MockCalendar {
     return this.#calendars.filter((calendar) => calendar.owner === accountId);
   }
 
-  call(name: string, args: Json, created: Map<string, string>, using: string[]): [string, Json][] {
+  call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): [string, Json][] {
     const needs = name.startsWith("Principal/") ? PRINCIPALS : name.startsWith("FreeBusy/") || name.startsWith("CalendarInvite/") ? RUSTPOST_CALENDARS : CALENDARS;
-    if (!using.includes(needs)) throw new Error("unknownMethod");
+    if (!using.has(needs)) throw new Error("unknownMethod");
     const accountId = String(args.accountId ?? "");
     const shared = this.sharers().some((user) => user.accountId === accountId);
     if (accountId !== ACCOUNT_ID && !shared) throw new Error("accountNotFound");

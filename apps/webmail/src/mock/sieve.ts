@@ -482,19 +482,19 @@ export class MockSieve {
 
   // Methods -------------------------------------------------------------------
 
-  call(name: string, args: Json, created: Map<string, string>, using: string[]): [string, Json][] {
+  call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): [string, Json][] {
     if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
     if (name.startsWith("SieveScript/")) {
-      if (!using.includes(SIEVE)) throw new Error("unknownMethod");
+      if (!using.has(SIEVE)) throw new Error("unknownMethod");
       if (!this.filters) throw new Error("accountNotSupportedByMethod");
     } else if (name.startsWith("VacationResponse/")) {
-      if (!using.includes(VACATION)) throw new Error("unknownMethod");
+      if (!using.has(VACATION)) throw new Error("unknownMethod");
       if (!this.vacationAllowed) throw new Error("accountNotSupportedByMethod");
     } else {
-      if (!using.includes(RUSTPOST_SIEVE)) throw new Error("unknownMethod");
+      if (!using.has(RUSTPOST_SIEVE)) throw new Error("unknownMethod");
       if (!this.filters) throw new Error("accountNotSupportedByMethod");
     }
-    const extras = using.includes(RUSTPOST_SIEVE);
+    const extras = using.has(RUSTPOST_SIEVE);
     switch (name) {
       case "SieveScript/get":
         return [[name, this.#scriptGet(args, extras)]];

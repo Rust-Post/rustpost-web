@@ -23,12 +23,12 @@ const failures = [];
 const html = await readFile(path.join(dist, "index.html"), "utf8");
 
 if (!/<meta property="csp-nonce" nonce="__CSP_NONCE__"/.test(html)) failures.push("index.html lacks the csp-nonce meta tag");
-for (const match of html.matchAll(/<script\b[^>]*>/g)) {
+for (const match of html.matchAll(/<script\b[^>]*>/gi)) {
   if (!/\bsrc="\/assets\//.test(match[0])) failures.push(`inline or non-asset script: ${match[0]}`);
   if (!match[0].includes('nonce="__CSP_NONCE__"')) failures.push(`script without nonce: ${match[0]}`);
 }
-for (const match of html.matchAll(/<style\b[^>]*>/g)) failures.push(`inline style element: ${match[0]}`);
-const links = [...html.matchAll(/<link\b[^>]*>/g)].map((match) => match[0]);
+for (const match of html.matchAll(/<style\b[^>]*>/gi)) failures.push(`inline style element: ${match[0]}`);
+const links = [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]);
 for (const link of links) {
   const href = /href="([^"]+)"/.exec(link)?.[1] ?? "";
   const isPublic = PUBLIC_FILES.some((file) => href === `${BASE}${file}`);

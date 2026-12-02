@@ -445,8 +445,9 @@ export class MockAntispam {
   /** How the mock's DNS treats a blocklist. */
   static #behaviour(list: Blocklist): HealthStatus {
     const zone = list.queryZone;
-    if (zone.endsWith("spamhaus.org")) return "refused";
-    if (zone.endsWith("barracudacentral.org") || zone.includes("slow")) return "timeout";
+    const under = (domain: string) => zone === domain || zone.endsWith(`.${domain}`);
+    if (under("spamhaus.org")) return "refused";
+    if (under("barracudacentral.org") || zone.includes("slow")) return "timeout";
     if (zone.includes("missing")) return "not_found";
     if (zone.includes("wild")) return "lists_everything";
     if (zone.includes("v4only") && list.ipv6) return "no_ipv6";

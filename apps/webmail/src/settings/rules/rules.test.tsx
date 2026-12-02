@@ -107,7 +107,8 @@ describe("rules page", () => {
     await waitFor(() => expect(within(row(/^Big attachments/)).getByRole("switch")).not.toBeChecked());
 
     server.sieve.suspended = null;
-    server.sieve.changeElsewhere(() => server.sieve.putScript("rustpost-rules", server.sieve.scripts[0]!.content.replace("Big attachments", "Big attachments"), true));
+    // Saved again elsewhere with the same content: only the state moves on.
+    server.sieve.changeElsewhere(() => server.sieve.putScript("rustpost-rules", server.sieve.scripts[0]!.content, true));
     await user.click(within(row(/^Big attachments/)).getByRole("switch"));
     expect(await screen.findByText("Your rules were changed elsewhere; showing the latest")).toBeInTheDocument();
     expect(rulesOf(server)![2]!.enabled).toBe(false);

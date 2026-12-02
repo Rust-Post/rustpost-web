@@ -157,6 +157,23 @@ describe("mock server: webmail v2 contract", () => {
     expect(response.notCreated?.d1?.type).toBe("forbidden");
   });
 
+  it("previews an HTML-only draft as text, decoding each entity once", async () => {
+    const { client, server } = mockClient();
+    const response = await client.call("Email/set", {
+      accountId,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: "Demo User", email: "demo@rustpost.test" }],
+          htmlBody: [{ partId: "html", type: "text/html" }],
+          bodyValues: { html: { value: "<style>p{}</style ><p>Use &amp;lt;b&amp;gt; for&nbsp;bold &amp; &lt;i&gt;</p><script>x()</script\n>" } },
+        },
+      },
+    });
+    const draft = server.emails.find((email) => email.id === response.created!.d1!.id)!;
+    expect(draft.preview).toBe("Use &lt;b&gt; for bold & <i>");
+  });
+
   it("follows the settled details: role only null, INBOX taken, creation-id parents, keyword limits", async () => {
     const { client, server } = mockClient();
     const roles = await client.call("Mailbox/set", { accountId, create: { a: { name: "X", parentId: null, role: "archive" } } });

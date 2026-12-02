@@ -11,7 +11,7 @@ describe("domains", () => {
   it("lists domains with their counts", async () => {
     renderApp({ signedInAs: ADMIN, path: "/domains" });
     await waitFor(() => expect(bodyRows("Domains")).toHaveLength(3));
-    const row = bodyRows("Domains").find((candidate) => candidate.textContent?.includes("example.org"))!;
+    const row = bodyRows("Domains").find((candidate) => within(candidate).queryByText("example.org"))!;
     expect(within(row).getByText("20")).toBeInTheDocument();
     expect(within(row).getByText("4")).toBeInTheDocument();
   });

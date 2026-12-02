@@ -117,18 +117,19 @@ function textPreview(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 256);
 }
 
+const ENTITIES = new Map([["nbsp", " "], ["amp", "&"], ["lt", "<"], ["gt", ">"]]);
+
 function htmlToText(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|blockquote|h\d)>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&[a-z]+;/gi, " ");
+  return (
+    html
+      .replace(/<style[\s\S]*?<\/style[^>]*>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script[^>]*>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|blockquote|h\d)>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      // One pass, so "&amp;lt;" becomes "&lt;" and not "<".
+      .replace(/&([a-z]+);/gi, (_, name: string) => ENTITIES.get(name.toLowerCase()) ?? " ")
+  );
 }
 
 async function bytesOf(body: unknown): Promise<ArrayBuffer> {
@@ -476,16 +477,17 @@ export class MockServer {
     const calls = (request.methodCalls ?? []) as [string, Json, string][];
     const using = Array.isArray(request.using) ? (request.using as string[]) : [];
     this.requests.push({ using, methodCalls: calls });
+    const capabilities = new Set(using);
     const responses: [string, Json, string][] = [];
     /** Creation ids (RFC 8620 §5.3) of this request, mapped to the real ids. */
     const created = new Map<string, string>();
     for (const [name, rawArgs, callId] of calls) {
       try {
-        if ((name.startsWith("Identity/") || name.startsWith("EmailSubmission/")) && !using.includes(SUBMISSION)) {
+        if ((name.startsWith("Identity/") || name.startsWith("EmailSubmission/")) && !capabilities.has(SUBMISSION)) {
           throw new Error("unknownMethod");
         }
         const args = this.#resolveReferences(rawArgs, responses);
-        for (const [responseName, response] of await this.#call(name, args, created, using)) {
+        for (const [responseName, response] of await this.#call(name, args, created, capabilities)) {
           responses.push([responseName, response, callId]);
         }
       } catch (error) {
@@ -522,12 +524,12 @@ export class MockServer {
     return Object.fromEntries(properties.filter((p): p is string => typeof p === "string" && p in object).map((p) => [p, (object as Json)[p]])) as Partial<T>;
   }
 
-  async #call(name: string, args: Json, created: Map<string, string>, using: string[]): Promise<[string, Json][]> {
+  async #call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): Promise<[string, Json][]> {
     if (this.contacts.handles(name)) return this.contacts.call(name, args, created, using);
     if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
     if (this.sieve.handles(name)) return this.sieve.call(name, args, created, using);
     if (this.crypto?.handles(name)) {
-      if (!using.includes(CRYPTO)) throw new Error("unknownMethod");
+      if (!using.has(CRYPTO)) throw new Error("unknownMethod");
       return this.crypto.call(name, args);
     }
     if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
@@ -556,7 +558,7 @@ export class MockServer {
           const copy: Email = { ...email, bodyValues: wantsBodies ? email.bodyValues : {}, security: email.security ?? null };
           // `security` exists only with the crypto capability in `using` (crypto.md 5.2).
           const properties = Array.isArray(args.properties) ? (args.properties as string[]) : Object.keys(copy).filter((key) => key !== "security");
-          if (properties.includes("security") && !(this.crypto && using.includes(CRYPTO))) throw new Error("invalidArguments");
+          if (properties.includes("security") && !(this.crypto && using.has(CRYPTO))) throw new Error("invalidArguments");
           const unknownHeader = properties.find((property) => property.startsWith("header:") && property !== "header:List-Id:asText");
           if (unknownHeader) throw new Error("invalidArguments");
           const picked = this.#pick(copy, properties) as Json;
