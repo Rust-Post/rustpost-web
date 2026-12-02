@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { generateKey } from "../openpgp/index.ts";
-import type { ProtectedSecret } from "../protocol.ts";
+import type { OpName, ProtectedSecret } from "../protocol.ts";
 import { createHandler } from "./handler.ts";
 
 const FAST = { passes: 1, parallelism: 1, memoryExponent: 10 };
@@ -96,5 +96,17 @@ describe("the unlock timer (docs/crypto.md 7.4)", () => {
     await expect(handler.handle("decryptOpenpgp", { data: armored, verificationKeys: [] })).rejects.toMatchObject({ code: "locked", keyIds: expect.any(Array) });
     await handler.handle("unlock", { secrets: [ana], passphrase: "p", minutes: 5 });
     expect(((await handler.handle("decryptOpenpgp", { data: armored, verificationKeys: [] })) as { data: Uint8Array }).data).toEqual(new Uint8Array([104, 105]));
+  });
+});
+
+describe("operation names from messages", () => {
+  it("refuses names that are not the handler's own operations", async () => {
+    const { handler } = setup();
+    for (const name of ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf", "noSuchOperation"]) {
+      await expect(handler.handle(name as OpName, {})).rejects.toMatchObject({ name: "CryptoError", code: "unknownOperation" });
+    }
+    await expect(handler.handle(undefined as unknown as OpName, {})).rejects.toMatchObject({ code: "unknownOperation" });
+    // The real ones still answer.
+    expect(await handler.handle("status", {})).toMatchObject({ unlocked: [] });
   });
 });

@@ -348,9 +348,11 @@ export function createHandler(host: Host, options: HandlerOptions = {}) {
 
   return {
     async handle(op: OpName, args: unknown): Promise<unknown> {
-      const run = ops[op] as ((value: unknown) => Promise<unknown>) | undefined;
-      if (!run) fail("unknownOperation", op);
-      return run(args);
+      // `op` comes from a message: only the table's own entries, never
+      // inherited ones such as `constructor` or `__proto__`.
+      const run: unknown = typeof op === "string" && Object.hasOwn(ops, op) ? ops[op] : undefined;
+      if (typeof run !== "function") fail("unknownOperation", String(op));
+      return (run as (value: unknown) => Promise<unknown>)(args);
     },
     lock,
   };
