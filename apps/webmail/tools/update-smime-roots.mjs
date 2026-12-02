@@ -69,10 +69,13 @@ function distrusted(certificate) {
   return date < now;
 }
 
+const sameBytes = (a, b) => Buffer.isBuffer(a) && Buffer.isBuffer(b) && a.equals(b);
+
 const roots = [];
 for (const certificate of certificates) {
-  const sha1 = createHash("sha1").update(certificate.CKA_VALUE).digest();
-  const entry = trust.find((object) => Buffer.isBuffer(object.CKA_CERT_SHA1_HASH) && object.CKA_CERT_SHA1_HASH.equals(sha1));
+  // A trust object names its certificate by issuer and serial number (it
+  // also carries SHA-1 and MD5 hashes of it, which are not needed for this).
+  const entry = trust.find((object) => sameBytes(object.CKA_ISSUER, certificate.CKA_ISSUER) && sameBytes(object.CKA_SERIAL_NUMBER, certificate.CKA_SERIAL_NUMBER));
   if (!entry || entry.CKA_TRUST_EMAIL_PROTECTION !== "CKT_NSS_TRUSTED_DELEGATOR") continue;
   if (distrusted(certificate)) continue;
   roots.push({
