@@ -116,9 +116,12 @@ function emailOf(text: string): string | null {
   return /<([^<>]+)>/.exec(text)?.[1]?.toLowerCase() ?? (/^\S+@\S+$/.test(text.trim()) ? text.trim().toLowerCase() : null);
 }
 
+/** The name in an OpenPGP User ID ("Ana García <ana@example.org>"): the text around the bracketed address. */
 function nameOf(userId: string): string | null {
-  const name = userId.replace(/<[^>]*>/, "").trim();
-  return name || null;
+  const open = userId.indexOf("<");
+  const close = open < 0 ? -1 : userId.indexOf(">", open);
+  const name = close < 0 ? userId : userId.slice(0, open) + userId.slice(close + 1);
+  return name.trim() || null;
 }
 
 export interface OpenOptions {

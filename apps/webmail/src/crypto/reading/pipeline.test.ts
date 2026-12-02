@@ -34,7 +34,7 @@ describe("reading the mock's protected samples", () => {
     expect(store.getState().browserKeys).toEqual([store.ownKeys("openpgp")[0]!.fingerprint]);
     const report = await read("Ecr1x1");
     expect(report).toMatchObject({ outcome: "ok", encrypted: true, tampered: false });
-    expect(report.signature).toMatchObject({ status: "valid", verified: true, source: "local", matchesFrom: true, signerAddress: "ana.garcia@rustpost.test" });
+    expect(report.signature).toMatchObject({ status: "valid", verified: true, source: "local", matchesFrom: true, signerAddress: "ana.garcia@rustpost.test", signerName: "Ana García" });
     expect(report.email?.subject).toBe("Salary review — confidential");
     expect(report.hpOuter).toContain("Subject: [...]");
     expect(report.email?.bodyValues["local-text"]?.value).toContain("salary review");
