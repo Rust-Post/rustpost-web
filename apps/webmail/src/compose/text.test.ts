@@ -4,6 +4,7 @@ import { AddressBook, parseAddresses, SeenAddressSource } from "./addresses.ts";
 import { normalizeLink } from "./extensions.ts";
 import { cleanPastedHtml, htmlToText, prepareEmailHtml } from "./html.ts";
 import { forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
+import { signatureHtml } from "./signature.ts";
 
 const WORD_PASTE = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta name=Generator content="Microsoft Word 15">
 <style>p.MsoNormal{margin:0cm;font-family:"Calibri"}</style><!--[if gte mso 9]><xml><o:OfficeDocumentSettings></o:OfficeDocumentSettings></xml><![endif]--></head>
@@ -28,6 +29,33 @@ describe("paste cleaning", () => {
   it("drops pasted images and scripts", () => {
     const html = cleanPastedHtml('<p>Hi<img src="file:///C:/x.png"><script>alert(1)</script></p>');
     expect(html).toBe("<p>Hi</p>");
+  });
+
+  it("removes comments that only appear once another comment is gone", () => {
+    expect(cleanPastedHtml("<!<!-- x -->[if !supportLists]><span>1.</span><![endif]><p>kept</p>")).toBe("<p>kept</p>");
+    expect(cleanPastedHtml("<!-<!-- x -->-[if gte mso 9]><p>office only</p><![endif]--><p>kept</p>")).toBe("<p>kept</p>");
+  });
+
+  it("does not let split tags turn into scripts", () => {
+    const html = cleanPastedHtml("<p>a<scr<script>ipt>alert(1)</scr</script>ipt>b</p>");
+    expect(html).not.toMatch(/<script/i);
+    expect(html).toBe("<p>aipt&gt;alert(1)ipt&gt;b</p>");
+  });
+});
+
+describe("signature HTML", () => {
+  it("drops style elements, including ones split around another, and keeps the rest", () => {
+    const html = signatureHtml({
+      htmlSignature: "<style>p{color:red}</style><p>Ana <b>Pérez</b></p><sty<style>x{}</style>le>p{}</style><p>Sales</p>",
+      textSignature: "",
+    });
+    expect(html).not.toMatch(/<style/i);
+    expect(html).toContain("<p>Ana <b>Pérez</b></p>");
+    expect(html).toContain("<p>Sales</p>");
+  });
+
+  it("falls back to the text signature", () => {
+    expect(signatureHtml({ htmlSignature: "", textSignature: "Ana\nSales" })).toBe("<p>Ana<br>Sales</p>");
   });
 });
 

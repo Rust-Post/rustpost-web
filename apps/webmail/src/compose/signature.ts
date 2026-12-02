@@ -1,13 +1,14 @@
 import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { sanitizeEmailHtml } from "../sanitize/sanitizeHtml.ts";
-import { isBlankHtml, textToHtml } from "./html.ts";
+import { isBlankHtml, removeElements, textToHtml } from "./html.ts";
 
 /** The identity's signature as editor HTML (sanitized), or "" when it has none. */
 export function signatureHtml(identity: Pick<Identity, "htmlSignature" | "textSignature"> | undefined): string {
   if (!identity) return "";
   if (identity.htmlSignature && !isBlankHtml(identity.htmlSignature)) {
-    return sanitizeEmailHtml(identity.htmlSignature).html.replace(/<style[\s\S]*?<\/style>/gi, "");
+    // Its CSS would style the whole message in the editor, so it stays out.
+    return removeElements(sanitizeEmailHtml(identity.htmlSignature).html, "style");
   }
   if (identity.textSignature.trim()) return textToHtml(identity.textSignature);
   return "";

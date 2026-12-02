@@ -134,6 +134,25 @@ function convertWordLists(doc: Document) {
 const PASTE_FORBID = ["style", "meta", "link", "title", "script", "xml", "head", "o:p", "font"];
 
 /**
+ * Removes comments, including Office conditional comments and the
+ * "downlevel-revealed" `<![if …]> … <![endif]>` pairs with what they wrap.
+ * Repeats until nothing changes, because removing one comment can join the
+ * text around it into a new one (`<!<!-- -->[if …]>`).
+ */
+function withoutComments(html: string): string {
+  let current = html;
+  let previous: string;
+  do {
+    previous = current;
+    current = current
+      .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, "")
+      .replace(/<!\[if[\s\S]*?<!\[endif\]>/gi, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  } while (current !== previous);
+  return current;
+}
+
+/**
  * Cleans HTML pasted from word processors and other mail programs before the
  * editor parses it: no conditional comments, Office namespaces, classes,
  * inline styles or ids; Word's fake lists become real lists. The editor's own
@@ -142,10 +161,7 @@ const PASTE_FORBID = ["style", "meta", "link", "title", "script", "xml", "head",
  */
 export function cleanPastedHtml(html: string): string {
   // Conditional comments carry Office-only markup, sometimes outside comments.
-  const withoutConditionals = html
-    .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, "")
-    .replace(/<!\[if[\s\S]*?<!\[endif\]>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
+  const withoutConditionals = withoutComments(html);
   const doc = parse(withoutConditionals.replace(/^[\s\S]*?<body[^>]*>/i, "").replace(/<\/body>[\s\S]*$/i, ""));
   convertWordLists(doc);
   // Office namespaced elements (<o:p>, <w:sdt>, <v:shape>) and other junk.
@@ -206,6 +222,13 @@ export function prepareEmailHtml(html: string): { html: string; cids: Set<string
     }
   }
   return { html: doc.body.innerHTML, cids };
+}
+
+/** The HTML without the elements `selector` matches, removed on the parsed tree. */
+export function removeElements(html: string, selector: string): string {
+  const doc = parse(html);
+  for (const element of Array.from(doc.body.querySelectorAll(selector))) element.remove();
+  return doc.body.innerHTML;
 }
 
 /** A whole HTML document around a body fragment, as it is stored and sent. */
