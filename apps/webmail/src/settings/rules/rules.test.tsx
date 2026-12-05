@@ -177,7 +177,7 @@ describe("rules page", () => {
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await user.click(screen.getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
-    await within(dialog).findByRole("button", { name: "Signatures" });
+    await within(dialog).findByRole("button", { name: "Name and signature" });
     expect(within(dialog).queryByRole("button", { name: "Rules" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Out of office" })).toBeNull();
   });

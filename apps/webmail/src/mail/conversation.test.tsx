@@ -54,7 +54,7 @@ describe("conversation view", () => {
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await user.click(screen.getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
-    await user.click(within(dialog).getByRole("button", { name: "Signatures" }));
+    await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
     const editor = (await within(dialog).findByRole("textbox", { name: "Signature for demo@rustpost.test" })) as HTMLElement & {
       editor: { commands: { setContent: (html: string) => void } };
     };
@@ -64,5 +64,48 @@ describe("conversation view", () => {
     const identity = server.identities.find((candidate) => candidate.id === "I1")!;
     expect(identity.htmlSignature).toBe("<p><em>Saludos</em>, Demo</p>");
     expect(identity.textSignature).toBe("Saludos, Demo");
+  });
+
+  it("changes the sender name of each address with Identity/set", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
+    const field = await within(dialog).findByRole("textbox", { name: "Name for demo@rustpost.test" });
+    expect(field).toHaveValue("Demo User");
+    const save = within(dialog).getByRole("button", { name: "Save name" });
+    expect(save).toBeDisabled();
+
+    await user.clear(field);
+    await user.type(field, "  Demo Ramírez  ");
+    await user.click(save);
+    expect(await within(dialog).findByText("Name saved")).toBeInTheDocument();
+    expect(server.identities.find((candidate) => candidate.id === "I1")!.name).toBe("Demo Ramírez");
+    expect(field).toHaveValue("Demo Ramírez");
+    expect(within(dialog).getByRole("combobox")).toHaveTextContent("Demo Ramírez <demo@rustpost.test>");
+
+    // An empty name sends with the address alone.
+    await user.clear(field);
+    await user.click(save);
+    expect(await within(dialog).findByText("Name saved")).toBeInTheDocument();
+    expect(server.identities.find((candidate) => candidate.id === "I1")!.name).toBe("");
+  });
+
+  it("refuses a sender name longer than the server allows", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
+    const field = await within(dialog).findByRole("textbox", { name: "Name for demo@rustpost.test" });
+    await user.clear(field);
+    await user.click(field);
+    await user.paste("x".repeat(257));
+    expect(within(dialog).getByText("Use at most 256 characters.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save name" })).toBeDisabled();
+    expect(server.identities.find((candidate) => candidate.id === "I1")!.name).toBe("Demo User");
   });
 });
