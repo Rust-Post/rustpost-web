@@ -74,7 +74,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   },
   {
     id: "signatures",
-    label: msg`Signatures`,
+    label: msg`Name and signature`,
     icon: DrawOutlinedIcon,
     group: "mail",
     order: 20,

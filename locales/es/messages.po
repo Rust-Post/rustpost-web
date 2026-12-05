@@ -3543,6 +3543,15 @@ msgstr "Mis certificados S/MIME"
 msgid "Name"
 msgstr "Nombre"
 
+#: apps/webmail/src/settings/pages.ts
+msgid "Name and signature"
+msgstr "Nombre y firma"
+
+#. placeholder {0}: identity.email
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "Name for {0}"
+msgstr "Nombre para {0}"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Name or address"
@@ -3551,6 +3560,10 @@ msgstr "Nombre o dirección"
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "Name or address in this address book"
 msgstr "Nombre o dirección en esta libreta"
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "Name saved"
+msgstr "Nombre guardado"
 
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Navigate"
@@ -4257,6 +4270,11 @@ msgstr "Panel de lectura a la derecha"
 msgid "Recently used"
 msgstr "Usadas recientemente"
 
+#. placeholder {0}: identity.email
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "Recipients see this name next to {0}. Leave it empty to send with the address alone."
+msgstr "Los destinatarios ven este nombre junto a {0}. Déjalo vacío para enviar solo con la dirección."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Red"
 msgstr "Rojo"
@@ -4679,6 +4697,10 @@ msgid "Save and close"
 msgstr "Guardar y cerrar"
 
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "Save name"
+msgstr "Guardar nombre"
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Save signature"
 msgstr "Guardar firma"
 
@@ -4697,6 +4719,7 @@ msgstr "Guardando"
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Saving…"
 msgstr "Guardando…"
@@ -4872,6 +4895,10 @@ msgstr "¿Enviar sin asunto?"
 msgid "Send without encryption"
 msgstr "Enviar sin cifrar"
 
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "Sender name"
+msgstr "Nombre del remitente"
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Sending…"
 msgstr "Enviando…"
@@ -5042,8 +5069,8 @@ msgid "Signature verified"
 msgstr "Firma verificada"
 
 #: apps/webmail/src/settings/pages.ts
-msgid "Signatures"
-msgstr "Firmas"
+#~ msgid "Signatures"
+#~ msgstr "Firmas"
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "signed"
@@ -5582,6 +5609,10 @@ msgstr "Se envió el mensaje, pero no a {0}."
 #: apps/webmail/src/mail/MessageList.tsx
 msgid "The messages could not be loaded. They will be retried automatically."
 msgstr "No se pudieron cargar los mensajes. Se volverá a intentar automáticamente."
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "The name could not be saved."
+msgstr "No se pudo guardar el nombre."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "The organizer is told you declined, and the event is removed from your calendar."
@@ -6257,6 +6288,10 @@ msgstr "Error al subir"
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Uploading, {progress}%"
 msgstr "Subiendo, {progress} %"
+
+#: apps/webmail/src/settings/signatures/SignaturesPage.tsx
+msgid "Use at most {MAX_NAME_CHARS} characters."
+msgstr "Usa como máximo {MAX_NAME_CHARS} caracteres."
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Use at most 100 characters."
