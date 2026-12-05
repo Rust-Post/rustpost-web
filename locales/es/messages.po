@@ -535,7 +535,7 @@ msgstr "+{hidden}"
 msgid "+{hidden} more"
 msgstr "+{hidden} más"
 
-#: apps/webmail/src/auth/LoginPage.tsx
+#: apps/webmail/src/auth/CardPage.tsx
 msgid "<0>RustPost</0> is free software under the GNU AGPL."
 msgstr "<0>RustPost</0> es software libre bajo la licencia GNU AGPL."
 
@@ -592,6 +592,7 @@ msgid "A script with this name exists already."
 msgstr "Ya existe un script con este nombre."
 
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "Una comprobación de seguridad bloqueó la solicitud. Recarga la página y vuelve a intentarlo."
 
@@ -627,6 +628,10 @@ msgstr "Acceso"
 #: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access for {personName}"
 msgstr "Acceso de {personName}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Access removed for {name}."
+msgstr "Se quitó el acceso de {name}."
 
 #. placeholder {0}: me.displayName
 #: apps/webmail/src/shell/AccountMenu.tsx
@@ -815,6 +820,10 @@ msgstr "Libretas de direcciones"
 msgid "Address copied"
 msgstr "Dirección copiada"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Address for AI assistants"
+msgstr "Dirección para asistentes de IA"
+
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Addresses"
 msgstr "Direcciones"
@@ -879,6 +888,10 @@ msgstr "Todas las claves están bloqueadas."
 msgid "All settings"
 msgstr "Toda la configuración"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Allow"
+msgstr "Permitir"
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "Also tells others' mail programs that you prefer encrypted mail (Autocrypt)."
 msgstr "También indica a los programas de correo de los demás que prefieres el correo cifrado (Autocrypt)."
@@ -895,6 +908,10 @@ msgstr "Un administrador ha pausado tus filtros y respuestas automáticas: {0}"
 msgid "An administrator paused your filters and automatic replies."
 msgstr "Un administrador ha pausado tus filtros y respuestas automáticas."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "An app is asking for access to your mailbox on this server. Check who is asking before you decide."
+msgstr "Una aplicación pide acceso a tu buzón en este servidor. Comprueba quién lo pide antes de decidir."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "Un adjunto ya no está disponible. Quítalo y vuelve a adjuntarlo."
@@ -906,6 +923,10 @@ msgstr "Se usa una extensión sin «require»"
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "An OpenPGP public key (.asc, .gpg) or an S/MIME certificate (.cer, .crt, .pem) of someone you write to."
 msgstr "Una clave pública OpenPGP (.asc, .gpg) o un certificado S/MIME (.cer, .crt, .pem) de alguien a quien escribes."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "An unnamed app"
+msgstr "Una aplicación sin nombre"
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Another rule is already running on a folder. Try again when it has finished."
@@ -920,9 +941,17 @@ msgstr "Respondiste: provisional"
 msgid "any"
 msgstr "cualquiera"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Any program on this computer can send this request and use any name, and the access goes to whichever program is listening. Allow it only if you started connecting an app yourself, just now."
+msgstr "Cualquier programa de este equipo puede enviar esta solicitud y usar cualquier nombre, y el acceso lo recibe el programa que esté a la escucha. Permítelo solo si acabas de empezar tú a conectar una aplicación."
+
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
 msgstr "Quien tenga este archivo y su frase de contraseña puede leer tu correo cifrado y firmar en tu nombre. Guárdalo bien."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "App"
+msgstr "Aplicación"
 
 #: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Apple Contacts shows your default address book; the directory is searched as you type."
@@ -937,6 +966,10 @@ msgstr "Aplicar"
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Apps"
 msgstr "Aplicaciones"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Apps with access to your mail"
+msgstr "Aplicaciones con acceso a tu correo"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -1188,6 +1221,7 @@ msgid "Can't decrypt"
 msgstr "No se puede descifrar"
 
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo."
 
@@ -1289,6 +1323,10 @@ msgstr "Comprobar"
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx
 msgid "Checking the message's protection"
 msgstr "Comprobando la protección del mensaje"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Checking the request…"
+msgstr "Comprobando la solicitud…"
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Checking…"
@@ -1488,6 +1526,18 @@ msgstr "Condición {0}"
 msgid "Connect a device"
 msgstr "Conectar un dispositivo"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Connected {connected} · Last used {used}"
+msgstr "Conectada el {connected} · Último uso: {used}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Connected {connected} · Never used"
+msgstr "Conectada el {connected} · Sin usar"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "Connected apps"
+msgstr "Aplicaciones conectadas"
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Contact"
 msgstr "Contacto"
@@ -1532,6 +1582,7 @@ msgstr "Conversaciones"
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copied"
 msgstr "Copiado"
 
@@ -1541,12 +1592,14 @@ msgstr "Copiado al portapapeles"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copied to the clipboard."
 msgstr "Copiado al portapapeles."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copy"
 msgstr "Copiar"
 
@@ -1568,6 +1621,7 @@ msgid "Copy on server"
 msgstr "Copia en el servidor"
 
 #: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copy the address"
 msgstr "Copiar la dirección"
 
@@ -1909,6 +1963,10 @@ msgstr "Modo de demostración: inicia sesión como <0>{username}</0> con la cont
 #: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Density"
 msgstr "Densidad"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Deny"
+msgstr "Denegar"
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Department"
@@ -2761,6 +2819,10 @@ msgstr "Ya no la uso"
 msgid "I replaced it with a new key"
 msgstr "La he sustituido por una clave nueva"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
+msgstr "Si lo permites, el contenido de tus mensajes se comparte con la aplicación. Puedes quitarle el acceso cuando quieras en Configuración → Aplicaciones conectadas."
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
 msgstr "imagen.png"
@@ -2916,6 +2978,10 @@ msgstr "Se guarda con la misma frase de contraseña salvo que elijas otra aquí 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Italic"
 msgstr "Cursiva"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Its website"
+msgstr "Su sitio web"
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Job title"
@@ -3125,6 +3191,10 @@ msgctxt "settings page"
 msgid "Layout"
 msgstr "Diseño"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Let {app} use your mail?"
+msgstr "¿Permitir que {app} use tu correo?"
+
 #: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Light"
 msgstr "Claro"
@@ -3150,6 +3220,7 @@ msgid "List {value}"
 msgstr "Lista {value}"
 
 #: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -3312,6 +3383,10 @@ msgstr "Marcar como no leído"
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "Mark as verified"
 msgstr "Marcar como verificada"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Mark, flag and move messages, and save drafts. It can move messages to Deleted items, but it cannot delete them permanently."
+msgstr "Marcar como leídos, marcar con bandera y mover mensajes, y guardar borradores. Puede mover mensajes a Eliminados, pero no puede eliminarlos definitivamente."
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Match all or any of the conditions"
@@ -3696,6 +3771,10 @@ msgstr "Periodo siguiente"
 msgid "No — compare the fingerprint with the sender"
 msgstr "No: compara la huella con el remitente"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "No app has access to your mail."
+msgstr "Ninguna aplicación tiene acceso a tu correo."
+
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "No contacts in this address book match"
 msgstr "Ningún contacto de esta libreta coincide"
@@ -3850,6 +3929,10 @@ msgstr "Nada coincide con «{search}» en {selectionName}."
 msgid "Nothing planned"
 msgstr "Nada previsto"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Nothing was shared with the app. You can close this page."
+msgstr "No se compartió nada con la aplicación. Puedes cerrar esta página."
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr "Lista numerada"
@@ -3880,6 +3963,10 @@ msgstr "Oculto"
 msgctxt "rule state"
 msgid "Off"
 msgstr "Desactivada"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Off unless you tick it. What the app sends goes out under your name, and a sent message cannot be taken back."
+msgstr "Desactivado salvo que lo marques. Lo que la aplicación envíe saldrá a tu nombre, y un mensaje enviado no se puede retirar."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "OK"
@@ -4042,6 +4129,14 @@ msgstr "Organización"
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Organize"
 msgstr "Organizar"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Organize mail and save drafts"
+msgstr "Organizar el correo y guardar borradores"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Organize your mail and save drafts"
+msgstr "Organizar tu correo y guardar borradores"
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "organizer"
@@ -4246,6 +4341,14 @@ msgstr "Morado"
 msgid "Quote"
 msgstr "Cita"
 
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Read mail"
+msgstr "Leer el correo"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Read your mail"
+msgstr "Leer tu correo"
+
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Read-only"
 msgstr "Solo lectura"
@@ -4319,13 +4422,23 @@ msgstr "Quitar {name}"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Remove access"
 msgstr "Quitar acceso"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Remove access for {name}"
+msgstr "Quitar el acceso de {name}"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access for {personName}"
 msgstr "Quitar el acceso de {personName}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Remove access for {removingName}?"
+msgstr "¿Quitar el acceso de {removingName}?"
 
 #. placeholder {0}: index + 1
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -4571,6 +4684,10 @@ msgstr "Resultados en el directorio"
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
 msgstr "Reintentar"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Returning to the app… You can close this page if nothing happens."
+msgstr "Volviendo a la aplicación… Puedes cerrar esta página si no ocurre nada."
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Revocation"
@@ -4823,6 +4940,10 @@ msgstr "Detalles de seguridad…"
 msgid "Security options"
 msgstr "Opciones de seguridad"
 
+#: apps/webmail/src/oauth/scopes.ts
+msgid "See your folders, and search and read your messages."
+msgstr "Ver tus carpetas, y buscar y leer tus mensajes."
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Select"
 msgstr "Seleccionar"
@@ -4878,6 +4999,15 @@ msgstr "Enviar de todos modos"
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Send automatic replies"
 msgstr "Enviar respuestas automáticas"
+
+#: apps/webmail/src/oauth/scopes.ts
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Send mail as you"
+msgstr "Enviar correo en tu nombre"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Send messages from your address, to anyone."
+msgstr "Enviar mensajes desde tu dirección, a cualquier destinatario."
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "Send my public key with messages"
@@ -5108,6 +5238,10 @@ msgstr "Firmado por otra dirección"
 msgid "Signed by a different address: {address}"
 msgstr "Firmado por otra dirección: {address}"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Signed in as"
+msgstr "Sesión iniciada como"
+
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Signed on"
 msgstr "Firmado el"
@@ -5180,6 +5314,7 @@ msgstr "Se rechazaron algunos datos."
 msgid "Some fields need attention."
 msgstr "Revisa los campos marcados."
 
+#: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/crypto/errors.ts
@@ -5392,6 +5527,22 @@ msgstr "La libreta de direcciones todavía tiene contactos."
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "The address could not be copied."
 msgstr "No se pudo copiar la dirección."
+
+#: apps/webmail/src/auth/problems.ts
+msgid "The app asked to return to an address that is not one of its own, so the request was stopped."
+msgstr "La aplicación pidió volver a una dirección que no es una de las suyas, así que la solicitud se detuvo."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app chose this name itself, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
+msgstr "La aplicación eligió este nombre por su cuenta, así que no demuestra quién la hizo. Decide según la dirección a la que volverás, y permítelo solo si esta conexión la empezaste tú."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The app chose this name itself; it does not prove who made it."
+msgstr "La aplicación eligió este nombre por su cuenta; no demuestra quién la hizo."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The app stops being able to use your mail at once. To use it again, you connect it again."
+msgstr "La aplicación deja de poder usar tu correo de inmediato. Para volver a usarla, tendrás que conectarla otra vez."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
@@ -5614,6 +5765,10 @@ msgstr "No se pudieron cargar los mensajes. Se volverá a intentar automáticame
 msgid "The name could not be saved."
 msgstr "No se pudo guardar el nombre."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The name of this app is not verified"
+msgstr "El nombre de esta aplicación no está verificado"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "The organizer is told you declined, and the event is removed from your calendar."
 msgstr "Se avisa al organizador de que rechazaste, y el evento se quita de tu calendario."
@@ -5683,6 +5838,10 @@ msgstr "El script ya no existe."
 msgid "The sender's domain (WKD)"
 msgstr "El dominio del remitente (WKD)"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server answered in a way this page does not understand."
+msgstr "El servidor respondió de una forma que esta página no entiende."
+
 #: apps/webmail/src/crypto/errors.ts
 msgid "The server copy of a secret key must be protected with a passphrase."
 msgstr "La copia de una clave secreta en el servidor debe estar protegida con una frase de contraseña."
@@ -5691,10 +5850,15 @@ msgstr "La copia de una clave secreta en el servidor debe estar protegida con un
 msgid "The server could not be reached. Try again."
 msgstr "No se pudo contactar con el servidor. Inténtalo de nuevo."
 
+#: apps/webmail/src/auth/problems.ts
+msgid "The server could not get the app's details from its website. Try again later from the app."
+msgstr "El servidor no pudo obtener los datos de la aplicación desde su sitio web. Vuelve a intentarlo más tarde desde la aplicación."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The server does not accept this sender address. Choose another one in From."
 msgstr "El servidor no acepta esta dirección de remitente. Elige otra en De."
 
+#: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr "El servidor tuvo un problema. Vuelve a intentarlo más tarde."
@@ -5787,6 +5951,10 @@ msgstr "Este evento y los siguientes"
 msgid "This answer is for an event you don't organize."
 msgstr "Esta respuesta es de un evento que no organizas."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This app can't be connected"
+msgstr "No se puede conectar esta aplicación"
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This browser"
 msgstr "Este navegador"
@@ -5806,6 +5974,11 @@ msgstr "Este certificado no es válido para correo (le falta la protección de c
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "This command is not allowed here"
 msgstr "Este comando no se permite aquí"
+
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This connection request is not valid. Go back to the app and try again."
+msgstr "Esta solicitud de conexión no es válida. Vuelve a la aplicación e inténtalo de nuevo."
 
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "This contact has an encryption key."
@@ -5988,6 +6161,10 @@ msgstr "No se pudo leer esta imagen."
 msgid "This picture stays too large even when made smaller."
 msgstr "Esta imagen sigue siendo demasiado grande incluso reducida."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This request comes from a program on this computer"
+msgstr "Esta solicitud viene de un programa de este equipo"
+
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "This rule has nothing to do on existing messages."
 msgstr "Esta regla no tiene nada que hacer en los mensajes existentes."
@@ -6000,9 +6177,21 @@ msgstr "Esta regla se creó en otra aplicación y no se puede editar aquí. Mant
 msgid "This sender could not be verified. Answer only if you expected this invitation."
 msgstr "No se pudo verificar este remitente. Responde solo si esperabas esta invitación."
 
+#: apps/webmail/src/auth/problems.ts
+msgid "This server does not know the app that sent you here. Go back to the app and connect it again."
+msgstr "Este servidor no conoce la aplicación que te envió aquí. Vuelve a la aplicación y conéctala de nuevo."
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This server doesn't offer encryption for your account."
 msgstr "Este servidor no ofrece cifrado para tu cuenta."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This webmail has no description for this permission."
+msgstr "Este correo web no tiene una descripción para este permiso."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Tick at least one permission to allow."
+msgstr "Marca al menos un permiso para permitir."
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/TimeGrid.tsx
@@ -6044,6 +6233,10 @@ msgstr "Para"
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "To {value}"
 msgstr "Para {value}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "To connect an assistant such as Claude to your mail, add this address in the assistant as a connector (an MCP server). It then sends you here to sign in and approve."
+msgstr "Para conectar un asistente como Claude a tu correo, añade esta dirección en el asistente como conector (un servidor MCP). Después te enviará aquí para iniciar sesión y aprobarlo."
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "To keep it under another passphrase, enter a new one (optional)."
@@ -6098,6 +6291,7 @@ msgid "Too many commands and tests"
 msgstr "Demasiados comandos y pruebas"
 
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "Too many requests. Wait a moment and try again."
 msgstr "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo."
 
@@ -6131,6 +6325,8 @@ msgstr "Confiar en este certificado para {0}"
 msgid "Trusted root"
 msgstr "Raíz de confianza"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "Try again"
 msgstr "Reintentar"
@@ -6269,6 +6465,10 @@ msgstr "Adjunto sin nombre"
 msgid "Unverified"
 msgstr "Sin verificar"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Unverified name"
+msgstr "Nombre sin verificar"
+
 #: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Up to {megabytes} MB, exported from any address book."
 msgstr "Hasta {megabytes} MB, exportado desde cualquier libreta de direcciones."
@@ -6288,6 +6488,10 @@ msgstr "Error al subir"
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Uploading, {progress}%"
 msgstr "Subiendo, {progress} %"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Use another account"
+msgstr "Usar otra cuenta"
 
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Use at most {MAX_NAME_CHARS} characters."
@@ -6438,6 +6642,14 @@ msgstr "Cada semana el {weekday}"
 msgid "weeks"
 msgstr "semanas"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "What {name} may do"
+msgstr "Qué puede hacer {name}"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "What the app may do"
+msgstr "Qué puede hacer la aplicación"
+
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "When"
 msgstr "Cuándo"
@@ -6578,6 +6790,10 @@ msgstr "Necesitas tu propia clave OpenPGP para firmar y cifrar. Los mensajes cif
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "You need your own S/MIME certificate to sign and encrypt with S/MIME."
 msgstr "Necesitas tu propio certificado S/MIME para firmar y cifrar con S/MIME."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You will return to"
+msgstr "Volverás a"
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "You'll need this to read your encrypted mail. We can't recover it."
