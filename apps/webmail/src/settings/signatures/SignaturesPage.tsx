@@ -31,6 +31,9 @@ export default function SignaturesPage() {
   const { t } = useLingui();
   const { me } = useSession();
   const [identities, setIdentities] = useState<Identity[] | null>(null);
+  // The latest list, for saves that finish after other changes: each one
+  // merges only its own fields into it, so overlapping saves keep each other's.
+  const latest = useRef<Identity[]>([]);
   const [failed, setFailed] = useState(false);
   const [identityId, setIdentityId] = useState<string | null>(null);
   const [html, setHtml] = useState("");
@@ -46,6 +49,7 @@ export default function SignaturesPage() {
       .call("Identity/get", { accountId: me.accountId, ids: null })
       .then((response) => {
         if (cancelled) return;
+        latest.current = response.list;
         setIdentities(response.list);
         const first = response.list[0];
         if (first) {
@@ -73,9 +77,12 @@ export default function SignaturesPage() {
   };
 
   /** Applies a saved patch locally and tells the mail module, so new messages use it at once. */
-  const applied = (patch: Partial<Identity>) => {
-    const updated = { ...identity, ...patch };
-    setIdentities(identities.map((candidate) => (candidate.id === identity.id ? updated : candidate)));
+  const applied = (id: string, patch: Partial<Identity>) => {
+    const current = latest.current.find((candidate) => candidate.id === id);
+    if (!current) return;
+    const updated = { ...current, ...patch };
+    latest.current = latest.current.map((candidate) => (candidate.id === id ? updated : candidate));
+    setIdentities(latest.current);
     announceIdentity(updated);
   };
 
@@ -83,14 +90,15 @@ export default function SignaturesPage() {
     const value = editorRef.current?.getHTML() ?? html;
     const blank = isBlankHtml(value);
     const patch = { htmlSignature: blank ? "" : value, textSignature: blank ? "" : htmlToText(value) };
+    const id = identity.id;
     setStatus("saving");
     try {
-      const response = await jmap.call("Identity/set", { accountId: me.accountId, update: { [identity.id]: patch } });
-      if (response.notUpdated?.[identity.id]) {
+      const response = await jmap.call("Identity/set", { accountId: me.accountId, update: { [id]: patch } });
+      if (response.notUpdated?.[id]) {
         setStatus("error");
         return;
       }
-      applied(patch);
+      applied(id, patch);
       setStatus("saved");
     } catch {
       setStatus("error");
@@ -117,7 +125,7 @@ export default function SignaturesPage() {
         id={nameId}
         description={t`Recipients see this name next to ${identity.email}. Leave it empty to send with the address alone.`}
       >
-        <SenderName key={identity.id} identity={identity} accountId={me.accountId} onSaved={(saved) => applied({ name: saved })} />
+        <SenderName key={identity.id} identity={identity} accountId={me.accountId} onSaved={(saved) => applied(identity.id, { name: saved })} />
       </Section>
       <Section
         title={t`Signature`}

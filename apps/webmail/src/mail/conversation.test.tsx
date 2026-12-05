@@ -93,6 +93,40 @@ describe("conversation view", () => {
     expect(server.identities.find((candidate) => candidate.id === "I1")!.name).toBe("");
   });
 
+  it("keeps both a sender name and a signature saved at the same time", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    // Hold every Identity/set until released, so the two saves overlap.
+    const held: (() => void)[] = [];
+    const handle = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(init?.body ?? "").includes("Identity/set")) await new Promise<void>((release) => held.push(release));
+      return handle(input, init);
+    });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
+    const field = await within(dialog).findByRole("textbox", { name: "Name for demo@rustpost.test" });
+    await user.clear(field);
+    await user.type(field, "Demo Ramírez");
+    await user.click(within(dialog).getByRole("button", { name: "Save name" }));
+    const editor = within(dialog).getByRole("textbox", { name: "Signature for demo@rustpost.test" }) as HTMLElement & {
+      editor: { commands: { setContent: (html: string) => void } };
+    };
+    editor.editor.commands.setContent("<p>Saludos</p>");
+    await user.click(within(dialog).getByRole("button", { name: "Save signature" }));
+    await waitFor(() => expect(held).toHaveLength(2));
+
+    // The name's answer comes first, the signature's last.
+    held[0]!();
+    expect(await within(dialog).findByText("Name saved")).toBeInTheDocument();
+    held[1]!();
+    expect(await within(dialog).findByText("Signature saved")).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox")).toHaveTextContent("Demo Ramírez <demo@rustpost.test>");
+    expect(server.identities.find((candidate) => candidate.id === "I1")).toMatchObject({ name: "Demo Ramírez", htmlSignature: "<p>Saludos</p>" });
+  });
+
   it("refuses a sender name longer than the server allows", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
