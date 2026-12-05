@@ -1,0 +1,152 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { checkAccessibility } from "./axe.ts";
+
+const SCREENS = process.env.SCREENSHOT_DIR ?? path.join("test-results", "screens");
+mkdirSync(SCREENS, { recursive: true });
+
+async function shot(page: Page, name: string) {
+  await page.waitForTimeout(400); // let transitions and fonts settle
+  await page.screenshot({ path: path.join(SCREENS, `${name}.png`), fullPage: true });
+}
+
+function watchConsole(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+async function settings(page: Page, value: Record<string, unknown>) {
+  await page.addInitScript((json) => localStorage.setItem("rustpost.settings", json), JSON.stringify(value));
+}
+
+const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+function authorizeUrl(overrides: Record<string, string> = {}): string {
+  const params = new URLSearchParams({
+    client_id: "https://claude.ai/oauth/client.json",
+    redirect_uri: "https://claude.ai/callback",
+    response_type: "code",
+    code_challenge: CHALLENGE,
+    code_challenge_method: "S256",
+    state: "x",
+    scope: "mail:read mail:write mail:send",
+    ...overrides,
+  });
+  return `/oauth/authorize?${params}`;
+}
+
+/** Stands in for the app the browser returns to, so the test never leaves the machine. */
+async function stubCallback(page: Page, pattern: string) {
+  await page.route(pattern, (route) => route.fulfill({ contentType: "text/html", body: "<title>callback</title><h1>Back in the app</h1>" }));
+}
+
+async function signIn(page: Page, labels = { username: "Username", password: "Password", submit: "Sign in" }) {
+  await page.getByLabel(labels.username).fill("demo@rustpost.test");
+  await page.getByLabel(labels.password, { exact: true }).fill("demo");
+  await page.getByRole("button", { name: labels.submit, exact: true }).click();
+}
+
+test("an assistant connects: sign in, review, allow, back to the app with a code", async ({ page }) => {
+  const errors = watchConsole(page);
+  await settings(page, { theme: "light" });
+  await stubCallback(page, "https://claude.ai/callback**");
+  const url = authorizeUrl();
+  await page.goto(url);
+
+  // The normal login page, on the authorization URL; consent has no password field of its own.
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await signIn(page);
+  const heading = page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(url);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "https://claude.ai" })).toBeVisible();
+  await expect(page.getByText("claude.ai", { exact: true })).toBeVisible();
+  await expect(page.getByText("demo@rustpost.test")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await expect(page.getByRole("checkbox", { name: /^Read your mail/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Organize your mail/ })).toBeChecked();
+  const send = page.getByRole("checkbox", { name: /^Send mail as you/ });
+  await expect(send).not.toBeChecked();
+  await shot(page, "consent-01-en");
+  await checkAccessibility(page, "the consent page");
+
+  // By keyboard: untick organizing, leave sending off, allow.
+  await page.getByRole("checkbox", { name: /^Organize your mail/ }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: /^Organize your mail/ })).not.toBeChecked();
+  await page.getByRole("button", { name: "Allow" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "Back in the app" })).toBeVisible();
+  const back = new URL(page.url());
+  expect(back.origin + back.pathname).toBe("https://claude.ai/callback");
+  expect(back.searchParams.get("code")).toMatch(/^mock-code-/);
+  expect(back.searchParams.get("state")).toBe("x");
+  expect(back.searchParams.get("iss")).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test("deny returns to the app with access_denied", async ({ page }) => {
+  await stubCallback(page, "https://claude.ai/callback**");
+  await page.goto(authorizeUrl());
+  await signIn(page);
+  await page.getByRole("button", { name: "Deny" }).click();
+  await expect(page.getByRole("heading", { name: "Back in the app" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("error")).toBe("access_denied");
+  expect(new URL(page.url()).searchParams.get("code")).toBeNull();
+});
+
+test("an app on this computer with a self-declared name gets both warnings, in Spanish too", async ({ page }) => {
+  await settings(page, { theme: "light", locale: "es" });
+  await page.goto(authorizeUrl({ client_id: "mock-registered-client", redirect_uri: "http://127.0.0.1:53211/callback" }));
+  await signIn(page, { username: "Usuario", password: "Contraseña", submit: "Iniciar sesión" });
+  await expect(page.getByRole("heading", { level: 1, name: "¿Permitir que Inbox Helper use tu correo?" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(2);
+  await expect(page.getByRole("alert").first()).toContainText("Esta solicitud viene de un programa de este equipo");
+  await expect(page.getByRole("alert").nth(1)).toContainText("El nombre de esta aplicación no está verificado");
+  await expect(page.getByText("127.0.0.1:53211", { exact: true })).toBeVisible();
+  await shot(page, "consent-02-es-loopback");
+});
+
+test("a request with a redirect that is not the app's shows an error and goes nowhere", async ({ page }) => {
+  let left = false;
+  await page.route("https://evil.example/**", (route) => {
+    left = true;
+    return route.abort();
+  });
+  const url = authorizeUrl({ redirect_uri: "https://evil.example/callback" });
+  await page.goto(url);
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1, name: "This app can't be connected" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("an address that is not one of its own");
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
+  await shot(page, "consent-03-error");
+  expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+  expect(left).toBe(false);
+});
+
+test("connected apps in settings: the address, the list, remove access", async ({ page }) => {
+  await settings(page, { theme: "light" });
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Connected apps" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Address for AI assistants" })).toHaveValue(/\/mcp$/);
+  const list = dialog.getByRole("list", { name: "Apps with access to your mail" });
+  await expect(list.locator("> li")).toHaveCount(2);
+  await shot(page, "consent-04-connected-apps");
+  await list.getByRole("button", { name: "Remove access for Inbox Helper" }).click();
+  await page.getByRole("dialog", { name: "Remove access for Inbox Helper?" }).getByRole("button", { name: "Remove access" }).click();
+  await expect(list.locator("> li")).toHaveCount(1);
+  await expect(dialog.getByText("Access removed for Inbox Helper.")).toBeVisible();
+});
