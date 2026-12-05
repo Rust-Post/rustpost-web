@@ -67,7 +67,8 @@ test("an assistant connects: sign in, review, allow, back to the app with a code
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(url);
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: "https://claude.ai" })).toBeVisible();
-  await expect(page.getByText("claude.ai", { exact: true })).toBeVisible();
+  await expect(page.getByText("Published by")).toBeVisible();
+  await expect(page.getByText("claude.ai", { exact: true })).toHaveCount(2); // who publishes it, and where it returns
   await expect(page.getByText("demo@rustpost.test")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
@@ -116,6 +117,25 @@ test("an app on this computer with a self-declared name gets both warnings, in S
   await shot(page, "consent-02-es-loopback");
 });
 
+test("an invalid request does not bounce the user to the app: it waits for a click", async ({ page }) => {
+  let arrived = 0;
+  await page.route("https://claude.ai/callback**", (route) => {
+    arrived++;
+    return route.fulfill({ contentType: "text/html", body: "<title>callback</title><h1>Back in the app</h1>" });
+  });
+  await page.goto(authorizeUrl({ scope: "mail:everything" }));
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1, name: "This app's request is not valid" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
+  await shot(page, "consent-05-invalid-request");
+  await page.waitForTimeout(1500);
+  expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+  expect(arrived).toBe(0);
+  await page.getByRole("button", { name: "Return to claude.ai" }).click();
+  await expect(page.getByRole("heading", { name: "Back in the app" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("error")).toBe("invalid_scope");
+});
+
 test("a request with a redirect that is not the app's shows an error and goes nowhere", async ({ page }) => {
   let left = false;
   await page.route("https://evil.example/**", (route) => {
@@ -144,6 +164,7 @@ test("connected apps in settings: the address, the list, remove access", async (
   await expect(dialog.getByRole("textbox", { name: "Address for AI assistants" })).toHaveValue(/\/mcp$/);
   const list = dialog.getByRole("list", { name: "Apps with access to your mail" });
   await expect(list.locator("> li")).toHaveCount(2);
+  await expect(list.getByText("from claude.ai")).toBeVisible();
   await shot(page, "consent-04-connected-apps");
   await list.getByRole("button", { name: "Remove access for Inbox Helper" }).click();
   await page.getByRole("dialog", { name: "Remove access for Inbox Helper?" }).getByRole("button", { name: "Remove access" }).click();
