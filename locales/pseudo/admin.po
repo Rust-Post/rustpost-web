@@ -1091,15 +1091,14 @@ msgid "Direction"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
-#: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Directory"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Directory details saved."
-msgstr ""
+#~ msgid "Directory details saved."
+#~ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -1139,8 +1138,8 @@ msgid "Display name"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Display name saved."
-msgstr ""
+#~ msgid "Display name saved."
+#~ msgstr ""
 
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -1645,6 +1644,10 @@ msgstr ""
 msgid "How this server verifies and filters the mail it receives. Changes apply right away, without a restart."
 msgstr ""
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "How this user is named on the mail they send, and what other users of the organization see when they look them up in the global address list."
+msgstr ""
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr ""
@@ -2030,6 +2033,14 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Name (optional)"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Name and directory"
+msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Name and directory details saved."
 msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
@@ -2468,8 +2479,8 @@ msgid "Private key (PEM)"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Profile"
-msgstr ""
+#~ msgid "Profile"
+#~ msgstr ""
 
 #: apps/admin/src/shell/LanguageMenu.tsx
 msgid "Pseudo-locale (testing)"
@@ -2786,8 +2797,8 @@ msgid "Save changes"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Save directory details"
-msgstr ""
+#~ msgid "Save directory details"
+#~ msgstr ""
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Save mail filter settings"
@@ -3012,8 +3023,12 @@ msgid "Shown in directory"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Shown to recipients next to the address."
+msgid "Shown in the global address list, and next to the address on the mail this user sends unless they set their own sender name."
 msgstr ""
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#~ msgid "Shown to recipients next to the address."
+#~ msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Shown to recipients, for example \"Ana Souza\"."
@@ -3417,8 +3432,8 @@ msgid "The full chain, server certificate first, such as fullchain.pem."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "The global address list: what other users of the organization see when they look this user up."
-msgstr ""
+#~ msgid "The global address list: what other users of the organization see when they look this user up."
+#~ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."

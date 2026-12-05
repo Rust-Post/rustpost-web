@@ -34,16 +34,16 @@ test("directory section: hide a user and see the chip in the list", async ({ pag
   await expect(page.getByText("1–25 of 40")).toBeVisible();
   await page.getByRole("link", { name: "Ana Souza" }).click();
 
-  const section = page.getByRole("region", { name: "Directory" });
+  const section = page.getByRole("region", { name: "Name and directory" });
   await expect(section).toBeVisible();
   await section.getByLabel("Job title").fill("Support lead");
   await section.getByLabel("Work phone").fill("+351 21 000 0000");
   await section.getByRole("switch", { name: "Show in the global address list" }).click();
   await section.scrollIntoViewIfNeeded();
   await shot(page, "admin-directory-section");
-  await section.getByRole("button", { name: "Save directory details" }).click();
-  await expect(page.getByText("Directory details saved.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Directory" }).getByRole("switch", { name: "Show in the global address list" })).not.toBeChecked();
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Name and directory details saved.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Name and directory" }).getByRole("switch", { name: "Show in the global address list" })).not.toBeChecked();
 
   await page.getByRole("link", { name: "Users" }).first().click();
   const row = page.getByRole("row").filter({ hasText: "ana@example.org" });
