@@ -43,6 +43,8 @@ export function isOAuthRedirect(answer: OAuthAuthorizeAnswer): answer is OAuthRe
 export type OAuthDecision = { approve: true; scopes: readonly string[] } | { approve: false };
 
 export interface OAuthGrantClient {
+  /** For a `metadata` client, the https address of its document: its host is who publishes the app. */
+  id: string;
   name: string;
   uri?: string | null;
   kind: OAuthClientKind;
@@ -54,7 +56,8 @@ export interface OAuthGrant {
   client: OAuthGrantClient;
   scopes: string[];
   createdAt: number;
-  lastUsedAt?: number | null;
+  /** Null when the app has never used its access. */
+  lastUsedAt: number | null;
 }
 
 /**

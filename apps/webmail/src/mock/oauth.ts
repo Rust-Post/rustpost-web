@@ -190,9 +190,9 @@ export class MockOAuth {
 
   /** `GET /api/oauth/grants`. */
   list(): Json[] {
-    return this.#grants.map(({ id, client, scopes, createdAt, lastUsedAt }) => ({
+    return this.#grants.map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
       id,
-      client: { name: client.name, ...(client.uri ? { uri: client.uri } : {}), kind: client.kind },
+      client: { id: clientId, name: client.name, ...(client.uri ? { uri: client.uri } : {}), kind: client.kind },
       scopes,
       createdAt,
       lastUsedAt,

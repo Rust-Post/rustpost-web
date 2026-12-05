@@ -236,7 +236,7 @@ describe("OAuthApi", () => {
   });
 
   it("lists grants and deletes one with the CSRF header, accepting 204", async () => {
-    const grants = [{ id: "g/1", client: { name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null }];
+    const grants = [{ id: "g/1", client: { id: "r4nd0m", name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null }];
     const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => (init.method === "DELETE" ? new Response(null, { status: 204 }) : json(grants)));
     const api = new OAuthApi({ fetch });
     await expect(api.listGrants()).resolves.toEqual(grants);
