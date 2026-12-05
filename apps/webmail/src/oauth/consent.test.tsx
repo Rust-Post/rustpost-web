@@ -1,0 +1,406 @@
+import { i18n } from "@lingui/core";
+import { ProblemError } from "@rustpost/jmap-client";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { oauthErrorMessage } from "../auth/problems.ts";
+import { MOCK_OAUTH_CLAUDE, MOCK_OAUTH_REGISTERED, MOCK_OAUTH_UNREACHABLE } from "../mock/oauth.ts";
+import { renderApp } from "../test/renderApp.tsx";
+import { setNavigate } from "./navigate.ts";
+import { authorizeRequest, isAuthorizePath, isSafeRedirect } from "./route.ts";
+
+const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+const CLAUDE = {
+  client_id: MOCK_OAUTH_CLAUDE,
+  redirect_uri: "https://claude.ai/callback",
+  response_type: "code",
+  code_challenge: CHALLENGE,
+  code_challenge_method: "S256",
+  state: "xyz",
+  scope: "mail:read mail:write mail:send",
+};
+const LOCAL = { ...CLAUDE, client_id: MOCK_OAUTH_REGISTERED, redirect_uri: "http://127.0.0.1:53211/callback" };
+
+let navigated: string[];
+let restoreNavigate: () => void;
+
+beforeEach(() => {
+  navigated = [];
+  restoreNavigate = setNavigate((url) => void navigated.push(url));
+});
+
+afterEach(() => {
+  restoreNavigate();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+function open(params: Record<string, string>, options: Parameters<typeof renderApp>[0] = { signedIn: true }) {
+  window.history.replaceState(null, "", `/oauth/authorize?${new URLSearchParams(params)}`);
+  return renderApp(options);
+}
+
+/** The JSON bodies posted to an endpoint, in order. */
+function posted(fetchMock: ReturnType<typeof renderApp>["fetchMock"], path: string): Record<string, unknown>[] {
+  return fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+}
+
+const scope = (name: RegExp) => screen.getByRole("checkbox", { name });
+
+describe("consent page", () => {
+  it("shows the app, where it returns to and the account, without warnings for a verified web client", async () => {
+    const { fetchMock } = open(CLAUDE);
+    const heading = await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toEqual([{ request: CLAUDE }]);
+    expect(screen.getByText("You will return to").nextElementSibling).toHaveTextContent("claude.ai");
+    const site = screen.getByRole("link", { name: "https://claude.ai" });
+    expect(site).toHaveAttribute("rel", "noopener noreferrer");
+    expect(site).toHaveAttribute("target", "_blank");
+    expect(screen.getByText("Signed in as").parentElement).toHaveTextContent("demo@rustpost.test");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText(/content of your messages is shared with the app.*Settings → Connected apps/)).toBeInTheDocument();
+    // The mailbox is not there, and the flow never asks for a credential.
+    expect(screen.queryByRole("tree", { name: "Folders" })).not.toBeInTheDocument();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
+  it("warns about a self-declared name and, more strongly, about a redirect to this computer", async () => {
+    open(LOCAL);
+    await screen.findByRole("heading", { level: 1, name: "Let Inbox Helper use your mail?" });
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent("This request comes from a program on this computer");
+    expect(alerts[1]).toHaveTextContent("The name of this app is not verified");
+    expect(screen.getByText("You will return to").nextElementSibling).toHaveTextContent("127.0.0.1:53211");
+    // A site that is not https stays text.
+    expect(screen.getByText("http://inbox-helper.example")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /inbox-helper/ })).not.toBeInTheDocument();
+  });
+
+  it("warns only about the name for a registered client that returns to a website", async () => {
+    open({ ...LOCAL, redirect_uri: "https://inbox-helper.example/callback" });
+    await screen.findByRole("heading", { level: 1, name: /Inbox Helper/ });
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent("The name of this app is not verified");
+  });
+
+  it("ticks reading and organizing, and leaves sending unticked", async () => {
+    open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    expect(scope(/^Read your mail/)).toBeChecked();
+    expect(scope(/^Organize your mail and save drafts/)).toBeChecked();
+    expect(scope(/^Send mail as you/)).not.toBeChecked();
+    expect(scope(/^Send mail as you/)).toHaveAccessibleDescription(/goes out under your name/);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
+  });
+
+  it("allows with only the ticked scopes and returns to the app", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, server } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    await user.click(scope(/^Organize your mail/));
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([{ request: CLAUDE, approve: true, scopes: ["mail:read"] }]);
+    const target = new URL(navigated[0]!);
+    expect(target.origin + target.pathname).toBe("https://claude.ai/callback");
+    expect(target.searchParams.get("code")).toMatch(/^mock-code-/);
+    expect(target.searchParams.get("state")).toBe("xyz");
+    expect(server.oauth?.grants.at(-1)).toMatchObject({ clientId: MOCK_OAUTH_CLAUDE, scopes: ["mail:read"] });
+    expect(await screen.findByText(/Returning to the app/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+  });
+
+  it("sends mail:send only when the user ticks it", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    await user.click(scope(/^Send mail as you/));
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")[0]).toMatchObject({ approve: true, scopes: ["mail:read", "mail:write", "mail:send"] });
+  });
+
+  it("disables Allow when nothing is ticked", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open({ ...CLAUDE, scope: "mail:send" });
+    await screen.findByRole("heading", { level: 1 });
+    const allow = screen.getByRole("button", { name: "Allow" });
+    expect(allow).toBeDisabled();
+    expect(allow).toHaveAccessibleDescription("Tick at least one permission to allow.");
+    expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+    await user.click(scope(/^Send mail as you/));
+    expect(allow).toBeEnabled();
+    await user.click(scope(/^Send mail as you/));
+    expect(allow).toBeDisabled();
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([]);
+  });
+
+  it("denies without scopes, creates nothing and returns to the app with the error", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, server } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const before = server.oauth?.grants.length;
+    await user.click(screen.getByRole("button", { name: "Deny" }));
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([{ request: CLAUDE, approve: false }]);
+    expect(new URL(navigated[0]!).searchParams.get("error")).toBe("access_denied");
+    expect(server.oauth?.grants).toHaveLength(before ?? -1);
+  });
+
+  it("disables both buttons while the decision is in flight and sends it once", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const real = fetchMock.getMockImplementation()!;
+    let release: () => void = () => {};
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/decide")) await new Promise<void>((resolve) => (release = resolve));
+      return real(input, init);
+    });
+    const allow = screen.getByRole("button", { name: "Allow" });
+    await user.click(allow);
+    expect(allow).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Deny" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Use another account" })).toBeDisabled();
+    expect(scope(/^Read your mail/)).toBeDisabled();
+    release();
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toHaveLength(1);
+  });
+
+  it("navigates to the redirect the check answers with, showing no consent", async () => {
+    open({ ...CLAUDE, response_type: "token" });
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    const target = new URL(navigated[0]!);
+    expect(target.origin + target.pathname).toBe("https://claude.ai/callback");
+    expect(target.searchParams.get("error")).toBe("unsupported_response_type");
+    expect(target.searchParams.get("state")).toBe("xyz");
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["oauth.invalid_client", { ...CLAUDE, client_id: "nobody" }, "This server does not know the app that sent you here."],
+    ["oauth.invalid_redirect_uri", { ...CLAUDE, redirect_uri: "https://evil.example/callback" }, "an address that is not one of its own"],
+    ["oauth.client_unreachable", { ...CLAUDE, client_id: MOCK_OAUTH_UNREACHABLE }, "could not get the app's details"],
+  ])("shows an error for %s, with no way on and no navigation", async (_code, params, text) => {
+    open(params);
+    const heading = await screen.findByRole("heading", { level: 1, name: "This app can't be connected" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByText(/Nothing was shared with the app/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Deny" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    // Only the language menu and the footer's project link remain.
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(navigated).toEqual([]);
+  });
+
+  it.each(["oauth.invalid_client", "oauth.invalid_redirect_uri", "oauth.client_unreachable"])("stops with an error when the decision answers %s", async (code) => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/decide")
+        ? new Response(JSON.stringify({ status: 400, code }), { status: 400, headers: { "Content-Type": "application/problem+json" } })
+        : real(input, init),
+    );
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
+  it("refuses a redirect answer that would run in this page", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/decide") ? new Response(JSON.stringify({ redirect: "javascript:alert(1)" }), { status: 200, headers: { "Content-Type": "application/json" } }) : real(input, init),
+    );
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
+  it("offers to try again when the server cannot be reached, then shows consent", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE, { signedIn: true });
+    const real = fetchMock.getMockImplementation()!;
+    let offline = true;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (offline && String(input).endsWith("/check")) throw new TypeError("offline");
+      return real(input, init);
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+    offline = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
+  it("keeps the choices and reports a failed decision that says nothing about the request", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const real = fetchMock.getMockImplementation()!;
+    let offline = true;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (offline && String(input).endsWith("/decide")) throw new TypeError("offline");
+      return real(input, init);
+    });
+    await user.click(scope(/^Organize your mail/));
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+    expect(scope(/^Organize your mail/)).not.toBeChecked();
+    offline = false;
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    expect(posted(fetchMock, "/api/oauth/authorize/decide").at(-1)).toMatchObject({ approve: true, scopes: ["mail:read"] });
+  });
+
+  it("shows text from the client as text, never as markup", async () => {
+    const { fetchMock } = open(CLAUDE);
+    const real = fetchMock.getMockImplementation()!;
+    const name = '<img src=x onerror="window.pwned=1"><b>Bank</b>';
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/check")
+        ? new Response(
+            JSON.stringify({
+              client: { id: "c", name, uri: "javascript:alert(1)", kind: "registered", redirectHost: "<i>evil</i>.example", loopback: false },
+              scopes: ["mail:read", "calendar:read"],
+              resource: "https://mail.example.test/mcp",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          )
+        : real(input, init),
+    );
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent(`Let ${name} use your mail?`);
+    expect(document.querySelector('main img[src="x"], main [onerror]')).toBeNull();
+    expect(document.querySelector("main b, main i")).toBeNull();
+    expect(screen.getByText("javascript:alert(1)").closest("a")).toBeNull();
+    expect(screen.getByText("<i>evil</i>.example")).toBeInTheDocument();
+    // A scope this webmail cannot describe shows by its raw name and waits for the user.
+    expect(scope(/^calendar:read/)).not.toBeChecked();
+    expect(scope(/^Read your mail/)).toBeChecked();
+  });
+});
+
+describe("consent and the session", () => {
+  it("shows the login page first, then consent on the same URL", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE, { signedIn: false });
+    const url = window.location.href;
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toEqual([]);
+    await user.type(screen.getByLabelText("Username"), "demo@rustpost.test");
+    await user.type(screen.getByLabelText("Password"), "demo");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeInTheDocument();
+    expect(window.location.href).toBe(url);
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toEqual([{ request: CLAUDE }]);
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
+  it("signs out to use another account, and asks for consent again after signing in", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    const url = window.location.href;
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    await user.click(scope(/^Send mail as you/));
+    await user.click(screen.getByRole("button", { name: "Use another account" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/auth/logout"))).toBe(true);
+    expect(window.location.href).toBe(url);
+    await user.type(screen.getByLabelText("Username"), "demo@rustpost.test");
+    await user.type(screen.getByLabelText("Password"), "demo");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    // A fresh page: the earlier ticks are gone.
+    expect(scope(/^Send mail as you/)).not.toBeChecked();
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toHaveLength(2);
+    expect(navigated).toEqual([]);
+  });
+
+  it("returns to the login page when the session ends before the decision", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/decide")
+        ? new Response(JSON.stringify({ status: 401, code: "auth.required" }), { status: 401, headers: { "Content-Type": "application/problem+json" } })
+        : real(input, init),
+    );
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Your session has ended. Sign in again.");
+    expect(navigated).toEqual([]);
+  });
+
+  it("opens the mailbox, not consent, on any other path", async () => {
+    window.history.replaceState(null, "", "/oauth/authorized?client_id=x");
+    const { fetchMock } = renderApp({ signedIn: true });
+    expect(await screen.findByRole("tree", { name: "Folders" })).toBeInTheDocument();
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toEqual([]);
+  });
+});
+
+describe("authorization request helpers", () => {
+  it("routes only on the authorization path", () => {
+    expect(isAuthorizePath("/oauth/authorize")).toBe(true);
+    expect(isAuthorizePath("/oauth/authorize/")).toBe(true);
+    for (const path of ["/", "/oauth", "/oauth/authorize/x", "/x/oauth/authorize", "/oauth/authorized", "/OAuth/Authorize"]) {
+      expect(isAuthorizePath(path)).toBe(false);
+    }
+  });
+
+  it("takes the query parameters as strings and refuses a repeated one", () => {
+    expect(authorizeRequest("?client_id=https%3A%2F%2Fa.example%2Fc.json&scope=mail%3Aread+mail%3Asend&state=")).toEqual({
+      client_id: "https://a.example/c.json",
+      scope: "mail:read mail:send",
+      state: "",
+    });
+    expect(authorizeRequest("")).toEqual({});
+    expect(authorizeRequest("?redirect_uri=https://a.example/cb&redirect_uri=https://b.example/cb")).toBeNull();
+    const odd = authorizeRequest("?__proto__=x&constructor=y") ?? {};
+    expect(Object.keys(odd)).toEqual(["__proto__", "constructor"]);
+    expect(JSON.parse(JSON.stringify(odd))).toEqual(odd);
+    expect(authorizeRequest("?toString=a&toString=b")).toBeNull();
+  });
+
+  it("stops without asking the server when a parameter is repeated", async () => {
+    window.history.replaceState(null, "", "/oauth/authorize?client_id=a&client_id=b");
+    const { fetchMock } = renderApp({ signedIn: true });
+    expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(within(screen.getByRole("alert")).getByText(/This connection request is not valid/)).toBeInTheDocument();
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toEqual([]);
+    expect(navigated).toEqual([]);
+  });
+
+  it("accepts web, loopback and app-scheme redirects, and nothing that stays in this origin", () => {
+    for (const url of ["https://claude.ai/callback?code=1", "http://127.0.0.1:5000/cb?code=1", "com.example.app:/callback?code=1"]) {
+      expect(isSafeRedirect(url)).toBe(true);
+    }
+    for (const url of ["javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "data:text/html,x", "blob:https://x/1", "/relative", "", null, undefined, 7]) {
+      expect(isSafeRedirect(url)).toBe(false);
+    }
+  });
+
+  it("gives each oauth code its own text", () => {
+    const codes = ["oauth.invalid_client", "oauth.invalid_redirect_uri", "oauth.client_unreachable", "server.error"];
+    const messages = codes.map((code) => i18n._(oauthErrorMessage(new ProblemError(400, { code }))));
+    expect(new Set(messages).size).toBe(codes.length);
+  });
+});

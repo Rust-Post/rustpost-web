@@ -2,10 +2,12 @@ import { isAuthRequired, type Me } from "@rustpost/jmap-client";
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { auth } from "../api.ts";
 import { resetCryptoStores } from "../crypto/store.ts";
+import { isAuthorizePath } from "../oauth/route.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
 
 const AppShell = lazy(() => import("../shell/AppShell.tsx"));
+const ConsentPage = lazy(() => import("../oauth/ConsentPage.tsx"));
 
 interface SessionValue {
   me: Me;
@@ -43,6 +45,9 @@ type State =
   | { status: "signed-in"; me: Me };
 
 export function AuthGate() {
+  // The OAuth authorization endpoint is this app at another path (docs/mcp.md 2):
+  // the same sign-in, then the consent page in place of the mailbox.
+  const [consent] = useState(() => isAuthorizePath(window.location.pathname));
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
@@ -85,9 +90,7 @@ export function AuthGate() {
   }
   return (
     <SessionContext value={value}>
-      <Suspense fallback={<ShellSkeleton />}>
-        <AppShell />
-      </Suspense>
+      <Suspense fallback={consent ? null : <ShellSkeleton />}>{consent ? <ConsentPage /> : <AppShell />}</Suspense>
     </SessionContext>
   );
 }

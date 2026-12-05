@@ -37,3 +37,35 @@ export function requestErrorMessage(error: unknown): MessageDescriptor {
   }
   return msg`Something went wrong. Try again.`;
 }
+
+/** The codes that end an authorization request: nothing may be shown or redirected (docs/mcp.md 6.2). */
+export function isOAuthRefusal(error: unknown): boolean {
+  return error instanceof ProblemError && error.code.startsWith("oauth.");
+}
+
+/** Translated text for a failed consent request (the page at `/oauth/authorize`). */
+export function oauthErrorMessage(error: unknown): MessageDescriptor {
+  if (error instanceof NetworkError) {
+    return msg`Can't reach the server. Check your connection and try again.`;
+  }
+  if (error instanceof ProblemError) {
+    switch (error.code) {
+      case "oauth.invalid_client":
+        return msg`This server does not know the app that sent you here. Go back to the app and connect it again.`;
+      case "oauth.invalid_redirect_uri":
+        return msg`The app asked to return to an address that is not one of its own, so the request was stopped.`;
+      case "oauth.client_unreachable":
+        return msg`The server could not get the app's details from its website. Try again later from the app.`;
+      case "auth.rate_limited":
+        return msg`Too many requests. Wait a moment and try again.`;
+      case "csrf.missing_header":
+      case "csrf.bad_origin":
+        return msg`A security check blocked the request. Reload the page and try again.`;
+      case "request.invalid":
+        return msg`This connection request is not valid. Go back to the app and try again.`;
+      default:
+        return msg`The server had a problem. Try again later.`;
+    }
+  }
+  return msg`Something went wrong. Try again.`;
+}
