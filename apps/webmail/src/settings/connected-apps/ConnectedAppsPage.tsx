@@ -1,0 +1,251 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { Trans, useLingui } from "@lingui/react/macro";
+import CheckIcon from "@mui/icons-material/Check";
+import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import type { OAuthGrant } from "@rustpost/jmap-client";
+import { useEffect, useId, useState } from "react";
+import { oauth } from "../../api.ts";
+import { requestErrorMessage } from "../../auth/problems.ts";
+import { useAuthLost } from "../../auth/session.tsx";
+import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
+import { ConfirmDialog } from "../../mail/Dialogs.tsx";
+import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
+import { Section } from "../Section.tsx";
+
+/** The MCP endpoint, on the origin the webmail is served from (docs/mcp.md 1). */
+const MCP_PATH = "/mcp";
+
+type Load = { status: "loading" } | { status: "ready"; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
+
+/** Settings, "Connected apps": the MCP address to give an assistant and the apps that hold access (docs/mcp.md 6.3). */
+export default function ConnectedAppsPage() {
+  const { t, i18n } = useLingui();
+  const theme = useTheme();
+  const { locale } = useLocale();
+  const authLost = useAuthLost();
+  const ids = { address: useId(), apps: useId() };
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [removing, setRemoving] = useState<OAuthGrant | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  const address = window.location.origin + MCP_PATH;
+  const tag = intlLocale(locale);
+  const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
+  const moment = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    oauth.listGrants(controller.signal).then(
+      (grants) => {
+        if (!controller.signal.aborted) setLoad({ status: "ready", grants: Array.isArray(grants) ? grants : [] });
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted || authLost(error)) return;
+        setLoad({ status: "error", message: requestErrorMessage(error) });
+      },
+    );
+    return () => controller.abort();
+  }, [attempt, authLost]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const remove = async () => {
+    const grant = removing;
+    if (!grant || busy) return;
+    setBusy(true);
+    setRemoveError(null);
+    try {
+      await oauth.deleteGrant(grant.id);
+      setLoad((current) => (current.status === "ready" ? { status: "ready", grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current));
+      const name = grant.client.name;
+      setAnnouncement(t`Access removed for ${name}.`);
+      setRemoving(null);
+    } catch (error) {
+      if (!authLost(error)) setRemoveError(requestErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removingName = removing?.client.name ?? "";
+
+  return (
+    <>
+      <Section
+        title={t`Address for AI assistants`}
+        id={ids.address}
+        description={t`To connect an assistant such as Claude to your mail, add this address in the assistant as a connector (an MCP server). It then sends you here to sign in and approve.`}
+      >
+        <TextField
+          value={address}
+          fullWidth
+          size="small"
+          slotProps={{
+            htmlInput: { readOnly: true, dir: "ltr", "aria-labelledby": ids.address },
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">
+                  <Tooltip title={copied ? t`Copied` : t`Copy`}>
+                    <IconButton aria-label={t`Copy the address`} onClick={() => void copy()} edge="end">
+                      {copied ? <CheckIcon /> : <ContentCopyOutlinedIcon />}
+                    </IconButton>
+                  </Tooltip>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+        <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 0.5, minHeight: 20 }}>
+          {copied ? t`Copied to the clipboard.` : ""}
+        </Typography>
+      </Section>
+
+      <Section title={t`Apps with access to your mail`} id={ids.apps}>
+        {load.status === "loading" && <CircularProgress size={24} aria-label={t`Loading`} />}
+        {load.status === "error" && (
+          <Alert
+            severity="error"
+            sx={{ borderRadius: 2 }}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  setLoad({ status: "loading" });
+                  setAttempt((count) => count + 1);
+                }}
+              >
+                <Trans>Try again</Trans>
+              </Button>
+            }
+          >
+            {i18n._(load.message)}
+          </Alert>
+        )}
+        {load.status === "ready" && load.grants.length === 0 && (
+          <Typography color="text.secondary">
+            <Trans>No app has access to your mail.</Trans>
+          </Typography>
+        )}
+        {load.status === "ready" && load.grants.length > 0 && (
+          <Box component="ul" aria-labelledby={ids.apps} sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.25 }}>
+            {load.grants.map((grant) => {
+              const name = grant.client.name;
+              const connected = day.format(new Date(grant.createdAt * 1000));
+              const used = grant.lastUsedAt ? moment.format(new Date(grant.lastUsedAt * 1000)) : null;
+              return (
+                <Box
+                  component="li"
+                  key={grant.id}
+                  sx={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 1.5,
+                    px: 2,
+                    py: 1.5,
+                    borderRadius: 3,
+                    border: `1px solid ${theme.m3.outlineVariant}`,
+                  }}
+                >
+                  <Box sx={{ flex: 1, minWidth: 220 }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1 }}>
+                      <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                        <bdi>{name}</bdi>
+                      </Typography>
+                      {grant.client.kind === "registered" && (
+                        <Tooltip describeChild title={t`The app chose this name itself; it does not prove who made it.`}>
+                          <Chip size="small" variant="outlined" color="warning" label={t`Unverified name`} tabIndex={0} />
+                        </Tooltip>
+                      )}
+                    </Box>
+                    {grant.client.uri && (
+                      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                        <span dir="ltr">{grant.client.uri}</span>
+                      </Typography>
+                    )}
+                    <Box component="ul" aria-label={t`What ${name} may do`} sx={{ listStyle: "none", m: 0, p: 0, my: 0.75, display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                      {grant.scopes.map((scope) => {
+                        const text = scopeText(scope);
+                        return (
+                          <li key={scope}>
+                            <Chip size="small" variant="outlined" color={scope === SEND_SCOPE ? "warning" : "default"} label={text ? i18n._(text.short) : scope} />
+                          </li>
+                        );
+                      })}
+                    </Box>
+                    <Typography variant="body2" color="text.secondary">
+                      {used ? (
+                        <Trans>
+                          Connected {connected} · Last used {used}
+                        </Trans>
+                      ) : (
+                        <Trans>Connected {connected} · Never used</Trans>
+                      )}
+                    </Typography>
+                  </Box>
+                  <Button
+                    color="error"
+                    variant="outlined"
+                    size="small"
+                    aria-label={t`Remove access for ${name}`}
+                    onClick={() => {
+                      setRemoveError(null);
+                      setRemoving(grant);
+                    }}
+                  >
+                    <Trans>Remove access</Trans>
+                  </Button>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+        <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 1, minHeight: 20 }}>
+          {announcement}
+        </Typography>
+      </Section>
+
+      <ConfirmDialog
+        open={removing !== null}
+        title={t`Remove access for ${removingName}?`}
+        confirmLabel={t`Remove access`}
+        danger
+        busy={busy}
+        onConfirm={() => void remove()}
+        onClose={() => {
+          if (!busy) setRemoving(null);
+        }}
+      >
+        {t`The app stops being able to use your mail at once. To use it again, you connect it again.`}
+        {removeError && (
+          <Alert severity="error" sx={{ mt: 2, borderRadius: 2 }}>
+            {i18n._(removeError)}
+          </Alert>
+        )}
+      </ConfirmDialog>
+    </>
+  );
+}

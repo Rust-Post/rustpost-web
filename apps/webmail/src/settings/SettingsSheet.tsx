@@ -17,6 +17,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSession } from "../auth/session.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
 import { SETTINGS_GROUPS, visiblePages, type SettingsPage } from "./pages.ts";
 import { useJmapSession } from "./session.ts";
@@ -50,7 +51,8 @@ export function SettingsSheet({
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("md"));
   const session = useJmapSession();
-  const pages = useMemo(() => visiblePages(session), [session]);
+  const { me } = useSession();
+  const pages = useMemo(() => visiblePages(session, me), [session, me]);
   const titleId = useId();
   const headingId = useId();
   const [shown, setShown] = useState<{ id: string | null; key: string; params?: Readonly<Record<string, unknown>> }>({ id: null, key: "" });

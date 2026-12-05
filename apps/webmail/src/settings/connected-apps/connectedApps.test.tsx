@@ -1,0 +1,138 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MockServerOptions } from "../../mock/server.ts";
+import { renderApp } from "../../test/renderApp.tsx";
+
+afterEach(() => vi.unstubAllGlobals());
+
+async function openSettings(server: MockServerOptions = {}) {
+  const user = userEvent.setup();
+  const view = renderApp({ signedIn: true, server });
+  await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const dialog = await screen.findByRole("dialog", { name: "Settings" });
+  return { user, dialog, ...view };
+}
+
+async function openConnectedApps(server: MockServerOptions = {}) {
+  const view = await openSettings(server);
+  await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+  await within(view.dialog).findByRole("heading", { name: "Connected apps" });
+  return view;
+}
+
+describe("connected apps", () => {
+  it("is offered only when the server announces MCP", async () => {
+    const { dialog } = await openSettings({ oauth: false });
+    await within(dialog).findByRole("button", { name: "Encryption" });
+    expect(within(dialog).queryByRole("button", { name: "Connected apps" })).not.toBeInTheDocument();
+  });
+
+  it("shows the MCP address with a copy button", async () => {
+    const { user, dialog } = await openConnectedApps();
+    const address = await within(dialog).findByRole("textbox", { name: "Address for AI assistants" });
+    expect(address).toHaveValue(`${window.location.origin}/mcp`);
+    expect(address).toHaveAttribute("readonly");
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/mcp`);
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+  });
+
+  it("lists each app with its scopes in words, dates and a hint for an unverified name", async () => {
+    const { dialog, server } = await openConnectedApps();
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    const [claude, helper] = Array.from(list.children) as HTMLElement[];
+    const [first, second] = server.oauth!.grants;
+    const day = (seconds: number) => new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(seconds * 1000));
+    const moment = (seconds: number) => new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(seconds * 1000));
+
+    expect(claude).toHaveTextContent("Claude");
+    const may = (item: HTMLElement, app: string) => within(within(item).getByRole("list", { name: `What ${app} may do` })).getAllByRole("listitem").map((scope) => scope.textContent);
+    expect(may(claude!, "Claude")).toEqual(["Read mail", "Organize mail and save drafts"]);
+    expect(claude).toHaveTextContent(`Connected ${day(first!.createdAt)} · Last used ${moment(first!.lastUsedAt!)}`);
+    expect(within(claude!).queryByText("Unverified name")).not.toBeInTheDocument();
+
+    expect(helper).toHaveTextContent("Inbox Helper");
+    expect(may(helper!, "Inbox Helper")).toEqual(["Read mail", "Organize mail and save drafts", "Send mail as you"]);
+    expect(helper).toHaveTextContent(`Connected ${day(second!.createdAt)} · Never used`);
+    expect(within(helper!).getByText("Unverified name")).toBeInTheDocument();
+    // The app's site is its own claim: text, not a link.
+    expect(within(list).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("removes access only after confirming", async () => {
+    const { user, dialog, server, fetchMock } = await openConnectedApps();
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE");
+
+    await user.click(within(list).getByRole("button", { name: "Remove access for Inbox Helper" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Inbox Helper?" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove access for Inbox Helper?" })).not.toBeInTheDocument());
+    expect(deletes()).toHaveLength(0);
+    expect(server.oauth!.grants).toHaveLength(2);
+
+    await user.click(await within(list).findByRole("button", { name: "Remove access for Inbox Helper" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Remove access for Inbox Helper?" })).getByRole("button", { name: "Remove access" }));
+    await waitFor(() => expect(list.children).toHaveLength(1));
+    expect(list.firstElementChild).toHaveTextContent("Claude");
+    expect(within(dialog).getByText("Access removed for Inbox Helper.")).toBeInTheDocument();
+    expect(server.oauth!.grants.map((grant) => grant.id)).toEqual(["G1"]);
+    const [url, init] = deletes()[0]!;
+    expect(String(url)).toBe("/api/oauth/grants/G2");
+    expect(new Headers(init?.headers).get("X-RustPost-Request")).toBe("1");
+  });
+
+  it("keeps the app listed and says so when removing fails", async () => {
+    const { user, dialog, fetchMock, server } = await openConnectedApps();
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => (init?.method === "DELETE" ? new Response(null, { status: 500 }) : real(input, init)));
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    expect(await within(confirm).findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
+    // The settings behind the open confirmation are hidden from the accessibility tree.
+    expect(list.children).toHaveLength(2);
+    expect(server.oauth!.grants).toHaveLength(2);
+  });
+
+  it("says when no app is connected", async () => {
+    const { dialog } = await openConnectedApps({ oauth: { noGrants: true } });
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("list", { name: "Apps with access to your mail" })).not.toBeInTheDocument();
+  });
+
+  it("shows a loading state, then an error with a way to try again", async () => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    let release: () => void = () => {};
+    let fail = true;
+    view.fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/api/oauth/grants") && fail) {
+        await new Promise<void>((resolve) => (release = resolve));
+        return new Response(null, { status: 500 });
+      }
+      return real(input, init);
+    });
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    expect(await within(view.dialog).findByRole("progressbar", { name: "Loading" })).toBeInTheDocument();
+    release();
+    expect(await within(view.dialog).findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
+    fail = false;
+    await view.user.click(within(view.dialog).getByRole("button", { name: "Try again" }));
+    expect(await within(view.dialog).findByRole("list", { name: "Apps with access to your mail" })).toBeInTheDocument();
+  });
+
+  it("lists an app approved on the consent page", async () => {
+    const { dialog, server } = await openSettings();
+    const request = { client_id: "https://claude.ai/oauth/client.json", redirect_uri: "https://claude.ai/callback", response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256", scope: "mail:read mail:send" };
+    expect(server.oauth!.decide({ request, approve: true, scopes: ["mail:send"] })).toMatchObject({ status: 200 });
+    await userEvent.setup().click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    expect(list.children).toHaveLength(3);
+    expect(within(list.children[2] as HTMLElement).getByRole("list", { name: "What Claude may do" })).toHaveTextContent(/^Send mail as you$/);
+  });
+});

@@ -3,13 +3,14 @@ import { msg } from "@lingui/core/macro";
 import type { SvgIconComponent } from "@mui/icons-material";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
+import DevicesOtherOutlinedIcon from "@mui/icons-material/DevicesOtherOutlined";
 import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
-import { CONTACTS_CAPABILITY, CRYPTO_CAPABILITY, hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Session } from "@rustpost/jmap-client";
+import { CONTACTS_CAPABILITY, CRYPTO_CAPABILITY, hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Me, type Session } from "@rustpost/jmap-client";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 /**
@@ -36,6 +37,8 @@ export interface SettingsPage {
   component: LazyExoticComponent<ComponentType<SettingsPageProps>>;
   /** Shown only when this returns true (capability checks). */
   available?(session: Session): boolean;
+  /** Shown only when this returns true for the signed-in account (features `Me` announces). */
+  offered?(me: Me): boolean;
 }
 
 /** Group headings, in the order the navigation shows them. */
@@ -115,12 +118,22 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     component: lazy(() => import("../crypto/settings/EncryptionPage.tsx")),
     available: (session) => hasAccountCapability(session, CRYPTO_CAPABILITY),
   },
+  {
+    id: "connected-apps",
+    label: msg`Connected apps`,
+    icon: DevicesOtherOutlinedIcon,
+    group: "security",
+    order: 20,
+    component: lazy(() => import("./connected-apps/ConnectedAppsPage.tsx")),
+    offered: (me) => me.mcp === true,
+  },
 ];
 
 /** The pages this session offers, in navigation order. */
-export function visiblePages(session: Session | null, pages: readonly SettingsPage[] = SETTINGS_PAGES): SettingsPage[] {
+export function visiblePages(session: Session | null, me: Me, pages: readonly SettingsPage[] = SETTINGS_PAGES): SettingsPage[] {
   const groupIndex = (group: SettingsGroup) => SETTINGS_GROUPS.findIndex(([id]) => id === group);
   return pages
+    .filter((page) => !page.offered || page.offered(me))
     .filter((page) => !page.available || (session !== null && page.available(session)))
     .sort((a, b) => groupIndex(a.group) - groupIndex(b.group) || a.order - b.order);
 }
