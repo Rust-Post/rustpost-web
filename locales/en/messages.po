@@ -60,6 +60,10 @@ msgstr "(unknown sender)"
 msgid "(unnamed group)"
 msgstr "(unnamed group)"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "(verified)"
+msgstr "(verified)"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
 msgstr "[Draft]"
@@ -949,10 +953,6 @@ msgstr "Any program on this computer can send this request and use any name, and
 msgid "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
 msgstr "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
 
-#: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "App"
-msgstr "App"
-
 #: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Apple Contacts shows your default address book; the directory is searched as you type."
 msgstr "Apple Contacts shows your default address book; the directory is searched as you type."
@@ -1201,6 +1201,10 @@ msgstr "Calendars and views"
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "Call"
 msgstr "Call"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Calls itself"
+msgstr "Calls itself"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
@@ -2647,6 +2651,10 @@ msgstr "From"
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "From {value}"
 msgstr "From {value}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "from <0>{publisher}</0>"
+msgstr "from <0>{publisher}</0>"
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "From a signed message"
@@ -4333,6 +4341,10 @@ msgstr "Publish in the directory"
 msgid "Published"
 msgstr "Published"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Published by"
+msgstr "Published by"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
 msgstr "Purple"
@@ -4684,6 +4696,10 @@ msgstr "Results in Directory"
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
 msgstr "Retry"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Return to <0>{target}</0>"
+msgstr "Return to <0>{target}</0>"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Returning to the app… You can close this page if nothing happens."
@@ -5528,13 +5544,17 @@ msgstr "The address book still has contacts."
 msgid "The address could not be copied."
 msgstr "The address could not be copied."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app asked for access in a way this server does not accept. Nothing was shared with the app."
+msgstr "The app asked for access in a way this server does not accept. Nothing was shared with the app."
+
 #: apps/webmail/src/auth/problems.ts
 msgid "The app asked to return to an address that is not one of its own, so the request was stopped."
 msgstr "The app asked to return to an address that is not one of its own, so the request was stopped."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "The app chose this name itself, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
-msgstr "The app chose this name itself, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
+msgid "The app chose this name itself and nobody vouches for it, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
+msgstr "The app chose this name itself and nobody vouches for it, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The app chose this name itself; it does not prove who made it."
@@ -5954,6 +5974,10 @@ msgstr "This answer is for an event you don't organize."
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "This app can't be connected"
 msgstr "This app can't be connected"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This app's request is not valid"
+msgstr "This app's request is not valid"
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This browser"
@@ -6755,6 +6779,10 @@ msgstr "You are not allowed to send from this address. Choose another one in Fro
 msgid "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
 msgstr "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You can close this page. If you came from the app, you can also go back to it so it can tell you what went wrong."
+msgstr "You can close this page. If you came from the app, you can also go back to it so it can tell you what went wrong."
+
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "You can close this window; the rule keeps running on the server."
 msgstr "You can close this window; the rule keeps running on the server."
@@ -6794,6 +6822,10 @@ msgstr "You need your own S/MIME certificate to sign and encrypt with S/MIME."
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "You will return to"
 msgstr "You will return to"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You would return to"
+msgstr "You would return to"
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "You'll need this to read your encrypted mail. We can't recover it."

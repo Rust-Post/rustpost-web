@@ -60,6 +60,10 @@ msgstr ""
 msgid "(unnamed group)"
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "(verified)"
+msgstr ""
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
 msgstr ""
@@ -949,10 +953,6 @@ msgstr ""
 msgid "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
 msgstr ""
 
-#: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "App"
-msgstr ""
-
 #: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Apple Contacts shows your default address book; the directory is searched as you type."
 msgstr ""
@@ -1200,6 +1200,10 @@ msgstr ""
 
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "Call"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Calls itself"
 msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
@@ -2646,6 +2650,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "From {value}"
+msgstr ""
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "from <0>{publisher}</0>"
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
@@ -4333,6 +4341,10 @@ msgstr ""
 msgid "Published"
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Published by"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
 msgstr ""
@@ -4683,6 +4695,10 @@ msgstr ""
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Return to <0>{target}</0>"
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
@@ -5528,12 +5544,16 @@ msgstr ""
 msgid "The address could not be copied."
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app asked for access in a way this server does not accept. Nothing was shared with the app."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 msgid "The app asked to return to an address that is not one of its own, so the request was stopped."
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "The app chose this name itself, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
+msgid "The app chose this name itself and nobody vouches for it, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
 msgstr ""
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
@@ -5953,6 +5973,10 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "This app can't be connected"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This app's request is not valid"
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
@@ -6755,6 +6779,10 @@ msgstr ""
 msgid "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You can close this page. If you came from the app, you can also go back to it so it can tell you what went wrong."
+msgstr ""
+
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "You can close this window; the rule keeps running on the server."
 msgstr ""
@@ -6793,6 +6821,10 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "You will return to"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You would return to"
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
