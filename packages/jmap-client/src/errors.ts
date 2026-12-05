@@ -8,6 +8,9 @@ export type ProblemCode =
   | "request.invalid"
   | "not_found"
   | "server.error"
+  | "oauth.invalid_client"
+  | "oauth.invalid_redirect_uri"
+  | "oauth.client_unreachable"
   | (string & {});
 
 /** RFC 9457 problem document, as sent by the server outside JMAP. */

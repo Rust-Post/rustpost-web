@@ -7,6 +7,8 @@ import {
   JmapClient,
   MethodError,
   NetworkError,
+  OAuthApi,
+  isOAuthRedirect,
   PRINCIPALS_CAPABILITY,
   ProblemError,
   RUSTPOST_CALENDARS_CAPABILITY,
@@ -195,6 +197,55 @@ describe("AuthApi", () => {
   it("accepts 204 on logout", async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 204 }));
     await expect(new AuthApi({ fetch }).logout()).resolves.toBeUndefined();
+  });
+});
+
+describe("OAuthApi", () => {
+  const request = { client_id: "https://app.example/client.json", redirect_uri: "https://app.example/cb", state: "s" };
+
+  it("posts the page's parameters to check and tells a redirect from a consent", async () => {
+    const consent = { client: { id: request.client_id, name: "App", kind: "metadata", redirectHost: "app.example", loopback: false }, scopes: ["mail:read"], resource: "https://mail.example/mcp" };
+    const fetch = vi
+      .fn(async (_url: string, _init: RequestInit = {}) => json(consent))
+      .mockImplementationOnce(async () => json({ redirect: "https://app.example/cb?error=invalid_scope" }));
+    const api = new OAuthApi({ fetch });
+    const first = await api.authorizeCheck(request);
+    expect(isOAuthRedirect(first)).toBe(true);
+    const second = await api.authorizeCheck(request);
+    expect(isOAuthRedirect(second)).toBe(false);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("/api/oauth/authorize/check");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>)["X-RustPost-Request"]).toBe("1");
+    expect(JSON.parse(String(init?.body))).toEqual({ request });
+  });
+
+  it("sends the ticked scopes only with an approval", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit = {}) => json({ redirect: "https://app.example/cb?code=c" }));
+    const api = new OAuthApi({ fetch });
+    await api.authorizeDecide(request, { approve: true, scopes: ["mail:read"] });
+    await api.authorizeDecide(request, { approve: false });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/oauth/authorize/decide", "/api/oauth/authorize/decide"]);
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ request, approve: true, scopes: ["mail:read"] });
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ request, approve: false });
+  });
+
+  it("reports the oauth problem codes", async () => {
+    const fetch = vi.fn(async () => json({ status: 400, code: "oauth.invalid_redirect_uri" }, 400));
+    await expect(new OAuthApi({ fetch }).authorizeCheck(request)).rejects.toMatchObject({ status: 400, code: "oauth.invalid_redirect_uri" });
+  });
+
+  it("lists grants and deletes one with the CSRF header, accepting 204", async () => {
+    const grants = [{ id: "g/1", client: { name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null }];
+    const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => (init.method === "DELETE" ? new Response(null, { status: 204 }) : json(grants)));
+    const api = new OAuthApi({ fetch });
+    await expect(api.listGrants()).resolves.toEqual(grants);
+    await expect(api.deleteGrant("g/1")).resolves.toBeUndefined();
+    const [url, init] = fetch.mock.calls[1]!;
+    expect(url).toBe("/api/oauth/grants/g%2F1");
+    expect(init?.method).toBe("DELETE");
+    expect((init?.headers as Record<string, string>)["X-RustPost-Request"]).toBe("1");
+    expect(init?.credentials).toBe("same-origin");
   });
 });
 

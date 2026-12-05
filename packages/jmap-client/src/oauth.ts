@@ -1,0 +1,89 @@
+import { Http, type HttpOptions } from "./http.ts";
+
+/** The query parameters of the `/oauth/authorize` page, as strings (mcp.md 6.2). */
+export type OAuthRequest = Readonly<Record<string, string>>;
+
+/**
+ * Where a client's name comes from: `metadata` is a document served by the
+ * host in the client id, `registered` is whatever the client said.
+ */
+export type OAuthClientKind = "metadata" | "registered" | (string & {});
+
+/** The client of an authorization request. Every string in it is the client's own claim. */
+export interface OAuthClient {
+  id: string;
+  name: string;
+  uri?: string | null;
+  kind: OAuthClientKind;
+  /** The host the browser returns to after the decision. */
+  redirectHost: string;
+  /** The redirect goes to this computer: any local program can receive it. */
+  loopback: boolean;
+}
+
+/** A valid authorization request, for the consent page to show. */
+export interface OAuthConsent {
+  client: OAuthClient;
+  scopes: string[];
+  resource: string;
+}
+
+/** Where the page must navigate: back to the client, with a code or an error. */
+export interface OAuthRedirect {
+  redirect: string;
+}
+
+export type OAuthAuthorizeAnswer = OAuthConsent | OAuthRedirect;
+
+export function isOAuthRedirect(answer: OAuthAuthorizeAnswer): answer is OAuthRedirect {
+  return typeof (answer as Partial<OAuthRedirect>).redirect === "string";
+}
+
+/** The user's decision; an approval names the scopes left ticked. */
+export type OAuthDecision = { approve: true; scopes: readonly string[] } | { approve: false };
+
+export interface OAuthGrantClient {
+  name: string;
+  uri?: string | null;
+  kind: OAuthClientKind;
+}
+
+/** An app the user connected (mcp.md 6.3). Times are Unix seconds. */
+export interface OAuthGrant {
+  id: string;
+  client: OAuthGrantClient;
+  scopes: string[];
+  createdAt: number;
+  lastUsedAt?: number | null;
+}
+
+/**
+ * The consent and connected-apps endpoints under `/api/oauth` (mcp.md 6).
+ * They identify the user by the cookie session; none takes a credential.
+ */
+export class OAuthApi {
+  readonly #http: Http;
+
+  constructor(options: HttpOptions = {}) {
+    this.#http = new Http(options);
+  }
+
+  /** Validates the request. Fails with an `oauth.*` problem when nothing may be shown or redirected. */
+  authorizeCheck(request: OAuthRequest, signal?: AbortSignal): Promise<OAuthAuthorizeAnswer> {
+    return this.#http.post<OAuthAuthorizeAnswer>("/api/oauth/authorize/check", { request }, signal);
+  }
+
+  authorizeDecide(request: OAuthRequest, decision: OAuthDecision, signal?: AbortSignal): Promise<OAuthRedirect> {
+    const body = decision.approve ? { request, approve: true, scopes: [...decision.scopes] } : { request, approve: false };
+    return this.#http.post<OAuthRedirect>("/api/oauth/authorize/decide", body, signal);
+  }
+
+  listGrants(signal?: AbortSignal): Promise<OAuthGrant[]> {
+    return this.#http.get<OAuthGrant[]>("/api/oauth/grants", signal);
+  }
+
+  /** Removes a grant and ends its tokens. Succeeds if it was already gone. */
+  deleteGrant(id: string, signal?: AbortSignal): Promise<void> {
+    return this.#http.delete(`/api/oauth/grants/${encodeURIComponent(id)}`, signal);
+  }
+}
