@@ -14,6 +14,7 @@ import { CONTACTS, MockContacts, RUSTPOST_CONTACTS } from "./contacts.ts";
 import { CRYPTO, MockCrypto, cryptoSampleEmails, type MockCryptoOptions } from "./crypto.ts";
 import { emailFromRaw, removeTopBcc } from "./cryptoDetect.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
+import { MockOAuth, type MockOAuthOptions } from "./oauth.ts";
 import { listIdOf, MockSieve, RUSTPOST_SIEVE, SIEVE, VACATION, type MockSieveOptions } from "./sieve.ts";
 import {
   ACCOUNT_ID,
@@ -55,6 +56,8 @@ export interface MockServerOptions {
   sieve?: Partial<Pick<MockSieveOptions, "seed" | "suspended" | "filters" | "vacation" | "redirect" | "runDurationMs">>;
   /** OpenPGP and S/MIME (docs/crypto.md 5); false hides the capability. */
   crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
+  /** AI access (docs/mcp.md 6); false leaves `mcp` out of `Me` and the endpoints unanswered. */
+  oauth?: false | Pick<MockOAuthOptions, "noGrants">;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -178,6 +181,7 @@ export class MockServer {
   readonly contacts: MockContacts;
   readonly sieve: MockSieve;
   readonly crypto: MockCrypto | null;
+  readonly oauth: MockOAuth | null;
   /** Every JMAP request body, in order, for tests. */
   readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
 
@@ -218,6 +222,14 @@ export class MockServer {
       countIn: (mailboxId) => this.#emails.filter((email) => email.mailboxIds[mailboxId]).length,
     });
     this.#identities = buildIdentities();
+    this.oauth =
+      options.oauth === false
+        ? null
+        : new MockOAuth({
+            ...options.oauth,
+            now: () => this.#now(),
+            origin: () => (typeof window !== "undefined" && window.location.origin.startsWith("http") ? window.location.origin : "https://mail.example.test"),
+          });
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
 
@@ -270,7 +282,7 @@ export class MockServer {
     this.#maybeDeliver();
 
     const headers = new Headers(init.headers);
-    if (method === "POST" && headers.get("X-RustPost-Request") !== "1") {
+    if ((method === "POST" || method === "DELETE") && headers.get("X-RustPost-Request") !== "1") {
       return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
     }
     const upload = /^\/jmap\/upload\/([^/]+)\/?$/.exec(pathname);
@@ -309,6 +321,22 @@ export class MockServer {
         return json(this.#session());
       case "POST /jmap/api":
         return json(await this.#api(body));
+    }
+    if (this.oauth) {
+      const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(400, ...result.problem) : json(result.body, result.status));
+      const grant = /^\/api\/oauth\/grants\/([^/]+)$/.exec(pathname);
+      if (grant && method === "DELETE") {
+        this.oauth.remove(decodeURIComponent(grant[1] ?? ""));
+        return new Response(null, { status: 204 });
+      }
+      switch (`${method} ${pathname}`) {
+        case "POST /api/oauth/authorize/check":
+          return answer(this.oauth.check(body));
+        case "POST /api/oauth/authorize/decide":
+          return answer(this.oauth.decide(body));
+        case "GET /api/oauth/grants":
+          return json(this.oauth.list());
+      }
     }
     return problem(404, "not_found", "Not found");
   }
@@ -367,7 +395,7 @@ export class MockServer {
   }
 
   #me() {
-    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true };
+    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...(this.oauth ? { mcp: true } : {}) };
   }
 
   #setSignedIn(value: boolean) {
