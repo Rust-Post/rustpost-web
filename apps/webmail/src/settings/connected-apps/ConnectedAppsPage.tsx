@@ -20,6 +20,7 @@ import { requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost } from "../../auth/session.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
+import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
 import { Section } from "../Section.tsx";
 
@@ -153,6 +154,7 @@ export default function ConnectedAppsPage() {
           <Box component="ul" aria-labelledby={ids.apps} sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.25 }}>
             {load.grants.map((grant) => {
               const name = grant.client.name;
+              const publisher = publisherHost(grant.client);
               const connected = day.format(new Date(grant.createdAt * 1000));
               const used = grant.lastUsedAt ? moment.format(new Date(grant.lastUsedAt * 1000)) : null;
               return (
@@ -175,7 +177,14 @@ export default function ConnectedAppsPage() {
                       <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
                         <bdi>{name}</bdi>
                       </Typography>
-                      {grant.client.kind === "registered" && (
+                      {publisher && (
+                        <Typography variant="body2" color="text.secondary">
+                          <Trans>
+                            from <span dir="ltr">{publisher}</span>
+                          </Trans>
+                        </Typography>
+                      )}
+                      {publisher === null && (
                         <Tooltip describeChild title={t`The app chose this name itself; it does not prove who made it.`}>
                           <Chip size="small" variant="outlined" color="warning" label={t`Unverified name`} tabIndex={0} />
                         </Tooltip>

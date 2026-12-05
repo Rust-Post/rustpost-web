@@ -52,12 +52,15 @@ describe("connected apps", () => {
     const may = (item: HTMLElement, app: string) => within(within(item).getByRole("list", { name: `What ${app} may do` })).getAllByRole("listitem").map((scope) => scope.textContent);
     expect(may(claude!, "Claude")).toEqual(["Read mail", "Organize mail and save drafts"]);
     expect(claude).toHaveTextContent(`Connected ${day(first!.createdAt)} · Last used ${moment(first!.lastUsedAt!)}`);
+    // The host that publishes the app stays recognisable if the app renames itself.
+    expect(claude).toHaveTextContent("Claudefrom claude.ai");
     expect(within(claude!).queryByText("Unverified name")).not.toBeInTheDocument();
 
     expect(helper).toHaveTextContent("Inbox Helper");
     expect(may(helper!, "Inbox Helper")).toEqual(["Read mail", "Organize mail and save drafts", "Send mail as you"]);
     expect(helper).toHaveTextContent(`Connected ${day(second!.createdAt)} · Never used`);
     expect(within(helper!).getByText("Unverified name")).toBeInTheDocument();
+    expect(helper).not.toHaveTextContent(/from /);
     // The app's site is its own claim: text, not a link.
     expect(within(list).queryByRole("link")).not.toBeInTheDocument();
   });
