@@ -41,3 +41,14 @@ export function isSafeRedirect(redirect: unknown): redirect is string {
     return false; // relative, or not a URL
   }
 }
+
+/**
+ * Where a redirect leads, for the user to read before going there: the host
+ * of a web address, the scheme of an app's own (`com.example.app:`). Null
+ * when the page must not navigate to it at all.
+ */
+export function redirectTarget(redirect: unknown): string | null {
+  if (!isSafeRedirect(redirect)) return null;
+  const url = new URL(redirect);
+  return /^https?:$/.test(url.protocol) && url.host ? url.host : url.protocol;
+}

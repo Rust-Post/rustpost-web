@@ -7,7 +7,8 @@ import { oauthErrorMessage } from "../auth/problems.ts";
 import { MOCK_OAUTH_CLAUDE, MOCK_OAUTH_REGISTERED, MOCK_OAUTH_UNREACHABLE } from "../mock/oauth.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import { setNavigate } from "./navigate.ts";
-import { authorizeRequest, isAuthorizePath, isSafeRedirect } from "./route.ts";
+import { publisherHost } from "./client.ts";
+import { authorizeRequest, isAuthorizePath, isSafeRedirect, redirectTarget } from "./route.ts";
 
 const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 const CLAUDE = {
@@ -54,6 +55,9 @@ describe("consent page", () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(posted(fetchMock, "/api/oauth/authorize/check")).toEqual([{ request: CLAUDE }]);
     expect(screen.getByText("You will return to").nextElementSibling).toHaveTextContent("claude.ai");
+    // The name is the app's claim; the host that serves its document is what the server verified.
+    expect(screen.getByText("Calls itself").nextElementSibling).toHaveTextContent("Claude");
+    expect(screen.getByText("Published by").nextElementSibling).toHaveTextContent("claude.ai (verified)");
     const site = screen.getByRole("link", { name: "https://claude.ai" });
     expect(site).toHaveAttribute("rel", "noopener noreferrer");
     expect(site).toHaveAttribute("target", "_blank");
@@ -74,6 +78,7 @@ describe("consent page", () => {
     expect(alerts).toHaveLength(2);
     expect(alerts[0]).toHaveTextContent("This request comes from a program on this computer");
     expect(alerts[1]).toHaveTextContent("The name of this app is not verified");
+    expect(screen.queryByText("Published by")).not.toBeInTheDocument();
     expect(screen.getByText("You will return to").nextElementSibling).toHaveTextContent("127.0.0.1:53211");
     // A site that is not https stays text.
     expect(screen.getByText("http://inbox-helper.example")).toBeInTheDocument();
@@ -174,14 +179,77 @@ describe("consent page", () => {
     expect(posted(fetchMock, "/api/oauth/authorize/decide")).toHaveLength(1);
   });
 
-  it("navigates to the redirect the check answers with, showing no consent", async () => {
-    open({ ...CLAUDE, response_type: "token" });
-    await waitFor(() => expect(navigated).toHaveLength(1));
+  it("never navigates by itself when the check answers with a redirect: it says so and waits for a click", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open({ ...CLAUDE, response_type: "token" });
+    const heading = await screen.findByRole("heading", { level: 1, name: "This app's request is not valid" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing was shared with the app.");
+    expect(screen.getByText("You would return to").nextElementSibling).toHaveTextContent("claude.ai");
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    // Long enough for any timer or effect to have fired.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(navigated).toEqual([]);
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Return to claude.ai" }));
+    expect(navigated).toHaveLength(1);
     const target = new URL(navigated[0]!);
     expect(target.origin + target.pathname).toBe("https://claude.ai/callback");
     expect(target.searchParams.get("error")).toBe("unsupported_response_type");
     expect(target.searchParams.get("state")).toBe("xyz");
-    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["https://evil.example:8443/landing?error=invalid_scope", "evil.example:8443"],
+    ["http://127.0.0.1:5000/cb?error=invalid_scope", "127.0.0.1:5000"],
+    ["com.example.app:/callback?error=invalid_scope", "com.example.app:"],
+    ["https://user:pw@claude.ai.evil.example/x", "claude.ai.evil.example"],
+  ])("names where the redirect %s leads and goes there only on a click", async (redirect, shown) => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/check") ? new Response(JSON.stringify({ redirect }), { status: 200, headers: { "Content-Type": "application/json" } }) : real(input, init),
+    );
+    await screen.findByRole("heading", { level: 1, name: "This app's request is not valid" });
+    expect(screen.getByText("You would return to").nextElementSibling).toHaveTextContent(shown);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(navigated).toEqual([]);
+    await user.click(screen.getByRole("button", { name: `Return to ${shown}` }));
+    expect(navigated).toEqual([redirect]);
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,x", "/relative", ""])("offers no way to the redirect %j from check", async (redirect) => {
+    const { fetchMock } = open(CLAUDE);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/check") ? new Response(JSON.stringify({ redirect }), { status: 200, headers: { "Content-Type": "application/json" } }) : real(input, init),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Return to/ })).not.toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
+  it.each([
+    ["an http address", "http://claude.ai/oauth/client.json"],
+    ["not an address", "claude"],
+    ["an address with user info", "https://claude.ai@evil.example/client.json"],
+  ])("treats a metadata client whose id is %s as unverified", async (_what, id) => {
+    const { fetchMock } = open(CLAUDE);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/check")
+        ? new Response(JSON.stringify({ client: { id, name: "Claude", kind: "metadata", redirectHost: "claude.ai", loopback: false }, scopes: ["mail:read"], resource: "https://mail.example.test/mcp" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        : real(input, init),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    expect(screen.queryByText("Published by")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("The name of this app is not verified");
   });
 
   it.each([
@@ -395,6 +463,22 @@ describe("authorization request helpers", () => {
     }
     for (const url of ["javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "data:text/html,x", "blob:https://x/1", "/relative", "", null, undefined, 7]) {
       expect(isSafeRedirect(url)).toBe(false);
+    }
+  });
+
+  it("names the target of a redirect, or nothing when it must not be followed", () => {
+    expect(redirectTarget("https://claude.ai/callback?error=x")).toBe("claude.ai");
+    expect(redirectTarget("http://[::1]:8080/cb")).toBe("[::1]:8080");
+    expect(redirectTarget("com.example.app:/callback")).toBe("com.example.app:");
+    for (const url of ["javascript:alert(1)", "data:text/html,x", "/relative", "", null]) expect(redirectTarget(url)).toBeNull();
+  });
+
+  it("takes the publisher only from the https id of a metadata client", () => {
+    expect(publisherHost({ kind: "metadata", id: "https://claude.ai/oauth/client.json" })).toBe("claude.ai");
+    expect(publisherHost({ kind: "metadata", id: "https://apps.example:8443/c.json" })).toBe("apps.example:8443");
+    expect(publisherHost({ kind: "registered", id: "https://claude.ai/oauth/client.json" })).toBeNull();
+    for (const id of ["http://claude.ai/c.json", "claude.ai", "", "https://a@b.example/c", "javascript:alert(1)", undefined, 7]) {
+      expect(publisherHost({ kind: "metadata", id })).toBeNull();
     }
   });
 

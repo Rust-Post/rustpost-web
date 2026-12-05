@@ -19,7 +19,8 @@ import { CardPage } from "../auth/CardPage.tsx";
 import { isOAuthRefusal, oauthErrorMessage } from "../auth/problems.ts";
 import { useSession } from "../auth/session.tsx";
 import { navigateTo } from "./navigate.ts";
-import { authorizeRequest, isSafeRedirect } from "./route.ts";
+import { publisherHost } from "./client.ts";
+import { authorizeRequest, isSafeRedirect, redirectTarget } from "./route.ts";
 import { scopeText, SEND_SCOPE, tickedByDefault } from "./scopes.ts";
 
 const INVALID_REQUEST = msg`This connection request is not valid. Go back to the app and try again.`;
@@ -30,6 +31,12 @@ type State =
   | { status: "consent"; consent: OAuthConsent }
   /** The browser is on its way back to the app. */
   | { status: "leaving" }
+  /**
+   * The server refused the request and has an error for the app to hear. The
+   * page does not go there by itself: an app could otherwise use this server's
+   * login page as a springboard to a page of its own.
+   */
+  | { status: "invalid"; redirect: string; target: string }
   /** `retry` only for failures that say nothing about the request itself. */
   | { status: "error"; message: MessageDescriptor; retry: boolean };
 
@@ -105,7 +112,10 @@ export default function ConsentPage() {
     oauth.authorizeCheck(request, controller.signal).then(
       (answer) => {
         if (controller.signal.aborted) return;
-        if (isOAuthRedirect(answer)) handlers.current.leave(answer.redirect);
+        if (isOAuthRedirect(answer)) {
+          const target = redirectTarget(answer.redirect);
+          setState(target === null ? { status: "error", message: BAD_ANSWER, retry: false } : { status: "invalid", redirect: answer.redirect, target });
+        }
         else if (isConsent(answer)) setState({ status: "consent", consent: answer });
         else setState({ status: "error", message: BAD_ANSWER, retry: false });
       },
@@ -119,13 +129,42 @@ export default function ConsentPage() {
   // Screen readers start at what the page is about; keyboards start above the choices, not on "Allow".
   const status = state.status;
   useEffect(() => {
-    if (status === "consent" || status === "error") headingRef.current?.focus();
+    if (status === "consent" || status === "error" || status === "invalid") headingRef.current?.focus();
   }, [status]);
 
   if (state.status === "consent" && request) {
     return (
       <CardPage maxWidth={520}>
         <ConsentForm consent={state.consent} request={request} headingRef={headingRef} onRedirect={leave} onRefused={fail} />
+      </CardPage>
+    );
+  }
+  if (state.status === "invalid") {
+    const { redirect, target } = state;
+    return (
+      <CardPage maxWidth={520}>
+        <Heading ref={headingRef}>
+          <Trans>This app's request is not valid</Trans>
+        </Heading>
+        <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
+          <Trans>The app asked for access in a way this server does not accept. Nothing was shared with the app.</Trans>
+        </Alert>
+        <Typography color="text.secondary">
+          <Trans>You can close this page. If you came from the app, you can also go back to it so it can tell you what went wrong.</Trans>
+        </Typography>
+        <Box component="dl" sx={{ m: 0, mt: 2 }}>
+          <Fact term={<Trans>You would return to</Trans>}>
+            <span dir="ltr">{target}</span>
+          </Fact>
+        </Box>
+        <Button variant="outlined" sx={{ mt: 3, maxWidth: "100%", overflowWrap: "anywhere" }} onClick={() => leave(redirect)}>
+          {/* One box: the button is a flex container and would drop the space before the host. */}
+          <span>
+            <Trans>
+              Return to <bdi dir="ltr">{target}</bdi>
+            </Trans>
+          </span>
+        </Button>
       </CardPage>
     );
   }
@@ -209,6 +248,7 @@ function ConsentForm({
   const name = client.name.trim();
   // The name is the app's own claim: isolate it so it cannot reorder the text around it.
   const app = name ? <bdi>{name}</bdi> : <Trans>An unnamed app</Trans>;
+  const publisher = publisherHost(client);
   const site = client.uri?.trim() || null;
   const siteLink = site ? httpsUrl(site) : null;
   const granted = scopes.filter((scope) => ticked.has(scope));
@@ -298,7 +338,15 @@ function ConsentForm({
       </Typography>
 
       <Box component="dl" sx={{ m: 0, mb: 2 }}>
-        <Fact term={t`App`}>{app}</Fact>
+        <Fact term={t`Calls itself`}>{app}</Fact>
+        {publisher && (
+          <Fact term={t`Published by`}>
+            <span dir="ltr">{publisher}</span>{" "}
+            <Typography component="span" variant="body2" color="text.secondary">
+              <Trans>(verified)</Trans>
+            </Typography>
+          </Fact>
+        )}
         {site && (
           <Fact term={t`Its website`}>
             {siteLink ? (
@@ -326,12 +374,12 @@ function ConsentForm({
           </Trans>
         </Alert>
       )}
-      {client.kind === "registered" && (
+      {publisher === null && (
         <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
           <AlertTitle>
             <Trans>The name of this app is not verified</Trans>
           </AlertTitle>
-          <Trans>The app chose this name itself, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection.</Trans>
+          <Trans>The app chose this name itself and nobody vouches for it, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection.</Trans>
         </Alert>
       )}
 
