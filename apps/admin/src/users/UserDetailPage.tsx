@@ -91,56 +91,19 @@ function SaveButton({ busy, disabled, children }: { busy: boolean; disabled?: bo
   );
 }
 
-function ProfileSection({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
-  const { t, i18n } = useLingui();
-  const [name, setName] = useState(user.displayName);
-  const [busy, setBusy] = useState(false);
-  const [fieldError, setFieldError] = useState<MessageDescriptor | null>(null);
-  const { save, error } = useSave(user, onSaved);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) {
-      setFieldError(msg`Enter a display name.`);
-      return;
-    }
-    setBusy(true);
-    const errors = await save({ displayName: name.trim() }, ["displayName"], t`Display name saved.`);
-    setFieldError(errors?.displayName ?? null);
-    setBusy(false);
-  };
-  return (
-    <Surface title={t`Profile`} padded>
-      <Box component="form" onSubmit={submit} noValidate>
-        <SectionError error={error} />
-        <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <TextField
-            label={t`Display name`}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            error={Boolean(fieldError)}
-            helperText={fieldError ? i18n._(fieldError) : t`Shown to recipients next to the address.`}
-            disabled={busy}
-            sx={{ flex: "1 1 260px" }}
-          />
-          <Box sx={{ pt: 1 }}>
-            <SaveButton busy={busy} disabled={name.trim() === user.displayName}>
-              <Trans>Save</Trans>
-            </SaveButton>
-          </Box>
-        </Box>
-      </Box>
-    </Surface>
-  );
-}
-
 type DirectoryText = Exclude<keyof UserDirectory, "hidden">;
 const DIRECTORY_TEXT: readonly DirectoryText[] = ["givenName", "surname", "title", "department", "workPhone", "mobilePhone"];
 
-/** What other users see of this one in the directory (global address list), contacts.md 6.2. */
-function DirectorySection({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
+/**
+ * The user's name and their entry in the directory (global address list,
+ * contacts.md 6.2), saved together: the display name is also the name the
+ * directory shows.
+ */
+function NameAndDirectorySection({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
   const { t, i18n } = useLingui();
   const helpId = useId();
   const initial = user.directory;
+  const [displayName, setDisplayName] = useState(user.displayName);
   const [shown, setShown] = useState(!initial.hidden);
   const [values, setValues] = useState<Record<DirectoryText, string>>(
     () => Object.fromEntries(DIRECTORY_TEXT.map((field) => [field, initial[field] ?? ""])) as Record<DirectoryText, string>,
@@ -149,19 +112,26 @@ function DirectorySection({ user, onSaved }: { user: User; onSaved: (user: User)
   const [fieldErrors, setFieldErrors] = useState<Record<string, MessageDescriptor>>({});
   const { save, error } = useSave(user, onSaved);
 
-  // Only what changed is sent; an emptied field is sent as null, which clears it.
-  const patch: Partial<UserDirectory> = {};
-  if (shown === initial.hidden) patch.hidden = !shown;
+  // Only what changed is sent; an emptied directory field is sent as null, which clears it.
+  const patch: UserPatch = {};
+  if (displayName.trim() !== user.displayName) patch.displayName = displayName.trim();
+  const directory: Partial<UserDirectory> = {};
+  if (shown === initial.hidden) directory.hidden = !shown;
   for (const field of DIRECTORY_TEXT) {
     const value = values[field].trim();
-    if (value !== (initial[field] ?? "")) patch[field] = value || null;
+    if (value !== (initial[field] ?? "")) directory[field] = value || null;
   }
+  if (Object.keys(directory).length > 0) patch.directory = directory;
   const changed = Object.keys(patch).length > 0;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!displayName.trim()) {
+      setFieldErrors({ displayName: msg`Enter a display name.` });
+      return;
+    }
     setBusy(true);
-    const errors = await save({ directory: patch }, DIRECTORY_TEXT.map((field) => `directory.${field}` as const), t`Directory details saved.`);
+    const errors = await save(patch, ["displayName", ...DIRECTORY_TEXT.map((field) => `directory.${field}` as const)], t`Name and directory details saved.`);
     setFieldErrors(errors ?? {});
     setBusy(false);
   };
@@ -192,26 +162,44 @@ function DirectorySection({ user, onSaved }: { user: User; onSaved: (user: User)
       />
     );
   };
+  const nameError = fieldErrors.displayName;
 
   return (
-    <Surface title={t`Directory`} description={t`The global address list: what other users of the organization see when they look this user up.`} padded>
+    <Surface
+      title={t`Name and directory`}
+      description={t`How this user is named on the mail they send, and what other users of the organization see when they look them up in the global address list.`}
+      padded
+    >
       <Box component="form" onSubmit={submit} noValidate>
         <SectionError error={error} />
+        <TextField
+          label={t`Display name`}
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          error={Boolean(nameError)}
+          helperText={
+            nameError
+              ? i18n._(nameError)
+              : t`Shown in the global address list, and next to the address on the mail this user sends unless they set their own sender name.`
+          }
+          disabled={busy}
+          autoComplete="off"
+          fullWidth
+          sx={{ mb: 1.5 }}
+        />
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 1.5, rowGap: 0.5 }}>
+          {DIRECTORY_TEXT.map(field)}
+        </Box>
         <FormControlLabel
           control={<Switch checked={shown} onChange={(event) => setShown(event.target.checked)} disabled={busy} slotProps={{ input: { "aria-describedby": helpId } }} />}
           label={t`Show in the global address list`}
         />
-        <Typography id={helpId} variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2.5 }}>
+        <Typography id={helpId} variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
           <Trans>Hidden users can still receive mail and sign in; other users cannot find them in the directory.</Trans>
         </Typography>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 1.5, rowGap: 0.5 }}>
-          {DIRECTORY_TEXT.map(field)}
-        </Box>
-        <Box sx={{ mt: 1 }}>
-          <SaveButton busy={busy} disabled={!changed}>
-            <Trans>Save directory details</Trans>
-          </SaveButton>
-        </Box>
+        <SaveButton busy={busy} disabled={!changed}>
+          <Trans>Save</Trans>
+        </SaveButton>
       </Box>
     </Surface>
   );
@@ -685,8 +673,7 @@ export function UserDetailPage({ id }: { id: string }) {
       )}
       <Box sx={{ display: "grid", gap: 0, gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" }, columnGap: 3, alignItems: "start" }}>
         <Box>
-          <ProfileSection key={`p${version}`} user={user} onSaved={onSaved} />
-          <DirectorySection key={`d${version}`} user={user} onSaved={onSaved} />
+          <NameAndDirectorySection key={`n${version}`} user={user} onSaved={onSaved} />
           <SignInSection user={user} onSaved={onSaved} blocked={disableBlocked} />
           <StorageSection key={`s${version}`} user={user} onSaved={onSaved} />
         </Box>

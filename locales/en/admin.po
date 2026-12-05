@@ -1067,15 +1067,14 @@ msgid "Direction"
 msgstr "Direction"
 
 #: apps/admin/src/setup/SetupWizard.tsx
-#: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Directory"
 msgstr "Directory"
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Directory details saved."
-msgstr "Directory details saved."
+#~ msgid "Directory details saved."
+#~ msgstr "Directory details saved."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -1115,8 +1114,8 @@ msgid "Display name"
 msgstr "Display name"
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Display name saved."
-msgstr "Display name saved."
+#~ msgid "Display name saved."
+#~ msgstr "Display name saved."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -1621,6 +1620,10 @@ msgstr "How these lists are used"
 msgid "How this server verifies and filters the mail it receives. Changes apply right away, without a restart."
 msgstr "How this server verifies and filters the mail it receives. Changes apply right away, without a restart."
 
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "How this user is named on the mail they send, and what other users of the organization see when they look them up in the global address list."
+msgstr "How this user is named on the mail they send, and what other users of the organization see when they look them up in the global address list."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
@@ -2007,6 +2010,14 @@ msgstr "Name"
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Name (optional)"
 msgstr "Name (optional)"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Name and directory"
+msgstr "Name and directory"
+
+#: apps/admin/src/users/UserDetailPage.tsx
+msgid "Name and directory details saved."
+msgstr "Name and directory details saved."
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
@@ -2444,8 +2455,8 @@ msgid "Private key (PEM)"
 msgstr "Private key (PEM)"
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Profile"
-msgstr "Profile"
+#~ msgid "Profile"
+#~ msgstr "Profile"
 
 #: apps/admin/src/shell/LanguageMenu.tsx
 msgid "Pseudo-locale (testing)"
@@ -2762,8 +2773,8 @@ msgid "Save changes"
 msgstr "Save changes"
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Save directory details"
-msgstr "Save directory details"
+#~ msgid "Save directory details"
+#~ msgstr "Save directory details"
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Save mail filter settings"
@@ -2988,8 +2999,12 @@ msgid "Shown in directory"
 msgstr "Shown in directory"
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "Shown to recipients next to the address."
-msgstr "Shown to recipients next to the address."
+msgid "Shown in the global address list, and next to the address on the mail this user sends unless they set their own sender name."
+msgstr "Shown in the global address list, and next to the address on the mail this user sends unless they set their own sender name."
+
+#: apps/admin/src/users/UserDetailPage.tsx
+#~ msgid "Shown to recipients next to the address."
+#~ msgstr "Shown to recipients next to the address."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Shown to recipients, for example \"Ana Souza\"."
@@ -3393,8 +3408,8 @@ msgid "The full chain, server certificate first, such as fullchain.pem."
 msgstr "The full chain, server certificate first, such as fullchain.pem."
 
 #: apps/admin/src/users/UserDetailPage.tsx
-msgid "The global address list: what other users of the organization see when they look this user up."
-msgstr "The global address list: what other users of the organization see when they look this user up."
+#~ msgid "The global address list: what other users of the organization see when they look this user up."
+#~ msgstr "The global address list: what other users of the organization see when they look this user up."
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
