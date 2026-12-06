@@ -45,7 +45,12 @@ export default function ConnectedAppsPage() {
   const ids = { address: useId(), apps: useId() };
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [copied, setCopied] = useState(false);
+  /**
+   * The address the clipboard was given. The confirmation shows only while it
+   * is the one on screen: the announced address can replace the fallback
+   * after a copy, or while one is still being written.
+   */
+  const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const [removing, setRemoving] = useState<OAuthGrant | null>(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
@@ -54,6 +59,7 @@ export default function ConnectedAppsPage() {
   // Until the server says otherwise, the address of this page's origin. They
   // differ behind a development proxy or when the public name is another.
   const [address, setAddress] = useState(window.location.origin + MCP_PATH);
+  const copied = copiedAddress === address;
   const tag = intlLocale(locale);
   const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
   const moment = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" });
@@ -84,11 +90,12 @@ export default function ConnectedAppsPage() {
   }, [attempt, authLost]);
 
   const copy = async () => {
+    const value = address;
     try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
+      await navigator.clipboard.writeText(value);
+      setCopiedAddress(value);
     } catch {
-      setCopied(false);
+      setCopiedAddress(null);
     }
   };
 

@@ -53,6 +53,49 @@ describe("connected apps", () => {
     await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
   });
 
+  /** Opens the page with the announced address held back until `announce` is called. */
+  async function openWithSlowDiscovery() {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    let announce: () => void = () => {};
+    view.fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith("/.well-known/oauth-protected-resource/mcp")) return real(input, init);
+      await new Promise<void>((resolve) => (announce = resolve));
+      return new Response(JSON.stringify({ resource: "https://mail.example.org/mcp" }), { headers: { "Content-Type": "application/json" } });
+    });
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    const address = await within(view.dialog).findByRole("textbox", { name: "Address for AI assistants" });
+    expect(address).toHaveValue(`${window.location.origin}/mcp`);
+    return { ...view, address, announce: () => announce() };
+  }
+
+  it("drops the copy confirmation when the announced address replaces the one copied", async () => {
+    const { user, dialog, address, announce } = await openWithSlowDiscovery();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/mcp`);
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+    announce();
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+    // The clipboard holds the old address: the page must not say this one was copied.
+    expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    expect(writeText).toHaveBeenLastCalledWith("https://mail.example.org/mcp");
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+  });
+
+  it("does not confirm a copy of the old address that finishes after the announced one arrived", async () => {
+    const { user, dialog, address, announce } = await openWithSlowDiscovery();
+    let finish: () => void = () => {};
+    vi.spyOn(navigator.clipboard, "writeText").mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    announce();
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+  });
+
   it.each([
     ["is not an address", JSON.stringify({ resource: "javascript:alert(1)" })],
     ["is missing", JSON.stringify({})],
