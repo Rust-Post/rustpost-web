@@ -95,6 +95,24 @@ test("an assistant connects: sign in, review, allow, back to the app with a code
   expect(errors).toEqual([]);
 });
 
+test("on a small screen the whole consent card can be scrolled to", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await settings(page, { theme: "light" });
+  await stubCallback(page, "https://claude.ai/callback**");
+  await page.goto(authorizeUrl());
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeVisible();
+  // The body does not scroll; the page's own box must.
+  const allow = page.getByRole("button", { name: "Allow" });
+  await expect(allow).not.toBeInViewport();
+  await page.mouse.move(195, 280);
+  await page.mouse.wheel(0, 5000);
+  await expect(allow).toBeInViewport();
+  const arrived = page.waitForURL("https://claude.ai/callback**");
+  await allow.click();
+  await arrived;
+});
+
 test("deny returns to the app with access_denied", async ({ page }) => {
   await stubCallback(page, "https://claude.ai/callback**");
   await page.goto(authorizeUrl());

@@ -16,7 +16,9 @@ export function CardPage({ children, maxWidth = 420 }: { children: ReactNode; ma
     <Box
       component="main"
       sx={{
-        minHeight: "100%",
+        // A height, not a minimum: the body does not scroll, so a card taller
+        // than the window is reached only by scrolling this box.
+        height: "100%",
         overflow: "auto",
         display: "flex",
         flexDirection: "column",
