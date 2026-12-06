@@ -1226,6 +1226,7 @@ msgstr "No se puede descifrar"
 
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo."
 

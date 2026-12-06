@@ -1226,6 +1226,7 @@ msgstr "Can't decrypt"
 
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "Can't reach the server. Check your connection and try again."
 
