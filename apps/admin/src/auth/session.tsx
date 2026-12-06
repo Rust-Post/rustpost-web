@@ -63,9 +63,6 @@ function isSignedOut(error: unknown): boolean {
   return isAuthRequired(error) || (error instanceof ProblemError && error.status === 401);
 }
 
-/** A check requested this soon after the last one started reuses its answer. */
-const RECHECK_COALESCE_MS = 1000;
-
 /**
  * Bookkeeping for the session checks of one AuthGate. It lives outside React
  * state because nothing renders from it.
@@ -74,21 +71,35 @@ function sessionChecks() {
   let generation = 0;
   let running = false;
   let again = false;
-  let lastStart = Number.NEGATIVE_INFINITY;
+  let away = false;
   return {
-    /** The session changed by other means: answers of checks begun earlier are stale. */
+    /**
+     * The session changed by other means: answers of checks begun earlier
+     * are stale, and a check queued before it is no longer wanted.
+     */
     changed() {
       generation += 1;
+      again = false;
+    },
+    /** The user left the tab (it was hidden or lost focus). */
+    left() {
+      away = true;
+    },
+    /**
+     * The user came back. True once per absence, so the focus and
+     * visibilitychange of one return ask for one check.
+     */
+    returned(): boolean {
+      const was = away;
+      away = false;
+      return was;
     },
     /**
      * Runs `check`, one at a time (a page that polls can get many 403s in a
-     * row). A request during a run gets one more run after it. With
-     * `coalesce` (tab events: focus and visibilitychange fire together), a
-     * request moments after the last run began reuses that run instead.
-     * `check` learns whether its answer is still current before it applies it.
+     * row). A request during a run gets one more run after it. `check` learns
+     * whether its answer is still current before it applies it.
      */
-    async run(check: (current: () => boolean) => Promise<void>, { coalesce = false } = {}) {
-      if (coalesce && Date.now() - lastStart < RECHECK_COALESCE_MS) return;
+    async run(check: (current: () => boolean) => Promise<void>) {
       if (running) {
         again = true;
         return;
@@ -97,7 +108,6 @@ function sessionChecks() {
       try {
         do {
           again = false;
-          lastStart = Date.now();
           const started = generation;
           await check(() => generation === started);
         } while (again);
@@ -199,9 +209,7 @@ export function AuthGate() {
       return { status: "forbidden", me };
     });
   }, []);
-  /** After a 403: always checks, or checks once more after the running check. */
   const recheck = useCallback(() => void checks.run(checkOnce), [checks, checkOnce]);
-  const recheckOnReturn = useCallback(() => void checks.run(checkOnce, { coalesce: true }), [checks, checkOnce]);
 
   // Coming back to the tab is when a change made in another tab shows up.
   // Not after signing out here: if the logout request failed, the cookie may
@@ -209,17 +217,20 @@ export function AuthGate() {
   const following =
     state.status === "admin" || state.status === "forbidden" || (state.status === "anonymous" && state.expired);
   useEffect(() => {
-    if (!following) return;
-    const onVisible = () => {
-      if (document.visibilityState === "visible") recheckOnReturn();
+    const onReturn = () => {
+      if (checks.returned() && following) recheck();
     };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", recheckOnReturn);
+    const onLeave = () => checks.left();
+    const onVisibility = () => (document.visibilityState === "visible" ? onReturn() : onLeave());
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("blur", onLeave);
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", recheckOnReturn);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("blur", onLeave);
     };
-  }, [following, recheckOnReturn]);
+  }, [checks, following, recheck]);
 
   // Another admin account starts on the overview: the page open now may be
   // something it can't see. The last admin shown is kept through the login
