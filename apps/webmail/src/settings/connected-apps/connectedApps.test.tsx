@@ -40,6 +40,55 @@ describe("connected apps", () => {
     expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
   });
 
+  it("shows the address the server announces, which need not be this page's origin", async () => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    view.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/.well-known/oauth-protected-resource/mcp")
+        ? new Response(JSON.stringify({ resource: "https://mail.example.org/mcp" }), { headers: { "Content-Type": "application/json" } })
+        : real(input, init),
+    );
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    const address = await within(view.dialog).findByRole("textbox", { name: "Address for AI assistants" });
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+  });
+
+  it.each([
+    ["is not an address", JSON.stringify({ resource: "javascript:alert(1)" })],
+    ["is missing", JSON.stringify({})],
+    ["cannot be read", null],
+  ])("keeps this origin's address when the announced one %s", async (_case, body) => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    let asked = false;
+    view.fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith("/.well-known/oauth-protected-resource/mcp")) return real(input, init);
+      asked = true;
+      return body === null ? new Response(null, { status: 500 }) : new Response(body, { headers: { "Content-Type": "application/json" } });
+    });
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    const address = await within(view.dialog).findByRole("textbox", { name: "Address for AI assistants" });
+    await within(view.dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await waitFor(() => expect(asked).toBe(true));
+    expect(address).toHaveValue(`${window.location.origin}/mcp`);
+  });
+
+  it("does not promise a retry when the server cannot be reached", async () => {
+    const { user, dialog, fetchMock } = await openConnectedApps();
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === "DELETE") throw new TypeError("Failed to fetch");
+      return real(input, init);
+    });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    const alert = await within(confirm).findByRole("alert");
+    expect(alert).toHaveTextContent("Can't reach the server. Check your connection and try again.");
+    expect(alert).not.toHaveTextContent("Retrying");
+  });
+
   it("lists each app with its scopes in words, dates and a hint for an unverified name", async () => {
     const { dialog, server } = await openConnectedApps();
     const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });

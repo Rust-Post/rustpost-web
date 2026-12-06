@@ -81,6 +81,23 @@ export class OAuthApi {
     return this.#http.post<OAuthRedirect>("/api/oauth/authorize/decide", body, signal);
   }
 
+  /**
+   * The address of the MCP endpoint, as the server names it in its public
+   * protected-resource document (mcp.md 4.1). It is what tokens are issued
+   * for, which the address in the browser need not be.
+   */
+  async mcpAddress(signal?: AbortSignal): Promise<string | null> {
+    const document = await this.#http.get<{ resource?: unknown }>("/.well-known/oauth-protected-resource/mcp", signal);
+    const resource = document && typeof document === "object" ? document.resource : null;
+    if (typeof resource !== "string") return null;
+    try {
+      const url = new URL(resource);
+      return url.protocol === "https:" || url.protocol === "http:" ? resource : null;
+    } catch {
+      return null;
+    }
+  }
+
   listGrants(signal?: AbortSignal): Promise<OAuthGrant[]> {
     return this.#http.get<OAuthGrant[]>("/api/oauth/grants", signal);
   }

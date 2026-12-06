@@ -270,8 +270,12 @@ export class MockServer {
 
   async handle(url: string, init: RequestInit = {}): Promise<Response | null> {
     const { pathname } = new URL(url, "http://mock.invalid");
-    if (!/^\/(api|jmap)\//.test(pathname) && pathname !== "/.well-known/jmap") return null;
     const method = (init.method ?? "GET").toUpperCase();
+    // Public, like the real one: the MCP address the server announces.
+    if (this.oauth && method === "GET" && pathname === "/.well-known/oauth-protected-resource/mcp") {
+      return json({ resource: `${globalThis.location?.origin ?? "http://mock.invalid"}/mcp` });
+    }
+    if (!/^\/(api|jmap)\//.test(pathname) && pathname !== "/.well-known/jmap") return null;
     if (pathname.startsWith("/jmap/download/")) {
       // The sample protected messages are generated on first use.
       if (this.crypto && /\/M?Ecr\d/.test(pathname)) await this.crypto.ready();

@@ -13,7 +13,8 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { OAuthGrant } from "@rustpost/jmap-client";
+import { NetworkError, type OAuthGrant } from "@rustpost/jmap-client";
+import { msg } from "@lingui/core/macro";
 import { useEffect, useId, useState } from "react";
 import { oauth } from "../../api.ts";
 import { requestErrorMessage } from "../../auth/problems.ts";
@@ -24,8 +25,14 @@ import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
 import { Section } from "../Section.tsx";
 
-/** The MCP endpoint, on the origin the webmail is served from (docs/mcp.md 1). */
+/** The MCP endpoint's path; the address shown is the server's own when it can be read (docs/mcp.md 3). */
 const MCP_PATH = "/mcp";
+
+/** Nothing here retries by itself, so the text must not say it does. */
+function failureMessage(error: unknown): MessageDescriptor {
+  if (error instanceof NetworkError) return msg`Can't reach the server. Check your connection and try again.`;
+  return requestErrorMessage(error);
+}
 
 type Load = { status: "loading" } | { status: "ready"; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
 
@@ -44,10 +51,23 @@ export default function ConnectedAppsPage() {
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
-  const address = window.location.origin + MCP_PATH;
+  // Until the server says otherwise, the address of this page's origin. They
+  // differ behind a development proxy or when the public name is another.
+  const [address, setAddress] = useState(window.location.origin + MCP_PATH);
   const tag = intlLocale(locale);
   const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
   const moment = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    oauth.mcpAddress(controller.signal).then(
+      (announced) => {
+        if (announced && !controller.signal.aborted) setAddress(announced);
+      },
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,7 +77,7 @@ export default function ConnectedAppsPage() {
       },
       (error: unknown) => {
         if (controller.signal.aborted || authLost(error)) return;
-        setLoad({ status: "error", message: requestErrorMessage(error) });
+        setLoad({ status: "error", message: failureMessage(error) });
       },
     );
     return () => controller.abort();
@@ -84,7 +104,7 @@ export default function ConnectedAppsPage() {
       setAnnouncement(t`Access removed for ${name}.`);
       setRemoving(null);
     } catch (error) {
-      if (!authLost(error)) setRemoveError(requestErrorMessage(error));
+      if (!authLost(error)) setRemoveError(failureMessage(error));
     } finally {
       setBusy(false);
     }
