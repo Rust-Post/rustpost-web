@@ -3,7 +3,7 @@ import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FIELD_MESSAGES, PROBLEM_MESSAGES, formErrors, problemMessage } from "../api/problems.ts";
-import { renderApp, signIn } from "../test/renderApp.tsx";
+import { problem, renderApp, signIn } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -150,5 +150,98 @@ describe("session", () => {
   it("does not offer the console to a 403 on the admin me endpoint", async () => {
     renderApp({ signedInAs: "ana@example.org" });
     await waitFor(() => expect(screen.getByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument());
+  });
+
+  // The session cookie is shared by every tab of the browser.
+  const backToThisTab = () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  };
+  const sections = () => within(screen.getByRole("navigation", { name: "Admin sections" }));
+
+  it("leaves the console when another tab signs in with an account that has no admin role", async () => {
+    const { server } = renderApp({ signedInAs: "admin@rustpost.test" });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("ana@example.org");
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
+    expect(screen.getByText("ana@example.org")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the console on the first 403 after another tab changed the account, even without a tab switch", async () => {
+    const { server, user } = renderApp({ signedInAs: "admin@rustpost.test" });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("ana@example.org");
+    await user.click(sections().getByRole("link", { name: "Users" }));
+    expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
+  });
+
+  it("goes to the login page when another tab signs out", async () => {
+    const { server } = renderApp({ signedInAs: "admin@rustpost.test" });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs(null);
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    expect(screen.getByText("Your session has ended. Sign in again.")).toBeInTheDocument();
+  });
+
+  it("follows another tab that signs in with another admin account, starting on the overview", async () => {
+    const { server } = renderApp({ signedInAs: "admin@rustpost.test", path: "/logs" });
+    expect(await screen.findByRole("heading", { name: "Logs" })).toBeInTheDocument();
+    server.signInAs("lucia@example.org");
+    backToThisTab();
+    expect(await screen.findByRole("button", { name: "Account: Lucía Fernández" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account: Alex Moreno" })).not.toBeInTheDocument();
+  });
+
+  it("keeps an admin in the console when a 403 comes from elsewhere while the server says they are an admin", async () => {
+    let blocked = false;
+    const { requests } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => (blocked && url.endsWith("/api/admin/me") ? new Response("blocked", { status: 403 }) : null),
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    blocked = true;
+    backToThisTab();
+    await waitFor(() => expect(requests().filter((request) => request === "GET /api/admin/me")).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+  });
+
+  it("ignores the answer of a check that began before signing in", async () => {
+    let release: (response: Response) => void = () => {};
+    let delay = false;
+    const { user } = renderApp({
+      intercept: (url) =>
+        delay && url.endsWith("/api/auth/me")
+          ? (new Promise<Response>((resolve) => (release = resolve)) as unknown as Response)
+          : null,
+    });
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    delay = true;
+    backToThisTab();
+    delay = false;
+    await signIn(user, "admin@rustpost.test", "admin");
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    release(problem(401, "auth.required"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.queryByText("Your session has ended. Sign in again.")).not.toBeInTheDocument();
+  });
+
+  it("stays in the console when the role refuses one request but the session is unchanged", async () => {
+    const { user, requests } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => (url.includes("/api/admin/users") ? problem(403, "admin.forbidden") : null),
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    const before = requests().filter((request) => request === "GET /api/admin/me").length;
+    await user.click(sections().getByRole("link", { name: "Users" }));
+    expect(await screen.findByText("Your admin role doesn't allow this.")).toBeInTheDocument();
+    await waitFor(() => expect(requests().filter((request) => request === "GET /api/admin/me").length).toBeGreaterThan(before));
+    expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+    expect(screen.getByText("Your admin role doesn't allow this.")).toBeInTheDocument();
   });
 });

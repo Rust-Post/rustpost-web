@@ -166,7 +166,9 @@ export class MockAdminServer {
         return noContent();
       case "GET /api/auth/me": {
         const me = this.#me();
-        return me ? json({ accountId: me.id, username: me.address, displayName: me.displayName }) : this.#authRequired();
+        return me
+          ? json({ accountId: me.id, username: me.address, displayName: me.displayName, admin: me.grants.length > 0 })
+          : this.#authRequired();
       }
     }
 
