@@ -82,12 +82,13 @@ function sessionChecks() {
     },
     /**
      * Runs `check`, one at a time (a page that polls can get many 403s in a
-     * row). A request during a run gets one more run after it, unless the
-     * running one began moments ago. `check` learns whether its answer is
-     * still current before it applies it.
+     * row). A request during a run gets one more run after it. With
+     * `coalesce` (tab events: focus and visibilitychange fire together), a
+     * request moments after the last run began reuses that run instead.
+     * `check` learns whether its answer is still current before it applies it.
      */
-    async run(check: (current: () => boolean) => Promise<void>) {
-      if (Date.now() - lastStart < RECHECK_COALESCE_MS) return;
+    async run(check: (current: () => boolean) => Promise<void>, { coalesce = false } = {}) {
+      if (coalesce && Date.now() - lastStart < RECHECK_COALESCE_MS) return;
       if (running) {
         again = true;
         return;
@@ -177,41 +178,57 @@ export function AuthGate() {
       apply((previous) =>
         previous.status === "admin" && sameAdmin(previous.me, admin) ? previous : { status: "admin", me: admin },
       );
+      return;
     } catch (error) {
       if (isSignedOut(error)) signedOut();
-      // A 403 for an account the server says is an admin came from somewhere
-      // else (a proxy or a firewall): not a reason to leave the console.
-      else if (isForbidden(error) && me.admin !== true) {
-        apply((previous) =>
-          previous.status === "forbidden" && previous.me.accountId === me.accountId ? previous : { status: "forbidden", me },
-        );
-      }
+      if (!isForbidden(error)) return;
     }
+    // The cookie may have changed between the two requests, so ask again who
+    // the 403 was for before deciding what it means.
+    try {
+      me = await auth.me();
+    } catch (error) {
+      if (isSignedOut(error)) signedOut();
+      return;
+    }
+    apply((previous) => {
+      // The same admin account, which the server still says is an admin: the
+      // 403 came from somewhere else (a proxy or a firewall). Stay.
+      if (previous.status === "admin" && previous.me.accountId === me.accountId && me.admin === true) return previous;
+      if (previous.status === "forbidden" && previous.me.accountId === me.accountId) return previous;
+      return { status: "forbidden", me };
+    });
   }, []);
+  /** After a 403: always checks, or checks once more after the running check. */
   const recheck = useCallback(() => void checks.run(checkOnce), [checks, checkOnce]);
+  const recheckOnReturn = useCallback(() => void checks.run(checkOnce, { coalesce: true }), [checks, checkOnce]);
 
   // Coming back to the tab is when a change made in another tab shows up.
-  const settled = state.status !== "loading";
+  // Not after signing out here: if the logout request failed, the cookie may
+  // still be valid, and the console must not reopen without a new sign-in.
+  const following =
+    state.status === "admin" || state.status === "forbidden" || (state.status === "anonymous" && state.expired);
   useEffect(() => {
-    if (!settled) return;
+    if (!following) return;
     const onVisible = () => {
-      if (document.visibilityState === "visible") recheck();
+      if (document.visibilityState === "visible") recheckOnReturn();
     };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", recheck);
+    window.addEventListener("focus", recheckOnReturn);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", recheck);
+      window.removeEventListener("focus", recheckOnReturn);
     };
-  }, [settled, recheck]);
+  }, [following, recheckOnReturn]);
 
   // Another admin account starts on the overview: the page open now may be
-  // something it can't see.
+  // something it can't see. The last admin shown is kept through the login
+  // and no-access pages; the first one keeps the page it opened on.
   const accountId = state.status === "admin" ? state.me.accountId : null;
   const [shownAccount, setShownAccount] = useState(accountId);
-  if (accountId !== shownAccount) {
+  if (accountId !== null && accountId !== shownAccount) {
     setShownAccount(accountId);
-    if (shownAccount !== null && accountId !== null) navigate({ page: "overview" }, { replace: true });
+    if (shownAccount !== null) navigate({ page: "overview" }, { replace: true });
   }
 
   const signOut = useCallback(async () => {
