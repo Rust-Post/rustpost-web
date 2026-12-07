@@ -1,14 +1,18 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { NetworkError, ProblemError } from "@rustpost/jmap-client";
+import { contractCode, NetworkError, ProblemError } from "@rustpost/jmap-client";
 
-/** Translated text for a failed login, from the stable problem code. */
+/**
+ * Translated text for a failed login, from the stable problem code. Every
+ * message here reads the code through contractCode: a code is believed only
+ * with the status the contract gives it.
+ */
 export function loginErrorMessage(error: unknown): MessageDescriptor {
   if (error instanceof NetworkError) {
     return msg`Can't reach the server. Check your connection and try again.`;
   }
   if (error instanceof ProblemError) {
-    switch (error.code) {
+    switch (contractCode(error)) {
       case "auth.invalid_credentials":
         return msg`The username or password is incorrect.`;
       case "auth.rate_limited":
@@ -24,7 +28,6 @@ export function loginErrorMessage(error: unknown): MessageDescriptor {
         return msg`The server had a problem. Try again later.`;
     }
   }
-  if (error instanceof ProblemError) return msg`The server had a problem. Try again later.`;
   return msg`Something went wrong. Try again.`;
 }
 
@@ -33,7 +36,7 @@ export function requestErrorMessage(error: unknown): MessageDescriptor {
   if (error instanceof NetworkError) {
     return msg`Can't reach the server. Retrying in a moment.`;
   }
-  if (error instanceof ProblemError && error.code === "auth.rate_limited") {
+  if (error instanceof ProblemError && contractCode(error) === "auth.rate_limited") {
     return msg`Too many requests. Wait a moment and try again.`;
   }
   return msg`Something went wrong. Try again.`;
@@ -77,16 +80,18 @@ const ACCOUNT_CHANGED: DecideCode = "oauth.account_changed";
 
 /**
  * The codes that end an authorization request: nothing may be shown or
- * redirected (docs/mcp.md 6.2). Only from a 4xx: a server that fails says
- * nothing about the request.
+ * redirected (docs/mcp.md 6.2). Only with the contract's 400 (contractCode):
+ * a server that fails says nothing about the request.
  */
 export function isOAuthRefusal(error: unknown): boolean {
-  return error instanceof ProblemError && error.status >= 400 && error.status < 500 && error.code.startsWith("oauth.") && error.code !== ACCOUNT_CHANGED;
+  if (!(error instanceof ProblemError)) return false;
+  const code = contractCode(error);
+  return code.startsWith("oauth.") && code !== ACCOUNT_CHANGED;
 }
 
 /** The decision named an account that is no longer the one signed in: another tab changed it. Only the contract's 409 means that. */
 export function isAccountChanged(error: unknown): boolean {
-  return error instanceof ProblemError && error.status === decideStatus(ACCOUNT_CHANGED) && error.code === ACCOUNT_CHANGED;
+  return error instanceof ProblemError && contractCode(error) === ACCOUNT_CHANGED;
 }
 
 /**
@@ -108,7 +113,7 @@ export function oauthErrorMessage(error: unknown): MessageDescriptor {
   }
   // A failing server's code does not describe the request: say the server failed.
   if (error instanceof ProblemError && error.status < 500) {
-    switch (error.code) {
+    switch (contractCode(error)) {
       case "oauth.invalid_client":
         return msg`This server does not know the app that sent you here. Go back to the app and connect it again.`;
       case "oauth.invalid_redirect_uri":

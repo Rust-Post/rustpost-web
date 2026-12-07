@@ -503,6 +503,41 @@ describe("consent page", () => {
     expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
   });
 
+  it.each<[string, number, string, string]>([
+    ["a failing server says the session ended", 500, "auth.required", "The server had a problem. Try again later."],
+    ["a 400 carries the account-change code", 400, "oauth.account_changed", "This connection request is not valid."],
+    ["a 403 carries the session code", 403, "auth.required", "A security check blocked the request."],
+  ])("keeps the choices and the session when %s after a denial", async (_case, status, code, text) => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => (String(input).endsWith("/decide") ? problemResponse(status, { status, code }) : real(input, init)));
+    await user.click(screen.getByRole("button", { name: "Deny" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent("changed in another tab");
+    expect(screen.queryByRole("heading", { level: 1, name: "Sign in" })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/auth/logout"))).toBe(false);
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+  });
+
+  it.each([500, 503])("says the server failed, and keeps the session, when the check answers %i with the session code", async (status) => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE, { signedIn: true });
+    const real = fetchMock.getMockImplementation()!;
+    let failing = true;
+    fetchMock.mockImplementation(async (input, init) =>
+      failing && String(input).endsWith("/check") ? problemResponse(status, { status, code: "auth.required" }) : real(input, init),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("The server had a problem. Try again later.");
+    failing = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeInTheDocument();
+  });
+
   it("shows text from the client as text, never as markup", async () => {
     const { fetchMock } = open(CLAUDE);
     const real = fetchMock.getMockImplementation()!;
@@ -735,10 +770,20 @@ describe("authorization request helpers", () => {
     expect(i18n._(oauthErrorMessage(new ProblemError(500, { code: "oauth.account_changed" })))).toBe("The server had a problem. Try again later.");
   });
 
-  it("gives each oauth code its own text", () => {
-    const codes = ["oauth.invalid_client", "oauth.invalid_redirect_uri", "oauth.client_unreachable", "oauth.account_changed", "server.error"];
-    const messages = codes.map((code) => i18n._(oauthErrorMessage(new ProblemError(400, { code }))));
+  it("gives each oauth code its own text, with the status the contract gives it", () => {
+    const codes = [
+      ["oauth.invalid_client", 400],
+      ["oauth.invalid_redirect_uri", 400],
+      ["oauth.client_unreachable", 400],
+      ["oauth.account_changed", 409],
+      ["server.error", 500],
+    ] as const;
+    const messages = codes.map(([code, status]) => i18n._(oauthErrorMessage(new ProblemError(status, { code }))));
     expect(new Set(messages).size).toBe(codes.length);
+    // With another status, the status speaks: no text claims what the code alone says.
+    expect(i18n._(oauthErrorMessage(new ProblemError(400, { code: "oauth.account_changed" })))).toBe("This connection request is not valid. Go back to the app and try again.");
+    expect(i18n._(oauthErrorMessage(new ProblemError(409, { code: "oauth.invalid_client" })))).toBe("This connection request is not valid. Go back to the app and try again.");
+    expect(isOAuthRefusal(new ProblemError(409, { code: "oauth.invalid_client" }))).toBe(false);
   });
 });
 

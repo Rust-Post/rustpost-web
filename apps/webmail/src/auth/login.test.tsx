@@ -4,7 +4,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../test/renderApp.tsx";
-import { loginErrorMessage } from "./problems.ts";
+import { loginErrorMessage, requestErrorMessage } from "./problems.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -65,11 +65,28 @@ describe("login", () => {
 
   it("maps every contract code to its own text", () => {
     const text = (error: unknown) => i18n._(loginErrorMessage(error));
-    const codes = ["auth.invalid_credentials", "auth.rate_limited", "csrf.missing_header", "request.invalid", "server.error"];
-    const messages = codes.map((code) => text(new ProblemError(400, { code })));
+    const codes = [
+      ["auth.invalid_credentials", 401],
+      ["auth.rate_limited", 429],
+      ["csrf.missing_header", 403],
+      ["request.invalid", 400],
+      ["server.error", 500],
+    ] as const;
+    const messages = codes.map(([code, status]) => text(new ProblemError(status, { code })));
     expect(new Set(messages).size).toBe(codes.length);
     expect(text(new ProblemError(403, { code: "csrf.bad_origin" }))).toBe(text(new ProblemError(403, { code: "csrf.missing_header" })));
+    // A code is believed only with its own status: a failing server is not a wrong password.
+    expect(text(new ProblemError(500, { code: "auth.invalid_credentials" }))).toBe("The server had a problem. Try again later.");
+    expect(text(new ProblemError(503, { code: "auth.rate_limited" }))).toBe("The server had a problem. Try again later.");
+    expect(text(new ProblemError(400, { code: "auth.invalid_credentials" }))).toBe("Enter your username and password.");
     expect(text(new NetworkError(new TypeError("offline")))).toMatch(/reach the server/);
+  });
+
+  it("says a request was rate limited only for the contract's 429", () => {
+    const text = (error: unknown) => i18n._(requestErrorMessage(error));
+    expect(text(new ProblemError(429, { code: "auth.rate_limited" }))).toBe("Too many requests. Wait a moment and try again.");
+    expect(text(new ProblemError(429, {}))).toBe("Too many requests. Wait a moment and try again.");
+    expect(text(new ProblemError(500, { code: "auth.rate_limited" }))).toBe("Something went wrong. Try again.");
   });
 });
 
