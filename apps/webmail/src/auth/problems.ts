@@ -48,6 +48,21 @@ export function isAccountChanged(error: unknown): boolean {
   return error instanceof ProblemError && error.code === "oauth.account_changed";
 }
 
+/** Problem codes the server answers a decision with before it records anything (docs/mcp.md 6.2). */
+type RefusalCode = "request.invalid" | "auth.required" | "auth.rate_limited" | "csrf.missing_header" | "csrf.bad_origin";
+const REFUSED_BEFORE_RECORDING: ReadonlySet<string> = new Set<RefusalCode>(["request.invalid", "auth.required", "auth.rate_limited", "csrf.missing_header", "csrf.bad_origin"]);
+
+/**
+ * Whether a failed decision is known to have created nothing. Only a problem
+ * the server itself named counts: a lost answer, a 5xx or a bare status from
+ * something in between says nothing about whether an approval was recorded.
+ */
+export function isRefusedBeforeRecording(error: unknown): boolean {
+  if (!(error instanceof ProblemError) || error.status >= 500) return false;
+  const code = error.problem.code;
+  return typeof code === "string" && (code.startsWith("oauth.") || REFUSED_BEFORE_RECORDING.has(code));
+}
+
 /** Translated text for a failed consent request (the page at `/oauth/authorize`). */
 export function oauthErrorMessage(error: unknown): MessageDescriptor {
   if (error instanceof NetworkError) {

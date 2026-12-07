@@ -12,12 +12,13 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { isAuthRequired, isOAuthRedirect, type OAuthClient, type OAuthConsent, type OAuthRequest } from "@rustpost/jmap-client";
+import { isAuthRequired, isOAuthRedirect, NetworkError, type OAuthClient, type OAuthConsent, type OAuthRedirect, type OAuthRequest } from "@rustpost/jmap-client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { oauth } from "../api.ts";
 import { CardPage } from "../auth/CardPage.tsx";
-import { isAccountChanged, isOAuthRefusal, oauthErrorMessage } from "../auth/problems.ts";
+import { isAccountChanged, isOAuthRefusal, isRefusedBeforeRecording, oauthErrorMessage } from "../auth/problems.ts";
 import { useSession } from "../auth/session.tsx";
+import { settingsHref } from "../settings/link.ts";
 import { navigateTo } from "./navigate.ts";
 import { publisherHost } from "./client.ts";
 import { authorizeRequest, isSafeRedirect, redirectTarget } from "./route.ts";
@@ -25,6 +26,8 @@ import { scopeText, SEND_SCOPE, tickedByDefault } from "./scopes.ts";
 
 const INVALID_REQUEST = msg`This connection request is not valid. Go back to the app and try again.`;
 const BAD_ANSWER = msg`The server answered in a way this page does not understand.`;
+/** The settings page that lists the grants (pages.ts). */
+const CONNECTED_APPS = "connected-apps";
 
 type State =
   | { status: "checking" }
@@ -37,8 +40,25 @@ type State =
    * login page as a springboard to a page of its own.
    */
   | { status: "invalid"; redirect: string; target: string }
-  /** `retry` only for failures that say nothing about the request itself. */
-  | { status: "error"; message: MessageDescriptor; retry: boolean };
+  /**
+   * Nothing was created, and the page cannot go on. `retry` only for
+   * failures that say nothing about the request itself.
+   */
+  | { status: "error"; message: MessageDescriptor; retry: boolean }
+  /**
+   * An approval was sent and its outcome is unknown: the answer was lost, the
+   * server failed, or it answered with an address the page will not follow.
+   * The server may have recorded a grant, so the page neither says that
+   * nothing was shared nor offers to approve again (which would add a
+   * second grant); it sends the user to where grants can be checked.
+   */
+  | { status: "unconfirmed"; message: MessageDescriptor };
+
+/** Why an approval's outcome is unknown, in words. */
+function unconfirmedMessage(failure: unknown): MessageDescriptor {
+  if (failure instanceof NetworkError) return msg`The connection was lost before the server confirmed your answer.`;
+  return msg`The server had a problem before it confirmed your answer.`;
+}
 
 function isConsent(answer: unknown): answer is OAuthConsent {
   const consent = answer as Partial<OAuthConsent> | null;
@@ -90,10 +110,14 @@ export default function ConsentPage() {
   const [accountChanged, setAccountChanged] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  /** Returns to the app, or stops if the answer is not an address to return to. */
-  const leave = (redirect: unknown) => {
+  /**
+   * Returns to the app, or stops if the answer is not an address to return
+   * to. After an approval that answer came with a grant, so it is not an error
+   * that shared nothing.
+   */
+  const leave = (redirect: unknown, approved = false) => {
     if (!isSafeRedirect(redirect)) {
-      setState({ status: "error", message: BAD_ANSWER, retry: false });
+      setState(approved ? { status: "unconfirmed", message: BAD_ANSWER } : { status: "error", message: BAD_ANSWER, retry: false });
       return;
     }
     setState({ status: "leaving" });
@@ -140,7 +164,7 @@ export default function ConsentPage() {
   // Screen readers start at what the page is about; keyboards start above the choices, not on "Allow".
   const status = state.status;
   useEffect(() => {
-    if (status === "consent" || status === "error" || status === "invalid") headingRef.current?.focus();
+    if (status === "consent" || status === "error" || status === "invalid" || status === "unconfirmed") headingRef.current?.focus();
   }, [status]);
 
   if (state.status === "consent" && request) {
@@ -157,7 +181,32 @@ export default function ConsentPage() {
             setAccountChanged(true);
             recheck();
           }}
+          onUnconfirmed={(failure) => setState({ status: "unconfirmed", message: unconfirmedMessage(failure) })}
         />
+      </CardPage>
+    );
+  }
+  if (state.status === "unconfirmed") {
+    return (
+      <CardPage maxWidth={520}>
+        <Heading ref={headingRef}>
+          <Trans>The app may have access to your mail</Trans>
+        </Heading>
+        <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
+          {i18n._(state.message)}
+        </Alert>
+        <Typography color="text.secondary" sx={{ mb: 1.5 }}>
+          <Trans>
+            Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the
+            app is listed there and you do not want it to have access, remove it.
+          </Trans>
+        </Typography>
+        <Typography color="text.secondary">
+          <Trans>To connect the app, start again from the app.</Trans>
+        </Typography>
+        <Button variant="contained" href={settingsHref(CONNECTED_APPS)} sx={{ mt: 3 }}>
+          <Trans>Open Connected apps</Trans>
+        </Button>
       </CardPage>
     );
   }
@@ -244,17 +293,20 @@ function ConsentForm({
   onRedirect,
   onRefused,
   onAccountChanged,
+  onUnconfirmed,
 }: {
   consent: OAuthConsent;
   request: OAuthRequest;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   /** This consent replaces one shown for an account another tab signed out. */
   accountChanged: boolean;
-  onRedirect: (redirect: unknown) => void;
+  onRedirect: (redirect: unknown, approved: boolean) => void;
   /** The session ended, or the server refused the request itself. */
   onRefused: (error: unknown) => void;
   /** The server refused the decision: the account shown is no longer the one signed in. */
   onAccountChanged: () => void;
+  /** An approval may or may not have been recorded. */
+  onUnconfirmed: (error: unknown) => void;
 }) {
   const { t, i18n } = useLingui();
   const theme = useTheme();
@@ -263,7 +315,8 @@ function ConsentForm({
   const { client, scopes } = consent;
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(scopes.filter(tickedByDefault)));
   const [busy, setBusy] = useState<"allow" | "deny" | "switch" | null>(null);
-  const [error, setError] = useState<MessageDescriptor | null>(null);
+  /** A decision that failed and created nothing; `denied` when it was a denial. */
+  const [error, setError] = useState<{ message: MessageDescriptor; denied: boolean } | null>(null);
   const ids = { scopes: useId(), hint: useId(), send: useId() };
 
   const name = client.name.trim();
@@ -280,22 +333,22 @@ function ConsentForm({
     if (busy || (approve && granted.length === 0)) return;
     setBusy(approve ? "allow" : "deny");
     setError(null);
+    let answer: OAuthRedirect;
     try {
       // The account shown binds the decision: the cookie may belong to another sign-in by now.
-      const answer = await oauth.authorizeDecide(request, me.accountId, approve ? { approve: true, scopes: granted } : { approve: false });
-      onRedirect(answer?.redirect);
+      answer = await oauth.authorizeDecide(request, me.accountId, approve ? { approve: true, scopes: granted } : { approve: false });
     } catch (failure) {
-      if (isAccountChanged(failure)) {
-        onAccountChanged();
-        return;
+      if (isAccountChanged(failure)) onAccountChanged();
+      else if (isAuthRequired(failure) || isOAuthRefusal(failure)) onRefused(failure);
+      // Only a denial is safe to send again whatever became of it: it never creates anything.
+      else if (approve && !isRefusedBeforeRecording(failure)) onUnconfirmed(failure);
+      else {
+        setError({ message: oauthErrorMessage(failure), denied: !approve });
+        setBusy(null);
       }
-      if (isAuthRequired(failure) || isOAuthRefusal(failure)) {
-        onRefused(failure);
-        return;
-      }
-      setError(oauthErrorMessage(failure));
-      setBusy(null);
+      return;
     }
+    onRedirect(answer?.redirect, approve);
   };
 
   const switchAccount = () => {
@@ -472,7 +525,13 @@ function ConsentForm({
 
       {error && (
         <Alert severity="error" sx={{ mt: 2, borderRadius: 2 }}>
-          {i18n._(error)}
+          {i18n._(error.message)}
+          {error.denied && (
+            <>
+              {" "}
+              <Trans>Denying never shares anything, so nothing was shared with the app.</Trans>
+            </>
+          )}
         </Alert>
       )}
       <Typography id={ids.hint} variant="body2" color="text.secondary" sx={{ mt: 2, minHeight: 20 }}>

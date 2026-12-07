@@ -11,3 +11,6 @@ export const OTHER_ACCOUNT = { accountId: "B5e3a8c0", username: "work@rustpost.t
 
 /** localStorage key (shared by the tabs of an origin): "other" makes another tab's sign-in the current one. */
 export const OTHER_SIGN_IN_KEY = "rustpost.mock.signedInElsewhere";
+
+/** localStorage key: "lost" makes a consent decision take effect and then answer 502. */
+export const LOST_DECISION_KEY = "rustpost.mock.decisionAnswer";

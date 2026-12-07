@@ -64,6 +64,8 @@ export interface MockServerOptions {
    * decision then answer for that account.
    */
   signedInElsewhere?: () => boolean;
+  /** True makes a consent decision take effect and then answer 502, as when the answer is lost on the way back. */
+  decisionAnswerLost?: () => boolean;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -343,8 +345,10 @@ export class MockServer {
       switch (`${method} ${pathname}`) {
         case "POST /api/oauth/authorize/check":
           return answer(this.oauth.check(body));
-        case "POST /api/oauth/authorize/decide":
-          return answer(this.oauth.decide(body));
+        case "POST /api/oauth/authorize/decide": {
+          const decided = this.oauth.decide(body);
+          return this.#options.decisionAnswerLost?.() ? problem(502, "server.error", "Bad gateway") : answer(decided);
+        }
         case "GET /api/oauth/grants":
           return json(this.oauth.list());
       }

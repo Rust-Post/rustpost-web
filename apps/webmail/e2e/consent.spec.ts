@@ -214,3 +214,33 @@ test("when another tab signs in as someone else, consent is asked again for that
   expect(new URL(page.url()).searchParams.get("code")).toMatch(/^mock-code-/);
   expect(errors).toEqual([]);
 });
+
+test("an approval whose answer is lost offers no second approval and leads to Connected apps", async ({ page }) => {
+  await settings(page, { theme: "light" });
+  let arrived = 0;
+  await page.route("https://claude.ai/callback**", (route) => {
+    arrived++;
+    return route.abort();
+  });
+  await page.goto(authorizeUrl());
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("rustpost.mock.decisionAnswer", "lost"));
+  await page.getByRole("button", { name: "Allow" }).click();
+
+  const heading = page.getByRole("heading", { level: 1, name: "The app may have access to your mail" });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expect(page.getByText(/Nothing was shared/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await checkAccessibility(page, "an approval with an unknown outcome");
+  expect(arrived).toBe(0);
+
+  await page.evaluate(() => localStorage.removeItem("rustpost.mock.decisionAnswer"));
+  await page.getByRole("link", { name: "Open Connected apps" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await expect(dialog.getByRole("heading", { name: "Connected apps" })).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Apps with access to your mail" })).toBeVisible();
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
+});

@@ -1,5 +1,5 @@
 import { MOCK_UPLOAD_PATH } from "./blobs.ts";
-import { OTHER_SIGN_IN_KEY } from "./credentials.ts";
+import { LOST_DECISION_KEY, OTHER_SIGN_IN_KEY } from "./credentials.ts";
 import { MockServer } from "./server.ts";
 
 /**
@@ -36,6 +36,7 @@ export function installMock(): MockServer {
     deliveryDelayMs: 1500,
     crypto: { samples: true, noDemoKey },
     signedInElsewhere: stored(OTHER_SIGN_IN_KEY, "other"),
+    decisionAnswerLost: stored(LOST_DECISION_KEY, "lost"),
   });
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

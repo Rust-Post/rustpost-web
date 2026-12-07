@@ -296,7 +296,7 @@ describe("consent page", () => {
     expect(navigated).toEqual([]);
   });
 
-  it("refuses a redirect answer that would run in this page", async () => {
+  it("refuses a redirect answer to a denial that would run in this page, and says nothing was shared", async () => {
     const user = userEvent.setup();
     const { fetchMock } = open(CLAUDE);
     await screen.findByRole("heading", { level: 1 });
@@ -304,8 +304,9 @@ describe("consent page", () => {
     fetchMock.mockImplementation(async (input, init) =>
       String(input).endsWith("/decide") ? new Response(JSON.stringify({ redirect: "javascript:alert(1)" }), { status: 200, headers: { "Content-Type": "application/json" } }) : real(input, init),
     );
-    await user.click(screen.getByRole("button", { name: "Allow" }));
+    await user.click(screen.getByRole("button", { name: "Deny" }));
     expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing was shared with the app/)).toBeInTheDocument();
     expect(navigated).toEqual([]);
   });
 
@@ -325,10 +326,11 @@ describe("consent page", () => {
     expect(navigated).toEqual([]);
   });
 
-  it("keeps the choices and reports a failed decision that says nothing about the request", async () => {
+  it("keeps the choices after a lost denial, says nothing was shared, and lets the user decide again", async () => {
     const user = userEvent.setup();
-    const { fetchMock } = open(CLAUDE);
+    const { fetchMock, server } = open(CLAUDE);
     await screen.findByRole("heading", { level: 1 });
+    const before = server.oauth!.grants.length;
     const real = fetchMock.getMockImplementation()!;
     let offline = true;
     fetchMock.mockImplementation(async (input, init) => {
@@ -336,13 +338,79 @@ describe("consent page", () => {
       return real(input, init);
     });
     await user.click(scope(/^Organize your mail/));
-    await user.click(screen.getByRole("button", { name: "Allow" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+    await user.click(screen.getByRole("button", { name: "Deny" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Can't reach the server.");
+    expect(alert).toHaveTextContent("Denying never shares anything, so nothing was shared with the app.");
     expect(scope(/^Organize your mail/)).not.toBeChecked();
+    expect(server.oauth!.grants).toHaveLength(before);
     offline = false;
     await user.click(screen.getByRole("button", { name: "Allow" }));
     await waitFor(() => expect(navigated).toHaveLength(1));
     expect(posted(fetchMock, "/api/oauth/authorize/decide").at(-1)).toMatchObject({ approve: true, scopes: ["mail:read"] });
+  });
+
+  /** Answers the decision with `answer` after the mock server has handled it, as when the answer is lost on the way back. */
+  function loseDecision(fetchMock: ReturnType<typeof renderApp>["fetchMock"], answer: () => Response | never) {
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const response = await real(input, init);
+      return String(input).endsWith("/decide") ? answer() : response;
+    });
+  }
+
+  it.each<[string, () => Response, string]>([
+    [
+      "the answer is lost",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+      "The connection was lost before the server confirmed your answer.",
+    ],
+    ["the server fails", () => problemResponse(500, { status: 500, code: "server.error" }), "The server had a problem before it confirmed your answer."],
+    ["a proxy answers 502", () => problemResponse(502, null), "The server had a problem before it confirmed your answer."],
+    ["something in between answers a bare 400", () => problemResponse(400, null), "The server had a problem before it confirmed your answer."],
+    [
+      "the approval answers an address the page will not follow",
+      () => new Response(JSON.stringify({ redirect: "javascript:alert(1)" }), { status: 200, headers: { "Content-Type": "application/json" } }),
+      "The server answered in a way this page does not understand.",
+    ],
+  ])("does not offer Allow again, nor say nothing was shared, when %s after an approval", async (_case, answer, reason) => {
+    const user = userEvent.setup();
+    const { fetchMock, server } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const before = server.oauth!.grants.length;
+    loseDecision(fetchMock, answer);
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    const heading = await screen.findByRole("heading", { level: 1, name: "The app may have access to your mail" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    // The server did record the grant: the page must not deny it.
+    expect(server.oauth!.grants).toHaveLength(before + 1);
+    expect(screen.getByRole("alert")).toHaveTextContent(reason);
+    expect(screen.queryByText(/Nothing was shared/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", "/#settings/connected-apps");
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toHaveLength(1);
+    expect(navigated).toEqual([]);
+  });
+
+  it.each([
+    ["request.invalid", 400, "This connection request is not valid."],
+    ["auth.rate_limited", 429, "Too many requests."],
+    ["csrf.bad_origin", 403, "A security check blocked the request."],
+  ])("keeps the choices when the server refuses an approval with %s, which records nothing", async (code, status, text) => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => (String(input).endsWith("/decide") ? problemResponse(status, { status, code }) : real(input, init)));
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Denying");
+    expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "The app may have access to your mail" })).not.toBeInTheDocument();
   });
 
   it("shows text from the client as text, never as markup", async () => {
