@@ -5,7 +5,8 @@ import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
 import { ACCOUNT_ID } from "../../mock/data.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
 import { renderApp } from "../../test/renderApp.tsx";
-import { connectedAppsHref } from "./link.ts";
+import { settingsLinkFromHash } from "../link.ts";
+import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -404,6 +405,13 @@ describe("connected apps from a link that names the approving account", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
   const DEMO = { accountId: ACCOUNT_ID, address: "demo@rustpost.test" };
 
+  /** The link the consent page makes for `account`, which it makes for every account the server has. */
+  function linkFor(account: ExpectedAccount): string {
+    const link = connectedAppsHref(account);
+    if (link === null) throw new Error(`no link for ${account.accountId}`);
+    return link;
+  }
+
   function follow(link: string, signedInElsewhere: () => boolean) {
     window.history.replaceState(null, "", link);
     return renderApp({ signedIn: true, server: { signedInElsewhere } });
@@ -412,7 +420,7 @@ describe("connected apps from a link that names the approving account", () => {
   it("says the list is another account's, names both, and leads back to the approving account", async () => {
     const user = userEvent.setup();
     let elsewhere = true;
-    const link = connectedAppsHref(DEMO);
+    const link = linkFor(DEMO);
     follow(link, () => elsewhere);
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     const alert = await within(dialog).findByRole("alert");
@@ -438,7 +446,7 @@ describe("connected apps from a link that names the approving account", () => {
   });
 
   it("shows the list without a warning when the approving account is the one signed in", async () => {
-    follow(connectedAppsHref(DEMO), () => false);
+    follow(linkFor(DEMO), () => false);
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     expect(await within(dialog).findByRole("list", { name: "Apps with access to your mail" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
@@ -460,7 +468,7 @@ describe("connected apps from a link that names the approving account", () => {
   });
 
   it("makes links the page reads back: an address it would not show is left out, and the page still warns", async () => {
-    const odd = connectedAppsHref({ accountId: ACCOUNT_ID, address: "no-domain" });
+    const odd = linkFor({ accountId: ACCOUNT_ID, address: "no-domain" });
     expect(odd).toBe(`/#settings/connected-apps?account=${ACCOUNT_ID}`);
     follow(odd, () => true);
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
@@ -468,10 +476,38 @@ describe("connected apps from a link that names the approving account", () => {
   });
 
   it("still warns when the link names no address to show", async () => {
-    follow(connectedAppsHref({ accountId: ACCOUNT_ID, address: null }), () => true);
+    follow(linkFor({ accountId: ACCOUNT_ID, address: null }), () => true);
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       `The approval was for another account than ${OTHER_ACCOUNT.username}, which you are signed in as.`,
     );
+  });
+
+  it.each<[string, ExpectedAccount]>([
+    ["an id with a space", { accountId: "acct 1", address: "demo@rustpost.test" }],
+    ["an empty id", { accountId: "", address: "demo@rustpost.test" }],
+    ["an id longer than a JMAP Id", { accountId: "a".repeat(256), address: null }],
+    ["an id outside the JMAP Id alphabet", { accountId: "cuenta-ñ", address: "demo@rustpost.test" }],
+  ])("makes no link for an account id the page would not read back: %s", (_case, account) => {
+    // Without the id, the page would show whoever is signed in their own list, with no warning.
+    expect(connectedAppsHref(account)).toBeNull();
+  });
+
+  it("makes only links whose account the page reads back as the one it was made for", () => {
+    const ids = [ACCOUNT_ID, "acct 1", "", "a".repeat(255), "a".repeat(256), "x_y-Z09", "ñ", "a/b", "a?b", "a&account=b"];
+    const addresses = [null, "demo@rustpost.test", "no-domain", "", "a b@c", `${"a".repeat(250)}@rustpost.test`, "demo\u202e@rustpost.test", "x@y&account=B5e3a8c0"];
+    const made = new Set<string>();
+    for (const accountId of ids) {
+      for (const address of addresses) {
+        const link = connectedAppsHref({ accountId, address });
+        if (link === null) continue;
+        made.add(accountId);
+        const read = settingsLinkFromHash(new URL(link, window.location.origin).hash);
+        expect(read?.page).toBe("connected-apps");
+        expect(expectedAccount(read?.params)?.accountId).toBe(accountId);
+      }
+    }
+    // Every JMAP Id gets its link, whatever the address.
+    expect([...made].sort()).toEqual([ACCOUNT_ID, "a".repeat(255), "x_y-Z09"].sort());
   });
 });

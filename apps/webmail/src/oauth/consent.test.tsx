@@ -472,6 +472,54 @@ describe("consent page", () => {
     expect(navigated).toEqual([]);
   });
 
+  describe("for an account id no link to Connected apps can carry", () => {
+    // Not a JMAP Id (RFC 8620 1.2), which the server's are: Connected apps would not read it back from a link.
+    const ODD_ID = "acct 1";
+    /** The session says the signed-in account has ODD_ID. */
+    function withOddAccountId() {
+      const handle = MockServer.prototype.handle;
+      vi.spyOn(MockServer.prototype, "handle").mockImplementation(async function (this: MockServer, url, init) {
+        const response = await handle.call(this, url, init);
+        if (!response || !url.endsWith("/api/auth/me") || !response.ok) return response;
+        const me = (await response.json()) as Record<string, unknown>;
+        return new Response(JSON.stringify({ ...me, accountId: ODD_ID }), { headers: { "Content-Type": "application/json" } });
+      });
+    }
+    afterEach(() => vi.restoreAllMocks());
+
+    it("offers no link that would lose the account after a lost approval, and still names the account", async () => {
+      withOddAccountId();
+      const user = userEvent.setup();
+      const { fetchMock } = open(CLAUDE);
+      await screen.findByRole("heading", { level: 1 });
+      loseDecision(fetchMock, () => problemResponse(502, null));
+      await user.click(screen.getByRole("button", { name: "Allow" }));
+      await screen.findByRole("heading", { level: 1, name: "The app may have access to your mail" });
+      expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([expect.objectContaining({ accountId: ODD_ID })]);
+      expect(screen.getByText(/^The server may have recorded your approval/)).toHaveTextContent("Demo User (demo@rustpost.test). Check Connected apps while signed in as that account");
+      // A link without the account would show whoever is signed in their own list, with no warning.
+      expect(screen.queryByRole("link", { name: "Open Connected apps" })).not.toBeInTheDocument();
+    });
+
+    it("offers no such link either when the page is still open after an approval", async () => {
+      withOddAccountId();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const { fetchMock } = open(CLAUDE);
+        await screen.findByRole("heading", { level: 1 });
+        loseDecision(fetchMock, () => new Response(JSON.stringify({ redirect: "https://claude.ai/callback?code=x&state=xyz" }), { headers: { "Content-Type": "application/json" } }));
+        await user.click(screen.getByRole("button", { name: "Allow" }));
+        await waitFor(() => expect(navigated).toHaveLength(1));
+        act(() => vi.advanceTimersByTime(STILL_HERE_MS));
+        expect(screen.getByRole("status")).toHaveTextContent("your approval may still have been recorded for Demo User (demo@rustpost.test)");
+        expect(screen.queryByRole("link", { name: "Open Connected apps" })).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it.each([
     ["request.invalid", 400, "This connection request is not valid."],
     ["auth.rate_limited", 429, "Too many requests."],

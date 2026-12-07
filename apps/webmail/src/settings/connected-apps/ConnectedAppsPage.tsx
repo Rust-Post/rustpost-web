@@ -92,7 +92,9 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     if (!otherAccount || switching) return;
     setSwitching(true);
     // The shell reads the link again after the next sign-in, and checks the account again.
-    window.history.replaceState(window.history.state, "", connectedAppsHref(otherAccount));
+    // `otherAccount` was read from a link, so it makes one again; were it not to, the link stays as it is.
+    const back = connectedAppsHref(otherAccount);
+    if (back !== null) window.history.replaceState(window.history.state, "", back);
     void signOut();
   };
   const ids = { address: useId(), apps: useId() };

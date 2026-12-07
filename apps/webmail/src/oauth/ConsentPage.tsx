@@ -11,7 +11,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { useTheme } from "@mui/material/styles";
+import { useTheme, type SxProps, type Theme } from "@mui/material/styles";
 import { isAuthRequired, isOAuthRedirect, NetworkError, type OAuthClient, type OAuthConsent, type OAuthRedirect, type OAuthRequest } from "@rustpost/jmap-client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { oauth } from "../api.ts";
@@ -237,9 +237,7 @@ export default function ConsentPage() {
         <Typography color="text.secondary">
           <Trans>To connect the app, start again from the app.</Trans>
         </Typography>
-        <Button variant="contained" href={connectedAppsHref({ accountId: state.approvedBy.accountId, address: state.approvedBy.username })} sx={{ mt: 3 }}>
-          <Trans>Open Connected apps</Trans>
-        </Button>
+        <ConnectedAppsButton approvedBy={state.approvedBy} variant="contained" sx={{ mt: 3 }} />
       </CardPage>
     );
   }
@@ -341,12 +339,25 @@ function LeavingAfterApproval({ approvedBy }: { approvedBy: Approver }) {
           )}
         </Typography>
       </Box>
-      {stillHere && (
-        <Button variant="outlined" href={connectedAppsHref({ accountId: approvedBy.accountId, address: approvedBy.username })} sx={{ mt: 2 }}>
-          <Trans>Open Connected apps</Trans>
-        </Button>
-      )}
+      {stillHere && <ConnectedAppsButton approvedBy={approvedBy} variant="outlined" sx={{ mt: 2 }} />}
     </>
+  );
+}
+
+/**
+ * The way to Connected apps for the account that approved. Without a link the
+ * page can read the account back from (link.ts), there is no button: a link
+ * that lost the account would show whoever is signed in their own list, with
+ * no warning that it is not the approving account's. The text around it
+ * still names the account to check.
+ */
+function ConnectedAppsButton({ approvedBy, variant, sx }: { approvedBy: Approver; variant: "contained" | "outlined"; sx: SxProps<Theme> }) {
+  const href = connectedAppsHref({ accountId: approvedBy.accountId, address: approvedBy.username });
+  if (href === null) return null;
+  return (
+    <Button variant={variant} href={href} sx={sx}>
+      <Trans>Open Connected apps</Trans>
+    </Button>
   );
 }
 

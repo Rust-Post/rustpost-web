@@ -25,15 +25,20 @@ const MAX_ADDRESS = 254;
 const isShownAddress = (value: string) => value.length <= MAX_ADDRESS && ADDRESS.test(value);
 
 /**
- * A link to Connected apps for checking a grant `account` approved. The list
- * is the signed-in account's own (docs/mcp.md 6.3), so the link names the
- * account it is meant for and the page can tell when another is signed in.
- * An address the page would not show is left out, so the page still warns,
- * in general terms, rather than taking the link for one this app did not make.
+ * A link to Connected apps for checking a grant `account` approved, or null
+ * when the page could not read the account back from one. The list is the
+ * signed-in account's own (docs/mcp.md 6.3), so the link names the account
+ * it is meant for and the page can tell when another is signed in. The link
+ * is checked with the page's own reader (`expectedAccount`), so no check
+ * there can drop what this side wrote: an address the page would not show is
+ * left out, and the page still warns in general terms; an account id it would
+ * not take gives no link at all, since a link without it would show another
+ * account's list with no warning.
  */
-export function connectedAppsHref(account: ExpectedAccount): string {
-  const address = account.address !== null && isShownAddress(account.address) ? account.address : null;
-  return settingsHref(CONNECTED_APPS, { account: account.accountId, ...(address ? { address } : {}) });
+export function connectedAppsHref(account: ExpectedAccount): string | null {
+  const params = { account: account.accountId, ...(account.address !== null && isShownAddress(account.address) ? { address: account.address } : {}) };
+  const read = expectedAccount(params);
+  return read?.accountId === account.accountId && read.address === (params.address ?? null) ? settingsHref(CONNECTED_APPS, params) : null;
 }
 
 /**
