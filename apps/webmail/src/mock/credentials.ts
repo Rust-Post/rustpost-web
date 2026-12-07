@@ -5,8 +5,8 @@ export const DEMO_PASSWORD = "demo";
 /**
  * Who another tab signed in as, when a test or the demo says so: `Me` answers
  * for it, and so does the check a consent decision's `accountId` gets (the
- * server's 409 `oauth.account_changed`, which docs/mcp.md does not describe
- * yet). The mailbox behind it is still the demo user's.
+ * server's 409 `oauth.account_changed`, docs/mcp.md 6.2). The mailbox behind
+ * it is still the demo user's.
  */
 export const OTHER_ACCOUNT = { accountId: "B5e3a8c0", username: "work@rustpost.test", displayName: "Work Account" } as const;
 
