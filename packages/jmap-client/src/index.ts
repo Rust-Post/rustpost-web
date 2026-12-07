@@ -29,6 +29,7 @@ export {
   type OAuthDecision,
   type OAuthGrant,
   type OAuthGrantClient,
+  type OAuthGrantList,
   type OAuthRedirect,
   type OAuthRequest,
 } from "./oauth.ts";

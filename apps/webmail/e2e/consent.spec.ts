@@ -190,6 +190,42 @@ test("connected apps in settings: the address, the list, remove access", async (
   await expect(dialog.getByText("Access removed for Inbox Helper.")).toBeVisible();
 });
 
+test("when another tab signs in as someone else, removing access removes nothing and shows that account's list", async ({ page }) => {
+  const errors = watchConsole(page);
+  await settings(page, { theme: "light" });
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Connected apps" }).click();
+  const list = dialog.getByRole("list", { name: "Apps with access to your mail" });
+  await expect(list.locator("> li")).toHaveCount(2);
+  await list.getByRole("button", { name: "Remove access for Claude" }).click();
+  const confirm = page.getByRole("dialog", { name: "Remove access for Claude?" });
+  await expect(confirm).toBeVisible();
+
+  // The mock's stand-in for another tab replacing the shared session cookie.
+  await page.evaluate(() => localStorage.setItem("rustpost.mock.signedInElsewhere", "other"));
+  await confirm.getByRole("button", { name: "Remove access" }).click();
+  await expect(confirm).toHaveCount(0);
+  const warning = dialog.getByRole("alert");
+  await expect(warning).toContainText("The signed-in account changed");
+  await expect(warning).toContainText("No access was removed. You are now signed in as work@rustpost.test, and the list below is only for work@rustpost.test.");
+  await expect(dialog.getByText("No app has access to your mail.")).toBeVisible();
+  await expect(dialog.getByText(/Access removed/)).toHaveCount(0);
+  await checkAccessibility(page, "connected apps after the account changed during a removal");
+  await shot(page, "consent-05-connected-apps-account-changed");
+
+  // The first account still has both apps: nothing was removed with the other account's session.
+  await page.evaluate(() => localStorage.removeItem("rustpost.mock.signedInElsewhere"));
+  await dialog.getByRole("button", { name: "Out of office" }).click();
+  await dialog.getByRole("button", { name: "Connected apps" }).click();
+  await expect(list.locator("> li")).toHaveCount(2);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("when another tab signs in as someone else, consent is asked again for that account", async ({ page }) => {
   const errors = watchConsole(page);
   await settings(page, { theme: "light" });

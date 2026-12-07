@@ -65,6 +65,12 @@ export interface OAuthGrant {
   lastUsedAt: number | null;
 }
 
+/** The answer of the grant list: the grants, newest first, and the account they belong to. */
+export interface OAuthGrantList {
+  accountId: string;
+  grants: OAuthGrant[];
+}
+
 /**
  * The consent and connected-apps endpoints under `/api/oauth` (mcp.md 6).
  * They identify the user by the cookie session; none takes a credential.
@@ -110,12 +116,24 @@ export class OAuthApi {
     }
   }
 
-  listGrants(signal?: AbortSignal): Promise<OAuthGrant[]> {
-    return this.#http.get<OAuthGrant[]>("/api/oauth/grants", signal);
+  /**
+   * The apps the signed-in account connected, with that account (mcp.md
+   * 6.3). The cookie is whatever session the browser holds now, which another
+   * tab may have replaced: `accountId` says whose list the answer is, for the
+   * page to check against the account it shows.
+   */
+  listGrants(signal?: AbortSignal): Promise<OAuthGrantList> {
+    return this.#http.get<OAuthGrantList>("/api/oauth/grants", signal);
   }
 
-  /** Removes a grant and ends its tokens. Succeeds if it was already gone. */
-  deleteGrant(id: string, signal?: AbortSignal): Promise<void> {
-    return this.#http.delete(`/api/oauth/grants/${encodeURIComponent(id)}`, signal);
+  /**
+   * Removes a grant and ends its tokens. Succeeds if it was already gone.
+   * `accountId` is the account whose list showed the grant (`Me.accountId`,
+   * as `listGrants` answered it): the server refuses with 409
+   * `oauth.account_changed`, and removes nothing, when the cookie is another
+   * account's now. As with `authorizeDecide`, only the server can check that.
+   */
+  deleteGrant(id: string, accountId: string, signal?: AbortSignal): Promise<void> {
+    return this.#http.delete(`/api/oauth/grants/${encodeURIComponent(id)}?accountId=${encodeURIComponent(accountId)}`, signal);
   }
 }

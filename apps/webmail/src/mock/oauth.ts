@@ -93,6 +93,9 @@ function loadGrants(storage: MockOAuthOptions["storage"]): { counter: number; gr
 /** A problem answer; 400 unless `status` says otherwise. */
 type Problem = { problem: [code: string, title: string]; status?: number };
 
+/** The page named an account that is not the session's any more (mcp.md 6.2, 6.3), as the server words it. */
+const ACCOUNT_CHANGED: Problem = { problem: ["oauth.account_changed", "The signed-in account changed"], status: 409 };
+
 type Checked =
   | Problem
   | { redirect: string }
@@ -224,7 +227,7 @@ export class MockOAuth {
     // The page names the account it showed; the cookie may have changed hands since.
     if (typeof body.accountId !== "string") return { problem: ["request.invalid", "accountId is required"] };
     if (body.accountId !== this.#options.accountId()) {
-      return { problem: ["oauth.account_changed", "Another account is signed in now"], status: 409 };
+      return ACCOUNT_CHANGED;
     }
     const checked = this.#validate(body.request);
     if ("problem" in checked) return checked;
@@ -253,22 +256,31 @@ export class MockOAuth {
     return { status: 200, body: { redirect: this.#redirect(redirectUri, state, { code: `mock-code-${this.#counter}` }) } };
   }
 
-  /** `GET /api/oauth/grants`: the signed-in account's own. */
-  list(): Json[] {
+  /** `GET /api/oauth/grants`: the signed-in account's own, with that account (mcp.md 6.3). */
+  list(): { accountId: string; grants: Json[] } {
     const accountId = this.#options.accountId();
-    return this.#grants.filter((grant) => grant.accountId === accountId).map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
+    const grants = this.#grants.filter((grant) => grant.accountId === accountId).map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
       id,
       client: { id: clientId, name: client.name, ...(client.uri ? { uri: client.uri } : {}), kind: client.kind },
       scopes,
       createdAt,
       lastUsedAt,
     }));
+    return { accountId, grants };
   }
 
-  /** `DELETE /api/oauth/grants/{id}`: also fine when it was already gone or is someone else's, which is left alone. */
-  remove(id: string): void {
+  /**
+   * `DELETE /api/oauth/grants/{id}?accountId=`: `shown` is the account whose
+   * list the page showed, which must be the one signed in now, or nothing is
+   * removed. Then also fine when the grant was already gone or is someone
+   * else's, which is left alone.
+   */
+  remove(id: string, shown: string | null): Problem | null {
+    if (shown === null || shown === "") return { problem: ["request.invalid", "Expected accountId, a query parameter"] };
     const accountId = this.#options.accountId();
+    if (shown !== accountId) return ACCOUNT_CHANGED;
     this.#grants = this.#grants.filter((grant) => grant.id !== id || grant.accountId !== accountId);
     this.#save();
+    return null;
   }
 }

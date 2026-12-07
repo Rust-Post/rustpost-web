@@ -885,14 +885,46 @@ describe("the mock's decision contract", () => {
 
     // A link into the mailbox loads a new document, and with it a new mock.
     const second = new MockServer({ signedInElsewhere: () => elsewhere, storage });
-    expect(second.oauth!.list().map((grant) => grant.id)).toEqual([fresh, "G1", "G2"]);
+    const ids = (server: MockServer) => server.oauth!.list().grants.map((grant) => grant.id);
+    expect(ids(second)).toEqual([fresh, "G1", "G2"]);
+    expect(second.oauth!.list().accountId).toBe(ACCOUNT_ID);
     elsewhere = true;
-    expect(second.oauth!.list()).toEqual([]);
+    // The list names the account it belongs to, which is the one signed in now (docs/mcp.md 6.3).
+    expect(second.oauth!.list()).toEqual({ accountId: OTHER_ACCOUNT.accountId, grants: [] });
     // Someone else's grant is left alone.
-    second.oauth!.remove(fresh);
+    expect(second.oauth!.remove(fresh, OTHER_ACCOUNT.accountId)).toBeNull();
     elsewhere = false;
-    expect(new MockServer({ signedInElsewhere: () => elsewhere, storage }).oauth!.list().map((grant) => grant.id)).toEqual([fresh, "G1", "G2"]);
-    second.oauth!.remove(fresh);
-    expect(new MockServer({ signedInElsewhere: () => elsewhere, storage }).oauth!.list().map((grant) => grant.id)).toEqual(["G1", "G2"]);
+    expect(ids(new MockServer({ signedInElsewhere: () => elsewhere, storage }))).toEqual([fresh, "G1", "G2"]);
+    expect(second.oauth!.remove(fresh, ACCOUNT_ID)).toBeNull();
+    expect(ids(new MockServer({ signedInElsewhere: () => elsewhere, storage }))).toEqual(["G1", "G2"]);
+  });
+
+  it("removes a grant only for the account the page names, which must be the one signed in", async () => {
+    const saved = new Map<string, string>([["rustpost.mock.signedIn", "1"]]);
+    const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value), removeItem: (key: string) => void saved.delete(key) };
+    let elsewhere = false;
+    const server = new MockServer({ signedInElsewhere: () => elsewhere, storage });
+    const remove = async (query: string) => {
+      const answer = (await server.handle(`/api/oauth/grants/G1${query}`, { method: "DELETE", headers: { "X-RustPost-Request": "1" } }))!;
+      return [answer.status, answer.status === 204 ? null : ((await answer.json()) as { code: string; title: string })] as const;
+    };
+    const held = () => server.oauth!.grants.map((grant) => grant.id);
+
+    // Without the account, or with an empty one, the request is not valid.
+    expect(await remove("")).toMatchObject([400, { code: "request.invalid" }]);
+    expect(await remove("?accountId=")).toMatchObject([400, { code: "request.invalid" }]);
+    // Another tab signed in as someone else: the page's account is not the cookie's, and nothing is removed.
+    elsewhere = true;
+    expect(await remove(`?accountId=${ACCOUNT_ID}`)).toEqual([409, expect.objectContaining({ code: "oauth.account_changed", title: "The signed-in account changed" })]);
+    // Nor is another account's grant, for the account that is signed in: that is fine, and changes nothing.
+    expect(await remove(`?accountId=${OTHER_ACCOUNT.accountId}`)).toEqual([204, null]);
+    expect(held()).toEqual(["G1", "G2"]);
+    elsewhere = false;
+    expect(await remove(`?accountId=${OTHER_ACCOUNT.accountId}`)).toMatchObject([409, { code: "oauth.account_changed" }]);
+    expect(held()).toEqual(["G1", "G2"]);
+    expect(await remove(`?accountId=${ACCOUNT_ID}`)).toEqual([204, null]);
+    expect(held()).toEqual(["G2"]);
+    // Removing it again is fine too.
+    expect(await remove(`?accountId=${ACCOUNT_ID}`)).toEqual([204, null]);
   });
 });

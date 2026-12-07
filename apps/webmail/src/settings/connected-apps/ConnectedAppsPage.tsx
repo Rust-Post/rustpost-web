@@ -14,11 +14,11 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { NetworkError, type OAuthGrant } from "@rustpost/jmap-client";
+import { NetworkError, type OAuthGrant, type OAuthGrantList } from "@rustpost/jmap-client";
 import { msg } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 import { oauth } from "../../api.ts";
-import { requestErrorMessage } from "../../auth/problems.ts";
+import { isAccountChanged, requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost, useSession } from "../../auth/session.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
@@ -68,17 +68,30 @@ function isGrant(value: unknown): value is OAuthGrant {
 
 /** What the list shows for the server's answer; total over any value, like the consent page's check. */
 function loaded(answer: unknown): Load {
-  return Array.isArray(answer) && answer.every(isGrant) ? { status: "ready", grants: answer } : { status: "error", message: BAD_ANSWER };
+  if (typeof answer === "object" && answer !== null) {
+    const { accountId, grants } = answer as Partial<OAuthGrantList>;
+    if (typeof accountId === "string" && Array.isArray(grants) && grants.every(isGrant)) return { status: "ready", accountId, grants };
+  }
+  return { status: "error", message: BAD_ANSWER };
 }
 
-type Load = { status: "loading" } | { status: "ready"; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
+/** A list that is ready names the account it belongs to, as the server answered it (docs/mcp.md 6.3). */
+type Load = { status: "loading" } | { status: "ready"; accountId: string; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
+
+/**
+ * How many lists in a row may be another account's than the one the session
+ * names before the page stops asking: each one costs a session reload and a
+ * new list, and a server whose list never agrees with its session would
+ * otherwise be asked without end.
+ */
+const MAX_STRAY_LISTS = 3;
 
 /** Settings, "Connected apps": the MCP address to give an assistant and the apps that hold access (docs/mcp.md 6.3). */
 export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "params">) {
   const { t, i18n } = useLingui();
   const theme = useTheme();
   const { locale } = useLocale();
-  const { me, signOut } = useSession();
+  const { me, signOut, reload } = useSession();
   const authLost = useAuthLost();
   /**
    * A link from the consent page names the account that approved. The list
@@ -116,7 +129,12 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   /** The write the button is waiting for (see copy), with the timer that ends the wait; the ref answers a second click in the same tick. */
   const writing = useRef<{ timer: number } | null>(null);
   const [pendingWrite, setPendingWrite] = useState(false);
-  const [removing, setRemoving] = useState<OAuthGrant | null>(null);
+  /** The grant the confirmation is for, with the account whose list showed it: the removal is for that account or for none. */
+  const [removing, setRemoving] = useState<{ grant: OAuthGrant; accountId: string } | null>(null);
+  /** The account a removal was for when the server refused it because another one is signed in now. */
+  const [changedFrom, setChangedFrom] = useState<string | null>(null);
+  /** Lists in a row that were another account's than the session's (MAX_STRAY_LISTS). */
+  const strays = useRef(0);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -143,19 +161,43 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     return () => controller.abort();
   }, []);
 
+  // The list is the cookie's, which every tab shares: another tab may have
+  // signed in as someone else since this page learnt who is signed in. So the
+  // answer says whose list it is (docs/mcp.md 6.3), and a list of another
+  // account than `me` is never shown: the session is read again, which changes
+  // `me` for everything that depends on it (the shell, the warning above the
+  // list, the account a removal names), and the list is asked for again.
+  const accountId = me.accountId;
   useEffect(() => {
     const controller = new AbortController();
-    oauth.listGrants(controller.signal).then(
-      (answer: unknown) => {
-        if (!controller.signal.aborted) setLoad(loaded(answer));
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted || authLost(error)) return;
+    const { signal } = controller;
+    oauth
+      .listGrants(signal)
+      .then(async (answer: unknown) => {
+        if (signal.aborted) return;
+        const next = loaded(answer);
+        if (next.status !== "ready" || next.accountId === accountId) {
+          strays.current = 0;
+          setLoad(next);
+          return;
+        }
+        strays.current += 1;
+        if (strays.current >= MAX_STRAY_LISTS) {
+          setLoad({ status: "error", message: BAD_ANSWER });
+          return;
+        }
+        await reload(signal);
+        // A session of another account runs this effect again by itself; this is for one that came back the same.
+        if (!signal.aborted) setAttempt((count) => count + 1);
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted || authLost(error)) return;
         setLoad({ status: "error", message: failureMessage(error) });
-      },
-    );
+      });
     return () => controller.abort();
-  }, [attempt, authLost]);
+  }, [attempt, authLost, reload, accountId]);
+  // Between a change of `me` and the list for it, the list held is the account's before.
+  const shown: Load = load.status === "ready" && load.accountId !== accountId ? { status: "loading" } : load;
 
   const copy = () => {
     // One write at a time, each started in the click itself. Separate writes
@@ -218,24 +260,39 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   );
 
   const remove = async () => {
-    const grant = removing;
-    if (!grant || busy) return;
+    if (!removing || busy) return;
+    const { grant, accountId: owner } = removing;
     setBusy(true);
     setRemoveError(null);
     try {
-      await oauth.deleteGrant(grant.id);
-      setLoad((current) => (current.status === "ready" ? { status: "ready", grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current));
+      // The cookie may be another account's by now: the server removes the grant for `owner` or refuses (docs/mcp.md 6.3).
+      await oauth.deleteGrant(grant.id, owner);
+      setLoad((current) =>
+        current.status === "ready" && current.accountId === owner ? { ...current, grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current,
+      );
       const name = grant.client.name;
       setAnnouncement(t`Access removed for ${name}.`);
+      setChangedFrom(null);
       setRemoving(null);
     } catch (error) {
-      if (!authLost(error)) setRemoveError(failureMessage(error));
+      if (isAccountChanged(error)) {
+        // Nothing was removed, and the list on screen is not the signed-in
+        // account's: the page says so and asks for the list again, which
+        // reads the session again when it is another account's (see above).
+        // A removal from the new list is confirmed anew.
+        setRemoving(null);
+        setAnnouncement("");
+        setChangedFrom(owner);
+        strays.current = 0;
+        setLoad({ status: "loading" });
+        setAttempt((count) => count + 1);
+      } else if (!authLost(error)) setRemoveError(failureMessage(error));
     } finally {
       setBusy(false);
     }
   };
 
-  const removingName = removing?.client.name ?? "";
+  const removingName = removing?.grant.client.name ?? "";
 
   return (
     <>
@@ -306,8 +363,23 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             </Box>
           </Alert>
         )}
-        {load.status === "loading" && <CircularProgress size={24} aria-label={t`Loading`} />}
-        {load.status === "error" && (
+        {changedFrom !== null && (
+          <Alert severity="warning" sx={{ mb: 2, borderRadius: 2, overflowWrap: "anywhere" }}>
+            <AlertTitle>
+              <Trans>The signed-in account changed</Trans>
+            </AlertTitle>
+            {changedFrom !== me.accountId ? (
+              <Trans>
+                No access was removed. You are now signed in as <bdi dir="ltr">{me.username}</bdi>, and the list below is only for{" "}
+                <bdi dir="ltr">{me.username}</bdi>.
+              </Trans>
+            ) : (
+              <Trans>No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again.</Trans>
+            )}
+          </Alert>
+        )}
+        {shown.status === "loading" && <CircularProgress size={24} aria-label={t`Loading`} />}
+        {shown.status === "error" && (
           <Alert
             severity="error"
             sx={{ borderRadius: 2 }}
@@ -316,6 +388,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
                 color="inherit"
                 size="small"
                 onClick={() => {
+                  strays.current = 0;
                   setLoad({ status: "loading" });
                   setAttempt((count) => count + 1);
                 }}
@@ -324,17 +397,17 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
               </Button>
             }
           >
-            {i18n._(load.message)}
+            {i18n._(shown.message)}
           </Alert>
         )}
-        {load.status === "ready" && load.grants.length === 0 && (
+        {shown.status === "ready" && shown.grants.length === 0 && (
           <Typography color="text.secondary">
             <Trans>No app has access to your mail.</Trans>
           </Typography>
         )}
-        {load.status === "ready" && load.grants.length > 0 && (
+        {shown.status === "ready" && shown.grants.length > 0 && (
           <Box component="ul" aria-labelledby={ids.apps} sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.25 }}>
-            {load.grants.map((grant) => {
+            {shown.grants.map((grant) => {
               const name = grant.client.name;
               const publisher = publisherHost(grant.client);
               const connected = day.format(new Date(grant.createdAt * 1000));
@@ -404,7 +477,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
                     aria-label={t`Remove access for ${name}`}
                     onClick={() => {
                       setRemoveError(null);
-                      setRemoving(grant);
+                      setRemoving({ grant, accountId: shown.accountId });
                     }}
                   >
                     <Trans>Remove access</Trans>

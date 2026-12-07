@@ -279,7 +279,7 @@ export class MockServer {
   }
 
   async handle(url: string, init: RequestInit = {}): Promise<Response | null> {
-    const { pathname } = new URL(url, "http://mock.invalid");
+    const { pathname, searchParams } = new URL(url, "http://mock.invalid");
     const method = (init.method ?? "GET").toUpperCase();
     // Public, like the real one: the MCP address the server announces.
     if (this.oauth && method === "GET" && pathname === "/.well-known/oauth-protected-resource/mcp") {
@@ -340,8 +340,8 @@ export class MockServer {
       const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(result.status ?? 400, ...result.problem) : json(result.body, result.status));
       const grant = /^\/api\/oauth\/grants\/([^/]+)$/.exec(pathname);
       if (grant && method === "DELETE") {
-        this.oauth.remove(decodeURIComponent(grant[1] ?? ""));
-        return new Response(null, { status: 204 });
+        const refused = this.oauth.remove(decodeURIComponent(grant[1] ?? ""), searchParams.get("accountId"));
+        return refused ? problem(refused.status ?? 400, ...refused.problem) : new Response(null, { status: 204 });
       }
       switch (`${method} ${pathname}`) {
         case "POST /api/oauth/authorize/check":

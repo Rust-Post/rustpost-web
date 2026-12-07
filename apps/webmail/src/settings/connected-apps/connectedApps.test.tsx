@@ -457,7 +457,8 @@ describe("connected apps", () => {
     expect(within(dialog).getByText("Access removed for Inbox Helper.")).toBeInTheDocument();
     expect(server.oauth!.grants.map((grant) => grant.id)).toEqual(["G1"]);
     const [url, init] = deletes()[0]!;
-    expect(String(url)).toBe("/api/oauth/grants/G2");
+    // The removal names the account whose list showed the app (docs/mcp.md 6.3).
+    expect(String(url)).toBe(`/api/oauth/grants/G2?accountId=${ACCOUNT_ID}`);
     expect(new Headers(init?.headers).get("X-RustPost-Request")).toBe("1");
   });
 
@@ -506,13 +507,17 @@ describe("connected apps", () => {
   it.each<[string, unknown]>([
     ["null", null],
     ["an object", {}],
-    ["a list with null in it", [GRANT, null]],
-    ["a grant without a client", [{ ...GRANT, client: null }]],
-    ["a grant whose scopes are not a list", [{ ...GRANT, scopes: null }]],
-    ["a grant whose site is not text", [{ ...GRANT, client: { ...GRANT.client, uri: 5 } }]],
-    ["a grant whose date is text", [{ ...GRANT, createdAt: "yesterday" }]],
-    ["a grant whose date is past any calendar", [{ ...GRANT, createdAt: 1e300 }]],
-    ["a grant whose last use is not a time", [{ ...GRANT, lastUsedAt: "never" }]],
+    ["a bare list, which names no account", [GRANT]],
+    ["a list without its account", { grants: [GRANT] }],
+    ["a list whose account is not text", { accountId: 5, grants: [GRANT] }],
+    ["an account without a list", { accountId: ACCOUNT_ID }],
+    ["a list with null in it", { accountId: ACCOUNT_ID, grants: [GRANT, null] }],
+    ["a grant without a client", { accountId: ACCOUNT_ID, grants: [{ ...GRANT, client: null }] }],
+    ["a grant whose scopes are not a list", { accountId: ACCOUNT_ID, grants: [{ ...GRANT, scopes: null }] }],
+    ["a grant whose site is not text", { accountId: ACCOUNT_ID, grants: [{ ...GRANT, client: { ...GRANT.client, uri: 5 } }] }],
+    ["a grant whose date is text", { accountId: ACCOUNT_ID, grants: [{ ...GRANT, createdAt: "yesterday" }] }],
+    ["a grant whose date is past any calendar", { accountId: ACCOUNT_ID, grants: [{ ...GRANT, createdAt: 1e300 }] }],
+    ["a grant whose last use is not a time", { accountId: ACCOUNT_ID, grants: [{ ...GRANT, lastUsedAt: "never" }] }],
   ])("says the answer could not be read, not that no app has access, when the list is %s", async (_case, answer) => {
     const view = await openSettings();
     const real = view.fetchMock.getMockImplementation()!;
@@ -524,6 +529,18 @@ describe("connected apps", () => {
     expect(within(view.dialog).queryByText("No app has access to your mail.")).not.toBeInTheDocument();
     expect(within(view.dialog).queryByRole("list", { name: "Apps with access to your mail" })).not.toBeInTheDocument();
     expect(within(view.dialog).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("shows a well-formed list, so the cases above fail for what each one breaks", async () => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    view.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/api/oauth/grants")
+        ? new Response(JSON.stringify({ accountId: ACCOUNT_ID, grants: [GRANT] }), { headers: { "Content-Type": "application/json" } })
+        : real(input, init),
+    );
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    expect((await within(view.dialog).findByRole("list", { name: "Apps with access to your mail" })).children).toHaveLength(1);
   });
 
   it("lists an app approved on the consent page", async () => {
@@ -646,5 +663,109 @@ describe("connected apps from a link that names the approving account", () => {
     }
     // Every JMAP Id gets its link, whatever the address.
     expect([...made].sort()).toEqual([ACCOUNT_ID, "a".repeat(255), "x_y-Z09"].sort());
+  });
+});
+
+describe("connected apps when another tab signs in as someone else", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+  const calls = (fetchMock: Awaited<ReturnType<typeof openConnectedApps>>["fetchMock"], method: string, path: string) =>
+    fetchMock.mock.calls.filter(([input, init]) => (init?.method ?? "GET") === method && String(input).split("?")[0] === path);
+
+  it("removes nothing with the other account's session: it says the account changed and shows that account's list", async () => {
+    let elsewhere = false;
+    const { user, dialog, server, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    const sessionReads = calls(fetchMock, "GET", "/api/auth/me").length;
+
+    // The cookie is shared: from here on it is the other account's.
+    elsewhere = true;
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove access for Claude?" })).not.toBeInTheDocument());
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("The signed-in account changed");
+    await waitFor(() =>
+      expect(alert).toHaveTextContent(`No access was removed. You are now signed in as ${OTHER_ACCOUNT.username}, and the list below is only for ${OTHER_ACCOUNT.username}.`),
+    );
+    // The other account's own list, under its own name.
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("list", { name: "Apps with access to your mail" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Access removed/)).not.toBeInTheDocument();
+    // The app keeps the first account's access, and the page did not say otherwise.
+    expect(server.oauth!.grants.map((grant) => grant.id)).toEqual(["G1", "G2"]);
+    const removals = calls(fetchMock, "DELETE", "/api/oauth/grants/G1");
+    expect(removals.map(([input]) => String(input))).toEqual([`/api/oauth/grants/G1?accountId=${ACCOUNT_ID}`]);
+    expect(calls(fetchMock, "GET", "/api/auth/me").length).toBeGreaterThan(sessionReads);
+  });
+
+  it("reads the session again when the page opens on another account's list, and removes for the account the list is for", async () => {
+    let elsewhere = false;
+    const { user, dialog, server, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    const sessionReads = () => calls(fetchMock, "GET", "/api/auth/me").length;
+    const before = sessionReads();
+    // Another tab signs in as someone else before the page is opened: the list is that account's.
+    elsewhere = true;
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(sessionReads()).toBe(before + 1);
+
+    // The first account comes back in another tab, and the page is opened again.
+    elsewhere = false;
+    await user.click(within(dialog).getByRole("button", { name: "Out of office" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    expect(list.children).toHaveLength(2);
+    expect(sessionReads()).toBe(before + 2);
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Remove access for Claude?" })).getByRole("button", { name: "Remove access" }));
+    expect(await within(dialog).findByText("Access removed for Claude.")).toBeInTheDocument();
+    expect(server.oauth!.grants.map((grant) => grant.id)).toEqual(["G2"]);
+    expect(calls(fetchMock, "DELETE", "/api/oauth/grants/G1").map(([input]) => String(input))).toEqual([`/api/oauth/grants/G1?accountId=${ACCOUNT_ID}`]);
+  });
+
+  it("does not show the other account's list as the answer for the account a link names", async () => {
+    let elsewhere = false;
+    let fail = true;
+    const link = connectedAppsHref({ accountId: ACCOUNT_ID, address: "demo@rustpost.test" })!;
+    window.history.replaceState(null, "", link);
+    const view = renderApp({ signedIn: true, server: { signedInElsewhere: () => elsewhere } });
+    const real = view.fetchMock.getMockImplementation()!;
+    view.fetchMock.mockImplementation(async (input, init) => (String(input).endsWith("/api/oauth/grants") && fail ? new Response(null, { status: 500 }) : real(input, init)));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
+    expect(within(dialog).queryByText("This is not the account that approved the app")).not.toBeInTheDocument();
+
+    // Another tab signs in as someone else, and the list is asked for again.
+    elsewhere = true;
+    fail = false;
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Try again" }));
+    // The list is the other account's: the page says so before it says that account has no app.
+    const warning = await within(dialog).findByText("This is not the account that approved the app");
+    expect(warning.closest('[role="alert"]')).toHaveTextContent(
+      `The approval was for demo@rustpost.test, but you are signed in as ${OTHER_ACCOUNT.username}. The list below is only for ${OTHER_ACCOUNT.username}`,
+    );
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+  });
+
+  it("never shows a list the server says is another account's than the one it says is signed in", async () => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    // A server whose list and session never agree.
+    view.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/api/oauth/grants")
+        ? new Response(JSON.stringify({ accountId: OTHER_ACCOUNT.accountId, grants: [] }), { headers: { "Content-Type": "application/json" } })
+        : real(input, init),
+    );
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    expect(await within(view.dialog).findByRole("alert")).toHaveTextContent("The server answered in a way this page does not understand.");
+    expect(within(view.dialog).queryByText("No app has access to your mail.")).not.toBeInTheDocument();
+    // It stopped asking.
+    const asked = calls(view.fetchMock, "GET", "/api/oauth/grants").length;
+    expect(asked).toBe(3);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls(view.fetchMock, "GET", "/api/oauth/grants")).toHaveLength(asked);
+    expect(within(view.dialog).getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

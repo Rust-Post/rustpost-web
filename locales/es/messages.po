@@ -3802,6 +3802,16 @@ msgid "No — compare the fingerprint with the sender"
 msgstr "No: compara la huella con el remitente"
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
+msgstr "No se quitó ningún acceso. Otra pestaña cambió la cuenta con la sesión iniciada en este navegador. Revisa la lista de abajo antes de volver a intentarlo."
+
+#. placeholder {0}: me.username
+#. placeholder {1}: me.username
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "No access was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
+msgstr "No se quitó ningún acceso. Ahora tienes la sesión iniciada como <0>{0}</0>, y la lista de abajo es solo de <1>{1}</1>."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "No app has access to your mail."
 msgstr "Ninguna aplicación tiene acceso a tu correo."
 
@@ -5979,6 +5989,10 @@ msgstr "No se pudo guardar la firma."
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "The signature is not valid: this message may have been changed"
 msgstr "La firma no es válida: puede que este mensaje se haya modificado"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The signed-in account changed"
+msgstr "La cuenta con la sesión iniciada cambió"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "The signed-in account changed in another tab"
