@@ -35,8 +35,13 @@ export interface OAuthRedirect {
 
 export type OAuthAuthorizeAnswer = OAuthConsent | OAuthRedirect;
 
-export function isOAuthRedirect(answer: OAuthAuthorizeAnswer): answer is OAuthRedirect {
-  return typeof (answer as Partial<OAuthRedirect>).redirect === "string";
+/**
+ * Whether a check answer is a redirect. Takes any value: the answer is the
+ * server's JSON as parsed, and a guard that threw on `null` would do so
+ * inside the caller's success handler, where no rejection handler sees it.
+ */
+export function isOAuthRedirect(answer: unknown): answer is OAuthRedirect {
+  return typeof answer === "object" && answer !== null && typeof (answer as Partial<OAuthRedirect>).redirect === "string";
 }
 
 /** The user's decision; an approval names the scopes left ticked. */

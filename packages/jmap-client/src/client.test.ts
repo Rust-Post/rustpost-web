@@ -220,6 +220,13 @@ describe("OAuthApi", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ request });
   });
 
+  it("tells a redirect from any other answer without throwing", () => {
+    expect(isOAuthRedirect({ redirect: "https://app.example/cb?error=x" })).toBe(true);
+    for (const answer of [null, undefined, 7, "https://app.example/cb", [], { redirect: 7 }, { redirect: null }, { client: {} }]) {
+      expect(isOAuthRedirect(answer)).toBe(false);
+    }
+  });
+
   it("sends the ticked scopes only with an approval, and the account shown with either decision", async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit = {}) => json({ redirect: "https://app.example/cb?code=c" }));
     const api = new OAuthApi({ fetch });
