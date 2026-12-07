@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../test/renderApp.tsx";
-import { settingsHref, settingsPageFromHash } from "./link.ts";
+import { settingsHref, settingsLinkFromHash } from "./link.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,7 +22,17 @@ describe("links to a settings page", () => {
 
   it("reads only the links it makes", () => {
     expect(settingsHref("connected-apps")).toBe("/#settings/connected-apps");
-    expect(settingsPageFromHash("#settings/connected-apps")).toBe("connected-apps");
-    for (const hash of ["", "#settings/", "#settings/../x", "#settings/a%2Fb", "#Settings/rules", "#other"]) expect(settingsPageFromHash(hash)).toBeNull();
+    expect(settingsLinkFromHash("#settings/connected-apps")).toEqual({ page: "connected-apps", params: {} });
+    for (const hash of ["", "#settings/", "#settings/../x", "#settings/a%2Fb", "#Settings/rules", "#other", "#settings/?account=A", "#settings/rules?a=1&a=2"]) {
+      expect(settingsLinkFromHash(hash)).toBeNull();
+    }
+  });
+
+  it("carries parameters to the page as strings", () => {
+    const href = settingsHref("connected-apps", { account: "A7c2f9d1", address: "demo+x@rustpost.test" });
+    expect(href).toBe("/#settings/connected-apps?account=A7c2f9d1&address=demo%2Bx%40rustpost.test");
+    expect(settingsLinkFromHash(href.slice(1))).toEqual({ page: "connected-apps", params: { account: "A7c2f9d1", address: "demo+x@rustpost.test" } });
+    const odd = settingsLinkFromHash("#settings/rules?__proto__=x");
+    expect(Object.keys(odd?.params ?? {})).toEqual(["__proto__"]);
   });
 });
