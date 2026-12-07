@@ -4080,7 +4080,6 @@ msgid "Only you can see this calendar."
 msgstr "Solo tú puedes ver este calendario."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-#: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Open Connected apps"
 msgstr "Abrir Aplicaciones conectadas"
 
