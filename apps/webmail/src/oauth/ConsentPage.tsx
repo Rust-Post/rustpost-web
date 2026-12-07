@@ -340,7 +340,7 @@ function LeavingAfterApproval({ approvedBy }: { approvedBy: Approver }) {
         </Typography>
       </Box>
       {stillHere && (
-        <Button variant="outlined" href={connectedAppsHref({ accountId: approvedBy.accountId, address: approvedBy.username })} sx={{ mt: 1 }}>
+        <Button variant="outlined" href={connectedAppsHref({ accountId: approvedBy.accountId, address: approvedBy.username })} sx={{ mt: 2 }}>
           <Trans>Open Connected apps</Trans>
         </Button>
       )}

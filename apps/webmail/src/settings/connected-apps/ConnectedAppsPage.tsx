@@ -217,15 +217,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
 
       <Section title={t`Apps with access to your mail`} id={ids.apps}>
         {otherAccount && (
-          <Alert
-            severity="warning"
-            sx={{ mb: 2, borderRadius: 2, overflowWrap: "anywhere" }}
-            action={
-              <Button color="inherit" size="small" disabled={switching} onClick={switchAccount}>
-                <Trans>Switch account</Trans>
-              </Button>
-            }
-          >
+          <Alert severity="warning" sx={{ mb: 2, borderRadius: 2, overflowWrap: "anywhere" }}>
             <AlertTitle>
               <Trans>This is not the account that approved the app</Trans>
             </AlertTitle>
@@ -240,6 +232,12 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
                 account: to see whether the app has access, sign in as the account that approved it.
               </Trans>
             )}
+            {/* Below the text, not beside it: a narrow alert would wrap the label letter by letter. */}
+            <Box sx={{ mt: 1.5 }}>
+              <Button color="inherit" variant="outlined" size="small" disabled={switching} onClick={switchAccount}>
+                <Trans>Switch account</Trans>
+              </Button>
+            </Box>
           </Alert>
         )}
         {load.status === "loading" && <CircularProgress size={24} aria-label={t`Loading`} />}
