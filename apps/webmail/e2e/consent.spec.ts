@@ -225,6 +225,8 @@ test("an approval whose answer is lost offers no second approval and leads to Co
   await page.goto(authorizeUrl());
   await signIn(page);
   await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeVisible();
+  // Sending too, so that this approval's grant differs from the seeded one for Claude.
+  await page.getByRole("checkbox", { name: /^Send mail as you/ }).check();
   await page.evaluate(() => localStorage.setItem("rustpost.mock.decisionAnswer", "lost"));
   await page.getByRole("button", { name: "Allow" }).click();
 
@@ -241,6 +243,11 @@ test("an approval whose answer is lost offers no second approval and leads to Co
   await page.getByRole("link", { name: "Open Connected apps" }).click();
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await expect(dialog.getByRole("heading", { name: "Connected apps" })).toBeVisible();
-  await expect(dialog.getByRole("list", { name: "Apps with access to your mail" })).toBeVisible();
+  // The link loads a new document: the grant this approval recorded must still be there, newest first.
+  const list = dialog.getByRole("list", { name: "Apps with access to your mail" });
+  await expect(list.locator("> li")).toHaveCount(3);
+  const fresh = list.locator("> li").first();
+  await expect(fresh.getByRole("list", { name: "What Claude may do" })).toContainText("Send mail as you");
+  await expect(fresh).toContainText("Never used");
   expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
 });

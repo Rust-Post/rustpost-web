@@ -331,6 +331,7 @@ describe("connected apps", () => {
     await userEvent.setup().click(await within(dialog).findByRole("button", { name: "Connected apps" }));
     const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
     expect(list.children).toHaveLength(3);
-    expect(within(list.children[2] as HTMLElement).getByRole("list", { name: "What Claude may do" })).toHaveTextContent(/^Send mail as you$/);
+    // Newest first, as the server lists them (docs/mcp.md 6.3).
+    expect(within(list.children[0] as HTMLElement).getByRole("list", { name: "What Claude may do" })).toHaveTextContent(/^Send mail as you$/);
   });
 });

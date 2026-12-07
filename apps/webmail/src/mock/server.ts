@@ -238,6 +238,7 @@ export class MockServer {
             now: () => this.#now(),
             origin: () => (typeof window !== "undefined" && window.location.origin.startsWith("http") ? window.location.origin : "https://mail.example.test"),
             accountId: () => this.#me().accountId,
+            storage: options.storage,
           });
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }

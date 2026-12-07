@@ -125,7 +125,7 @@ describe("consent page", () => {
     expect(target.origin + target.pathname).toBe("https://claude.ai/callback");
     expect(target.searchParams.get("code")).toMatch(/^mock-code-/);
     expect(target.searchParams.get("state")).toBe("xyz");
-    expect(server.oauth?.grants.at(-1)).toMatchObject({ clientId: MOCK_OAUTH_CLAUDE, scopes: ["mail:read"] });
+    expect(server.oauth?.grants[0]).toMatchObject({ accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_CLAUDE, scopes: ["mail:read"] });
     expect(await screen.findByText(/Returning to the app/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
@@ -713,5 +713,26 @@ describe("the mock's decision contract", () => {
     expect(server.oauth!.grants).toHaveLength(before);
     expect(server.oauth!.decide({ request, accountId: OTHER_ACCOUNT.accountId, approve: true, scopes: ["mail:read"] })).toMatchObject({ status: 200 });
     expect(server.oauth!.grants).toHaveLength(before + 1);
+  });
+
+  it("keeps the grants across page loads, newest first, and shows each account only its own", () => {
+    const saved = new Map<string, string>();
+    const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value), removeItem: (key: string) => void saved.delete(key) };
+    let elsewhere = false;
+    const first = new MockServer({ signedInElsewhere: () => elsewhere, storage });
+    expect(first.oauth!.decide({ request, accountId: ACCOUNT_ID, approve: true, scopes: ["mail:read"] })).toMatchObject({ status: 200 });
+    const fresh = first.oauth!.grants[0]!.id;
+
+    // A link into the mailbox loads a new document, and with it a new mock.
+    const second = new MockServer({ signedInElsewhere: () => elsewhere, storage });
+    expect(second.oauth!.list().map((grant) => grant.id)).toEqual([fresh, "G1", "G2"]);
+    elsewhere = true;
+    expect(second.oauth!.list()).toEqual([]);
+    // Someone else's grant is left alone.
+    second.oauth!.remove(fresh);
+    elsewhere = false;
+    expect(new MockServer({ signedInElsewhere: () => elsewhere, storage }).oauth!.list().map((grant) => grant.id)).toEqual([fresh, "G1", "G2"]);
+    second.oauth!.remove(fresh);
+    expect(new MockServer({ signedInElsewhere: () => elsewhere, storage }).oauth!.list().map((grant) => grant.id)).toEqual(["G1", "G2"]);
   });
 });

@@ -2,6 +2,7 @@
  * The consent and connected-apps endpoints of the mock (mcp.md 4.3, 4.4, 6).
  * It knows three clients; anything else is `oauth.invalid_client`.
  */
+import { ACCOUNT_ID } from "./data.ts";
 
 type Json = Record<string, unknown>;
 
@@ -15,6 +16,8 @@ interface MockClient {
 
 interface MockGrant {
   id: string;
+  /** The account that approved it: each account sees and removes only its own (mcp.md 6.3). */
+  accountId: string;
   clientId: string;
   client: { name: string; uri: string | null; kind: "metadata" | "registered" };
   scopes: string[];
@@ -51,6 +54,40 @@ export interface MockOAuthOptions {
   noGrants?: boolean;
   /** The account the session cookie signs in now, which a decision must name. */
   accountId: () => string;
+  /**
+   * Where the grants outlive a page load (the tab's sessionStorage in the
+   * browser), as the real server's do: the consent page's links into the
+   * mailbox load a new document, which builds a new mock.
+   */
+  storage?: Pick<Storage, "getItem" | "setItem"> | null;
+}
+
+const GRANTS_KEY = "rustpost.mock.oauthGrants";
+
+function isStoredGrant(value: unknown): value is MockGrant {
+  const grant = value as Partial<MockGrant> | null;
+  return (
+    typeof grant === "object" &&
+    grant !== null &&
+    typeof grant.id === "string" &&
+    typeof grant.accountId === "string" &&
+    typeof grant.clientId === "string" &&
+    typeof grant.client === "object" &&
+    grant.client !== null &&
+    Array.isArray(grant.scopes) &&
+    typeof grant.createdAt === "number"
+  );
+}
+
+/** The grants and the id counter saved by an earlier page load, or null. */
+function loadGrants(storage: MockOAuthOptions["storage"]): { counter: number; grants: MockGrant[] } | null {
+  try {
+    const saved = JSON.parse(storage?.getItem(GRANTS_KEY) ?? "null") as { counter?: unknown; grants?: unknown } | null;
+    if (!saved || typeof saved.counter !== "number" || !Array.isArray(saved.grants) || !saved.grants.every(isStoredGrant)) return null;
+    return { counter: saved.counter, grants: saved.grants };
+  } catch {
+    return null;
+  }
 }
 
 /** A problem answer; 400 unless `status` says otherwise. */
@@ -92,16 +129,31 @@ export class MockOAuth {
 
   constructor(options: MockOAuthOptions) {
     this.#options = options;
+    const saved = loadGrants(options.storage);
+    if (saved) {
+      this.#counter = saved.counter;
+      this.#grants = saved.grants;
+      return;
+    }
     const now = Math.floor(options.now() / 1000);
+    // The demo user's; another account starts with none.
     this.#grants = options.noGrants
       ? []
       : [
-          { id: "G1", clientId: MOCK_OAUTH_CLAUDE, client: { name: "Claude", uri: "https://claude.ai", kind: "metadata" }, scopes: ["mail:read", "mail:write"], createdAt: now - 12 * DAY, lastUsedAt: now - 3600 },
-          { id: "G2", clientId: MOCK_OAUTH_REGISTERED, client: { name: "Inbox Helper", uri: "http://inbox-helper.example", kind: "registered" }, scopes: ["mail:read", "mail:write", "mail:send"], createdAt: now - 40 * DAY, lastUsedAt: null },
+          { id: "G1", accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_CLAUDE, client: { name: "Claude", uri: "https://claude.ai", kind: "metadata" }, scopes: ["mail:read", "mail:write"], createdAt: now - 12 * DAY, lastUsedAt: now - 3600 },
+          { id: "G2", accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_REGISTERED, client: { name: "Inbox Helper", uri: "http://inbox-helper.example", kind: "registered" }, scopes: ["mail:read", "mail:write", "mail:send"], createdAt: now - 40 * DAY, lastUsedAt: null },
         ];
   }
 
-  /** The grants as stored, for tests. */
+  #save() {
+    try {
+      this.#options.storage?.setItem(GRANTS_KEY, JSON.stringify({ counter: this.#counter, grants: this.#grants }));
+    } catch {
+      // A full or unavailable storage only costs the next page load its changes.
+    }
+  }
+
+  /** The grants of every account as stored, newest first, for tests. */
   get grants(): readonly Readonly<MockGrant>[] {
     return this.#grants;
   }
@@ -187,20 +239,24 @@ export class MockOAuth {
     }
     this.#counter++;
     const now = Math.floor(this.#options.now() / 1000);
-    this.#grants.push({
+    // Newest first, as the list answers (mcp.md 6.3).
+    this.#grants.unshift({
       id: `G${this.#counter + 100}`,
+      accountId: this.#options.accountId(),
       clientId: client.id,
       client: { name: client.name, uri: client.uri, kind: client.kind },
       scopes: checked.scopes.filter((scope) => granted.includes(scope)),
       createdAt: now,
       lastUsedAt: null,
     });
+    this.#save();
     return { status: 200, body: { redirect: this.#redirect(redirectUri, state, { code: `mock-code-${this.#counter}` }) } };
   }
 
-  /** `GET /api/oauth/grants`. */
+  /** `GET /api/oauth/grants`: the signed-in account's own. */
   list(): Json[] {
-    return this.#grants.map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
+    const accountId = this.#options.accountId();
+    return this.#grants.filter((grant) => grant.accountId === accountId).map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
       id,
       client: { id: clientId, name: client.name, ...(client.uri ? { uri: client.uri } : {}), kind: client.kind },
       scopes,
@@ -209,8 +265,10 @@ export class MockOAuth {
     }));
   }
 
-  /** `DELETE /api/oauth/grants/{id}`: also fine when it was already gone. */
+  /** `DELETE /api/oauth/grants/{id}`: also fine when it was already gone or is someone else's, which is left alone. */
   remove(id: string): void {
-    this.#grants = this.#grants.filter((grant) => grant.id !== id);
+    const accountId = this.#options.accountId();
+    this.#grants = this.#grants.filter((grant) => grant.id !== id || grant.accountId !== accountId);
+    this.#save();
   }
 }
