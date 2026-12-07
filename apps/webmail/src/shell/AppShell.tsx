@@ -4,6 +4,7 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { settingsLinkFromHash } from "../settings/link.ts";
+import { linkedParams } from "../settings/pages.ts";
 import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.tsx";
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { MODULES } from "./modules.ts";
@@ -38,12 +39,12 @@ export default function AppShell() {
   const rememberPage = useCallback((id: string) => {
     lastPage.current = id;
   }, []);
-  // A link from outside the shell (settingsHref) opens its page once.
+  // A link from outside the shell (settingsHref) opens its page once, with only the params the page accepts from one.
   useEffect(() => {
     const link = settingsLinkFromHash(window.location.hash);
     if (link === null) return;
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-    openSettings(link.page, Object.keys(link.params).length > 0 ? link.params : undefined);
+    openSettings(link.page, linkedParams(link.page, link.params));
   }, [openSettings]);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const pendingCompose = useRef<ComposeDraft | null>(null);

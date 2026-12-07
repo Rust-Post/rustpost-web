@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../test/renderApp.tsx";
 import { settingsHref, settingsLinkFromHash } from "./link.ts";
+import { linkedParams } from "./pages.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -34,5 +35,31 @@ describe("links to a settings page", () => {
     expect(settingsLinkFromHash(href.slice(1))).toEqual({ page: "connected-apps", params: { account: "A7c2f9d1", address: "demo+x@rustpost.test" } });
     const odd = settingsLinkFromHash("#settings/rules?__proto__=x");
     expect(Object.keys(odd?.params ?? {})).toEqual(["__proto__"]);
+  });
+
+  it("gives a page only the params its fromLink accepts, and none to a page without one", () => {
+    expect(linkedParams("connected-apps", { account: "A7c2f9d1", address: "demo@rustpost.test", draft: "1" })).toEqual({
+      account: "A7c2f9d1",
+      address: "demo@rustpost.test",
+    });
+    expect(linkedParams("connected-apps", { draft: "1" })).toBeUndefined();
+    // The rules page reads `draft` as a rule object, and the encryption page `section` as one of its own.
+    expect(linkedParams("rules", { draft: "1" })).toBeUndefined();
+    expect(linkedParams("encryption", { section: "anything" })).toBeUndefined();
+    expect(linkedParams("no-such-page", { a: "1" })).toBeUndefined();
+  });
+
+  it.each([
+    ["#settings/rules?draft=1", "Rules run on the server when mail arrives, also when the webmail is closed."],
+    ["#settings/rules?draft=%7B%22conditions%22%3A1%7D", "Rules run on the server when mail arrives, also when the webmail is closed."],
+    ["#settings/encryption?section=nonsense", "My OpenPGP keys"],
+  ])("opens the page as from the menu when a link gives it params it does not accept (%s)", async (hash, content) => {
+    window.history.replaceState(null, "", `/${hash}`);
+    renderApp({ signedIn: true });
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    // The page itself rendered: a param it read as its own would have thrown and emptied the app.
+    expect(await within(dialog).findByText(content)).toBeInTheDocument();
+    // The rules page opens no editor for a draft it was not given.
+    expect(screen.queryByLabelText("Field")).not.toBeInTheDocument();
   });
 });

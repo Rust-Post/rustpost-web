@@ -29,3 +29,10 @@ export function expectedAccount(params: Readonly<Record<string, unknown>> | unde
   const address = params?.address;
   return { accountId, address: typeof address === "string" && address !== "" ? address : null };
 }
+
+/** The params a link gives Connected apps (pages.ts `fromLink`): the expected account, and nothing else. */
+export function connectedAppsParams(params: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {
+  const expected = expectedAccount(params);
+  if (!expected) return undefined;
+  return { account: expected.accountId, ...(expected.address ? { address: expected.address } : {}) };
+}

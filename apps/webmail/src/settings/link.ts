@@ -3,8 +3,8 @@
  * shell (the consent page) to send the user to. The page is named in the
  * fragment, which never reaches the server, and the shell removes it once
  * read so that a reload does not open the page again. Parameters after a
- * `?` reach the page as its `params`, as strings; the page checks them, since
- * anyone can write such a link.
+ * `?` are strings anyone can write: they reach only a page that declares
+ * `fromLink` (pages.ts), and only as that function checked them.
  */
 const PREFIX = "#settings/";
 
