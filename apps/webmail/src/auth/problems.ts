@@ -24,6 +24,7 @@ export function loginErrorMessage(error: unknown): MessageDescriptor {
         return msg`The server had a problem. Try again later.`;
     }
   }
+  if (error instanceof ProblemError) return msg`The server had a problem. Try again later.`;
   return msg`Something went wrong. Try again.`;
 }
 
@@ -38,33 +39,51 @@ export function requestErrorMessage(error: unknown): MessageDescriptor {
   return msg`Something went wrong. Try again.`;
 }
 
-/** The codes that end an authorization request: nothing may be shown or redirected (docs/mcp.md 6.2). */
-export function isOAuthRefusal(error: unknown): boolean {
-  return error instanceof ProblemError && error.code.startsWith("oauth.") && !isAccountChanged(error);
-}
+/**
+ * The status the contract gives each problem code a decision can answer with
+ * (docs/mcp.md 6.2, and the CSRF refusals docs/web-api.md defines for every
+ * `POST`). A code is believed only with its own status: a 5xx says the
+ * server failed, whatever code its body carries, and so may have recorded an
+ * approval before failing.
+ */
+const DECIDE_PROBLEMS: ReadonlyMap<string, number> = new Map([
+  ["request.invalid", 400],
+  ["auth.required", 401],
+  ["auth.rate_limited", 429],
+  ["csrf.missing_header", 403],
+  ["csrf.bad_origin", 403],
+  ["oauth.invalid_client", 400],
+  ["oauth.invalid_redirect_uri", 400],
+  ["oauth.client_unreachable", 400],
+  ["oauth.account_changed", 409],
+]);
 
-/** The decision named an account that is no longer the one signed in: another tab changed it. */
-export function isAccountChanged(error: unknown): boolean {
-  return error instanceof ProblemError && error.code === "oauth.account_changed";
-}
+const ACCOUNT_CHANGED = "oauth.account_changed";
 
 /**
- * Problem codes the server answers a decision with before it records
- * anything: the decide answers of docs/mcp.md 6.2, and the CSRF refusals
- * that docs/web-api.md defines for every `POST` (section 6 requires the header).
+ * The codes that end an authorization request: nothing may be shown or
+ * redirected (docs/mcp.md 6.2). Only from a 4xx: a server that fails says
+ * nothing about the request.
  */
-type RefusalCode = "request.invalid" | "auth.required" | "auth.rate_limited" | "csrf.missing_header" | "csrf.bad_origin";
-const REFUSED_BEFORE_RECORDING: ReadonlySet<string> = new Set<RefusalCode>(["request.invalid", "auth.required", "auth.rate_limited", "csrf.missing_header", "csrf.bad_origin"]);
+export function isOAuthRefusal(error: unknown): boolean {
+  return error instanceof ProblemError && error.status >= 400 && error.status < 500 && error.code.startsWith("oauth.") && error.code !== ACCOUNT_CHANGED;
+}
+
+/** The decision named an account that is no longer the one signed in: another tab changed it. Only the contract's 409 means that. */
+export function isAccountChanged(error: unknown): boolean {
+  return error instanceof ProblemError && error.status === DECIDE_PROBLEMS.get(ACCOUNT_CHANGED) && error.code === ACCOUNT_CHANGED;
+}
 
 /**
  * Whether a failed decision is known to have created nothing. Only a problem
- * the server itself named counts: a lost answer, a 5xx or a bare status from
- * something in between says nothing about whether an approval was recorded.
+ * the server itself named, with the status the contract gives it, counts: a
+ * lost answer, a 5xx, a bare status from something in between or a code with
+ * another status says nothing about whether an approval was recorded.
  */
 export function isRefusedBeforeRecording(error: unknown): boolean {
-  if (!(error instanceof ProblemError) || error.status >= 500) return false;
+  if (!(error instanceof ProblemError)) return false;
   const code = error.problem.code;
-  return typeof code === "string" && (code.startsWith("oauth.") || REFUSED_BEFORE_RECORDING.has(code));
+  return typeof code === "string" && DECIDE_PROBLEMS.get(code) === error.status;
 }
 
 /** Translated text for a failed consent request (the page at `/oauth/authorize`). */
@@ -72,7 +91,8 @@ export function oauthErrorMessage(error: unknown): MessageDescriptor {
   if (error instanceof NetworkError) {
     return msg`Can't reach the server. Check your connection and try again.`;
   }
-  if (error instanceof ProblemError) {
+  // A failing server's code does not describe the request: say the server failed.
+  if (error instanceof ProblemError && error.status < 500) {
     switch (error.code) {
       case "oauth.invalid_client":
         return msg`This server does not know the app that sent you here. Go back to the app and connect it again.`;
@@ -93,5 +113,6 @@ export function oauthErrorMessage(error: unknown): MessageDescriptor {
         return msg`The server had a problem. Try again later.`;
     }
   }
+  if (error instanceof ProblemError) return msg`The server had a problem. Try again later.`;
   return msg`Something went wrong. Try again.`;
 }

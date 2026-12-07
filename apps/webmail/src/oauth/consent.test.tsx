@@ -3,7 +3,7 @@ import { ProblemError } from "@rustpost/jmap-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { oauthErrorMessage } from "../auth/problems.ts";
+import { isAccountChanged, isOAuthRefusal, isRefusedBeforeRecording, oauthErrorMessage } from "../auth/problems.ts";
 import { OTHER_ACCOUNT } from "../mock/credentials.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { MOCK_OAUTH_CLAUDE, MOCK_OAUTH_REGISTERED, MOCK_OAUTH_UNREACHABLE } from "../mock/oauth.ts";
@@ -396,6 +396,10 @@ describe("consent page", () => {
     ["something in between answers a bare 400", () => problemResponse(400, null), "The server had a problem before it confirmed your answer."],
     // Not the server's auth.required: signing in again would lead back to Allow.
     ["something in between answers a bare 401", () => problemResponse(401, null), "The server had a problem before it confirmed your answer."],
+    // A code counts only with the status the contract gives it: a failing server may have recorded the grant.
+    ["the server fails with the account-change code", () => problemResponse(500, { status: 500, code: "oauth.account_changed" }), "The server had a problem before it confirmed your answer."],
+    ["the account-change code comes with another status than 409", () => problemResponse(400, { status: 400, code: "oauth.account_changed" }), "The server had a problem before it confirmed your answer."],
+    ["a refusal code comes with another status than its own", () => problemResponse(403, { status: 403, code: "request.invalid" }), "The server had a problem before it confirmed your answer."],
     [
       "the approval answers an address the page will not follow",
       () => new Response(JSON.stringify({ redirect: "javascript:alert(1)" }), { status: 200, headers: { "Content-Type": "application/json" } }),
@@ -440,6 +444,20 @@ describe("consent page", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("Denying");
     expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
     expect(screen.queryByRole("heading", { name: "The app may have access to your mail" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the choices, and says the server failed, when a denial answers 500 with the account-change code", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => (String(input).endsWith("/decide") ? problemResponse(500, { status: 500, code: "oauth.account_changed" }) : real(input, init)));
+    await user.click(screen.getByRole("button", { name: "Deny" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The server had a problem. Try again later.");
+    expect(alert).not.toHaveTextContent("changed in another tab");
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
   });
 
   it("shows text from the client as text, never as markup", async () => {
@@ -656,6 +674,22 @@ describe("authorization request helpers", () => {
     for (const id of ["http://claude.ai/c.json", "claude.ai", "", "https://a@b.example/c", "javascript:alert(1)", undefined, 7]) {
       expect(publisherHost({ kind: "metadata", id })).toBeNull();
     }
+  });
+
+  it("believes a problem code only with the status the contract gives it", () => {
+    expect(isAccountChanged(new ProblemError(409, { code: "oauth.account_changed" }))).toBe(true);
+    for (const status of [400, 500, 502]) expect(isAccountChanged(new ProblemError(status, { code: "oauth.account_changed" }))).toBe(false);
+    expect(isOAuthRefusal(new ProblemError(400, { code: "oauth.invalid_client" }))).toBe(true);
+    expect(isOAuthRefusal(new ProblemError(500, { code: "oauth.invalid_client" }))).toBe(false);
+    expect(isOAuthRefusal(new ProblemError(409, { code: "oauth.account_changed" }))).toBe(false);
+    for (const [code, status] of [["request.invalid", 400], ["auth.required", 401], ["csrf.bad_origin", 403], ["auth.rate_limited", 429], ["oauth.invalid_client", 400], ["oauth.account_changed", 409]] as const) {
+      expect(isRefusedBeforeRecording(new ProblemError(status, { code }))).toBe(true);
+      expect(isRefusedBeforeRecording(new ProblemError(500, { code }))).toBe(false);
+      expect(isRefusedBeforeRecording(new ProblemError(status === 400 ? 403 : 400, { code }))).toBe(false);
+    }
+    // A bare status names no code of the server's.
+    expect(isRefusedBeforeRecording(new ProblemError(401, {}))).toBe(false);
+    expect(i18n._(oauthErrorMessage(new ProblemError(500, { code: "oauth.account_changed" })))).toBe("The server had a problem. Try again later.");
   });
 
   it("gives each oauth code its own text", () => {
