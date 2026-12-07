@@ -35,7 +35,7 @@ export function refreshJmapSession(): Promise<void> {
   return loadJmapSession(true);
 }
 
-/** Tests sign in and out of fresh mock servers: forget the cached session. */
+/** Forgets the cached session: it is one account's, and another may sign in (auth/session.tsx); tests start fresh mock servers. */
 export function resetJmapSession(): void {
   current = null;
   loading = null;

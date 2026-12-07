@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
 import { ACCOUNT_ID } from "../../mock/data.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
-import { renderApp } from "../../test/renderApp.tsx";
+import { jmapCalls, renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
@@ -670,11 +670,27 @@ describe("connected apps when another tab signs in as someone else", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
   const calls = (fetchMock: Awaited<ReturnType<typeof openConnectedApps>>["fetchMock"], method: string, path: string) =>
     fetchMock.mock.calls.filter(([input, init]) => (init?.method ?? "GET") === method && String(input).split("?")[0] === path);
+  /** The Settings dialog of the shell built for `displayName`: a change of account replaces the shell, and its dialog with it. */
+  const settingsOf = async (displayName: string) => {
+    // Behind the dialog, so hidden from the accessibility tree.
+    await screen.findByRole("button", { name: `Account: ${displayName}`, hidden: true });
+    return screen.findByRole("dialog", { name: "Settings" });
+  };
+  /** The account ids of the JMAP calls sent after the first `skip` requests. */
+  const accountsAsked = (server: Awaited<ReturnType<typeof openConnectedApps>>["server"], skip: number) => [
+    ...new Set(
+      server.requests
+        .slice(skip)
+        .flatMap((request) => request.methodCalls)
+        .map(([, args]) => (args as { accountId?: string }).accountId)
+        .filter((id) => id !== undefined),
+    ),
+  ];
 
   it("removes nothing with the other account's session: it says the account changed and shows that account's list", async () => {
     let elsewhere = false;
-    const { user, dialog, server, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
-    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    const { user, dialog: first, server, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const list = await within(first).findByRole("list", { name: "Apps with access to your mail" });
     await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
     const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
     const sessionReads = calls(fetchMock, "GET", "/api/auth/me").length;
@@ -684,11 +700,14 @@ describe("connected apps when another tab signs in as someone else", () => {
     await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove access for Claude?" })).not.toBeInTheDocument());
 
+    // The shell is the other account's now, and it opens this page again to say what happened.
+    const dialog = await settingsOf(OTHER_ACCOUNT.displayName);
+    expect(first).not.toBeInTheDocument();
     const alert = await within(dialog).findByRole("alert");
     expect(alert).toHaveTextContent("The signed-in account changed");
-    await waitFor(() =>
-      expect(alert).toHaveTextContent(`No access was removed. You are now signed in as ${OTHER_ACCOUNT.username}, and the list below is only for ${OTHER_ACCOUNT.username}.`),
-    );
+    expect(alert).toHaveTextContent(`No access was removed. You are now signed in as ${OTHER_ACCOUNT.username}, and the list below is only for ${OTHER_ACCOUNT.username}.`);
+    // A keyboard user is at the warning, not on a page with nothing focused.
+    await waitFor(() => expect(alert).toHaveFocus());
     // The other account's own list, under its own name.
     expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("list", { name: "Apps with access to your mail" })).not.toBeInTheDocument();
@@ -698,23 +717,84 @@ describe("connected apps when another tab signs in as someone else", () => {
     const removals = calls(fetchMock, "DELETE", "/api/oauth/grants/G1");
     expect(removals.map(([input]) => String(input))).toEqual([`/api/oauth/grants/G1?accountId=${ACCOUNT_ID}`]);
     expect(calls(fetchMock, "GET", "/api/auth/me").length).toBeGreaterThan(sessionReads);
+
+    // Said once: the page opened again later has no warning left over.
+    await user.click(within(dialog).getByRole("button", { name: "Out of office" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the focus on the page when the removal is refused but the first account is signed in again", async () => {
+    let elsewhere = false;
+    const { user, dialog, server } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    // The other account holds the cookie only while the removal is asked for.
+    elsewhere = true;
+    const real = server.handle.bind(server);
+    vi.spyOn(server, "handle").mockImplementation(async (url, init) => {
+      const answer = await real(url, init);
+      if (init?.method === "DELETE") elsewhere = false;
+      return answer;
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again.");
+    await waitFor(() => expect(alert).toHaveFocus());
+    // The same shell and the same list: nothing was removed, and nothing waits for a later page.
+    expect((await within(dialog).findByRole("list", { name: "Apps with access to your mail" })).children).toHaveLength(2);
+    expect(dialog).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Out of office" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("builds the mailbox anew for the account now signed in, so nothing of the first account stays under its name", async () => {
+    let elsewhere = false;
+    const { user, dialog: first, server, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    expect(accountsAsked(server, 0)).toEqual([ACCOUNT_ID]);
+    const sessions = () => calls(fetchMock, "GET", "/jmap/session").length;
+    const sessionsBefore = sessions();
+
+    // Another tab signs in as someone else; this one learns it from the list.
+    elsewhere = true;
+    const sent = server.requests.length;
+    await user.click(await within(first).findByRole("button", { name: "Connected apps" }));
+    const dialog = await settingsOf(OTHER_ACCOUNT.displayName);
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account: Demo User", hidden: true })).not.toBeInTheDocument();
+
+    // The mailbox behind Settings is asked for again, for the account now signed in and for no other.
+    await user.click(within(dialog).getByRole("button", { name: "Close settings" }));
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await waitFor(() => expect(jmapCalls(server).slice(sent).some(([name]) => name === "Mailbox/get")).toBe(true));
+    expect(accountsAsked(server, sent)).toEqual([OTHER_ACCOUNT.accountId]);
+    // The JMAP session kept for the first account was dropped, not reused.
+    expect(sessions()).toBeGreaterThan(sessionsBefore);
   });
 
   it("reads the session again when the page opens on another account's list, and removes for the account the list is for", async () => {
     let elsewhere = false;
-    const { user, dialog, server, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    const { user, dialog: first, server, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
     const sessionReads = () => calls(fetchMock, "GET", "/api/auth/me").length;
     const before = sessionReads();
     // Another tab signs in as someone else before the page is opened: the list is that account's.
     elsewhere = true;
-    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
-    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    await user.click(await within(first).findByRole("button", { name: "Connected apps" }));
+    const other = await settingsOf(OTHER_ACCOUNT.displayName);
+    expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(within(other).queryByRole("alert")).not.toBeInTheDocument();
     expect(sessionReads()).toBe(before + 1);
 
     // The first account comes back in another tab, and the page is opened again.
     elsewhere = false;
-    await user.click(within(dialog).getByRole("button", { name: "Out of office" }));
-    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    await user.click(within(other).getByRole("button", { name: "Out of office" }));
+    await user.click(await within(other).findByRole("button", { name: "Connected apps" }));
+    const dialog = await settingsOf("Demo User");
     const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
     expect(list.children).toHaveLength(2);
     expect(sessionReads()).toBe(before + 2);
@@ -742,11 +822,12 @@ describe("connected apps when another tab signs in as someone else", () => {
     fail = false;
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Try again" }));
     // The list is the other account's: the page says so before it says that account has no app.
-    const warning = await within(dialog).findByText("This is not the account that approved the app");
+    const other = await settingsOf(OTHER_ACCOUNT.displayName);
+    const warning = await within(other).findByText("This is not the account that approved the app");
     expect(warning.closest('[role="alert"]')).toHaveTextContent(
       `The approval was for demo@rustpost.test, but you are signed in as ${OTHER_ACCOUNT.username}. The list below is only for ${OTHER_ACCOUNT.username}`,
     );
-    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
   });
 
   it("never shows a list the server says is another account's than the one it says is signed in", async () => {

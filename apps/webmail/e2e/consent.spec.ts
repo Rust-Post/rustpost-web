@@ -214,14 +214,22 @@ test("when another tab signs in as someone else, removing access removes nothing
   await expect(warning).toContainText("No access was removed. You are now signed in as work@rustpost.test, and the list below is only for work@rustpost.test.");
   await expect(dialog.getByText("No app has access to your mail.")).toBeVisible();
   await expect(dialog.getByText(/Access removed/)).toHaveCount(0);
+  await expect(warning).toBeFocused();
   await checkAccessibility(page, "connected apps after the account changed during a removal");
   await shot(page, "consent-05-connected-apps-account-changed");
 
+  // The mailbox behind Settings was built anew for the account now signed in: none of the first account's is left under its name.
+  await dialog.getByRole("button", { name: "Close settings" }).click();
+  await expect(page.getByRole("button", { name: "Account: Work Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account: Demo User" })).toHaveCount(0);
+  await expect(page.getByRole("listbox", { name: /Messages in Inbox/ })).toBeVisible();
+
   // The first account still has both apps: nothing was removed with the other account's session.
   await page.evaluate(() => localStorage.removeItem("rustpost.mock.signedInElsewhere"));
-  await dialog.getByRole("button", { name: "Out of office" }).click();
-  await dialog.getByRole("button", { name: "Connected apps" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  // The page learns from the list that the first account is back, and the shell is built for it again.
   await expect(list.locator("> li")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Account: Demo User", includeHidden: true })).toHaveCount(1);
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

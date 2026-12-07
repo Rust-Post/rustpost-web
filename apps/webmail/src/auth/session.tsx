@@ -1,8 +1,9 @@
 import { isAuthRequired, type Me } from "@rustpost/jmap-client";
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
-import { auth } from "../api.ts";
+import { auth, jmap } from "../api.ts";
 import { resetCryptoStores } from "../crypto/store.ts";
 import { isAuthorizePath } from "../oauth/route.ts";
+import { resetJmapSession } from "../settings/session.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
 
@@ -18,8 +19,13 @@ interface SessionValue {
    * Asks the server who is signed in now: the cookie is shared by the tabs,
    * and another one may have signed in as someone else. Fails like `auth.me`,
    * except that `auth.required` ends the session.
+   *
+   * Resolves true when another account is signed in now. The mailbox shell is
+   * then built anew for it, since its stores hold the account before, and
+   * whatever was open in it is gone: `back`, a link the shell reads when it
+   * starts (settingsHref), says what the new one opens.
    */
-  reload: (signal?: AbortSignal) => Promise<void>;
+  reload: (signal?: AbortSignal, back?: string) => Promise<boolean>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -43,6 +49,17 @@ export function useAuthLost(): (error: unknown) => boolean {
     },
     [expire],
   );
+}
+
+/**
+ * Forgets what was kept for the account signed in until now, so that the
+ * next one starts with nothing of it: unlocked keys and decrypted messages
+ * (crypto.md 7.4), and the JMAP session, which names the account's ids.
+ */
+function forgetAccount(): void {
+  resetCryptoStores();
+  jmap.forgetSession();
+  resetJmapSession();
 }
 
 type State =
@@ -69,8 +86,7 @@ export function AuthGate() {
   }, []);
 
   const signOut = useCallback(async () => {
-    // Unlocked keys and decrypted messages go with the session (crypto.md 7.4).
-    resetCryptoStores();
+    forgetAccount();
     try {
       await auth.logout();
     } finally {
@@ -78,27 +94,32 @@ export function AuthGate() {
     }
   }, []);
   const expire = useCallback(() => {
-    resetCryptoStores();
+    forgetAccount();
     setState({ status: "anonymous", expired: true });
   }, []);
 
   const me = state.status === "signed-in" ? state.me : null;
   const accountId = me?.accountId ?? null;
   const reload = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, back?: string) => {
       let fresh: Me;
       try {
         fresh = await auth.me(signal);
       } catch (error) {
         if (!isAuthRequired(error)) throw error;
         expire();
-        return;
+        return false;
       }
-      // Keys unlocked for one account must not stay for the next (crypto.md 7.4).
-      if (accountId !== null && accountId !== fresh.accountId) resetCryptoStores();
+      const changed = accountId !== null && accountId !== fresh.accountId;
+      if (changed) {
+        forgetAccount();
+        // Before the new shell starts, which reads the link once (AppShell).
+        if (back !== undefined && !consent) window.history.replaceState(window.history.state, "", back);
+      }
       setState({ status: "signed-in", me: fresh });
+      return changed;
     },
-    [expire, accountId],
+    [expire, accountId, consent],
   );
   const value = useMemo(() => (me ? { me, signOut, expire, reload } : null), [me, signOut, expire, reload]);
 
@@ -113,7 +134,8 @@ export function AuthGate() {
   }
   return (
     <SessionContext value={value}>
-      <Suspense fallback={consent ? null : <ShellSkeleton />}>{consent ? <ConsentPage /> : <AppShell />}</Suspense>
+      {/* One shell for one account: its stores (mail, calendar, contacts) are made for the account they start with. */}
+      <Suspense fallback={consent ? null : <ShellSkeleton />}>{consent ? <ConsentPage /> : <AppShell key={value.me.accountId} />}</Suspense>
     </SessionContext>
   );
 }

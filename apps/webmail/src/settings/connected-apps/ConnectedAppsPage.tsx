@@ -22,12 +22,14 @@ import { isAccountChanged, requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost, useSession } from "../../auth/session.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
+import { settingsHref } from "../link.ts";
 import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
 import type { SettingsPageProps } from "../pages.ts";
 import { Section } from "../Section.tsx";
 import { COPY_WAIT_MS } from "./copy.ts";
-import { connectedAppsHref, expectedAccount } from "./link.ts";
+import { CONNECTED_APPS, connectedAppsHref, expectedAccount } from "./link.ts";
+import { leaveRefusedRemoval, pendingRefusedRemoval, settleRefusedRemoval } from "./refusal.ts";
 
 /** The MCP endpoint's path; the address shown is the server's own when it can be read (docs/mcp.md 3). */
 const MCP_PATH = "/mcp";
@@ -131,8 +133,23 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const [pendingWrite, setPendingWrite] = useState(false);
   /** The grant the confirmation is for, with the account whose list showed it: the removal is for that account or for none. */
   const [removing, setRemoving] = useState<{ grant: OAuthGrant; accountId: string } | null>(null);
-  /** The account a removal was for when the server refused it because another one is signed in now. */
-  const [changedFrom, setChangedFrom] = useState<string | null>(null);
+  /**
+   * The account a removal was for when the server refused it because another
+   * one is signed in now. The page that asked may be gone by the time it is
+   * said: the shell is built anew for the other account (see the list below)
+   * and opens this page again, which finds the refusal waiting (refusal.ts).
+   */
+  const [changedFrom, setChangedFrom] = useState<string | null>(() => pendingRefusedRemoval()?.from ?? null);
+  useEffect(() => {
+    if (changedFrom !== null) settleRefusedRemoval();
+    // Once, for the refusal this page started with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const changedRef = useRef<HTMLDivElement>(null);
+  // The button that had the focus went with the list; the warning takes it, so a keyboard user is where the news is.
+  useEffect(() => {
+    if (changedFrom !== null) changedRef.current?.focus();
+  }, [changedFrom]);
   /** Lists in a row that were another account's than the session's (MAX_STRAY_LISTS). */
   const strays = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -164,10 +181,12 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   // The list is the cookie's, which every tab shares: another tab may have
   // signed in as someone else since this page learnt who is signed in. So the
   // answer says whose list it is (docs/mcp.md 6.3), and a list of another
-  // account than `me` is never shown: the session is read again, which changes
-  // `me` for everything that depends on it (the shell, the warning above the
-  // list, the account a removal names), and the list is asked for again.
+  // account than `me` is never shown: the session is read again. When that
+  // names another account, the whole shell is built anew for it (its mailbox
+  // is the account's before, like this page), and it opens this page again,
+  // for the same link if one led here; otherwise the list is asked for again.
   const accountId = me.accountId;
+  const back = (expected && connectedAppsHref(expected)) ?? settingsHref(CONNECTED_APPS);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -177,26 +196,30 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         if (signal.aborted) return;
         const next = loaded(answer);
         if (next.status !== "ready" || next.accountId === accountId) {
+          settleRefusedRemoval();
           strays.current = 0;
           setLoad(next);
           return;
         }
         strays.current += 1;
         if (strays.current >= MAX_STRAY_LISTS) {
+          settleRefusedRemoval();
           setLoad({ status: "error", message: BAD_ANSWER });
           return;
         }
-        await reload(signal);
-        // A session of another account runs this effect again by itself; this is for one that came back the same.
+        // Another account: this page ends here, and the one the new shell opens asks.
+        if (await reload(signal, back)) return;
         if (!signal.aborted) setAttempt((count) => count + 1);
       })
       .catch((error: unknown) => {
-        if (signal.aborted || authLost(error)) return;
+        if (signal.aborted) return;
+        settleRefusedRemoval();
+        if (authLost(error)) return;
         setLoad({ status: "error", message: failureMessage(error) });
       });
     return () => controller.abort();
-  }, [attempt, authLost, reload, accountId]);
-  // Between a change of `me` and the list for it, the list held is the account's before.
+  }, [attempt, authLost, reload, accountId, back]);
+  // A list held for another account than `me` is not shown, whatever led to it.
   const shown: Load = load.status === "ready" && load.accountId !== accountId ? { status: "loading" } : load;
 
   const copy = () => {
@@ -283,6 +306,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         setRemoving(null);
         setAnnouncement("");
         setChangedFrom(owner);
+        leaveRefusedRemoval(owner);
         strays.current = 0;
         setLoad({ status: "loading" });
         setAttempt((count) => count + 1);
@@ -364,7 +388,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
           </Alert>
         )}
         {changedFrom !== null && (
-          <Alert severity="warning" sx={{ mb: 2, borderRadius: 2, overflowWrap: "anywhere" }}>
+          <Alert ref={changedRef} tabIndex={-1} severity="warning" sx={{ mb: 2, borderRadius: 2, overflowWrap: "anywhere" }}>
             <AlertTitle>
               <Trans>The signed-in account changed</Trans>
             </AlertTitle>
