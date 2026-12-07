@@ -228,7 +228,8 @@ describe("connected apps", () => {
     await clipboard.next("fail");
     expect(await within(dialog).findByText("Couldn't copy the address. Select it and copy it yourself.")).toBeInTheDocument();
     expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Copy the address" })).toBeEnabled();
+    // The busy state is aria-disabled only, which toBeEnabled does not read.
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Copy the address" })).not.toHaveAttribute("aria-disabled"));
   });
 
   it("says a first copy failed", async () => {
