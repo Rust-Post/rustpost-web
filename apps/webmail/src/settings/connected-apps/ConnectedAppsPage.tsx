@@ -138,12 +138,19 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
    * one is signed in now. The page that asked may be gone by the time it is
    * said: the shell is built anew for the other account (see the list below)
    * and opens this page again, which finds the refusal waiting (refusal.ts).
+   * It waits there only across that step: a page that goes away for any
+   * other reason takes its refusal with it.
    */
   const [changedFrom, setChangedFrom] = useState<string | null>(() => pendingRefusedRemoval()?.from ?? null);
+  /** The same, for the list request to read when it hands the refusal over. */
+  const refused = useRef(changedFrom);
+  const sayChanged = (from: string | null) => {
+    refused.current = from;
+    setChangedFrom(from);
+  };
   useEffect(() => {
-    if (changedFrom !== null) settleRefusedRemoval();
-    // Once, for the refusal this page started with.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // This page holds the refusal it started with; nothing waits any more.
+    settleRefusedRemoval();
   }, []);
   const changedRef = useRef<HTMLDivElement>(null);
   // The button that had the focus went with the list; the warning takes it, so a keyboard user is where the news is.
@@ -196,24 +203,32 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         if (signal.aborted) return;
         const next = loaded(answer);
         if (next.status !== "ready" || next.accountId === accountId) {
-          settleRefusedRemoval();
           strays.current = 0;
           setLoad(next);
           return;
         }
         strays.current += 1;
         if (strays.current >= MAX_STRAY_LISTS) {
-          settleRefusedRemoval();
           setLoad({ status: "error", message: BAD_ANSWER });
           return;
         }
-        // Another account: this page ends here, and the one the new shell opens asks.
-        if (await reload(signal, back)) return;
+        // Another account: this page ends here, and the one the new shell opens
+        // asks, and says the refusal this page had to say. Left for it before
+        // the session is read, since the new shell starts before this resumes;
+        // taken back when no shell was built (the same account after all, a
+        // session that ended, a request that failed or was given up).
+        if (refused.current !== null) leaveRefusedRemoval(refused.current);
+        let changed = false;
+        try {
+          changed = await reload(signal, back);
+        } finally {
+          if (!changed) settleRefusedRemoval();
+        }
+        if (changed) return;
         if (!signal.aborted) setAttempt((count) => count + 1);
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;
-        settleRefusedRemoval();
         if (authLost(error)) return;
         setLoad({ status: "error", message: failureMessage(error) });
       });
@@ -295,7 +310,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       );
       const name = grant.client.name;
       setAnnouncement(t`Access removed for ${name}.`);
-      setChangedFrom(null);
+      sayChanged(null);
       setRemoving(null);
     } catch (error) {
       if (isAccountChanged(error)) {
@@ -305,8 +320,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         // A removal from the new list is confirmed anew.
         setRemoving(null);
         setAnnouncement("");
-        setChangedFrom(owner);
-        leaveRefusedRemoval(owner);
+        sayChanged(owner);
         strays.current = 0;
         setLoad({ status: "loading" });
         setAttempt((count) => count + 1);

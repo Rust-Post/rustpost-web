@@ -3,6 +3,7 @@ import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, us
 import { auth, jmap } from "../api.ts";
 import { resetCryptoStores } from "../crypto/store.ts";
 import { isAuthorizePath } from "../oauth/route.ts";
+import { settleRefusedRemoval } from "../settings/connected-apps/refusal.ts";
 import { resetJmapSession } from "../settings/session.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
@@ -62,6 +63,15 @@ function forgetAccount(): void {
   resetJmapSession();
 }
 
+/**
+ * The session is over: besides the account, forgets what waited for a page
+ * of this session to say (refusal.ts), which is not for whoever signs in next.
+ */
+function endSession(): void {
+  forgetAccount();
+  settleRefusedRemoval();
+}
+
 type State =
   | { status: "loading" }
   | { status: "anonymous"; expired: boolean }
@@ -86,18 +96,18 @@ export function AuthGate() {
   }, []);
 
   const signOut = useCallback(async () => {
-    forgetAccount();
+    endSession();
     try {
       await auth.logout();
     } finally {
       // Again: until the answer the shell was still there with a cookie that
       // worked, and whatever it asked for meanwhile is the account's too.
-      forgetAccount();
+      endSession();
       setState({ status: "anonymous", expired: false });
     }
   }, []);
   const expire = useCallback(() => {
-    forgetAccount();
+    endSession();
     setState({ status: "anonymous", expired: true });
   }, []);
 

@@ -3,6 +3,11 @@
  * (docs/mcp.md 6.3). The page that learnt it goes away with the shell of the
  * account before (auth/session.tsx), so the refusal waits here for the page
  * the new shell opens, which says it.
+ *
+ * It waits only across that step: the page leaves it when it reads the
+ * session again and takes it back when no shell was built, and a session
+ * that ends takes it too. Otherwise it would be said later to whoever opens
+ * the page, about a removal that was not theirs.
  */
 export interface RefusedRemoval {
   /** The account the removal was for. */
@@ -24,7 +29,7 @@ export function pendingRefusedRemoval(): RefusedRemoval | null {
   return pending;
 }
 
-/** Nothing waits any more: a page holds the refusal, or the account did not change after all. */
+/** Nothing waits any more: a page holds the refusal, no shell was built for another account, or the session ended. */
 export function settleRefusedRemoval(): void {
   pending = null;
 }

@@ -8,6 +8,7 @@ import { jmapCalls, renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
+import { leaveRefusedRemoval, pendingRefusedRemoval } from "./refusal.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -751,6 +752,85 @@ describe("connected apps when another tab signs in as someone else", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
     await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says nothing of a refused removal to whoever signs in after the session ended", async () => {
+    let elsewhere = false;
+    const { user, dialog, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    // The other account holds the cookie for the removal and the list; then its session ends too.
+    elsewhere = true;
+    let ended = false;
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/api/auth/me") && ended) {
+        return new Response(JSON.stringify({ code: "auth.required", status: 401 }), { status: 401, headers: { "Content-Type": "application/problem+json" } });
+      }
+      const answer = await real(input, init);
+      if (init?.method === "DELETE") ended = true;
+      return answer;
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+
+    // Signed out by the expiry; somebody signs in again in the same tab.
+    await user.type(await screen.findByLabelText("Username"), "demo@rustpost.test");
+    expect(pendingRefusedRemoval()).toBeNull();
+    ended = false;
+    await user.type(screen.getByLabelText("Password"), "demo");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const next = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(await within(next).findByRole("button", { name: "Connected apps" }));
+    expect(await within(next).findByText("No app has access to your mail.")).toBeInTheDocument();
+    // The removal was not theirs.
+    expect(within(next).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says nothing of a refused removal on a later visit, when Settings was closed before the list came back", async () => {
+    let elsewhere = false;
+    const { user, dialog, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    elsewhere = true;
+    // The list asked for after the refusal does not come back.
+    let hold = false;
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (hold && String(input).endsWith("/api/oauth/grants")) {
+        return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+      }
+      const answer = await real(input, init);
+      if (init?.method === "DELETE") hold = true;
+      return answer;
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("The signed-in account changed");
+    await user.click(within(dialog).getByRole("button", { name: "Close settings" }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    // The first account is signed in again by the time Settings is opened again.
+    elsewhere = false;
+    hold = false;
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    // Settings opens where it was left, on this page.
+    const again = await screen.findByRole("dialog", { name: "Settings" });
+    expect((await within(again).findByRole("list", { name: "Apps with access to your mail" })).children).toHaveLength(2);
+    expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("drops a refusal that still waits when the user signs out", async () => {
+    const { user, dialog } = await openSettings();
+    await user.click(within(dialog).getByRole("button", { name: "Close settings" }));
+    // Left for a page that never opened.
+    leaveRefusedRemoval(ACCOUNT_ID);
+    await user.click(await screen.findByRole("button", { name: "Account: Demo User" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    await screen.findByLabelText("Username");
+    expect(pendingRefusedRemoval()).toBeNull();
   });
 
   it("builds the mailbox anew for the account now signed in, so nothing of the first account stays under its name", async () => {
