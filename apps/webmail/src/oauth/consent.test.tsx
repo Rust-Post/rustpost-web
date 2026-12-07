@@ -241,6 +241,30 @@ describe("consent page", () => {
     expect(navigated).toEqual([]);
   });
 
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["a number", 7],
+    ["a string", "https://claude.ai/callback"],
+    ["an array", []],
+    ["an empty object", {}],
+    ["a redirect that is not a string", { redirect: 7 }],
+    ["a consent with a null client", { client: null, scopes: ["mail:read"] }],
+    ["a consent with null scopes", { client: { id: "c", name: "A", kind: "registered", redirectHost: "a.example", loopback: false }, scopes: null }],
+    ["a consent whose site is not text", { client: { id: "c", name: "A", uri: 5, kind: "registered", redirectHost: "a.example", loopback: false }, scopes: ["mail:read"] }],
+  ])("stops with an error, and no retry, when check answers %s", async (_case, answer) => {
+    const { fetchMock } = open(CLAUDE);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/check") ? new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } }) : real(input, init),
+    );
+    const heading = await screen.findByRole("heading", { level: 1, name: "This app can't be connected" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent("The server answered in a way this page does not understand.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Checking the request…")).not.toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
   it.each([
     ["an http address", "http://claude.ai/oauth/client.json"],
     ["not an address", "claude"],

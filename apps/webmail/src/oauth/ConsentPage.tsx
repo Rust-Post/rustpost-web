@@ -60,18 +60,39 @@ function unconfirmedMessage(failure: unknown): MessageDescriptor {
   return msg`The server had a problem before it confirmed your answer.`;
 }
 
+/**
+ * Whether an answer has every field the consent form reads, with the type it
+ * reads it as. Takes any value and never throws: see checkedState.
+ */
 function isConsent(answer: unknown): answer is OAuthConsent {
-  const consent = answer as Partial<OAuthConsent> | null;
-  const client = consent?.client as Partial<OAuthClient> | undefined;
+  if (typeof answer !== "object" || answer === null) return false;
+  const consent = answer as Partial<OAuthConsent>;
+  const client = consent.client as Partial<OAuthClient> | null | undefined;
   return (
     typeof client === "object" &&
     client !== null &&
     typeof client.name === "string" &&
     typeof client.redirectHost === "string" &&
-    Array.isArray(consent?.scopes) &&
+    // The form trims it; anything but a string or nothing would throw while rendering.
+    (client.uri === undefined || client.uri === null || typeof client.uri === "string") &&
+    Array.isArray(consent.scopes) &&
     consent.scopes.length > 0 &&
     consent.scopes.every((scope) => typeof scope === "string")
   );
+}
+
+/**
+ * What the page shows for a check's answer. Total over any value: it runs in
+ * the success handler of a promise, where a throw would reach no rejection
+ * handler and leave the page on "Checking the request…" for good.
+ */
+function checkedState(answer: unknown): State {
+  if (isOAuthRedirect(answer)) {
+    const target = redirectTarget(answer.redirect);
+    return target === null ? { status: "error", message: BAD_ANSWER, retry: false } : { status: "invalid", redirect: answer.redirect, target };
+  }
+  if (isConsent(answer)) return { status: "consent", consent: answer };
+  return { status: "error", message: BAD_ANSWER, retry: false };
 }
 
 /** The client's site as a link only when it is plainly an https address; anything else stays text. */
@@ -145,14 +166,8 @@ export default function ConsentPage() {
       return oauth.authorizeCheck(request, controller.signal);
     };
     check().then(
-      (answer) => {
-        if (controller.signal.aborted) return;
-        if (isOAuthRedirect(answer)) {
-          const target = redirectTarget(answer.redirect);
-          setState(target === null ? { status: "error", message: BAD_ANSWER, retry: false } : { status: "invalid", redirect: answer.redirect, target });
-        }
-        else if (isConsent(answer)) setState({ status: "consent", consent: answer });
-        else setState({ status: "error", message: BAD_ANSWER, retry: false });
+      (answer: unknown) => {
+        if (!controller.signal.aborted) setState(checkedState(answer));
       },
       (error: unknown) => {
         if (!controller.signal.aborted) handlers.current.fail(error);
