@@ -262,7 +262,7 @@ describe("connected apps", () => {
       const button = within(view.dialog).getByRole("button", { name: "Copy the address" });
       // Real time still moves the clock, for waitFor; the tests take far less of it than the wait.
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      const status = () => within(view.dialog).queryByText(new RegExp(`^(${[FAILED, CHANGED, COPIED].map((text) => text.replace(/[.']/g, "\\$&")).join("|")})$`))?.textContent ?? "";
+      const status = () => within(view.dialog).queryByText((text) => [FAILED, CHANGED, COPIED].includes(text))?.textContent ?? "";
       /** Settles the write numbered `index` in the order they started. */
       const settle = (index: number, outcome: "land" | "fail") => act(async () => clipboard.writes[index]![outcome]());
       const announceNew = async () => {
