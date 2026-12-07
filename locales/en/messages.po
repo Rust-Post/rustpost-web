@@ -5912,6 +5912,10 @@ msgstr "The server had a problem before it confirmed your answer."
 msgid "The server had a problem. Try again later."
 msgstr "The server had a problem. Try again later."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+msgstr "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The server refused this message."
 msgstr "The server refused this message."
@@ -6899,10 +6903,6 @@ msgstr "Your answer: {answer}"
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Your answer: {answered}"
 msgstr "Your answer: {answered}"
-
-#: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
-msgstr "Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
 
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Your automatic replies are paused by an administrator."

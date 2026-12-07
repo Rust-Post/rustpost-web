@@ -196,9 +196,10 @@ export default function ConsentPage() {
           {i18n._(state.message)}
         </Alert>
         <Typography color="text.secondary" sx={{ mb: 1.5 }}>
+          {/* Said the same for every cause: the page may have heard back with an address it would not follow. */}
           <Trans>
-            Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the
-            app is listed there and you do not want it to have access, remove it.
+            The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not
+            want it to have access, remove it.
           </Trans>
         </Typography>
         <Typography color="text.secondary">

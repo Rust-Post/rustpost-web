@@ -389,6 +389,9 @@ describe("consent page", () => {
     // The server did record the grant: the page must not deny it.
     expect(server.oauth!.grants).toHaveLength(before + 1);
     expect(screen.getByRole("alert")).toHaveTextContent(reason);
+    // True for every cause, including an answer the page heard but would not follow.
+    expect(screen.getByText(/^The server may have recorded your approval, so the app could already have access\./)).toBeInTheDocument();
+    expect(screen.queryByText(/did not hear back/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing was shared/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();

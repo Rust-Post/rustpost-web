@@ -5912,6 +5912,10 @@ msgstr ""
 msgid "The server had a problem. Try again later."
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The server refused this message."
 msgstr ""
@@ -6898,10 +6902,6 @@ msgstr ""
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Your answer: {answered}"
-msgstr ""
-
-#: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
 msgstr ""
 
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
