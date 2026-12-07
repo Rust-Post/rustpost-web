@@ -26,6 +26,14 @@ function logRequests(requests: () => string[]): URLSearchParams[] {
     .map((request) => new URLSearchParams(request.split("?")[1] ?? ""));
 }
 
+/**
+ * A button of the page header. Searching the whole page by role computes the
+ * accessible name of every line's Copy button, which takes seconds and made
+ * slow CI runners time out.
+ */
+const headerButton = (name: string) =>
+  within(screen.getByRole("heading", { name: "Logs" }).closest("header")!).getByRole("button", { name });
+
 const lastLogRequest = (requests: () => string[]) => logRequests(requests).at(-1)!;
 const lines = () => within(screen.getByRole("log", { name: "Server log" })).queryAllByRole("listitem");
 
@@ -111,7 +119,7 @@ describe("logs", () => {
     const { user, server, requests } = renderApp({ signedInAs: ADMIN, path: "/logs" });
     await waitFor(() => expect(lines().length).toBeGreaterThan(100));
 
-    await user.click(screen.getByRole("button", { name: "Pause" }));
+    await user.click(headerButton("Pause"));
     expect(screen.getByText("Paused: new lines aren't fetched.")).toBeInTheDocument();
     const sent = logRequests(requests).length;
     const shown = lines().length;
@@ -124,7 +132,7 @@ describe("logs", () => {
     expect(screen.queryByText("logged while paused")).not.toBeInTheDocument();
     expect(lines()).toHaveLength(shown);
 
-    await user.click(screen.getByRole("button", { name: "Resume" }));
+    await user.click(headerButton("Resume"));
     expect(await screen.findByText("logged while paused")).toBeInTheDocument();
     expect(lines()).toHaveLength(shown + 1);
     expect(screen.getByText("Following: new lines appear by themselves.")).toBeInTheDocument();
