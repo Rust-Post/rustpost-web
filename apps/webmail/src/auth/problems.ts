@@ -40,7 +40,12 @@ export function requestErrorMessage(error: unknown): MessageDescriptor {
 
 /** The codes that end an authorization request: nothing may be shown or redirected (docs/mcp.md 6.2). */
 export function isOAuthRefusal(error: unknown): boolean {
-  return error instanceof ProblemError && error.code.startsWith("oauth.");
+  return error instanceof ProblemError && error.code.startsWith("oauth.") && !isAccountChanged(error);
+}
+
+/** The decision named an account that is no longer the one signed in: another tab changed it. */
+export function isAccountChanged(error: unknown): boolean {
+  return error instanceof ProblemError && error.code === "oauth.account_changed";
 }
 
 /** Translated text for a failed consent request (the page at `/oauth/authorize`). */
@@ -63,6 +68,8 @@ export function oauthErrorMessage(error: unknown): MessageDescriptor {
         return msg`A security check blocked the request. Reload the page and try again.`;
       case "request.invalid":
         return msg`This connection request is not valid. Go back to the app and try again.`;
+      case "oauth.account_changed":
+        return msg`The account signed in to this browser changed in another tab.`;
       default:
         return msg`The server had a problem. Try again later.`;
     }

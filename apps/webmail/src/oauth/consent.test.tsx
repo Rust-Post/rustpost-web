@@ -4,7 +4,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthErrorMessage } from "../auth/problems.ts";
+import { OTHER_ACCOUNT } from "../mock/credentials.ts";
+import { ACCOUNT_ID } from "../mock/data.ts";
 import { MOCK_OAUTH_CLAUDE, MOCK_OAUTH_REGISTERED, MOCK_OAUTH_UNREACHABLE } from "../mock/oauth.ts";
+import { MockServer } from "../mock/server.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import { setNavigate } from "./navigate.ts";
 import { publisherHost } from "./client.ts";
@@ -47,6 +50,12 @@ function posted(fetchMock: ReturnType<typeof renderApp>["fetchMock"], path: stri
 }
 
 const scope = (name: RegExp) => screen.getByRole("checkbox", { name });
+
+/** A problem answer, or with no body a bare status page from something in between. */
+const problemResponse = (status: number, body: Record<string, unknown> | null) =>
+  body === null
+    ? new Response("<html>Bad gateway</html>", { status, headers: { "Content-Type": "text/html" } })
+    : new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/problem+json" } });
 
 describe("consent page", () => {
   it("shows the app, where it returns to and the account, without warnings for a verified web client", async () => {
@@ -111,7 +120,7 @@ describe("consent page", () => {
     await user.click(scope(/^Organize your mail/));
     await user.click(screen.getByRole("button", { name: "Allow" }));
     await waitFor(() => expect(navigated).toHaveLength(1));
-    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([{ request: CLAUDE, approve: true, scopes: ["mail:read"] }]);
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([{ request: CLAUDE, accountId: ACCOUNT_ID, approve: true, scopes: ["mail:read"] }]);
     const target = new URL(navigated[0]!);
     expect(target.origin + target.pathname).toBe("https://claude.ai/callback");
     expect(target.searchParams.get("code")).toMatch(/^mock-code-/);
@@ -153,7 +162,7 @@ describe("consent page", () => {
     const before = server.oauth?.grants.length;
     await user.click(screen.getByRole("button", { name: "Deny" }));
     await waitFor(() => expect(navigated).toHaveLength(1));
-    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([{ request: CLAUDE, approve: false }]);
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([{ request: CLAUDE, accountId: ACCOUNT_ID, approve: false }]);
     expect(new URL(navigated[0]!).searchParams.get("error")).toBe("access_denied");
     expect(server.oauth?.grants).toHaveLength(before ?? -1);
   });
@@ -417,6 +426,76 @@ describe("consent and the session", () => {
     expect(navigated).toEqual([]);
   });
 
+  it.each([
+    ["an approval", "Allow"],
+    ["a denial", "Deny"],
+  ])("shows consent again for the account now signed in when another tab changed it before %s", async (_case, button) => {
+    const user = userEvent.setup();
+    let elsewhere = false;
+    const { fetchMock, server } = open(CLAUDE, { signedIn: true, server: { signedInElsewhere: () => elsewhere } });
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    expect(screen.getByText("Signed in as").parentElement).toHaveTextContent("demo@rustpost.test");
+    const before = server.oauth!.grants.length;
+    await user.click(scope(/^Send mail as you/));
+    elsewhere = true;
+    await user.click(screen.getByRole("button", { name: button }));
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent("The signed-in account changed in another tab");
+    await waitFor(() => expect(screen.getByText("Signed in as").parentElement).toHaveTextContent(OTHER_ACCOUNT.username));
+    expect(screen.getByText("Signed in as").parentElement).not.toHaveTextContent("demo@rustpost.test");
+    // The earlier choices were made for the other account.
+    expect(scope(/^Send mail as you/)).not.toBeChecked();
+    expect(server.oauth!.grants).toHaveLength(before);
+    expect(navigated).toEqual([]);
+    expect(posted(fetchMock, "/api/oauth/authorize/decide")).toEqual([expect.objectContaining({ accountId: ACCOUNT_ID })]);
+    expect(posted(fetchMock, "/api/oauth/authorize/check")).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(navigated).toHaveLength(1));
+    expect(new URL(navigated[0]!).searchParams.get("code")).toMatch(/^mock-code-/);
+    expect(posted(fetchMock, "/api/oauth/authorize/decide").at(-1)).toMatchObject({ accountId: OTHER_ACCOUNT.accountId, approve: true });
+    expect(server.oauth!.grants).toHaveLength(before + 1);
+  });
+
+  it("asks who is signed in again on Try again when that failed after the account changed", async () => {
+    const user = userEvent.setup();
+    let elsewhere = false;
+    const { fetchMock } = open(CLAUDE, { signedIn: true, server: { signedInElsewhere: () => elsewhere } });
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    const real = fetchMock.getMockImplementation()!;
+    let offline = true;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (offline && String(input).endsWith("/api/auth/me")) throw new TypeError("offline");
+      return real(input, init);
+    });
+    elsewhere = true;
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "This app can't be connected" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Can't reach the server.");
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+    offline = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    await waitFor(() => expect(screen.getByText("Signed in as").parentElement).toHaveTextContent(OTHER_ACCOUNT.username));
+  });
+
+  it("returns to the login page when nobody is signed in any more after the account changed", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/decide")) return problemResponse(409, { status: 409, code: "oauth.account_changed" });
+      if (String(input).endsWith("/api/auth/me")) return problemResponse(401, { status: 401, code: "auth.required" });
+      return real(input, init);
+    });
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(navigated).toEqual([]);
+  });
+
   it("opens the mailbox, not consent, on any other path", async () => {
     window.history.replaceState(null, "", "/oauth/authorized?client_id=x");
     const { fetchMock } = renderApp({ signedIn: true });
@@ -483,8 +562,25 @@ describe("authorization request helpers", () => {
   });
 
   it("gives each oauth code its own text", () => {
-    const codes = ["oauth.invalid_client", "oauth.invalid_redirect_uri", "oauth.client_unreachable", "server.error"];
+    const codes = ["oauth.invalid_client", "oauth.invalid_redirect_uri", "oauth.client_unreachable", "oauth.account_changed", "server.error"];
     const messages = codes.map((code) => i18n._(oauthErrorMessage(new ProblemError(400, { code }))));
     expect(new Set(messages).size).toBe(codes.length);
+  });
+});
+
+describe("the mock's decision contract", () => {
+  const request = { ...CLAUDE, scope: "mail:read" };
+
+  it("requires the account the page showed and refuses another with 409, creating nothing", async () => {
+    let elsewhere = false;
+    const server = new MockServer({ signedInElsewhere: () => elsewhere, storage: null });
+    const before = server.oauth!.grants.length;
+    expect(server.oauth!.decide({ request, approve: true, scopes: ["mail:read"] })).toMatchObject({ problem: ["request.invalid", expect.any(String)] });
+    elsewhere = true;
+    expect(server.oauth!.decide({ request, accountId: ACCOUNT_ID, approve: true, scopes: ["mail:read"] })).toEqual({ problem: ["oauth.account_changed", expect.any(String)], status: 409 });
+    expect(server.oauth!.decide({ request, accountId: ACCOUNT_ID, approve: false })).toMatchObject({ status: 409 });
+    expect(server.oauth!.grants).toHaveLength(before);
+    expect(server.oauth!.decide({ request, accountId: OTHER_ACCOUNT.accountId, approve: true, scopes: ["mail:read"] })).toMatchObject({ status: 200 });
+    expect(server.oauth!.grants).toHaveLength(before + 1);
   });
 });

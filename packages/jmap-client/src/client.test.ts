@@ -220,14 +220,19 @@ describe("OAuthApi", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ request });
   });
 
-  it("sends the ticked scopes only with an approval", async () => {
+  it("sends the ticked scopes only with an approval, and the account shown with either decision", async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit = {}) => json({ redirect: "https://app.example/cb?code=c" }));
     const api = new OAuthApi({ fetch });
-    await api.authorizeDecide(request, { approve: true, scopes: ["mail:read"] });
-    await api.authorizeDecide(request, { approve: false });
+    await api.authorizeDecide(request, "A1", { approve: true, scopes: ["mail:read"] });
+    await api.authorizeDecide(request, "A1", { approve: false });
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/oauth/authorize/decide", "/api/oauth/authorize/decide"]);
-    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ request, approve: true, scopes: ["mail:read"] });
-    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ request, approve: false });
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ request, accountId: "A1", approve: true, scopes: ["mail:read"] });
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ request, accountId: "A1", approve: false });
+  });
+
+  it("reports a decision for an account that is no longer signed in", async () => {
+    const fetch = vi.fn(async () => json({ status: 409, code: "oauth.account_changed" }, 409));
+    await expect(new OAuthApi({ fetch }).authorizeDecide(request, "A1", { approve: false })).rejects.toMatchObject({ status: 409, code: "oauth.account_changed" });
   });
 
   it("reports the oauth problem codes", async () => {

@@ -13,7 +13,7 @@ import { CALENDARS, MockCalendar, PRINCIPALS, RUSTPOST_CALENDARS } from "./calen
 import { CONTACTS, MockContacts, RUSTPOST_CONTACTS } from "./contacts.ts";
 import { CRYPTO, MockCrypto, cryptoSampleEmails, type MockCryptoOptions } from "./crypto.ts";
 import { emailFromRaw, removeTopBcc } from "./cryptoDetect.ts";
-import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
+import { DEMO_PASSWORD, DEMO_USERNAME, OTHER_ACCOUNT } from "./credentials.ts";
 import { MockOAuth, type MockOAuthOptions } from "./oauth.ts";
 import { listIdOf, MockSieve, RUSTPOST_SIEVE, SIEVE, VACATION, type MockSieveOptions } from "./sieve.ts";
 import {
@@ -58,6 +58,12 @@ export interface MockServerOptions {
   crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
   /** AI access (docs/mcp.md 6); false leaves `mcp` out of `Me` and the endpoints unanswered. */
   oauth?: false | Pick<MockOAuthOptions, "noGrants">;
+  /**
+   * True while another tab has replaced this browser's sign-in with
+   * OTHER_ACCOUNT: the session cookie is shared, so `Me` and the consent
+   * decision then answer for that account.
+   */
+  signedInElsewhere?: () => boolean;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -229,6 +235,7 @@ export class MockServer {
             ...options.oauth,
             now: () => this.#now(),
             origin: () => (typeof window !== "undefined" && window.location.origin.startsWith("http") ? window.location.origin : "https://mail.example.test"),
+            accountId: () => this.#me().accountId,
           });
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
@@ -327,7 +334,7 @@ export class MockServer {
         return json(await this.#api(body));
     }
     if (this.oauth) {
-      const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(400, ...result.problem) : json(result.body, result.status));
+      const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(result.status ?? 400, ...result.problem) : json(result.body, result.status));
       const grant = /^\/api\/oauth\/grants\/([^/]+)$/.exec(pathname);
       if (grant && method === "DELETE") {
         this.oauth.remove(decodeURIComponent(grant[1] ?? ""));
@@ -399,7 +406,9 @@ export class MockServer {
   }
 
   #me() {
-    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...(this.oauth ? { mcp: true } : {}) };
+    const mcp = this.oauth ? { mcp: true } : {};
+    if (this.#options.signedInElsewhere?.()) return { ...OTHER_ACCOUNT, admin: false, ...mcp };
+    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...mcp };
   }
 
   #setSignedIn(value: boolean) {

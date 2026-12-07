@@ -1,3 +1,13 @@
 /** The mock server's only account. */
 export const DEMO_USERNAME = "demo@rustpost.test";
 export const DEMO_PASSWORD = "demo";
+
+/**
+ * Who another tab signed in as, when a test or the demo says so: `Me` and the
+ * consent page's account check answer for it (docs/mcp.md 6.2). The mailbox
+ * behind it is still the demo user's.
+ */
+export const OTHER_ACCOUNT = { accountId: "B5e3a8c0", username: "work@rustpost.test", displayName: "Work Account" } as const;
+
+/** localStorage key (shared by the tabs of an origin): "other" makes another tab's sign-in the current one. */
+export const OTHER_SIGN_IN_KEY = "rustpost.mock.signedInElsewhere";

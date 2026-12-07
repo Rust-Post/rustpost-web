@@ -49,10 +49,15 @@ export interface MockOAuthOptions {
   origin: () => string;
   /** Start without connected apps (the empty state). */
   noGrants?: boolean;
+  /** The account the session cookie signs in now, which a decision must name. */
+  accountId: () => string;
 }
 
+/** A problem answer; 400 unless `status` says otherwise. */
+type Problem = { problem: [code: string, title: string]; status?: number };
+
 type Checked =
-  | { problem: [code: string, title: string] }
+  | Problem
   | { redirect: string }
   | { client: MockClient; redirectUri: string; scopes: string[]; state: string | null };
 
@@ -140,7 +145,7 @@ export class MockOAuth {
   }
 
   /** `POST /api/oauth/authorize/check`. */
-  check(body: Json): { status: number; body: Json } | { problem: [string, string] } {
+  check(body: Json): { status: number; body: Json } | Problem {
     const checked = this.#validate(body.request);
     if ("problem" in checked) return checked;
     if ("redirect" in checked) return { status: 200, body: checked };
@@ -163,7 +168,12 @@ export class MockOAuth {
   }
 
   /** `POST /api/oauth/authorize/decide`. */
-  decide(body: Json): { status: number; body: Json } | { problem: [string, string] } {
+  decide(body: Json): { status: number; body: Json } | Problem {
+    // The page names the account it showed; the cookie may have changed hands since.
+    if (typeof body.accountId !== "string") return { problem: ["request.invalid", "accountId is required"] };
+    if (body.accountId !== this.#options.accountId()) {
+      return { problem: ["oauth.account_changed", "Another account is signed in now"], status: 409 };
+    }
     const checked = this.#validate(body.request);
     if ("problem" in checked) return checked;
     if ("redirect" in checked) return { status: 200, body: checked };

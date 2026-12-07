@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ACCOUNT_ID } from "../../mock/data.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
 import { renderApp } from "../../test/renderApp.tsx";
 
@@ -224,7 +225,7 @@ describe("connected apps", () => {
   it("lists an app approved on the consent page", async () => {
     const { dialog, server } = await openSettings();
     const request = { client_id: "https://claude.ai/oauth/client.json", redirect_uri: "https://claude.ai/callback", response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256", scope: "mail:read mail:send" };
-    expect(server.oauth!.decide({ request, approve: true, scopes: ["mail:send"] })).toMatchObject({ status: 200 });
+    expect(server.oauth!.decide({ request, accountId: ACCOUNT_ID, approve: true, scopes: ["mail:send"] })).toMatchObject({ status: 200 });
     await userEvent.setup().click(await within(dialog).findByRole("button", { name: "Connected apps" }));
     const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
     expect(list.children).toHaveLength(3);

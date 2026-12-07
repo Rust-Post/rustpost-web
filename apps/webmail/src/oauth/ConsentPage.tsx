@@ -16,7 +16,7 @@ import { isAuthRequired, isOAuthRedirect, type OAuthClient, type OAuthConsent, t
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { oauth } from "../api.ts";
 import { CardPage } from "../auth/CardPage.tsx";
-import { isOAuthRefusal, oauthErrorMessage } from "../auth/problems.ts";
+import { isAccountChanged, isOAuthRefusal, oauthErrorMessage } from "../auth/problems.ts";
 import { useSession } from "../auth/session.tsx";
 import { navigateTo } from "./navigate.ts";
 import { publisherHost } from "./client.ts";
@@ -81,11 +81,13 @@ function Heading({ ref, children }: { ref: React.Ref<HTMLHeadingElement>; childr
  */
 export default function ConsentPage() {
   const { i18n } = useLingui();
-  const { expire } = useSession();
+  const { expire, reload } = useSession();
   // Read once: what the user is shown and what is decided are the same request.
   const [request] = useState(() => authorizeRequest(window.location.search));
   const [state, setState] = useState<State>(() => (request ? { status: "checking" } : { status: "error", message: INVALID_REQUEST, retry: false }));
   const [attempt, setAttempt] = useState(0);
+  /** A decision was refused because another tab signed in someone else: ask who is signed in before checking again. */
+  const [accountChanged, setAccountChanged] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   /** Returns to the app, or stops if the answer is not an address to return to. */
@@ -101,15 +103,24 @@ export default function ConsentPage() {
     if (isAuthRequired(error)) expire();
     else setState({ status: "error", message: oauthErrorMessage(error), retry: !isOAuthRefusal(error) });
   };
-  const handlers = useRef({ leave, fail });
+  const recheck = () => {
+    setState({ status: "checking" });
+    setAttempt((count) => count + 1);
+  };
+  const handlers = useRef({ leave, fail, reload, accountChanged });
   useEffect(() => {
-    handlers.current = { leave, fail };
+    handlers.current = { leave, fail, reload, accountChanged };
   });
 
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
-    oauth.authorizeCheck(request, controller.signal).then(
+    const check = async () => {
+      // The consent must name the account the decision will be checked against.
+      if (handlers.current.accountChanged) await handlers.current.reload(controller.signal);
+      return oauth.authorizeCheck(request, controller.signal);
+    };
+    check().then(
       (answer) => {
         if (controller.signal.aborted) return;
         if (isOAuthRedirect(answer)) {
@@ -135,7 +146,18 @@ export default function ConsentPage() {
   if (state.status === "consent" && request) {
     return (
       <CardPage maxWidth={520}>
-        <ConsentForm consent={state.consent} request={request} headingRef={headingRef} onRedirect={leave} onRefused={fail} />
+        <ConsentForm
+          consent={state.consent}
+          request={request}
+          headingRef={headingRef}
+          accountChanged={accountChanged}
+          onRedirect={leave}
+          onRefused={fail}
+          onAccountChanged={() => {
+            setAccountChanged(true);
+            recheck();
+          }}
+        />
       </CardPage>
     );
   }
@@ -181,14 +203,7 @@ export default function ConsentPage() {
           <Trans>Nothing was shared with the app. You can close this page.</Trans>
         </Typography>
         {state.retry && (
-          <Button
-            variant="outlined"
-            sx={{ mt: 3 }}
-            onClick={() => {
-              setState({ status: "checking" });
-              setAttempt((count) => count + 1);
-            }}
-          >
+          <Button variant="outlined" sx={{ mt: 3 }} onClick={recheck}>
             <Trans>Try again</Trans>
           </Button>
         )}
@@ -225,15 +240,21 @@ function ConsentForm({
   consent,
   request,
   headingRef,
+  accountChanged,
   onRedirect,
   onRefused,
+  onAccountChanged,
 }: {
   consent: OAuthConsent;
   request: OAuthRequest;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
+  /** This consent replaces one shown for an account another tab signed out. */
+  accountChanged: boolean;
   onRedirect: (redirect: unknown) => void;
   /** The session ended, or the server refused the request itself. */
   onRefused: (error: unknown) => void;
+  /** The server refused the decision: the account shown is no longer the one signed in. */
+  onAccountChanged: () => void;
 }) {
   const { t, i18n } = useLingui();
   const theme = useTheme();
@@ -260,9 +281,14 @@ function ConsentForm({
     setBusy(approve ? "allow" : "deny");
     setError(null);
     try {
-      const answer = await oauth.authorizeDecide(request, approve ? { approve: true, scopes: granted } : { approve: false });
+      // The account shown binds the decision: the cookie may belong to another sign-in by now.
+      const answer = await oauth.authorizeDecide(request, me.accountId, approve ? { approve: true, scopes: granted } : { approve: false });
       onRedirect(answer?.redirect);
     } catch (failure) {
+      if (isAccountChanged(failure)) {
+        onAccountChanged();
+        return;
+      }
       if (isAuthRequired(failure) || isOAuthRefusal(failure)) {
         onRefused(failure);
         return;
@@ -333,6 +359,14 @@ function ConsentForm({
       <Heading ref={headingRef}>
         <Trans>Let {app} use your mail?</Trans>
       </Heading>
+      {accountChanged && (
+        <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
+          <AlertTitle>
+            <Trans>The signed-in account changed in another tab</Trans>
+          </AlertTitle>
+          <Trans>Nothing was shared. This page now shows the account signed in to this browser; check it before you decide.</Trans>
+        </Alert>
+      )}
       <Typography color="text.secondary" sx={{ mb: 2 }}>
         <Trans>An app is asking for access to your mailbox on this server. Check who is asking before you decide.</Trans>
       </Typography>

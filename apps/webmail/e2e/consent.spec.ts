@@ -189,3 +189,28 @@ test("connected apps in settings: the address, the list, remove access", async (
   await expect(list.locator("> li")).toHaveCount(1);
   await expect(dialog.getByText("Access removed for Inbox Helper.")).toBeVisible();
 });
+
+test("when another tab signs in as someone else, consent is asked again for that account", async ({ page }) => {
+  const errors = watchConsole(page);
+  await settings(page, { theme: "light" });
+  await stubCallback(page, "https://claude.ai/callback**");
+  await page.goto(authorizeUrl());
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeVisible();
+  await expect(page.getByText("demo@rustpost.test")).toBeVisible();
+
+  // The mock's stand-in for another tab replacing the shared session cookie.
+  await page.evaluate(() => localStorage.setItem("rustpost.mock.signedInElsewhere", "other"));
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect(page.getByRole("alert")).toContainText("The signed-in account changed in another tab");
+  await expect(page.getByText("work@rustpost.test")).toBeVisible();
+  await expect(page.getByText("demo@rustpost.test")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+  await checkAccessibility(page, "consent after the account changed");
+
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect(page.getByRole("heading", { name: "Back in the app" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("code")).toMatch(/^mock-code-/);
+  expect(errors).toEqual([]);
+});

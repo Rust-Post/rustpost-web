@@ -14,6 +14,12 @@ interface SessionValue {
   signOut: () => Promise<void>;
   /** Call when any request answers `auth.required`. */
   expire: () => void;
+  /**
+   * Asks the server who is signed in now: the cookie is shared by the tabs,
+   * and another one may have signed in as someone else. Fails like `auth.me`,
+   * except that `auth.required` ends the session.
+   */
+  reload: (signal?: AbortSignal) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -77,7 +83,24 @@ export function AuthGate() {
   }, []);
 
   const me = state.status === "signed-in" ? state.me : null;
-  const value = useMemo(() => (me ? { me, signOut, expire } : null), [me, signOut, expire]);
+  const accountId = me?.accountId ?? null;
+  const reload = useCallback(
+    async (signal?: AbortSignal) => {
+      let fresh: Me;
+      try {
+        fresh = await auth.me(signal);
+      } catch (error) {
+        if (!isAuthRequired(error)) throw error;
+        expire();
+        return;
+      }
+      // Keys unlocked for one account must not stay for the next (crypto.md 7.4).
+      if (accountId !== null && accountId !== fresh.accountId) resetCryptoStores();
+      setState({ status: "signed-in", me: fresh });
+    },
+    [expire, accountId],
+  );
+  const value = useMemo(() => (me ? { me, signOut, expire, reload } : null), [me, signOut, expire, reload]);
 
   if (state.status === "loading") return <ShellSkeleton />;
   if (state.status === "anonymous" || !value) {

@@ -76,8 +76,14 @@ export class OAuthApi {
     return this.#http.post<OAuthAuthorizeAnswer>("/api/oauth/authorize/check", { request }, signal);
   }
 
-  authorizeDecide(request: OAuthRequest, decision: OAuthDecision, signal?: AbortSignal): Promise<OAuthRedirect> {
-    const body = decision.approve ? { request, approve: true, scopes: [...decision.scopes] } : { request, approve: false };
+  /**
+   * Sends the user's decision. `accountId` is the account the page showed
+   * (`Me.accountId`): the cookie is whatever session the browser holds now,
+   * which another tab may have replaced, so the server refuses with 409
+   * `oauth.account_changed` when they differ (mcp.md 6.2).
+   */
+  authorizeDecide(request: OAuthRequest, accountId: string, decision: OAuthDecision, signal?: AbortSignal): Promise<OAuthRedirect> {
+    const body = decision.approve ? { request, accountId, approve: true, scopes: [...decision.scopes] } : { request, accountId, approve: false };
     return this.#http.post<OAuthRedirect>("/api/oauth/authorize/decide", body, signal);
   }
 

@@ -1,4 +1,5 @@
 import { MOCK_UPLOAD_PATH } from "./blobs.ts";
+import { OTHER_SIGN_IN_KEY } from "./credentials.ts";
 import { MockServer } from "./server.ts";
 
 /**
@@ -20,7 +21,22 @@ export function installMock(): MockServer {
   } catch {
     noDemoKey = false;
   }
-  const server = new MockServer({ latency: [120, 450], storage, arrivalAfterMs: 75_000, deliveryDelayMs: 1500, crypto: { samples: true, noDemoKey } });
+  // Read on every request: localStorage is shared by the tabs, like the session cookie.
+  const stored = (key: string, value: string) => () => {
+    try {
+      return window.localStorage.getItem(key) === value;
+    } catch {
+      return false;
+    }
+  };
+  const server = new MockServer({
+    latency: [120, 450],
+    storage,
+    arrivalAfterMs: 75_000,
+    deliveryDelayMs: 1500,
+    crypto: { samples: true, noDemoKey },
+    signedInElsewhere: stored(OTHER_SIGN_IN_KEY, "other"),
+  });
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
