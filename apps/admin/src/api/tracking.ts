@@ -95,8 +95,10 @@ export type TraceEvent =
       tls: AttemptTls;
       /**
        * The TLS policy of the host the transaction ran with, or of the last
-       * host tried: `opportunistic`, `dane`, `dane-encrypt-only`, `required`,
-       * `smarthost`, or `dane-fail: <why>` (docs/dane.md 4). null when local or
+       * host tried: `opportunistic`, `dane`, `dane-encrypt-only`, `required`
+       * (an enforced MTA-STS policy), `mta-sts-testing`, `smarthost`, or
+       * `dane-fail: <why>` and `mta-sts-fail: <why>` (docs/dane.md 4,
+       * docs/mta-sts.md 5). null when local or
        * when no host was tried; absent in traces written before DANE.
        */
       tlsPolicy?: string | null;

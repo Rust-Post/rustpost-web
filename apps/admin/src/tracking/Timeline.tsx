@@ -255,7 +255,10 @@ function AttemptTlsLine({ tls }: { tls: AttemptTls }) {
   );
 }
 
-/** The TLS policies of an `attempt` (docs/dane.md 3 and 4), apart from `dane-fail: <why>`. */
+/**
+ * The TLS policies of an `attempt` (server docs/dane.md 3 and 4, docs/mta-sts.md 5), apart from
+ * `dane-fail: <why>` and `mta-sts-fail: <why>`.
+ */
 const TLS_POLICIES: Record<string, { label: MessageDescriptor; explanation: MessageDescriptor }> = {
   dane: {
     label: msg`DANE`,
@@ -267,11 +270,15 @@ const TLS_POLICIES: Record<string, { label: MessageDescriptor; explanation: Mess
   },
   opportunistic: {
     label: msg`Opportunistic`,
-    explanation: msg`The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption.`,
+    explanation: msg`Neither DANE nor an MTA-STS policy covers the recipient's domain, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption.`,
   },
   required: {
     label: msg`Encryption required (MTA-STS)`,
     explanation: msg`The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate.`,
+  },
+  "mta-sts-testing": {
+    label: msg`MTA-STS, testing`,
+    explanation: msg`The recipient's domain publishes an MTA-STS policy in testing mode, so the message was delivered as it would be without one; the server only noted in its log what the policy would have refused.`,
   },
   smarthost: {
     label: msg`Relay`,
@@ -280,8 +287,9 @@ const TLS_POLICIES: Record<string, { label: MessageDescriptor; explanation: Mess
 };
 
 const DANE_FAIL = "dane-fail:";
+const MTA_STS_FAIL = "mta-sts-fail:";
 
-/** The TLS policy of an attempt: what protected the connection, or why DANE ruled the host out. */
+/** The TLS policy of an attempt: what protected the connection, or why DANE or MTA-STS ruled the host out. */
 function TlsPolicyLine({ policy, reply }: { policy: string | null | undefined; reply: string | null }) {
   const { i18n } = useLingui();
   if (!policy) return null;
@@ -299,6 +307,22 @@ function TlsPolicyLine({ policy, reply }: { policy: string | null | undefined; r
         </Detail>
         {/* A failed connection's reason is often the reply shown below already. */}
         {why && why !== reply && <Reply label={<Trans>Why DANE ruled the server out</Trans>}>{why}</Reply>}
+      </>
+    );
+  }
+  if (policy.startsWith(MTA_STS_FAIL)) {
+    const why = policy.slice(MTA_STS_FAIL.length).trim();
+    return (
+      <>
+        <Detail>
+          <Trans>
+            TLS policy: MTA-STS failed. The recipient's domain publishes a policy that allows only the mail servers it
+            names, over an encrypted connection with a valid certificate, and this server didn't qualify, so nothing
+            was sent to it. The message waits and is tried again; if it keeps failing, the recipient's administrator
+            has to fix their policy, mail servers or certificate.
+          </Trans>
+        </Detail>
+        {why && why !== reply && <Reply label={<Trans>Why MTA-STS ruled the server out</Trans>}>{why}</Reply>}
       </>
     );
   }
