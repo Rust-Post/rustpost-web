@@ -15,7 +15,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { NetworkError, type OAuthGrant } from "@rustpost/jmap-client";
 import { msg } from "@lingui/core/macro";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { oauth } from "../../api.ts";
 import { requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost } from "../../auth/session.tsx";
@@ -79,11 +79,16 @@ export default function ConnectedAppsPage() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   /**
-   * The address the clipboard was given. The confirmation shows only while it
-   * is the one on screen: the announced address can replace the fallback
-   * after a copy, or while one is still being written.
+   * What the page knows of the clipboard: `holds` is the address its last
+   * successful write put there, `failed` the address of a write that failed
+   * since. A failed write leaves the clipboard as it was, so it neither hides
+   * an earlier copy of the same address nor counts as one. The confirmation
+   * shows only for the address on screen: the announced address can replace
+   * the fallback after a copy, or while one is still being written.
    */
-  const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
+  const [clipboard, setClipboard] = useState<{ holds: string | null; failed: string | null }>({ holds: null, failed: null });
+  /** The writes, one after another in click order (see copy). */
+  const writes = useRef<Promise<void>>(Promise.resolve());
   const [removing, setRemoving] = useState<OAuthGrant | null>(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
@@ -92,7 +97,8 @@ export default function ConnectedAppsPage() {
   // Until the server says otherwise, the address of this page's origin. They
   // differ behind a development proxy or when the public name is another.
   const [address, setAddress] = useState(window.location.origin + MCP_PATH);
-  const copied = copiedAddress === address;
+  const copied = clipboard.holds === address;
+  const copyFailed = !copied && clipboard.failed === address;
   const tag = intlLocale(locale);
   const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
   const moment = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" });
@@ -122,14 +128,20 @@ export default function ConnectedAppsPage() {
     return () => controller.abort();
   }, [attempt, authLost]);
 
-  const copy = async () => {
+  const copy = () => {
     const value = address;
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedAddress(value);
-    } catch {
-      setCopiedAddress(null);
-    }
+    // Separate writeText calls are not ordered: an earlier one could finish
+    // last and leave the fallback address on the clipboard. Each waits for
+    // the one before, so the last click is the last write, and `holds`
+    // follows the clipboard.
+    writes.current = writes.current.then(async () => {
+      try {
+        await navigator.clipboard.writeText(value);
+        setClipboard({ holds: value, failed: null });
+      } catch {
+        setClipboard((current) => ({ holds: current.holds, failed: value }));
+      }
+    });
   };
 
   const remove = async () => {
@@ -169,7 +181,7 @@ export default function ConnectedAppsPage() {
               endAdornment: (
                 <InputAdornment position="end">
                   <Tooltip title={copied ? t`Copied` : t`Copy`}>
-                    <IconButton aria-label={t`Copy the address`} onClick={() => void copy()} edge="end">
+                    <IconButton aria-label={t`Copy the address`} onClick={copy} edge="end">
                       {copied ? <CheckIcon /> : <ContentCopyOutlinedIcon />}
                     </IconButton>
                   </Tooltip>
@@ -179,7 +191,7 @@ export default function ConnectedAppsPage() {
           }}
         />
         <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 0.5, minHeight: 20 }}>
-          {copied ? t`Copied to the clipboard.` : ""}
+          {copied ? t`Copied to the clipboard.` : copyFailed ? t`Couldn't copy the address. Select it and copy it yourself.` : ""}
         </Typography>
       </Section>
 

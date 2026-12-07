@@ -97,6 +97,84 @@ describe("connected apps", () => {
     expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
   });
 
+  /** A clipboard whose writes land only when the test says so, each with its own outcome. */
+  function slowClipboard() {
+    const state = { text: "", pending: [] as { value: string; land: () => void; fail: () => void }[] };
+    vi.spyOn(navigator.clipboard, "writeText").mockImplementation(
+      (value: string) =>
+        new Promise<void>((resolve, reject) =>
+          state.pending.push({
+            value,
+            land: () => {
+              state.text = value;
+              resolve();
+            },
+            fail: () => reject(new DOMException("Document is not focused.", "NotAllowedError")),
+          }),
+        ),
+    );
+    /** Settles the oldest pending write. */
+    const next = async (outcome: "land" | "fail" = "land") => {
+      await waitFor(() => expect(state.pending.length).toBeGreaterThan(0));
+      state.pending.shift()![outcome]();
+    };
+    return { state, next };
+  }
+
+  it("writes overlapping copies in click order, so the clipboard ends with the last address copied", async () => {
+    const { user, dialog, address, announce } = await openWithSlowDiscovery();
+    const clipboard = slowClipboard();
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    announce();
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    // The second write waits for the first: had both started, the first could land last.
+    expect(clipboard.state.pending.map((write) => write.value)).toEqual([`${window.location.origin}/mcp`]);
+    await clipboard.next();
+    await clipboard.next();
+    expect(clipboard.state.text).toBe("https://mail.example.org/mcp");
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+  });
+
+  it("keeps the confirmation when a later copy of the same address fails, which leaves the clipboard as it was", async () => {
+    const { user, dialog } = await openConnectedApps();
+    const clipboard = slowClipboard();
+    const copyButton = within(dialog).getByRole("button", { name: "Copy the address" });
+    await user.click(copyButton);
+    await clipboard.next("land");
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+    await user.click(copyButton);
+    await clipboard.next("fail");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(clipboard.state.text).toBe(`${window.location.origin}/mcp`);
+    expect(within(dialog).getByText("Copied to the clipboard.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Couldn't copy/)).not.toBeInTheDocument();
+  });
+
+  it("says a copy failed, and never that it worked, when the clipboard holds another address", async () => {
+    const { user, dialog, address, announce } = await openWithSlowDiscovery();
+    const clipboard = slowClipboard();
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    await clipboard.next("land");
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+    announce();
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    await clipboard.next("fail");
+    expect(await within(dialog).findByText("Couldn't copy the address. Select it and copy it yourself.")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Copy the address" })).toBeEnabled();
+  });
+
+  it("says a first copy failed", async () => {
+    const { user, dialog } = await openConnectedApps();
+    const clipboard = slowClipboard();
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    await clipboard.next("fail");
+    expect(await within(dialog).findByText("Couldn't copy the address. Select it and copy it yourself.")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+  });
+
   it.each([
     ["is not an address", JSON.stringify({ resource: "javascript:alert(1)" })],
     ["is missing", JSON.stringify({})],
