@@ -77,10 +77,11 @@ export class OAuthApi {
   }
 
   /**
-   * Sends the user's decision. `accountId` is the account the page showed
-   * (`Me.accountId`): the cookie is whatever session the browser holds now,
-   * which another tab may have replaced, so the server refuses with 409
-   * `oauth.account_changed` when they differ (mcp.md 6.2).
+   * Sends the user's decision (mcp.md 6.2). `accountId` is the account the
+   * page showed (`Me.accountId`): the cookie is whatever session the browser
+   * holds now, which another tab may have replaced, so the server refuses
+   * with 409 `oauth.account_changed` when they differ. That binding is part
+   * of the server's decide contract, not something the client can enforce.
    */
   authorizeDecide(request: OAuthRequest, accountId: string, decision: OAuthDecision, signal?: AbortSignal): Promise<OAuthRedirect> {
     const body = decision.approve ? { request, accountId, approve: true, scopes: [...decision.scopes] } : { request, accountId, approve: false };

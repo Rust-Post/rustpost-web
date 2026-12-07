@@ -4,8 +4,8 @@ export const DEMO_PASSWORD = "demo";
 
 /**
  * Who another tab signed in as, when a test or the demo says so: `Me` and the
- * consent page's account check answer for it (docs/mcp.md 6.2). The mailbox
- * behind it is still the demo user's.
+ * account check of a consent decision (docs/mcp.md 6.2) answer for it. The
+ * mailbox behind it is still the demo user's.
  */
 export const OTHER_ACCOUNT = { accountId: "B5e3a8c0", username: "work@rustpost.test", displayName: "Work Account" } as const;
 
