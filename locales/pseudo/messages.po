@@ -1662,6 +1662,10 @@ msgstr ""
 msgid "Could not be checked"
 msgstr ""
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Couldn't copy the address. Select it and copy it yourself."
+msgstr ""
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Country"
 msgstr ""
@@ -2830,6 +2834,10 @@ msgstr ""
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "I replaced it with a new key"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "If the app did not open, it may not have received your approval, but the approval was recorded for <0/>. To check it, or to remove the app's access, open Connected apps while signed in as that account."
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
@@ -4068,6 +4076,7 @@ msgid "Only you can see this calendar."
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Open Connected apps"
 msgstr ""
 
@@ -4712,6 +4721,10 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Return to <0>{target}</0>"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Returning to the app…"
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
@@ -5502,6 +5515,10 @@ msgstr ""
 msgid "Sunday"
 msgstr ""
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Switch account"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Syntax error"
 msgstr ""
@@ -5583,6 +5600,19 @@ msgstr ""
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The app stops being able to use your mail at once. To use it again, you connect it again."
+msgstr ""
+
+#. placeholder {0}: otherAccount.address
+#. placeholder {1}: me.username
+#. placeholder {2}: me.username
+#. placeholder {3}: otherAccount.address
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The approval was for <0>{0}</0>, but you are signed in as <1>{1}</1>. The list below is only for <2>{2}</2>: to see whether the app has access, sign in as <3>{3}</3>."
+msgstr ""
+
+#. placeholder {0}: me.username
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
@@ -5884,6 +5914,7 @@ msgid "The sender's domain (WKD)"
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The server answered in a way this page does not understand."
 msgstr ""
 
@@ -5909,12 +5940,18 @@ msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+msgid "The server may have recorded your approval, so the app could already have access to the mail of <0/>. Check Connected apps while signed in as that account: if the app is listed there and you do not want it to have access, remove it."
 msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+#~ msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+#~ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The server refused this message."
@@ -6119,6 +6156,10 @@ msgstr ""
 
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "This is a secret key. Import it under “My OpenPGP keys”."
+msgstr ""
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "This is not the account that approved the app"
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx

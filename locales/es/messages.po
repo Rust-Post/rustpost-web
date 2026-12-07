@@ -1662,6 +1662,10 @@ msgstr "Claves de tus contactos"
 msgid "Could not be checked"
 msgstr "No se pudo comprobar"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Couldn't copy the address. Select it and copy it yourself."
+msgstr "No se pudo copiar la dirección. Selecciónala y cópiala tú."
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Country"
 msgstr "País"
@@ -2831,6 +2835,10 @@ msgstr "Ya no la uso"
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "I replaced it with a new key"
 msgstr "La he sustituido por una clave nueva"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "If the app did not open, it may not have received your approval, but the approval was recorded for <0/>. To check it, or to remove the app's access, open Connected apps while signed in as that account."
+msgstr "Si la aplicación no se abrió, puede que no haya recibido tu aprobación, pero la aprobación quedó registrada para <0/>. Para comprobarlo, o para quitarle el acceso a la aplicación, abre Aplicaciones conectadas con la sesión iniciada en esa cuenta."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
@@ -4068,6 +4076,7 @@ msgid "Only you can see this calendar."
 msgstr "Solo tú puedes ver este calendario."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Open Connected apps"
 msgstr "Abrir Aplicaciones conectadas"
 
@@ -4713,6 +4722,10 @@ msgstr "Reintentar"
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Return to <0>{target}</0>"
 msgstr "Volver a <0>{target}</0>"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Returning to the app…"
+msgstr "Volviendo a la aplicación…"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Returning to the app… You can close this page if nothing happens."
@@ -5502,6 +5515,10 @@ msgstr "Direcciones sugeridas"
 msgid "Sunday"
 msgstr "Domingo"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Switch account"
+msgstr "Cambiar de cuenta"
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Syntax error"
 msgstr "Error de sintaxis"
@@ -5584,6 +5601,19 @@ msgstr "Puede que la aplicación tenga acceso a tu correo"
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The app stops being able to use your mail at once. To use it again, you connect it again."
 msgstr "La aplicación deja de poder usar tu correo de inmediato. Para volver a usarla, tendrás que conectarla otra vez."
+
+#. placeholder {0}: otherAccount.address
+#. placeholder {1}: me.username
+#. placeholder {2}: me.username
+#. placeholder {3}: otherAccount.address
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The approval was for <0>{0}</0>, but you are signed in as <1>{1}</1>. The list below is only for <2>{2}</2>: to see whether the app has access, sign in as <3>{3}</3>."
+msgstr "La aprobación fue para <0>{0}</0>, pero tienes la sesión iniciada como <1>{1}</1>. La lista de abajo es solo de <2>{2}</2>: para ver si la aplicación tiene acceso, inicia sesión como <3>{3}</3>."
+
+#. placeholder {0}: me.username
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
+msgstr "La aprobación fue para otra cuenta distinta de <0>{0}</0>, con la que tienes la sesión iniciada. La lista de abajo es solo de esta cuenta: para ver si la aplicación tiene acceso, inicia sesión con la cuenta que la aprobó."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
@@ -5884,6 +5914,7 @@ msgid "The sender's domain (WKD)"
 msgstr "El dominio del remitente (WKD)"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The server answered in a way this page does not understand."
 msgstr "El servidor respondió de una forma que esta página no entiende."
 
@@ -5909,12 +5940,18 @@ msgstr "El servidor tuvo un problema antes de confirmar tu respuesta."
 
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr "El servidor tuvo un problema. Vuelve a intentarlo más tarde."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
-msgstr "Puede que el servidor haya registrado tu aprobación, así que la aplicación podría tener ya acceso. Revisa Aplicaciones conectadas: si la aplicación aparece ahí y no quieres que tenga acceso, quítaselo."
+msgid "The server may have recorded your approval, so the app could already have access to the mail of <0/>. Check Connected apps while signed in as that account: if the app is listed there and you do not want it to have access, remove it."
+msgstr "Puede que el servidor haya registrado tu aprobación, así que la aplicación podría tener ya acceso al correo de <0/>. Revisa Aplicaciones conectadas con la sesión iniciada en esa cuenta: si la aplicación aparece ahí y no quieres que tenga acceso, quítaselo."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+#~ msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+#~ msgstr "Puede que el servidor haya registrado tu aprobación, así que la aplicación podría tener ya acceso. Revisa Aplicaciones conectadas: si la aplicación aparece ahí y no quieres que tenga acceso, quítaselo."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The server refused this message."
@@ -6120,6 +6157,10 @@ msgstr "Es una clave secreta. Impórtala en «Mis claves», no como clave públi
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "This is a secret key. Import it under “My OpenPGP keys”."
 msgstr "Es una clave secreta. Impórtala en «Mis claves OpenPGP»."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "This is not the account that approved the app"
+msgstr "Esta no es la cuenta que aprobó la aplicación"
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This is the only copy of the key"
