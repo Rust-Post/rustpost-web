@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
 import { ACCOUNT_ID } from "../../mock/data.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
 import { renderApp } from "../../test/renderApp.tsx";
+import { connectedAppsHref } from "./link.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -333,5 +335,58 @@ describe("connected apps", () => {
     expect(list.children).toHaveLength(3);
     // Newest first, as the server lists them (docs/mcp.md 6.3).
     expect(within(list.children[0] as HTMLElement).getByRole("list", { name: "What Claude may do" })).toHaveTextContent(/^Send mail as you$/);
+  });
+});
+
+describe("connected apps from a link that names the approving account", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+  const DEMO = { accountId: ACCOUNT_ID, address: "demo@rustpost.test" };
+
+  function follow(link: string, signedInElsewhere: () => boolean) {
+    window.history.replaceState(null, "", link);
+    return renderApp({ signedIn: true, server: { signedInElsewhere } });
+  }
+
+  it("says the list is another account's, names both, and leads back to the approving account", async () => {
+    const user = userEvent.setup();
+    let elsewhere = true;
+    const link = connectedAppsHref(DEMO);
+    follow(link, () => elsewhere);
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("This is not the account that approved the app");
+    expect(alert).toHaveTextContent(
+      `The approval was for demo@rustpost.test, but you are signed in as ${OTHER_ACCOUNT.username}. The list below is only for ${OTHER_ACCOUNT.username}: to see whether the app has access, sign in as demo@rustpost.test.`,
+    );
+    // The signed-in account's own list, which says nothing of the other's grants.
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+
+    await user.click(within(alert).getByRole("button", { name: "Switch account" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(window.location.pathname + window.location.hash).toBe(link);
+    elsewhere = false;
+    await user.type(screen.getByLabelText("Username"), "demo@rustpost.test");
+    await user.type(screen.getByLabelText("Password"), "demo");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    const again = await screen.findByRole("dialog", { name: "Settings" });
+    const list = await within(again).findByRole("list", { name: "Apps with access to your mail" });
+    expect(list.children).toHaveLength(2);
+    expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("shows the list without a warning when the approving account is the one signed in", async () => {
+    follow(connectedAppsHref(DEMO), () => false);
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    expect(await within(dialog).findByRole("list", { name: "Apps with access to your mail" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("still warns when the link names no address to show", async () => {
+    follow(connectedAppsHref({ accountId: ACCOUNT_ID, address: null }), () => true);
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      `The approval was for another account than ${OTHER_ACCOUNT.username}, which you are signed in as.`,
+    );
   });
 });

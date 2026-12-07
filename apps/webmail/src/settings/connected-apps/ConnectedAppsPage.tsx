@@ -3,6 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import CheckIcon from "@mui/icons-material/Check";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -18,12 +19,14 @@ import { msg } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 import { oauth } from "../../api.ts";
 import { requestErrorMessage } from "../../auth/problems.ts";
-import { useAuthLost } from "../../auth/session.tsx";
+import { useAuthLost, useSession } from "../../auth/session.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
 import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
+import type { SettingsPageProps } from "../pages.ts";
 import { Section } from "../Section.tsx";
+import { connectedAppsHref, expectedAccount } from "./link.ts";
 
 /** The MCP endpoint's path; the address shown is the server's own when it can be read (docs/mcp.md 3). */
 const MCP_PATH = "/mcp";
@@ -70,11 +73,28 @@ function loaded(answer: unknown): Load {
 type Load = { status: "loading" } | { status: "ready"; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
 
 /** Settings, "Connected apps": the MCP address to give an assistant and the apps that hold access (docs/mcp.md 6.3). */
-export default function ConnectedAppsPage() {
+export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "params">) {
   const { t, i18n } = useLingui();
   const theme = useTheme();
   const { locale } = useLocale();
+  const { me, signOut } = useSession();
   const authLost = useAuthLost();
+  /**
+   * A link from the consent page names the account that approved. The list
+   * is the signed-in account's own (docs/mcp.md 6.3): when that is another
+   * account, it cannot answer whether the approval left a grant, and the
+   * page says so instead of letting the list stand for the answer.
+   */
+  const expected = expectedAccount(params);
+  const otherAccount = expected !== null && expected.accountId !== me.accountId ? expected : null;
+  const [switching, setSwitching] = useState(false);
+  const switchAccount = () => {
+    if (!otherAccount || switching) return;
+    setSwitching(true);
+    // The shell reads the link again after the next sign-in, and checks the account again.
+    window.history.replaceState(window.history.state, "", connectedAppsHref(otherAccount));
+    void signOut();
+  };
   const ids = { address: useId(), apps: useId() };
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -196,6 +216,32 @@ export default function ConnectedAppsPage() {
       </Section>
 
       <Section title={t`Apps with access to your mail`} id={ids.apps}>
+        {otherAccount && (
+          <Alert
+            severity="warning"
+            sx={{ mb: 2, borderRadius: 2, overflowWrap: "anywhere" }}
+            action={
+              <Button color="inherit" size="small" disabled={switching} onClick={switchAccount}>
+                <Trans>Switch account</Trans>
+              </Button>
+            }
+          >
+            <AlertTitle>
+              <Trans>This is not the account that approved the app</Trans>
+            </AlertTitle>
+            {otherAccount.address ? (
+              <Trans>
+                The approval was for <bdi dir="ltr">{otherAccount.address}</bdi>, but you are signed in as <bdi dir="ltr">{me.username}</bdi>. The list below is
+                only for <bdi dir="ltr">{me.username}</bdi>: to see whether the app has access, sign in as <bdi dir="ltr">{otherAccount.address}</bdi>.
+              </Trans>
+            ) : (
+              <Trans>
+                The approval was for another account than <bdi dir="ltr">{me.username}</bdi>, which you are signed in as. The list below is only for this
+                account: to see whether the app has access, sign in as the account that approved it.
+              </Trans>
+            )}
+          </Alert>
+        )}
         {load.status === "loading" && <CircularProgress size={24} aria-label={t`Loading`} />}
         {load.status === "error" && (
           <Alert
