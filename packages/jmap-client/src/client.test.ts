@@ -11,12 +11,15 @@ import {
   isOAuthRedirect,
   PRINCIPALS_CAPABILITY,
   ProblemError,
+  type ProblemDocument,
   RUSTPOST_CALENDARS_CAPABILITY,
   RUSTPOST_CONTACTS_CAPABILITY,
   calendarAccounts,
   capabilitiesFor,
   contactsAccounts,
+  contractCode,
   expandUriTemplate,
+  isAuthRequired,
   startPolling,
   type Session,
   RUSTPOST_SIEVE_CAPABILITY,
@@ -146,6 +149,38 @@ describe("JmapClient", () => {
     const fetch = vi.fn(async () => new Response("oops", { status: 502 }));
     const client = new JmapClient({ fetch });
     await expect(client.session()).rejects.toMatchObject({ status: 502, code: "server.error" });
+  });
+
+  it("believes a problem code only with the status the contract gives it", () => {
+    const cases: [number, string | undefined, string][] = [
+      [401, "auth.required", "auth.required"],
+      [401, undefined, "auth.required"],
+      [401, "auth.invalid_credentials", "auth.invalid_credentials"],
+      [500, "auth.required", "server.error"],
+      [503, "auth.rate_limited", "server.error"],
+      [400, "auth.required", "request.invalid"],
+      [409, "oauth.account_changed", "oauth.account_changed"],
+      [400, "oauth.account_changed", "request.invalid"],
+      [500, "oauth.account_changed", "server.error"],
+      [400, "oauth.invalid_client", "oauth.invalid_client"],
+      [403, "oauth.invalid_client", "csrf.missing_header"],
+      [413, "request.invalid", "request.invalid"],
+      [500, "request.invalid", "server.error"],
+      [404, "not_found", "not_found"],
+      // Another app's own code, from a 4xx and from a failing server.
+      [409, "domain.not_empty", "domain.not_empty"],
+      [500, "domain.not_empty", "server.error"],
+      // A name Object.prototype has is just an unknown code.
+      [400, "constructor", "constructor"],
+    ];
+    for (const [status, code, believed] of cases) {
+      const error = new ProblemError(status, code === undefined ? {} : { code });
+      expect([status, code, contractCode(error)]).toEqual([status, code, believed]);
+      expect([status, code, isAuthRequired(error)]).toEqual([status, code, believed === "auth.required"]);
+    }
+    // A code that is not text, from a body that is not a problem document.
+    expect(contractCode(new ProblemError(429, { code: 7 } as unknown as ProblemDocument))).toBe("auth.rate_limited");
+    expect(isAuthRequired(new Error("auth.required"))).toBe(false);
   });
 
   it("wraps transport failures in NetworkError", async () => {
