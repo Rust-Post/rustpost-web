@@ -60,8 +60,8 @@ export interface MockServerOptions {
   oauth?: false | Pick<MockOAuthOptions, "noGrants">;
   /**
    * True while another tab has replaced this browser's sign-in with
-   * OTHER_ACCOUNT: the session cookie is shared, so `Me` and the consent
-   * decision then answer for that account.
+   * OTHER_ACCOUNT: the session cookie is shared, so `Me`, the JMAP session,
+   * the mail methods and the consent decision then answer for that account.
    */
   signedInElsewhere?: () => boolean;
   /** True makes a consent decision take effect and then answer 502, as when the answer is lost on the way back. */
@@ -410,6 +410,11 @@ export class MockServer {
     return null; // served by the dev server
   }
 
+  /** The mail account of whoever holds the session: a request that names another one is refused, as on the server. */
+  #accountId(): string {
+    return this.#options.signedInElsewhere?.() ? OTHER_ACCOUNT.accountId : ACCOUNT_ID;
+  }
+
   #me() {
     const mcp = this.oauth ? { mcp: true } : {};
     if (this.#options.signedInElsewhere?.()) return { ...OTHER_ACCOUNT, admin: false, ...mcp };
@@ -442,6 +447,8 @@ export class MockServer {
   }
 
   #session(): Session {
+    const own = this.#accountId();
+    const { username } = this.#me();
     return {
       capabilities: {
         "urn:ietf:params:jmap:core": { maxSizeUpload: MAX_UPLOAD_BYTES, maxCallsInRequest: 16, maxObjectsInGet: 256 },
@@ -456,30 +463,30 @@ export class MockServer {
         ...(this.crypto ? { [CRYPTO]: this.crypto.sessionCapability() } : {}),
       },
       accounts: {
-        [ACCOUNT_ID]: {
-          name: USERNAME,
+        [own]: {
+          name: username,
           isPersonal: true,
           isReadOnly: false,
           accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities(), ...this.sieve.ownCapabilities(), ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}) },
         },
         ...this.#sharedAccounts(),
         ...this.contacts.directoryAccount(),
-      },
+      } as Session["accounts"],
       primaryAccounts: {
-        "urn:ietf:params:jmap:core": ACCOUNT_ID,
-        "urn:ietf:params:jmap:mail": ACCOUNT_ID,
-        [SUBMISSION]: ACCOUNT_ID,
-        [CALENDARS]: ACCOUNT_ID,
-        [PRINCIPALS]: ACCOUNT_ID,
-        [RUSTPOST_CALENDARS]: ACCOUNT_ID,
-        [CONTACTS]: ACCOUNT_ID,
-        [RUSTPOST_CONTACTS]: ACCOUNT_ID,
-        [SIEVE]: ACCOUNT_ID,
-        [VACATION]: ACCOUNT_ID,
-        [RUSTPOST_SIEVE]: ACCOUNT_ID,
-        ...(this.crypto ? { [CRYPTO]: ACCOUNT_ID } : {}),
+        "urn:ietf:params:jmap:core": own,
+        "urn:ietf:params:jmap:mail": own,
+        [SUBMISSION]: own,
+        [CALENDARS]: own,
+        [PRINCIPALS]: own,
+        [RUSTPOST_CALENDARS]: own,
+        [CONTACTS]: own,
+        [RUSTPOST_CONTACTS]: own,
+        [SIEVE]: own,
+        [VACATION]: own,
+        [RUSTPOST_SIEVE]: own,
+        ...(this.crypto ? { [CRYPTO]: own } : {}),
       },
-      username: USERNAME,
+      username,
       apiUrl: "/jmap/api",
       downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
       uploadUrl: "/jmap/upload/{accountId}/",
@@ -578,7 +585,7 @@ export class MockServer {
       if (!using.has(CRYPTO)) throw new Error("unknownMethod");
       return this.crypto.call(name, args);
     }
-    if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
+    if (args.accountId !== this.#accountId()) throw new Error("accountNotFound");
     const state = String(this.#state);
     switch (name) {
       case "Mailbox/get": {
