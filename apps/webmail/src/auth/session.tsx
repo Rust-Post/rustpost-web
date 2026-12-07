@@ -90,6 +90,9 @@ export function AuthGate() {
     try {
       await auth.logout();
     } finally {
+      // Again: until the answer the shell was still there with a cookie that
+      // worked, and whatever it asked for meanwhile is the account's too.
+      forgetAccount();
       setState({ status: "anonymous", expired: false });
     }
   }, []);

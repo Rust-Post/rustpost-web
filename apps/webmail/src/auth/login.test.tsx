@@ -3,6 +3,10 @@ import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { jmap } from "../api.ts";
+import { OTHER_ACCOUNT } from "../mock/credentials.ts";
+import { ACCOUNT_ID } from "../mock/data.ts";
+import { loadJmapSession } from "../settings/session.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import { loginErrorMessage, requestErrorMessage } from "./problems.ts";
 
@@ -14,6 +18,38 @@ async function signIn(user: ReturnType<typeof userEvent.setup>, username: string
   await user.type(screen.getByLabelText("Password"), password);
   await user.click(screen.getByRole("button", { name: "Sign in" }));
 }
+
+describe("sign-out", () => {
+  it("keeps nothing of the account for the next one, even what was asked for while the sign-out was on its way", async () => {
+    const user = userEvent.setup();
+    let elsewhere = false;
+    const { fetchMock } = renderApp({ signedIn: true, server: { signedInElsewhere: () => elsewhere } });
+    await screen.findByRole("tree", { name: "Folders" });
+    const real = fetchMock.getMockImplementation()!;
+    let finish = () => {};
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/api/auth/logout")) await held;
+      return real(input, init);
+    });
+
+    await user.click(screen.getByRole("button", { name: "Account: Demo User" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    // The cookie still works and the mailbox is still there: anything it asks for now is this account's.
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/auth/logout"))).toBe(true));
+    await loadJmapSession();
+    await expect(jmap.accountId()).resolves.toBe(ACCOUNT_ID);
+    finish();
+
+    // The next sign-in in this tab is another account's.
+    await screen.findByLabelText("Username");
+    elsewhere = true;
+    await signIn(user, "demo@rustpost.test", "demo");
+    await screen.findByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` });
+    // The session the client works with (upload and download addresses, capabilities) is the new account's.
+    await expect(jmap.accountId()).resolves.toBe(OTHER_ACCOUNT.accountId);
+  });
+});
 
 describe("login", () => {
   it("shows the translated message for a wrong password and keeps the username", async () => {

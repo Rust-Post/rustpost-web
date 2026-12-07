@@ -10,6 +10,8 @@ import { jmap } from "../api.ts";
  */
 let current: Session | null = null;
 let loading: Promise<void> | null = null;
+/** Counts `resetJmapSession` calls: an answer asked for before one is not kept after it. */
+let resets = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -18,27 +20,36 @@ function emit() {
 
 export function loadJmapSession(refresh = false): Promise<void> {
   if (loading && !refresh) return loading;
-  loading = jmap
+  const asked = resets;
+  const request = jmap
     .session(refresh || current === null)
     .then((session) => {
+      // Asked for before a reset: it may be the account's before.
+      if (asked !== resets) return;
       current = session;
       emit();
     })
     .catch(() => {
       // Pages that need capabilities stay hidden; the next open tries again.
-      loading = null;
+      if (loading === request) loading = null;
     });
-  return loading;
+  loading = request;
+  return request;
 }
 
 export function refreshJmapSession(): Promise<void> {
   return loadJmapSession(true);
 }
 
-/** Forgets the cached session: it is one account's, and another may sign in (auth/session.tsx); tests start fresh mock servers. */
+/**
+ * Forgets the cached session: it is one account's, and another may sign in
+ * (auth/session.tsx); tests start fresh mock servers. A load still on its way
+ * is not kept when it answers.
+ */
 export function resetJmapSession(): void {
   current = null;
   loading = null;
+  resets += 1;
   emit();
 }
 
