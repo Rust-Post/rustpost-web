@@ -46,19 +46,34 @@ export function requestErrorMessage(error: unknown): MessageDescriptor {
  * server failed, whatever code its body carries, and so may have recorded an
  * approval before failing.
  */
-const DECIDE_PROBLEMS: ReadonlyMap<string, number> = new Map([
-  ["request.invalid", 400],
-  ["auth.required", 401],
-  ["auth.rate_limited", 429],
-  ["csrf.missing_header", 403],
-  ["csrf.bad_origin", 403],
-  ["oauth.invalid_client", 400],
-  ["oauth.invalid_redirect_uri", 400],
-  ["oauth.client_unreachable", 400],
-  ["oauth.account_changed", 409],
-]);
+type DecideCode =
+  | "request.invalid"
+  | "auth.required"
+  | "auth.rate_limited"
+  | "csrf.missing_header"
+  | "csrf.bad_origin"
+  | "oauth.invalid_client"
+  | "oauth.invalid_redirect_uri"
+  | "oauth.client_unreachable"
+  | "oauth.account_changed";
+const DECIDE_PROBLEMS: Readonly<Record<DecideCode, number>> = {
+  "request.invalid": 400,
+  "auth.required": 401,
+  "auth.rate_limited": 429,
+  "csrf.missing_header": 403,
+  "csrf.bad_origin": 403,
+  "oauth.invalid_client": 400,
+  "oauth.invalid_redirect_uri": 400,
+  "oauth.client_unreachable": 400,
+  "oauth.account_changed": 409,
+};
 
-const ACCOUNT_CHANGED = "oauth.account_changed";
+/** The contract's status for a code, or undefined for a code it does not give a decision. */
+function decideStatus(code: string): number | undefined {
+  return Object.hasOwn(DECIDE_PROBLEMS, code) ? DECIDE_PROBLEMS[code as DecideCode] : undefined;
+}
+
+const ACCOUNT_CHANGED: DecideCode = "oauth.account_changed";
 
 /**
  * The codes that end an authorization request: nothing may be shown or
@@ -71,7 +86,7 @@ export function isOAuthRefusal(error: unknown): boolean {
 
 /** The decision named an account that is no longer the one signed in: another tab changed it. Only the contract's 409 means that. */
 export function isAccountChanged(error: unknown): boolean {
-  return error instanceof ProblemError && error.status === DECIDE_PROBLEMS.get(ACCOUNT_CHANGED) && error.code === ACCOUNT_CHANGED;
+  return error instanceof ProblemError && error.status === decideStatus(ACCOUNT_CHANGED) && error.code === ACCOUNT_CHANGED;
 }
 
 /**
@@ -83,7 +98,7 @@ export function isAccountChanged(error: unknown): boolean {
 export function isRefusedBeforeRecording(error: unknown): boolean {
   if (!(error instanceof ProblemError)) return false;
   const code = error.problem.code;
-  return typeof code === "string" && DECIDE_PROBLEMS.get(code) === error.status;
+  return typeof code === "string" && decideStatus(code) === error.status;
 }
 
 /** Translated text for a failed consent request (the page at `/oauth/authorize`). */
