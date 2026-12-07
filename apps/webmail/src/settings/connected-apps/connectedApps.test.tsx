@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
@@ -6,6 +6,7 @@ import { ACCOUNT_ID } from "../../mock/data.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
 import { renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
+import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -104,26 +105,31 @@ describe("connected apps", () => {
 
   /** A clipboard whose writes land only when the test says so, each with its own outcome. */
   function slowClipboard() {
-    const state = { text: "", pending: [] as { value: string; land: () => void; fail: () => void }[] };
+    type Write = { value: string; land: () => void; fail: () => void };
+    const state = { text: "", pending: [] as Write[] };
+    /** Every write in the order it started, settled or not. */
+    const writes: Write[] = [];
     vi.spyOn(navigator.clipboard, "writeText").mockImplementation(
       (value: string) =>
-        new Promise<void>((resolve, reject) =>
-          state.pending.push({
+        new Promise<void>((resolve, reject) => {
+          const write = {
             value,
             land: () => {
               state.text = value;
               resolve();
             },
             fail: () => reject(new DOMException("Document is not focused.", "NotAllowedError")),
-          }),
-        ),
+          };
+          state.pending.push(write);
+          writes.push(write);
+        }),
     );
     /** Settles the oldest pending write. */
     const next = async (outcome: "land" | "fail" = "land") => {
       await waitFor(() => expect(state.pending.length).toBeGreaterThan(0));
       state.pending.shift()![outcome]();
     };
-    return { state, next };
+    return { state, writes, next };
   }
 
   it("writes one copy at a time, so an older address cannot land last, and takes the next click once it settled", async () => {
@@ -239,6 +245,136 @@ describe("connected apps", () => {
     await clipboard.next("fail");
     expect(await within(dialog).findByText("Couldn't copy the address. Select it and copy it yourself.")).toBeInTheDocument();
     expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+  });
+
+  describe("when a clipboard write does not settle", () => {
+    afterEach(() => vi.useRealTimers());
+    const FAILED = "Couldn't copy the address. Select it and copy it yourself.";
+    const CHANGED = "The address changed. Copy the new one.";
+    const COPIED = "Copied to the clipboard.";
+    const ORIGIN = `${window.location.origin}/mcp`;
+    const ANNOUNCED = "https://mail.example.org/mcp";
+
+    /** The page with the announced address held back, a slow clipboard, and the clock in the test's hands. */
+    async function open() {
+      const view = await openWithSlowDiscovery();
+      const clipboard = slowClipboard();
+      const button = within(view.dialog).getByRole("button", { name: "Copy the address" });
+      // Real time still moves the clock, for waitFor; the tests take far less of it than the wait.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const status = () => within(view.dialog).queryByText(new RegExp(`^(${[FAILED, CHANGED, COPIED].map((text) => text.replace(/[.']/g, "\\$&")).join("|")})$`))?.textContent ?? "";
+      /** Settles the write numbered `index` in the order they started. */
+      const settle = (index: number, outcome: "land" | "fail") => act(async () => clipboard.writes[index]![outcome]());
+      const announceNew = async () => {
+        view.announce();
+        await waitFor(() => expect(view.address).toHaveValue(ANNOUNCED));
+      };
+      return { ...view, clipboard, button, status, settle, announce: announceNew };
+    }
+
+    it("stops waiting after a while: it says to copy by hand and takes the next click", async () => {
+      const { clipboard, button, status } = await open();
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS / 2));
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(status()).toBe("");
+      fireEvent.click(button);
+      expect(clipboard.writes).toHaveLength(1);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS / 2));
+      expect(button).not.toHaveAttribute("aria-disabled");
+      expect(status()).toBe(FAILED);
+      fireEvent.click(button);
+      expect(clipboard.writes.map((write) => write.value)).toEqual([ORIGIN, ORIGIN]);
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("does not end the wait of a write that settled in time", async () => {
+      const { button, status, settle } = await open();
+      fireEvent.click(button);
+      await settle(0, "land");
+      expect(status()).toBe(COPIED);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS * 2));
+      expect(status()).toBe(COPIED);
+      // Nor does the first write's wait end the second one's early.
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS / 2));
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("confirms the copy when the write lands late and its address is still the one on screen", async () => {
+      const { clipboard, button, status, settle } = await open();
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS));
+      expect(status()).toBe(FAILED);
+      await settle(0, "land");
+      expect(clipboard.state.text).toBe(ORIGIN);
+      expect(status()).toBe(COPIED);
+      expect(button).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("says the address changed when the wait ends after the announced address arrived", async () => {
+      const { button, status, announce } = await open();
+      fireEvent.click(button);
+      await announce();
+      expect(status()).toBe("");
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS));
+      expect(button).not.toHaveAttribute("aria-disabled");
+      expect(status()).toBe(CHANGED);
+    });
+
+    it("never confirms a late write of an address that is no longer on screen, even after a copy of the new one", async () => {
+      const { clipboard, button, status, settle, announce } = await open();
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS));
+      await announce();
+      expect(status()).toBe(CHANGED);
+      fireEvent.click(button);
+      await settle(1, "land");
+      expect(status()).toBe(COPIED);
+      // The old write lands after all, over the new address.
+      await settle(0, "land");
+      expect(clipboard.state.text).toBe(ORIGIN);
+      expect(status()).toBe(CHANGED);
+      fireEvent.click(button);
+      await settle(2, "land");
+      expect(clipboard.state.text).toBe(ANNOUNCED);
+      expect(status()).toBe(COPIED);
+    });
+
+    it("leaves the next write alone when the abandoned one settles while it is in flight", async () => {
+      const { clipboard, button, status, settle } = await open();
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS));
+      fireEvent.click(button);
+      expect(clipboard.writes).toHaveLength(2);
+      await settle(0, "fail");
+      // The button still waits for the second write, and a click starts no third.
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+      expect(clipboard.writes).toHaveLength(2);
+      // The second write's wait is its own: it has not run out yet.
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS / 2));
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      await settle(1, "land");
+      expect(status()).toBe(COPIED);
+      expect(button).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("keeps what it said of a later write when the abandoned one fails late", async () => {
+      const { button, status, settle, announce } = await open();
+      fireEvent.click(button);
+      act(() => vi.advanceTimersByTime(COPY_WAIT_MS));
+      await announce();
+      fireEvent.click(button);
+      await settle(1, "fail");
+      expect(status()).toBe(FAILED);
+      // The old write changed nothing: the failed copy of the address on screen is still the news.
+      await settle(0, "fail");
+      expect(status()).toBe(FAILED);
+      fireEvent.click(button);
+      await settle(2, "land");
+      expect(status()).toBe(COPIED);
+    });
   });
 
   it.each([

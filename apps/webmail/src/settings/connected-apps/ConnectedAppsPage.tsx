@@ -26,6 +26,7 @@ import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
 import type { SettingsPageProps } from "../pages.ts";
 import { Section } from "../Section.tsx";
+import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount } from "./link.ts";
 
 /** The MCP endpoint's path; the address shown is the server's own when it can be read (docs/mcp.md 3). */
@@ -103,16 +104,17 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   /**
    * What the page knows of the clipboard: `holds` is the address its last
    * successful write put there, `last` the address of the last write that
-   * settled, whether it worked or not. A failed write leaves the clipboard as
-   * it was, so it neither hides an earlier copy of the same address nor counts
-   * as one. Every message is about the address on screen, which the announced
-   * address can replace after a copy or while one is still being written: then
-   * the page says the address changed, so that nobody pastes the old one
-   * thinking a later click copied the new one.
+   * settled or that the page stopped waiting for (see copy), whether it worked
+   * or not. A failed write leaves the clipboard as it was, so it neither hides
+   * an earlier copy of the same address nor counts as one. Every message is
+   * about the address on screen, which the announced address can replace after
+   * a copy or while one is still being written: then the page says the address
+   * changed, so that nobody pastes the old one thinking a later click copied
+   * the new one.
    */
   const [clipboard, setClipboard] = useState<{ holds: string | null; last: string | null }>({ holds: null, last: null });
-  /** A write is in flight (see copy); the ref answers a second click in the same tick. */
-  const writing = useRef(false);
+  /** The write the button is waiting for (see copy), with the timer that ends the wait; the ref answers a second click in the same tick. */
+  const writing = useRef<{ timer: number } | null>(null);
   const [pendingWrite, setPendingWrite] = useState(false);
   const [removing, setRemoving] = useState<OAuthGrant | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,7 +126,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const [address, setAddress] = useState(window.location.origin + MCP_PATH);
   const copied = clipboard.holds === address;
   const copyFailed = !copied && clipboard.last === address;
-  // Not while a write is in flight, which may be the one for the new address.
+  // Not while the button waits for a write, which may be the one for the new address.
   const copyOutdated = !copied && !pendingWrite && clipboard.last !== null && clipboard.last !== address;
   const tag = intlLocale(locale);
   const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
@@ -160,9 +162,17 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     // are not ordered, so a second one could land first and leave the older
     // address on the clipboard; and a write queued behind another would start
     // after the click, where Safari, and Firefox once the activation has
-    // expired, refuse it. So a click while a write is in flight does nothing,
-    // and the button shows it is unavailable until the write settles; if that
-    // click was for a newer address, the status then says to copy it again.
+    // expired, refuse it. So a click while the button waits for a write does
+    // nothing, and the button shows it is unavailable; if that click was for a
+    // newer address, the status then says to copy the new one.
+    //
+    // The wait is bounded, because a write need never settle (COPY_WAIT_MS).
+    // When it runs out the write counts as failed: the status says to copy by
+    // hand, and the button takes clicks again. Such a write can still land, so
+    // its late success is recorded like any other, in the order it settles,
+    // which is the only order the page can see: the clipboard then holds its
+    // address, whatever a later write had put there. Its late failure changes
+    // nothing, having been counted already.
     if (writing.current) return;
     const value = address;
     let write: Promise<void>;
@@ -172,18 +182,40 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       // No clipboard here (an insecure origin), or one that throws instead of rejecting.
       write = Promise.reject(error);
     }
-    writing.current = true;
+    const failed = () => setClipboard((current) => ({ holds: current.holds, last: value }));
+    /** Ends the wait for this write; false when it had ended already. */
+    const stopWaiting = () => {
+      if (writing.current !== wait) return false;
+      window.clearTimeout(wait.timer);
+      writing.current = null;
+      setPendingWrite(false);
+      return true;
+    };
+    const wait = {
+      timer: window.setTimeout(() => {
+        if (stopWaiting()) failed();
+      }, COPY_WAIT_MS),
+    };
+    writing.current = wait;
     setPendingWrite(true);
-    write
-      .then(
-        () => setClipboard({ holds: value, last: value }),
-        () => setClipboard((current) => ({ holds: current.holds, last: value })),
-      )
-      .finally(() => {
-        writing.current = false;
-        setPendingWrite(false);
-      });
+    write.then(
+      () => {
+        stopWaiting();
+        setClipboard({ holds: value, last: value });
+      },
+      () => {
+        if (stopWaiting()) failed();
+      },
+    );
   };
+
+  // The wait's timer does not outlive the page.
+  useEffect(
+    () => () => {
+      if (writing.current) window.clearTimeout(writing.current.timer);
+    },
+    [],
+  );
 
   const remove = async () => {
     const grant = removing;
