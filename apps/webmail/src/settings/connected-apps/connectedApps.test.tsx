@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
 import { ACCOUNT_ID } from "../../mock/data.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
-import { jmapCalls, renderApp } from "../../test/renderApp.tsx";
+import { renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
@@ -677,12 +677,17 @@ describe("connected apps when another tab signs in as someone else", () => {
     await screen.findByRole("button", { name: `Account: ${displayName}`, hidden: true });
     return screen.findByRole("dialog", { name: "Settings" });
   };
+  type Server = Awaited<ReturnType<typeof openConnectedApps>>["server"];
+  /**
+   * The JMAP method calls sent after the first `skip` requests. `skip` counts
+   * requests (`server.requests.length`), and a request holds several calls:
+   * the requests are cut first, and their calls listed after.
+   */
+  const callsAfter = (server: Server, skip: number) => server.requests.slice(skip).flatMap((request) => request.methodCalls);
   /** The account ids of the JMAP calls sent after the first `skip` requests. */
-  const accountsAsked = (server: Awaited<ReturnType<typeof openConnectedApps>>["server"], skip: number) => [
+  const accountsAsked = (server: Server, skip: number) => [
     ...new Set(
-      server.requests
-        .slice(skip)
-        .flatMap((request) => request.methodCalls)
+      callsAfter(server, skip)
         .map(([, args]) => (args as { accountId?: string }).accountId)
         .filter((id) => id !== undefined),
     ),
@@ -851,7 +856,7 @@ describe("connected apps when another tab signs in as someone else", () => {
     // The mailbox behind Settings is asked for again, for the account now signed in and for no other.
     await user.click(within(dialog).getByRole("button", { name: "Close settings" }));
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await waitFor(() => expect(jmapCalls(server).slice(sent).some(([name]) => name === "Mailbox/get")).toBe(true));
+    await waitFor(() => expect(callsAfter(server, sent).some(([name]) => name === "Mailbox/get")).toBe(true));
     expect(accountsAsked(server, sent)).toEqual([OTHER_ACCOUNT.accountId]);
     // The JMAP session kept for the first account was dropped, not reused.
     expect(sessions()).toBeGreaterThan(sessionsBefore);
