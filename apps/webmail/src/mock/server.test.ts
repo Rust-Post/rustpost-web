@@ -1,5 +1,6 @@
 import { MethodError } from "@rustpost/jmap-client";
 import { describe, expect, it, vi } from "vitest";
+import { OTHER_ACCOUNT } from "./credentials.ts";
 import { ACCOUNT_ID } from "./data.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 
@@ -234,5 +235,27 @@ describe("mock server: webmail v2 contract", () => {
     expect(server.identities.find((identity) => identity.id === "I2")?.textSignature).toBe("Support");
     await expect(client.call("Thread/get", { accountId, ids: ["nope"] })).resolves.toMatchObject({ notFound: ["nope"] });
     await expect(client.call("Mailbox/changes" as "Mailbox/get", { accountId })).rejects.toBeInstanceOf(MethodError);
+  });
+
+  it("answers mail and takes uploads for the account another tab signed in as, and for no other", async () => {
+    const { client } = mockClient({ signedInElsewhere: () => true });
+    const other = OTHER_ACCOUNT.accountId;
+    await expect(client.accountId()).resolves.toBe(other);
+
+    // Every mail answer names the account it was asked for.
+    const batch = client.batch();
+    const mailboxes = batch.call("Mailbox/get", { accountId: other });
+    const query = batch.call("Email/query", { accountId: other, filter: { inMailbox: MAILBOX.inbox }, limit: 1 });
+    const emails = batch.call("Email/get", { accountId: other, ids: [] });
+    const threads = batch.call("Thread/get", { accountId: other, ids: [] });
+    const identities = batch.call("Identity/get", { accountId: other });
+    const set = batch.call("Email/set", { accountId: other });
+    const answers = await batch.send();
+    for (const handle of [mailboxes, query, emails, threads, identities, set]) expect(answers.get(handle).accountId).toBe(other);
+    await expect(client.call("Mailbox/get", { accountId })).rejects.toMatchObject({ type: "accountNotFound" });
+
+    // An upload goes to the account's own id, as the session's uploadUrl says, and not to the demo user's.
+    await expect(client.upload(new Blob(["x"]), "text/plain")).resolves.toMatchObject({ accountId: other, size: 1 });
+    await expect(client.upload(new Blob(["x"]), "text/plain", { accountId })).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -6,9 +6,9 @@ export const DEMO_PASSWORD = "demo";
  * Who another tab signed in as, when a test or the demo says so: `Me` and
  * the JMAP session answer for it, and so does the check a consent decision's
  * `accountId` gets (the server's 409 `oauth.account_changed`, docs/mcp.md
- * 6.2). Its mail is the demo user's, answered under this account's id and
- * refused under the demo user's; calendars, contacts and filters have no
- * second account.
+ * 6.2). Its mail is the demo user's: mail methods and uploads are answered
+ * under this account's id and refused under the demo user's. Calendars,
+ * contacts and filters have no second account.
  */
 export const OTHER_ACCOUNT = { accountId: "B5e3a8c0", username: "work@rustpost.test", displayName: "Work Account" } as const;
 

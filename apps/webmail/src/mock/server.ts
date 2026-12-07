@@ -303,8 +303,10 @@ export class MockServer {
     if (upload && method === "POST") {
       if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
       const target = decodeURIComponent(upload[1] ?? "");
-      // A shared account takes uploads when the user may write one of its books (contacts.md 5.8).
-      if (target !== ACCOUNT_ID && !this.contacts.mayUploadTo(target)) return problem(404, "not_found", "Not found");
+      // The account of whoever holds the session; for the demo user also a shared
+      // account, when the user may write one of its books (contacts.md 5.8).
+      const own = this.#accountId();
+      if (target !== own && (own !== ACCOUNT_ID || !this.contacts.mayUploadTo(target))) return problem(404, "not_found", "Not found");
       return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream", target);
     }
     if (method === "POST" && !headers.get("Content-Type")?.startsWith("application/json")) {
@@ -590,7 +592,7 @@ export class MockServer {
     switch (name) {
       case "Mailbox/get": {
         const list = this.#mailboxes.map((mailbox) => this.#pick(this.#counts(mailbox), args.properties));
-        return [[name, { accountId: ACCOUNT_ID, state: `m${state}`, list, notFound: [] }]];
+        return [[name, { accountId: this.#accountId(), state: `m${state}`, list, notFound: [] }]];
       }
       case "Mailbox/set":
         return [[name, this.#mailboxSet(args, created)]];
@@ -618,7 +620,7 @@ export class MockServer {
           if (properties.includes("header:List-Id:asText")) picked["header:List-Id:asText"] = listIdOf(email);
           list.push(picked);
         }
-        return [[name, { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound }]];
+        return [[name, { accountId: this.#accountId(), state: `e${state}`, list, notFound }]];
       }
       case "Email/set":
         return [[name, this.#emailSet(args, created)]];
@@ -636,20 +638,20 @@ export class MockServer {
               .map((email) => email.id),
           }));
         const notFound = ids.filter((id) => !list.some((thread) => thread.id === id));
-        return [[name, { accountId: ACCOUNT_ID, state: `t${state}`, list, notFound }]];
+        return [[name, { accountId: this.#accountId(), state: `t${state}`, list, notFound }]];
       }
       case "Identity/get": {
         const ids = args.ids as string[] | null | undefined;
         const list = this.#identities.filter((identity) => !ids || ids.includes(identity.id)).map((identity) => this.#pick(identity, args.properties));
         const notFound = (ids ?? []).filter((id) => !this.#identities.some((identity) => identity.id === id));
-        return [[name, { accountId: ACCOUNT_ID, state: `i${this.#identityState}`, list, notFound }]];
+        return [[name, { accountId: this.#accountId(), state: `i${this.#identityState}`, list, notFound }]];
       }
       case "Identity/set":
         return [[name, this.#identitySet(args)]];
       case "EmailSubmission/get": {
         const ids = args.ids as string[] | null | undefined;
         const list = this.#submissions.filter((submission) => !ids || ids.includes(submission.id));
-        return [[name, { accountId: ACCOUNT_ID, state: `s${state}`, list, notFound: [] }]];
+        return [[name, { accountId: this.#accountId(), state: `s${state}`, list, notFound: [] }]];
       }
       case "EmailSubmission/set":
         return this.#submissionSet(args, created);
@@ -686,7 +688,7 @@ export class MockServer {
     const limit = Math.min(256, Number(args.limit ?? 256));
     const ids = matches.slice(position, position + limit).map((email) => email.id);
     return {
-      accountId: ACCOUNT_ID,
+      accountId: this.#accountId(),
       queryState: `q${state}`,
       canCalculateChanges: false,
       position,
@@ -746,7 +748,7 @@ export class MockServer {
       }
     }
     if (changed) this.#state++;
-    return { accountId: ACCOUNT_ID, oldState, newState: `${prefix}${this.#state}`, ...result };
+    return { accountId: this.#accountId(), oldState, newState: `${prefix}${this.#state}`, ...result };
   }
 
   // Mailboxes -----------------------------------------------------------------
@@ -995,7 +997,7 @@ export class MockServer {
   async #emailImport(args: Json, created: Map<string, string>): Promise<Json> {
     if (this.crypto) await this.crypto.ready();
     const oldState = `e${this.#state}`;
-    const result: Json = { accountId: ACCOUNT_ID, oldState, created: null, notCreated: null };
+    const result: Json = { accountId: this.#accountId(), oldState, created: null, notCreated: null };
     for (const [creationId, object] of Object.entries((args.emails ?? {}) as Record<string, Json>)) {
       const blob = this.#blobs.get(String(object.blobId ?? ""));
       try {
@@ -1099,7 +1101,7 @@ export class MockServer {
     );
     const destroy = onDestroy.flatMap((key) => target(key) ?? []);
     if (Object.keys(update).length > 0 || destroy.length > 0) {
-      responses.push(["Email/set", this.#emailSet({ accountId: ACCOUNT_ID, update, destroy }, created)]);
+      responses.push(["Email/set", this.#emailSet({ accountId: this.#accountId(), update, destroy }, created)]);
     }
     return responses;
   }
