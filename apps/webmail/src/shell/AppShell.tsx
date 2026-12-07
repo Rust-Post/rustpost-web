@@ -3,6 +3,7 @@ import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { settingsPageFromHash } from "../settings/link.ts";
 import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.tsx";
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { MODULES } from "./modules.ts";
@@ -37,6 +38,13 @@ export default function AppShell() {
   const rememberPage = useCallback((id: string) => {
     lastPage.current = id;
   }, []);
+  // A link from outside the shell (settingsHref) opens its page once.
+  useEffect(() => {
+    const page = settingsPageFromHash(window.location.hash);
+    if (page === null) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    openSettings(page);
+  }, [openSettings]);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const pendingCompose = useRef<ComposeDraft | null>(null);
   const [composeIntent, setComposeIntent] = useState(0);
