@@ -339,9 +339,11 @@ function ConsentForm({
       answer = await oauth.authorizeDecide(request, me.accountId, approve ? { approve: true, scopes: granted } : { approve: false });
     } catch (failure) {
       if (isAccountChanged(failure)) onAccountChanged();
-      else if (isAuthRequired(failure) || isOAuthRefusal(failure)) onRefused(failure);
+      // Before the session check: a bare 401 from something in between only looks like
+      // auth.required, and after it the login page would lead back to Allow.
       // Only a denial is safe to send again whatever became of it: it never creates anything.
       else if (approve && !isRefusedBeforeRecording(failure)) onUnconfirmed(failure);
+      else if (isAuthRequired(failure) || isOAuthRefusal(failure)) onRefused(failure);
       else {
         setError({ message: oauthErrorMessage(failure), denied: !approve });
         setBusy(null);

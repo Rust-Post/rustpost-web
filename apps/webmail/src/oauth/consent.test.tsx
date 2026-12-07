@@ -370,6 +370,8 @@ describe("consent page", () => {
     ["the server fails", () => problemResponse(500, { status: 500, code: "server.error" }), "The server had a problem before it confirmed your answer."],
     ["a proxy answers 502", () => problemResponse(502, null), "The server had a problem before it confirmed your answer."],
     ["something in between answers a bare 400", () => problemResponse(400, null), "The server had a problem before it confirmed your answer."],
+    // Not the server's auth.required: signing in again would lead back to Allow.
+    ["something in between answers a bare 401", () => problemResponse(401, null), "The server had a problem before it confirmed your answer."],
     [
       "the approval answers an address the page will not follow",
       () => new Response(JSON.stringify({ redirect: "javascript:alert(1)" }), { status: 200, headers: { "Content-Type": "application/json" } }),
