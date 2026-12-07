@@ -107,8 +107,9 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
    * the fallback after a copy, or while one is still being written.
    */
   const [clipboard, setClipboard] = useState<{ holds: string | null; failed: string | null }>({ holds: null, failed: null });
-  /** The writes, one after another in click order (see copy). */
-  const writes = useRef<Promise<void>>(Promise.resolve());
+  /** A write is in flight (see copy); the ref answers a second click in the same tick. */
+  const writing = useRef(false);
+  const [pendingWrite, setPendingWrite] = useState(false);
   const [removing, setRemoving] = useState<OAuthGrant | null>(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
@@ -149,19 +150,32 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   }, [attempt, authLost]);
 
   const copy = () => {
+    // One write at a time, each started in the click itself. Separate writes
+    // are not ordered, so a second one could land first and leave the older
+    // address on the clipboard; and a write queued behind another would start
+    // after the click, where Safari, and Firefox once the activation has
+    // expired, refuse it. So a click while a write is in flight does nothing,
+    // and the button says it is unavailable until the write settles.
+    if (writing.current) return;
     const value = address;
-    // Separate writeText calls are not ordered: an earlier one could finish
-    // last and leave the fallback address on the clipboard. Each waits for
-    // the one before, so the last click is the last write, and `holds`
-    // follows the clipboard.
-    writes.current = writes.current.then(async () => {
-      try {
-        await navigator.clipboard.writeText(value);
-        setClipboard({ holds: value, failed: null });
-      } catch {
-        setClipboard((current) => ({ holds: current.holds, failed: value }));
-      }
-    });
+    let write: Promise<void>;
+    try {
+      write = navigator.clipboard.writeText(value);
+    } catch (error) {
+      // No clipboard here (an insecure origin), or one that throws instead of rejecting.
+      write = Promise.reject(error);
+    }
+    writing.current = true;
+    setPendingWrite(true);
+    write
+      .then(
+        () => setClipboard({ holds: value, failed: null }),
+        () => setClipboard((current) => ({ holds: current.holds, failed: value })),
+      )
+      .finally(() => {
+        writing.current = false;
+        setPendingWrite(false);
+      });
   };
 
   const remove = async () => {
@@ -201,7 +215,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
               endAdornment: (
                 <InputAdornment position="end">
                   <Tooltip title={copied ? t`Copied` : t`Copy`}>
-                    <IconButton aria-label={t`Copy the address`} onClick={copy} edge="end">
+                    <IconButton aria-label={t`Copy the address`} aria-disabled={pendingWrite || undefined} onClick={copy} edge="end">
                       {copied ? <CheckIcon /> : <ContentCopyOutlinedIcon />}
                     </IconButton>
                   </Tooltip>

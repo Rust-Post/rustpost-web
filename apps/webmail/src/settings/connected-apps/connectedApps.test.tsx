@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
@@ -123,19 +123,46 @@ describe("connected apps", () => {
     return { state, next };
   }
 
-  it("writes overlapping copies in click order, so the clipboard ends with the last address copied", async () => {
+  it("writes one copy at a time, so an older address cannot land last, and takes the next click once it settled", async () => {
     const { user, dialog, address, announce } = await openWithSlowDiscovery();
     const clipboard = slowClipboard();
-    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    const button = within(dialog).getByRole("button", { name: "Copy the address" });
+    await user.click(button);
     announce();
     await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
-    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
-    // The second write waits for the first: had both started, the first could land last.
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await user.click(button);
+    // Had the second write started, the first could land last; queued, it would start outside the click.
     expect(clipboard.state.pending.map((write) => write.value)).toEqual([`${window.location.origin}/mcp`]);
     await clipboard.next();
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
+    // The old address landed: no confirmation for the one on screen.
+    expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+    await user.click(button);
     await clipboard.next();
     expect(clipboard.state.text).toBe("https://mail.example.org/mcp");
     expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+  });
+
+  it("starts the write in the click itself, where the browser still counts the user's gesture", async () => {
+    const { dialog } = await openConnectedApps();
+    const clipboard = slowClipboard();
+    // fireEvent returns when the click handler does: a write started in a later task or microtask is not there yet.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    expect(clipboard.state.pending.map((write) => write.value)).toEqual([`${window.location.origin}/mcp`]);
+    await clipboard.next();
+    expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+  });
+
+  it("says a copy failed when there is no clipboard to write to", async () => {
+    const { user, dialog } = await openConnectedApps();
+    vi.spyOn(navigator.clipboard, "writeText").mockImplementation(() => {
+      throw new TypeError("Clipboard unavailable");
+    });
+    const button = within(dialog).getByRole("button", { name: "Copy the address" });
+    await user.click(button);
+    expect(await within(dialog).findByText("Couldn't copy the address. Select it and copy it yourself.")).toBeInTheDocument();
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
   });
 
   it("keeps the confirmation when a later copy of the same address fails, which leaves the clipboard as it was", async () => {
