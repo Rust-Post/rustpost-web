@@ -222,6 +222,30 @@ describe("connected apps", () => {
     expect(await within(view.dialog).findByRole("list", { name: "Apps with access to your mail" })).toBeInTheDocument();
   });
 
+  const GRANT = { id: "G9", client: { id: "c", name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null };
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["an object", {}],
+    ["a list with null in it", [GRANT, null]],
+    ["a grant without a client", [{ ...GRANT, client: null }]],
+    ["a grant whose scopes are not a list", [{ ...GRANT, scopes: null }]],
+    ["a grant whose site is not text", [{ ...GRANT, client: { ...GRANT.client, uri: 5 } }]],
+    ["a grant whose date is text", [{ ...GRANT, createdAt: "yesterday" }]],
+    ["a grant whose date is past any calendar", [{ ...GRANT, createdAt: 1e300 }]],
+    ["a grant whose last use is not a time", [{ ...GRANT, lastUsedAt: "never" }]],
+  ])("says the answer could not be read, not that no app has access, when the list is %s", async (_case, answer) => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    view.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/api/oauth/grants") ? new Response(JSON.stringify(answer), { headers: { "Content-Type": "application/json" } }) : real(input, init),
+    );
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    expect(await within(view.dialog).findByRole("alert")).toHaveTextContent("The server answered in a way this page does not understand.");
+    expect(within(view.dialog).queryByText("No app has access to your mail.")).not.toBeInTheDocument();
+    expect(within(view.dialog).queryByRole("list", { name: "Apps with access to your mail" })).not.toBeInTheDocument();
+    expect(within(view.dialog).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   it("lists an app approved on the consent page", async () => {
     const { dialog, server } = await openSettings();
     const request = { client_id: "https://claude.ai/oauth/client.json", redirect_uri: "https://claude.ai/callback", response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256", scope: "mail:read mail:send" };

@@ -34,6 +34,39 @@ function failureMessage(error: unknown): MessageDescriptor {
   return requestErrorMessage(error);
 }
 
+/** A list answer this page cannot show; it is not taken to mean that no app has access. */
+const BAD_ANSWER = msg`The server answered in a way this page does not understand.`;
+
+/** Unix seconds that make a valid Date: a number past Date's range would make Intl throw too. */
+const isTime = (value: unknown): value is number => typeof value === "number" && !Number.isNaN(new Date(value * 1000).getTime());
+
+/**
+ * Whether a grant has every field the list reads, with the type it reads it
+ * as. A time that is not a valid date would make Intl throw while rendering,
+ * and a client without a name would throw on its first access.
+ */
+function isGrant(value: unknown): value is OAuthGrant {
+  if (typeof value !== "object" || value === null) return false;
+  const grant = value as Partial<OAuthGrant>;
+  const client = grant.client as Partial<OAuthGrant["client"]> | null | undefined;
+  return (
+    typeof grant.id === "string" &&
+    typeof client === "object" &&
+    client !== null &&
+    typeof client.name === "string" &&
+    (client.uri === undefined || client.uri === null || typeof client.uri === "string") &&
+    Array.isArray(grant.scopes) &&
+    grant.scopes.every((scope) => typeof scope === "string") &&
+    isTime(grant.createdAt) &&
+    (grant.lastUsedAt === null || grant.lastUsedAt === undefined || isTime(grant.lastUsedAt))
+  );
+}
+
+/** What the list shows for the server's answer; total over any value, like the consent page's check. */
+function loaded(answer: unknown): Load {
+  return Array.isArray(answer) && answer.every(isGrant) ? { status: "ready", grants: answer } : { status: "error", message: BAD_ANSWER };
+}
+
 type Load = { status: "loading" } | { status: "ready"; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
 
 /** Settings, "Connected apps": the MCP address to give an assistant and the apps that hold access (docs/mcp.md 6.3). */
@@ -78,8 +111,8 @@ export default function ConnectedAppsPage() {
   useEffect(() => {
     const controller = new AbortController();
     oauth.listGrants(controller.signal).then(
-      (grants) => {
-        if (!controller.signal.aborted) setLoad({ status: "ready", grants: Array.isArray(grants) ? grants : [] });
+      (answer: unknown) => {
+        if (!controller.signal.aborted) setLoad(loaded(answer));
       },
       (error: unknown) => {
         if (controller.signal.aborted || authLost(error)) return;
