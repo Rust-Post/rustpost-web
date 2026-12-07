@@ -481,7 +481,7 @@ describe("trace details", () => {
     expect(steps[7]).toHaveTextContent("Receiving server: mx2.remote.test (198.51.100.25).");
     expect(steps[7]).toHaveTextContent("Encrypted with TLSv1.2, but the server's certificate could not be verified.");
     expect(steps[7]).toHaveTextContent("The receiving server answered451 4.7.1 greylisted");
-    expect(steps[7]).toHaveTextContent("TLS policy: Opportunistic. The recipient's domain doesn't use DANE");
+    expect(steps[7]).toHaveTextContent("TLS policy: Opportunistic. Neither DANE nor an MTA-STS policy covers the recipient's domain");
 
     expect(steps[8]).toHaveTextContent("Delivery to gone@remote.test failed for good.");
     expect(steps[8]).toHaveTextContent("The connection was not encrypted.");
@@ -525,6 +525,61 @@ describe("trace details", () => {
     expect(last).toHaveTextContent("TLS policy: DANE failed.");
     expect(last).toHaveTextContent("The receiving server answered451 4.7.5 TLS handshake with mx.notary.example failed: the certificate matches no TLSA record");
     expect(last).not.toHaveTextContent("Why DANE ruled the server out");
+  });
+
+  it("says what an MTA-STS policy decided", async () => {
+    const next = new Date(Date.now() + 15 * 60_000).toISOString();
+    const notNamed = "mx.rogue.test is not an MX host the MTA-STS policy of remote.test names";
+    const attempt = { kind: "attempt" as const, local: false, remoteIp: "198.51.100.24", nextAttemptAt: null };
+    const trace: Trace = {
+      ...summary,
+      direction: "outbound",
+      status: "deferred",
+      sender: "ana@example.org",
+      recipients: ["eva@remote.test", "slow@remote.test"],
+      spamScore: null,
+      queueId: "5b3c0d2f",
+      source: "web",
+      client: null,
+      account: "ana@example.org",
+      verdict: null,
+      deliveries: [
+        { recipient: "eva@remote.test", status: "delivered", reply: "250 2.0.0 OK", nextAttemptAt: null },
+        { recipient: "slow@remote.test", status: "deferred", reply: "451 4.7.5 TLS handshake failed", nextAttemptAt: next },
+      ],
+      events: [
+        {
+          ...attempt, time: "2026-11-27T10:00:01Z", recipient: "eva@remote.test", result: "delivered",
+          remoteHost: "mx.remote.test", tls: { version: "TLSv1.3", verified: true }, tlsPolicy: "required", reply: "250 2.0.0 OK",
+        },
+        {
+          ...attempt, time: "2026-11-27T10:00:02Z", recipient: "eva@remote.test", result: "delivered",
+          remoteHost: "mx.remote.test", tls: { version: "TLSv1.3", verified: false }, tlsPolicy: "mta-sts-testing", reply: "250 2.0.0 OK",
+        },
+        {
+          ...attempt, time: "2026-11-27T10:00:03Z", recipient: "slow@remote.test", result: "deferred", nextAttemptAt: next,
+          remoteHost: null, remoteIp: null, tls: null, tlsPolicy: `mta-sts-fail: ${notNamed}`, reply: null,
+        },
+        {
+          ...attempt, time: "2026-11-27T10:00:04Z", recipient: "slow@remote.test", result: "deferred", nextAttemptAt: next,
+          remoteHost: "mx.remote.test", tls: false, tlsPolicy: "mta-sts-fail: 451 4.7.5 TLS handshake failed", reply: "451 4.7.5 TLS handshake failed",
+        },
+      ],
+    };
+    renderTrace(trace);
+    const dialog = await screen.findByRole("dialog", { name: "Message details" });
+    const timeline = await within(dialog).findByRole("list", { name: "What happened" });
+    const steps = within(timeline).getAllByRole("listitem").filter((item) => item.parentElement === timeline);
+    expect(steps).toHaveLength(4);
+    expect(steps[0]).toHaveTextContent("TLS policy: Encryption required (MTA-STS).");
+    expect(steps[1]).toHaveTextContent("TLS policy: MTA-STS, testing. The recipient's domain publishes an MTA-STS policy in testing mode");
+    expect(steps[2]).toHaveTextContent("TLS policy: MTA-STS failed.");
+    expect(steps[2]).toHaveTextContent(`Why MTA-STS ruled the server out${notNamed}`);
+    expect(within(steps[2]!).getByText(notNamed)).toHaveAttribute("dir", "ltr");
+    // The reason, unless the reply already says it.
+    expect(steps[3]).toHaveTextContent("TLS policy: MTA-STS failed.");
+    expect(steps[3]).not.toHaveTextContent("Why MTA-STS ruled the server out");
+    for (const item of steps) expect(item).not.toHaveTextContent(/TLS policy: <?mta-sts/);
   });
 
   it("shows a refusal without a message, a bounce's empty sender and a verdict without its step", async () => {

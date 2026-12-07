@@ -94,9 +94,12 @@ export type TraceEvent =
       remoteIp: string | null;
       tls: AttemptTls;
       /**
-       * The TLS policy of the host the transaction ran with, or of the last
-       * host tried: `opportunistic`, `dane`, `dane-encrypt-only`, `required`,
-       * `smarthost`, or `dane-fail: <why>` (docs/dane.md 4). null when local or
+       * The TLS policy of the host the transaction ran with or, when none did,
+       * the last one decided (a host passed over before that leaves it as it
+       * was): `opportunistic`, `dane`, `dane-encrypt-only`, `required`
+       * (an enforced MTA-STS policy), `mta-sts-testing`, `smarthost`, or
+       * `dane-fail: <why>` and `mta-sts-fail: <why>` (docs/dane.md 4,
+       * docs/mta-sts.md 5). null when local or
        * when no host was tried; absent in traces written before DANE.
        */
       tlsPolicy?: string | null;

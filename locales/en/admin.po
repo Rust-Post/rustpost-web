@@ -1995,6 +1995,10 @@ msgstr "Module"
 msgid "More filters"
 msgstr "More filters"
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "MTA-STS, testing"
+msgstr "MTA-STS, testing"
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
 msgstr "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
@@ -2026,6 +2030,10 @@ msgstr "Names end with a dot: they are complete names, so don't add the domain a
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Needs attention"
 msgstr "Needs attention"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Neither DANE nor an MTA-STS policy covers the recipient's domain, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
+msgstr "Neither DANE nor an MTA-STS policy covers the recipient's domain, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Neither the script nor out of office runs. The user sees the reason and can't change their filters until you resume them."
@@ -3616,12 +3624,16 @@ msgid "The receiving servers accepted the message for every recipient."
 msgstr "The receiving servers accepted the message for every recipient."
 
 #: apps/admin/src/tracking/Timeline.tsx
-msgid "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
-msgstr "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
+#~ msgid "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
+#~ msgstr "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate."
 msgstr "The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's domain publishes an MTA-STS policy in testing mode, so delivery went ahead as if there were no policy; the server only noted in its log what the policy would have refused."
+msgstr "The recipient's domain publishes an MTA-STS policy in testing mode, so delivery went ahead as if there were no policy; the server only noted in its log what the policy would have refused."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's domain publishes its mail server's certificate in DNS, signed with DNSSEC, so the connection had to be encrypted and the certificate had to match. Nobody on the way could read or redirect the message."
@@ -4161,6 +4173,10 @@ msgstr "TLS policy: <0>{policy}</0>"
 msgid "TLS policy: DANE failed. The recipient's domain requires, through DNSSEC, an encrypted connection with a certificate its TLSA records describe, and that didn't work, so nothing was sent to this server. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their DNS or certificate."
 msgstr "TLS policy: DANE failed. The recipient's domain requires, through DNSSEC, an encrypted connection with a certificate its TLSA records describe, and that didn't work, so nothing was sent to this server. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their DNS or certificate."
 
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "TLS policy: MTA-STS failed. The recipient's domain publishes a policy that allows only the mail servers it names, over an encrypted connection with a valid certificate, and this server didn't qualify, so nothing was sent to it. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their policy, mail servers or certificate."
+msgstr "TLS policy: MTA-STS failed. The recipient's domain publishes a policy that allows only the mail servers it names, over an encrypted connection with a valid certificate, and this server didn't qualify, so nothing was sent to it. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their policy, mail servers or certificate."
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "To"
@@ -4439,6 +4455,10 @@ msgstr "Whether users' filters run when mail arrives."
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Why DANE ruled the server out"
 msgstr "Why DANE ruled the server out"
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Why MTA-STS ruled the server out"
+msgstr "Why MTA-STS ruled the server out"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Why this entry exists, for whoever reads the list later."
