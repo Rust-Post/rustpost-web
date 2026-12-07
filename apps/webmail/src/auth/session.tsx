@@ -3,7 +3,7 @@ import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, us
 import { auth, jmap } from "../api.ts";
 import { resetCryptoStores } from "../crypto/store.ts";
 import { isAuthorizePath } from "../oauth/route.ts";
-import { settleRefusedRemoval } from "../settings/connected-apps/refusal.ts";
+import { settleHandoff } from "../settings/connected-apps/handoff.ts";
 import { resetJmapSession } from "../settings/session.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
@@ -65,11 +65,11 @@ function forgetAccount(): void {
 
 /**
  * The session is over: besides the account, forgets what waited for a page
- * of this session to say (refusal.ts), which is not for whoever signs in next.
+ * of this session (handoff.ts), which is not for whoever signs in next.
  */
 function endSession(): void {
   forgetAccount();
-  settleRefusedRemoval();
+  settleHandoff();
 }
 
 type State =

@@ -8,7 +8,7 @@ import { renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
-import { leaveRefusedRemoval, pendingRefusedRemoval } from "./refusal.ts";
+import { leaveHandoff, MAX_STRAY_LISTS, pendingHandoff } from "./handoff.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -781,7 +781,7 @@ describe("connected apps when another tab signs in as someone else", () => {
 
     // Signed out by the expiry; somebody signs in again in the same tab.
     await user.type(await screen.findByLabelText("Username"), "demo@rustpost.test");
-    expect(pendingRefusedRemoval()).toBeNull();
+    expect(pendingHandoff()).toBeNull();
     ended = false;
     await user.type(screen.getByLabelText("Password"), "demo");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
@@ -831,11 +831,11 @@ describe("connected apps when another tab signs in as someone else", () => {
     const { user, dialog } = await openSettings();
     await user.click(within(dialog).getByRole("button", { name: "Close settings" }));
     // Left for a page that never opened.
-    leaveRefusedRemoval(ACCOUNT_ID);
+    leaveHandoff({ refusedFrom: ACCOUNT_ID, strays: 1 });
     await user.click(await screen.findByRole("button", { name: "Account: Demo User" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await screen.findByLabelText("Username");
-    expect(pendingRefusedRemoval()).toBeNull();
+    expect(pendingHandoff()).toBeNull();
   });
 
   it("builds the mailbox anew for the account now signed in, so nothing of the first account stays under its name", async () => {
@@ -929,9 +929,96 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(within(view.dialog).queryByText("No app has access to your mail.")).not.toBeInTheDocument();
     // It stopped asking.
     const asked = calls(view.fetchMock, "GET", "/api/oauth/grants").length;
-    expect(asked).toBe(3);
+    expect(asked).toBe(MAX_STRAY_LISTS);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(calls(view.fetchMock, "GET", "/api/oauth/grants")).toHaveLength(asked);
     expect(within(view.dialog).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  /**
+   * A server whose list and session name each other's account in turn: every
+   * list is for the account that is not signed in, and the session read after
+   * it agrees with that list. Each reload then changes the account, and the
+   * shell with it. After `limit` lists it stops answering them, so that a
+   * page that never stops asking fails the test instead of hanging it.
+   */
+  function alternatingServer(view: Awaited<ReturnType<typeof openSettings>>) {
+    const accounts = [
+      { accountId: ACCOUNT_ID, username: "demo@rustpost.test", displayName: "Demo User", admin: true, mcp: true },
+      { ...OTHER_ACCOUNT, admin: false, mcp: true },
+    ];
+    /** Index of the account the session names. */
+    let signedIn = 0;
+    let listed = 0;
+    let lists = 0;
+    const limit = 4 * MAX_STRAY_LISTS;
+    const shells: string[] = [];
+    const real = view.fetchMock.getMockImplementation()!;
+    const answer = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    view.fetchMock.mockImplementation(async (input, init) => {
+      const path = String(input).split("?")[0];
+      if (path === "/api/oauth/grants" && (init?.method ?? "GET") === "GET") {
+        lists += 1;
+        if (lists > limit) return new Promise<Response>(() => undefined);
+        listed = 1 - signedIn;
+        return answer({ accountId: accounts[listed]!.accountId, grants: [] });
+      }
+      if (path === "/api/auth/me") {
+        signedIn = listed;
+        shells.push(accounts[signedIn]!.displayName);
+        return answer(accounts[signedIn]);
+      }
+      return real(input, init);
+    });
+    return { shells };
+  }
+
+  it("stops asking when the list and the session name each other's account in turn, however many shells that builds", async () => {
+    const view = await openSettings();
+    const { shells } = alternatingServer(view);
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+
+    // The page stops, in whichever shell the last list arrived, and says it did.
+    const alert = await screen.findByRole("alert", {}, { timeout: 4000 });
+    expect(alert).toHaveTextContent("The server answered in a way this page does not understand.");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("No app has access to your mail.")).not.toBeInTheDocument();
+    // MAX_STRAY_LISTS lists over all the shells, not per shell, and a session read after each but the last.
+    const lists = () => calls(view.fetchMock, "GET", "/api/oauth/grants").length;
+    expect(lists()).toBe(MAX_STRAY_LISTS);
+    expect(shells).toEqual([OTHER_ACCOUNT.displayName, "Demo User"]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(lists()).toBe(MAX_STRAY_LISTS);
+    expect(shells).toHaveLength(MAX_STRAY_LISTS - 1);
+    // Nothing waits for a later page: the count went with the pages that used it.
+    expect(pendingHandoff()).toBeNull();
+
+    // "Try again" is the user's: the count starts again, and the page stops again after as many.
+    await view.user.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(lists()).toBe(2 * MAX_STRAY_LISTS), { timeout: 4000 });
+    expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent("The server answered in a way this page does not understand.");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(lists()).toBe(2 * MAX_STRAY_LISTS);
+  });
+
+  it("counts only the lists of one operation: changes of account that each end with a list shown never add up", async () => {
+    let elsewhere = false;
+    const { user, dialog: first, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    // Two changes of account in a row, each learnt from a list: one stray list each, and then a list that agrees.
+    elsewhere = true;
+    await user.click(await within(first).findByRole("button", { name: "Connected apps" }));
+    const other = await settingsOf(OTHER_ACCOUNT.displayName);
+    expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
+    for (const [next, name] of [[false, "Demo User"], [true, OTHER_ACCOUNT.displayName], [false, "Demo User"], [true, OTHER_ACCOUNT.displayName]] as const) {
+      elsewhere = next;
+      const dialog = await screen.findByRole("dialog", { name: "Settings" });
+      await user.click(within(dialog).getByRole("button", { name: "Display and language" }));
+      await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+      const rebuilt = await settingsOf(name);
+      // More stray lists than the limit by now, but never that many in a row: each shell got its own list.
+      await (next ? within(rebuilt).findByText("No app has access to your mail.") : within(rebuilt).findByRole("list", { name: "Apps with access to your mail" }));
+      expect(within(rebuilt).queryByRole("alert")).not.toBeInTheDocument();
+    }
+    expect(calls(fetchMock, "GET", "/api/auth/me").length).toBeGreaterThan(MAX_STRAY_LISTS);
   });
 });

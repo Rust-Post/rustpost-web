@@ -29,7 +29,7 @@ import type { SettingsPageProps } from "../pages.ts";
 import { Section } from "../Section.tsx";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { CONNECTED_APPS, connectedAppsHref, expectedAccount } from "./link.ts";
-import { leaveRefusedRemoval, pendingRefusedRemoval, settleRefusedRemoval } from "./refusal.ts";
+import { leaveHandoff, MAX_STRAY_LISTS, pendingHandoff, settleHandoff } from "./handoff.ts";
 
 /** The MCP endpoint's path; the address shown is the server's own when it can be read (docs/mcp.md 3). */
 const MCP_PATH = "/mcp";
@@ -80,14 +80,6 @@ function loaded(answer: unknown): Load {
 /** A list that is ready names the account it belongs to, as the server answered it (docs/mcp.md 6.3). */
 type Load = { status: "loading" } | { status: "ready"; accountId: string; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
 
-/**
- * How many lists in a row may be another account's than the one the session
- * names before the page stops asking: each one costs a session reload and a
- * new list, and a server whose list never agrees with its session would
- * otherwise be asked without end.
- */
-const MAX_STRAY_LISTS = 3;
-
 /** Settings, "Connected apps": the MCP address to give an assistant and the apps that hold access (docs/mcp.md 6.3). */
 export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "params">) {
   const { t, i18n } = useLingui();
@@ -134,14 +126,20 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   /** The grant the confirmation is for, with the account whose list showed it: the removal is for that account or for none. */
   const [removing, setRemoving] = useState<{ grant: OAuthGrant; accountId: string } | null>(null);
   /**
+   * What the page before left for this one, when the shell was built anew
+   * for another account while that page read the list again (handoff.ts):
+   * this page goes on with the same operation, not with a new one. It waits
+   * there only across that step: a page that goes away for any other reason
+   * takes what it knew with it.
+   */
+  const [handed] = useState(pendingHandoff);
+  /**
    * The account a removal was for when the server refused it because another
    * one is signed in now. The page that asked may be gone by the time it is
    * said: the shell is built anew for the other account (see the list below)
-   * and opens this page again, which finds the refusal waiting (refusal.ts).
-   * It waits there only across that step: a page that goes away for any
-   * other reason takes its refusal with it.
+   * and opens this page again, which says it.
    */
-  const [changedFrom, setChangedFrom] = useState<string | null>(() => pendingRefusedRemoval()?.from ?? null);
+  const [changedFrom, setChangedFrom] = useState<string | null>(handed?.refusedFrom ?? null);
   /** The same, for the list request to read when it hands the refusal over. */
   const refused = useRef(changedFrom);
   const sayChanged = (from: string | null) => {
@@ -149,16 +147,20 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     setChangedFrom(from);
   };
   useEffect(() => {
-    // This page holds the refusal it started with; nothing waits any more.
-    settleRefusedRemoval();
+    // This page holds what it started with; nothing waits any more.
+    settleHandoff();
   }, []);
   const changedRef = useRef<HTMLDivElement>(null);
   // The button that had the focus went with the list; the warning takes it, so a keyboard user is where the news is.
   useEffect(() => {
     if (changedFrom !== null) changedRef.current?.focus();
   }, [changedFrom]);
-  /** Lists in a row that were another account's than the session's (MAX_STRAY_LISTS). */
-  const strays = useRef(0);
+  /**
+   * Lists in a row that were another account's than the session's
+   * (MAX_STRAY_LISTS), those the pages before this one got included: a new
+   * shell does not start the count again, or shells would be built without end.
+   */
+  const strays = useRef(handed?.strays ?? 0);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -203,7 +205,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         if (signal.aborted) return;
         const next = loaded(answer);
         if (next.status !== "ready" || next.accountId === accountId) {
-          strays.current = 0;
+          // The operation ends here; whatever asks for the list again starts its own count (handoff.ts, rule 5).
           setLoad(next);
           return;
         }
@@ -213,16 +215,17 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
           return;
         }
         // Another account: this page ends here, and the one the new shell opens
-        // asks, and says the refusal this page had to say. Left for it before
-        // the session is read, since the new shell starts before this resumes;
-        // taken back when no shell was built (the same account after all, a
-        // session that ended, a request that failed or was given up).
-        if (refused.current !== null) leaveRefusedRemoval(refused.current);
+        // asks, says the refusal this page had to say and counts on from this
+        // page's count. Left for it before the session is read, since the new
+        // shell starts before this resumes; taken back when no shell was built
+        // (the same account after all, a session that ended, a request that
+        // failed or was given up).
+        leaveHandoff({ refusedFrom: refused.current, strays: strays.current });
         let changed = false;
         try {
           changed = await reload(signal, back);
         } finally {
-          if (!changed) settleRefusedRemoval();
+          if (!changed) settleHandoff();
         }
         if (changed) return;
         if (!signal.aborted) setAttempt((count) => count + 1);
