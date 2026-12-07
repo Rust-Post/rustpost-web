@@ -3656,8 +3656,8 @@ msgid "The recipient's domain publishes a policy that requires an encrypted conn
 msgstr "El dominio del destinatario publica una política que exige una conexión cifrada con un certificado válido."
 
 #: apps/admin/src/tracking/Timeline.tsx
-msgid "The recipient's domain publishes an MTA-STS policy in testing mode, so the message was delivered as it would be without one; the server only noted in its log what the policy would have refused."
-msgstr "El dominio del destinatario publica una política MTA-STS en modo de pruebas, así que el mensaje se entregó como si no la tuviera; el servidor solo anotó en su registro lo que la política habría rechazado."
+msgid "The recipient's domain publishes an MTA-STS policy in testing mode, so delivery went ahead as if there were no policy; the server only noted in its log what the policy would have refused."
+msgstr "El dominio del destinatario publica una política MTA-STS en modo de pruebas, así que la entrega siguió como si no hubiera política; el servidor solo anotó en su registro lo que la política habría rechazado."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's domain publishes its mail server's certificate in DNS, signed with DNSSEC, so the connection had to be encrypted and the certificate had to match. Nobody on the way could read or redirect the message."

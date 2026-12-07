@@ -278,7 +278,7 @@ const TLS_POLICIES: Record<string, { label: MessageDescriptor; explanation: Mess
   },
   "mta-sts-testing": {
     label: msg`MTA-STS, testing`,
-    explanation: msg`The recipient's domain publishes an MTA-STS policy in testing mode, so the message was delivered as it would be without one; the server only noted in its log what the policy would have refused.`,
+    explanation: msg`The recipient's domain publishes an MTA-STS policy in testing mode, so delivery went ahead as if there were no policy; the server only noted in its log what the policy would have refused.`,
   },
   smarthost: {
     label: msg`Relay`,

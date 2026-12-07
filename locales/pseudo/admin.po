@@ -3656,7 +3656,7 @@ msgid "The recipient's domain publishes a policy that requires an encrypted conn
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
-msgid "The recipient's domain publishes an MTA-STS policy in testing mode, so the message was delivered as it would be without one; the server only noted in its log what the policy would have refused."
+msgid "The recipient's domain publishes an MTA-STS policy in testing mode, so delivery went ahead as if there were no policy; the server only noted in its log what the policy would have refused."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
