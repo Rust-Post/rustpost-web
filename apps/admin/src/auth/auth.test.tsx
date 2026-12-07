@@ -4,6 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FIELD_MESSAGES, PROBLEM_MESSAGES, formErrors, problemMessage } from "../api/problems.ts";
 import { problem, renderApp, signIn } from "../test/renderApp.tsx";
+import { sessionTiming } from "./limited.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -219,34 +220,6 @@ describe("session", () => {
     expect(await screen.findByRole("button", { name: "Account: Lucía Fernández" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Account: Alex Moreno" })).not.toBeInTheDocument();
-  });
-
-  it("retires the old console and offers a retry when the new account's admin check fails", async () => {
-    let refusals: number[] = [];
-    const { server, user } = renderApp({
-      signedInAs: "admin@rustpost.test",
-      path: "/logs",
-      intercept: (url) => {
-        if (url.endsWith("/api/auth/me")) {
-          // Older servers report the identity without the optional admin flag.
-          return Response.json({ accountId: "new-account", username: "lucia@example.org" });
-        }
-        if (!url.endsWith("/api/admin/me")) return null;
-        const status = refusals.shift();
-        return status ? new Response(null, { status }) : null;
-      },
-    });
-    expect(await screen.findByRole("heading", { name: "Logs" })).toBeInTheDocument();
-    server.signInAs("lucia@example.org");
-    refusals = [403, 502];
-    backToThisTab();
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    expect(refusals).toHaveLength(0);
-    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "You don't have access to the admin console" })).not.toBeInTheDocument();
-    await user.click(retry);
-    expect(await screen.findByRole("button", { name: "Account: Lucía Fernández" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
   });
 
   it("keeps an admin in the console when a 403 comes from elsewhere while the server says they are an admin", async () => {
@@ -480,7 +453,7 @@ describe("session", () => {
     const first = renderApp({ signedInAs: "admin@rustpost.test" });
     const id = first.server.users.find((candidate) => candidate.address === "lucia@example.org")!.id;
     first.unmount();
-    const { server, user } = renderApp({
+    const { server, user, requests } = renderApp({
       signedInAs: "admin@rustpost.test",
       path: `/users/${id}`,
       intercept: (_url, init) =>
@@ -497,19 +470,20 @@ describe("session", () => {
     expect(await screen.findByText("Your session has ended. Sign in again.")).toBeInTheDocument();
     await signIn(user, "admin@rustpost.test", "admin");
     expect(await screen.findByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+    const asked = () => requests().filter((request) => request === "GET /api/admin/me").length;
+    const before = asked();
     release();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
     expect(screen.queryByText("Your session has ended. Sign in again.")).not.toBeInTheDocument();
+    // Not even a question: the answer was for a console that is gone.
+    expect(asked()).toBe(before);
   });
 
   it("leaves the console at once when a request answers 401 while the logout request hangs", async () => {
     const { server, user } = renderApp({
       signedInAs: "admin@rustpost.test",
-      intercept: (url) => {
-        if (url.endsWith("/api/auth/logout")) return new Promise<Response>(() => {}) as unknown as Response;
-        return url.includes("/api/admin/users") ? problem(401, "proxy.unauthorized") : null;
-      },
+      intercept: (url) => (url.endsWith("/api/auth/logout") ? (new Promise<Response>(() => {}) as unknown as Response) : null),
     });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
@@ -527,7 +501,7 @@ describe("session", () => {
     const { user, requests } = renderApp({
       signedInAs: "admin@rustpost.test",
       // A 401 that is older than the session on screen.
-      intercept: (url) => (once && url.includes("/api/admin/users") ? ((once = false), problem(401, "proxy.unauthorized")) : null),
+      intercept: (url) => (once && url.includes("/api/admin/users") ? ((once = false), problem(401, "auth.required")) : null),
     });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     const asked = () => requests().filter((request) => request === "GET /api/admin/me").length;
@@ -536,20 +510,18 @@ describe("session", () => {
     await waitFor(() => expect(asked()).toBe(before + 1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sign in to the admin console" })).not.toBeInTheDocument();
   });
 
-  it("cancels the logout request of an earlier sign-out when the user signs in again", async () => {
-    let logout: AbortSignal | null | undefined;
-    const { server, user } = renderApp({
+  it("waits for the logout request of an earlier sign-out before it signs in again", async () => {
+    let release: () => void = () => {};
+    const { server, user, requests } = renderApp({
       signedInAs: "admin@rustpost.test",
-      intercept: (url, init) => {
+      intercept: (url) => {
         if (!url.endsWith("/api/auth/logout")) return null;
-        // The server ends the session; its answer, which clears the cookie, hangs.
+        // The server ends the session; its answer, which clears the cookie, is slow.
         server.signInAs(null);
-        logout = init.signal;
-        return new Promise<Response>(() => {}) as unknown as Response;
+        return new Promise<Response>((resolve) => (release = () => resolve(new Response(null, { status: 204 })))) as unknown as Response;
       },
     });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
@@ -557,25 +529,78 @@ describe("session", () => {
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     await user.click(sections().getByRole("link", { name: "Users" }));
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
-    expect(logout?.aborted).toBe(false);
     await signIn(user, "admin@rustpost.test", "admin");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // A sign-in sent now could lose its cookie to the logout answer.
+    expect(requests()).not.toContain("POST /api/auth/login");
+    release();
     expect(await screen.findByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
-    expect(logout?.aborted).toBe(true);
+    expect(requests()).toContain("POST /api/auth/login");
   });
 
-  it("gives every session request a time limit", async () => {
-    const { user, fetchMock } = renderApp();
-    await signIn(user, "admin@rustpost.test", "admin");
-    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
-    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
-    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
-    const limited = (path: string) =>
-      fetchMock.mock.calls.filter(([input]) => String(input).endsWith(path)).map(([, init]) => init?.signal instanceof AbortSignal);
-    for (const path of ["/api/admin/me", "/api/auth/login", "/api/auth/logout"]) {
-      expect(limited(path).length).toBeGreaterThan(0);
-      expect(limited(path)).not.toContain(false);
-    }
+  describe("time limit of the session requests", () => {
+    const usual = sessionTiming.requestMs;
+    afterEach(() => {
+      sessionTiming.requestMs = usual;
+    });
+
+    /** A request that gets no answer: it ends when the app gives up on it. */
+    const hangs = (init: RequestInit, aborted: () => void) =>
+      new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          aborted();
+          reject(init.signal?.reason as Error);
+        });
+      }) as unknown as Response;
+
+    it("gives up on the admin question of the first load and shows the login page", async () => {
+      sessionTiming.requestMs = 60;
+      let aborted = false;
+      renderApp({
+        signedInAs: "admin@rustpost.test",
+        intercept: (url, init) => (url.endsWith("/api/admin/me") ? hangs(init, () => (aborted = true)) : null),
+      });
+      expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+      expect(aborted).toBe(true);
+    });
+
+    it("gives up on asking who was refused and shows the login page", async () => {
+      sessionTiming.requestMs = 60;
+      let aborted = false;
+      renderApp({
+        signedInAs: "ana@example.org",
+        intercept: (url, init) => (url.endsWith("/api/auth/me") ? hangs(init, () => (aborted = true)) : null),
+      });
+      expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+      expect(aborted).toBe(true);
+    });
+
+    it("gives up on a sign-in, says so, and lets the user try again", async () => {
+      let aborted = false;
+      const { user } = renderApp({
+        intercept: (url, init) => (url.endsWith("/api/auth/login") ? hangs(init, () => (aborted = true)) : null),
+      });
+      expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+      sessionTiming.requestMs = 60;
+      await signIn(user, "admin@rustpost.test", "admin");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server. Check your connection and try again.");
+      expect(aborted).toBe(true);
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    });
+
+    it("gives up on a logout request and shows the login page", async () => {
+      let aborted = false;
+      const { user } = renderApp({
+        signedInAs: "admin@rustpost.test",
+        intercept: (url, init) => (url.endsWith("/api/auth/logout") ? hangs(init, () => (aborted = true)) : null),
+      });
+      expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+      sessionTiming.requestMs = 60;
+      await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
+      await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+      expect(aborted).toBe(true);
+    });
   });
 
   it("shows that a request failed with 401 when the server can't say who is signed in", async () => {
@@ -617,6 +642,28 @@ describe("session", () => {
     }
   });
 
+  it("checks when the window gets the focus back, without any change of visibility", async () => {
+    const { server } = renderApp({ signedInAs: "admin@rustpost.test" });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("ana@example.org");
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(new Event("focus"));
+    expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
+  });
+
+  it("checks when the tab becomes visible again in a window that kept the focus", async () => {
+    let visibility: DocumentVisibilityState = "visible";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    const { server } = renderApp({ signedInAs: "admin@rustpost.test" });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    visibility = "hidden";
+    document.dispatchEvent(new Event("visibilitychange"));
+    server.signInAs("ana@example.org");
+    visibility = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
+  });
+
   it("checks when the window gets the focus after the tab became visible without it", async () => {
     let visibility: DocumentVisibilityState = "visible";
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
@@ -634,6 +681,70 @@ describe("session", () => {
     // The user clicks this window.
     window.dispatchEvent(new Event("focus"));
     expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
+  });
+
+  it("closes the console when another account is signed in and the server doesn't say what it may do", async () => {
+    let failing = false;
+    let refused = false;
+    const { server, user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => {
+        if (!failing || !url.endsWith("/api/admin/me")) return null;
+        // Refused once by something in front of the server, then no answer.
+        if (!refused) return ((refused = true), new Response("blocked", { status: 403 }));
+        return problem(502, "server.error");
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("lucia@example.org");
+    failing = true;
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "The account changed, and the server didn't answer" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+    // Trying again says so when the server still doesn't answer.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server. Check your connection and try again.");
+    failing = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Account: Lucía Fernández" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  });
+
+  it("lets the user sign in with another account from the unreachable page", async () => {
+    let refused = false;
+    let failing = false;
+    const { server, user, requests } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => {
+        if (!failing || !url.endsWith("/api/admin/me")) return null;
+        if (!refused) return ((refused = true), new Response("blocked", { status: 403 }));
+        return problem(502, "server.error");
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("lucia@example.org");
+    failing = true;
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "The account changed, and the server didn't answer" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign in with another account" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    expect(requests()).toContain("POST /api/auth/logout");
+  });
+
+  it("takes a 401 with any problem code as a reason to ask who is signed in", async () => {
+    let once = true;
+    const { server, user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      // A proxy's 401, with a code of its own instead of the server's `auth.required`.
+      intercept: (url) =>
+        once && url.includes("/api/admin/users") ? ((once = false), problem(401, "proxy.unauthorized")) : null,
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs(null);
+    await user.click(sections().getByRole("link", { name: "Users" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    expect(screen.getByText("Your session has ended. Sign in again.")).toBeInTheDocument();
   });
 
   it("does not reopen the console after signing out here, even if the logout request failed", async () => {

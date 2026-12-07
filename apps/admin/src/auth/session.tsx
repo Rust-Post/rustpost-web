@@ -1,14 +1,14 @@
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { adminApi, auth } from "../api/admin.ts";
 import type { AdminMe } from "../api/types.ts";
-import { LoadError } from "../components/LoadError.tsx";
 import { permissions, type Permissions } from "../roles.ts";
 import { navigate } from "../router.tsx";
 import { Loading } from "../shell/Loading.tsx";
 import { limited } from "./limited.ts";
-import { AuthLayout, LoginPage } from "./LoginPage.tsx";
+import { LoginPage } from "./LoginPage.tsx";
 import { NotAuthorized } from "./NotAuthorized.tsx";
 import { isForbidden, isSignedOut, SessionController, type SessionApi } from "./sessionController.ts";
+import { Unreachable } from "./Unreachable.tsx";
 
 const AppShell = lazy(() => import("../shell/AppShell.tsx"));
 
@@ -16,7 +16,7 @@ interface SessionValue {
   me: AdminMe;
   can: Permissions;
   signOut: () => Promise<void>;
-  /** Call when any request answers 401 or `auth.required`. True when the console goes away right now. */
+  /** Call when any request answers 401. True when the console goes away right now. */
   expire: () => boolean;
   /** Asks the server again who is signed in; call when a request answers `admin.forbidden`. */
   recheck: () => void;
@@ -53,7 +53,7 @@ const sessionApi: SessionApi = {
   me: () => limited((signal) => auth.me(signal)),
   adminMe: () => limited((signal) => adminApi.me(signal)),
   login: (username, password) => limited((signal) => auth.login(username, password, signal)),
-  logout: (cancel) => limited((signal) => auth.logout(signal), cancel),
+  logout: () => limited((signal) => auth.logout(signal)),
 };
 
 /** Another admin account starts on the overview: the page open now may be something it can't see. */
@@ -99,6 +99,7 @@ export function AuthGate() {
 
   const signOut = useCallback(() => session.signOut(), [session]);
   const signIn = useCallback((username: string, password: string) => session.signIn(username, password), [session]);
+  const retry = useCallback(() => session.retry(), [session]);
 
   const me = state.status === "admin" ? state.me : null;
   const shell = state.status === "admin" ? state.shell : 0;
@@ -111,14 +112,7 @@ export function AuthGate() {
 
   if (state.status === "loading") return <Loading />;
   if (state.status === "forbidden") return <NotAuthorized me={state.me} onSignOut={signOut} />;
-  if (state.status === "retry") {
-    return (
-      <AuthLayout>
-        {/* The check was inconclusive; show a generic error rather than a claim about access. */}
-        <LoadError error={null} onRetry={session.retry} />
-      </AuthLayout>
-    );
-  }
+  if (state.status === "unreachable") return <Unreachable onRetry={retry} onSignOut={signOut} />;
   if (state.status === "anonymous" || !value) {
     return <LoginPage expired={state.status === "anonymous" && state.expired} signIn={signIn} />;
   }

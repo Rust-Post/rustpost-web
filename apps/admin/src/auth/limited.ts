@@ -1,7 +1,10 @@
 import { NetworkError } from "@rustpost/jmap-client";
 
-/** A session request without an answer by then counts as failed, so nothing waits on it forever. */
-export const SESSION_REQUEST_MS = 15_000;
+/**
+ * A session request without an answer by then counts as failed, so nothing
+ * waits on it forever. Tests shorten it.
+ */
+export const sessionTiming = { requestMs: 15_000 };
 
 /**
  * Runs a request with a time limit, and aborted when `cancel` is. Built by
@@ -10,7 +13,7 @@ export const SESSION_REQUEST_MS = 15_000;
 export async function limited<T>(
   run: (signal: AbortSignal) => Promise<T>,
   cancel?: AbortSignal,
-  ms = SESSION_REQUEST_MS,
+  ms = sessionTiming.requestMs,
 ): Promise<T> {
   const controller = new AbortController();
   let late = false;

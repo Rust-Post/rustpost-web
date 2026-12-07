@@ -75,8 +75,10 @@ class World {
   changes = 0;
   /** The value of `changes` when each `me` and `adminMe` was sent. */
   readonly changesAtQuestion: number[] = [];
-  /** The answer of a sign-in of this tab arrived. */
-  onSignedIn: () => void = () => {};
+  /** Sessions that a sign-in of this tab opened. */
+  readonly own = new Set<number>();
+  /** An older server: `me` doesn't say whether the account is an admin. */
+  old = false;
   /** The answer of a sign-out of this tab is about to clear the cookie. */
   onLogoutAnswer: (request: Request) => void = () => {};
   readonly #random: Random;
@@ -88,7 +90,8 @@ class World {
   }
 
   me(id: Account): Me {
-    return { accountId: id, username: `${id}@example.org`, displayName: id, admin: this.admin[id] };
+    const me: Me = { accountId: id, username: `${id}@example.org`, displayName: id };
+    return this.old ? me : { ...me, admin: this.admin[id] };
   }
 
   account(cookie = this.jar): Account | null {
@@ -182,26 +185,22 @@ class World {
           value: this.me(username as Account),
           arrive: () => {
             this.jar = session;
-            this.onSignedIn();
+            this.own.add(session);
           },
         };
       }),
-    logout: (signal) =>
-      this.send<void>(
-        "logout",
-        (request) => {
-          if (request.cookie !== null) this.sessions.delete(request.cookie);
-          return {
-            value: undefined,
-            // The server's answer always clears the cookie, whatever it is by then.
-            arrive: () => {
-              this.onLogoutAnswer(request);
-              this.jar = null;
-            },
-          };
-        },
-        signal,
-      ),
+    logout: () =>
+      this.send<void>("logout", (request) => {
+        if (request.cookie !== null) this.sessions.delete(request.cookie);
+        return {
+          value: undefined,
+          // The server's answer always clears the cookie, whatever it is by then.
+          arrive: () => {
+            this.onLogoutAnswer(request);
+            this.jar = null;
+          },
+        };
+      }),
   };
 
   /** What a page of the console gets for a request that carried `cookie`. */
@@ -241,6 +240,7 @@ async function run(seed: number, steps: number) {
   /** Whether a proxy answers 403 for an admin now and then in this run. */
   const proxied = seed % 2 === 0;
   const world = new World(rng, proxied);
+  world.old = seed % 3 === 0;
   let switches = 0;
   const session = new SessionController(world.api, { onAccountChange: () => (switches += 1) });
   const log: string[] = [];
@@ -255,10 +255,8 @@ async function run(seed: number, steps: number) {
     if (broken) throw broken;
   };
 
-  /** The user signed out here and no sign-in here has succeeded since. */
+  /** The user signed out here and no sign-in here has succeeded since, role check included. */
   let lockedOut = false;
-  /** A login set the cookie after the most recent local sign-out, even if its role check then failed. */
-  let loginCookieArrived = false;
   /** A sign-in whose promise has not settled, and the state it started in. */
   let signingIn: { state: SessionState } | null = null;
   let signIns = 0;
@@ -279,12 +277,11 @@ async function run(seed: number, steps: number) {
   const totalSent = () => Object.values(world.sent).reduce((sum, count) => sum + count, 0);
   let sentAtStop = 0;
 
-  world.onSignedIn = () => {
-    loginCookieArrived = true;
-  };
   world.onLogoutAnswer = (request) => {
     // The cookie of a sign-in that came after this sign-out must survive it.
-    if (loginCookieArrived && world.jar !== null && world.jar !== request.cookie) fail("the answer of an old sign-out cleared the cookie of a newer sign-in");
+    if (world.jar !== null && world.jar !== request.cookie && world.own.has(world.jar)) {
+      fail("the answer of an old sign-out cleared the cookie of a newer sign-in");
+    }
   };
 
   const check = (before: SessionState, action: string, delivered: string | null) => {
@@ -311,9 +308,9 @@ async function run(seed: number, steps: number) {
     }
     // Without a proxy in the way, the no-access page doesn't name an account
     // that the server's answer calls an admin.
-    // The controller asks twice to be sure (four questions). Another tab can
-    // still fool it by changing the account or role three times in between;
-    // the next check puts that right, so only fewer changes break the rule.
+    // The controller asks twice to be sure (four questions). Three changes of
+    // account or role in between can still fool it; the next check puts that
+    // right, so only fewer changes break the rule.
     if (!proxied && after !== before && after.status === "forbidden" && after.me.admin === true) {
       const fourAgo = world.changesAtQuestion.at(-4) ?? 0;
       if (world.changes - fourAgo < 3) fail(`${action}: no access for ${after.me.accountId}, who is an admin`);
@@ -504,12 +501,20 @@ async function run(seed: number, steps: number) {
         const password = rng.chance(0.8) ? "right" : "wrong";
         actions.push([`the user signs in as ${account} (${password})`, () => signIn(account, password)]);
       }
+      if (before.status === "unreachable") {
+        actions.push([
+          "the user tries again",
+          () => {
+            triggers += 1;
+            session.tabReturned();
+          },
+        ]);
+      }
       if (before.status === "admin" || before.status === "forbidden") {
         actions.push([
           "the user signs out",
           () => {
             lockedOut = true;
-            loginCookieArrived = false;
             signingOut += 1;
             void session.signOut().then(() => (signingOut -= 1));
           },
@@ -624,6 +629,7 @@ describe("session controller", () => {
     world.jar = world.open("B");
     session.tabReturned();
     const failed = session.signIn("A", "wrong").catch((error: unknown) => error);
+    await flush();
     await answer("adminMe");
     expect(state()).toBe("anonymous(plain)");
     await answer("login");
@@ -638,44 +644,6 @@ describe("session controller", () => {
     session.start();
     await answer("adminMe");
     session.tabReturned();
-    await lose("adminMe");
-    expect(state()).toBe("admin(A#1)");
-  });
-
-  it("keeps the sign-out gate closed when a new login's role check fails", async () => {
-    const { world, session, waiting, answer, lose, state } = tab("A");
-    session.start();
-    await answer("adminMe");
-    const signedOut = session.signOut();
-    await answer("logout");
-    await signedOut;
-
-    const failed = session.signIn("A", "right").catch((error: unknown) => error);
-    await answer("login");
-    session.tabReturned();
-    await lose("adminMe");
-    expect(await failed).toBeInstanceOf(NetworkError);
-
-    world.jar = world.open("B");
-    session.tabReturned();
-    expect(waiting("adminMe")).toHaveLength(0);
-    expect(state()).toBe("anonymous(plain)");
-
-    const signedIn = session.signIn("A", "right");
-    await answer("login");
-    await answer("adminMe");
-    await signedIn;
-    expect(state()).toBe("admin(A#2)");
-  });
-
-  it("keeps the same admin's console when the retry gets no answer", async () => {
-    const { world, session, lose, answer, state } = tab("A");
-    session.start();
-    await answer("adminMe");
-    world.refusals = 1;
-    session.tabReturned();
-    await answer("adminMe");
-    await answer("me");
     await lose("adminMe");
     expect(state()).toBe("admin(A#1)");
   });
@@ -702,6 +670,187 @@ describe("session controller", () => {
     expect(waiting("adminMe")).toHaveLength(0);
     expect(waiting("me")).toHaveLength(0);
     expect(state()).toBe("admin(B#1)");
+  });
+
+  it("closes the console when the cookie is another account's and its role can't be read", async () => {
+    const { world, session, answer, lose, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    world.jar = world.open("B");
+    // A proxy refuses once; `me` says B is signed in; the second try gets no answer.
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable");
+    // Trying again asks once more.
+    session.tabReturned();
+    await answer("adminMe");
+    expect(state()).toBe("admin(B#2)");
+  });
+
+  it("keeps the console when the account is the same and its role can't be read", async () => {
+    const { world, session, answer, lose, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("admin(A#1)");
+  });
+
+  it("asks the admin API again when an older server doesn't say whether the account is an admin", async () => {
+    const { world, session, answer, state } = tab("U");
+    world.old = true;
+    session.start();
+    // Refused for U; then another tab signs in as B before the tab asks who that was.
+    world.requests[0]!.process();
+    world.jar = world.open("B");
+    await answer("adminMe");
+    await answer("me");
+    await answer("adminMe");
+    expect(state()).toBe("admin(B#1)");
+  });
+
+  it("stays signed out when a sign-in after a sign-out fails halfway", async () => {
+    const { session, answer, lose, state, waiting } = tab("A");
+    session.start();
+    await answer("adminMe");
+    void session.signOut();
+    await lose("logout");
+    expect(state()).toBe("anonymous(plain)");
+    // The password is right, and then the role can't be read.
+    const failed = session.signIn("A", "right").catch((error: unknown) => error);
+    await flush();
+    await answer("login");
+    await lose("adminMe");
+    expect(await failed).toBeInstanceOf(NetworkError);
+    expect(state()).toBe("anonymous(plain)");
+    // The cookie is valid, but the sign-in was reported as failed: nothing may use it.
+    session.tabReturned();
+    await flush();
+    expect(waiting("adminMe")).toHaveLength(0);
+    expect(state()).toBe("anonymous(plain)");
+  });
+
+  it("waits for the logout request before it sends a sign-in", async () => {
+    const { world, session, answer, shell, state, waiting } = tab("A");
+    session.start();
+    await answer("adminMe");
+    void session.signOut();
+    // The server ended the session, and a page learns it before the logout answer arrives.
+    world.requests[0]!.process();
+    expect(session.expire(shell())).toBe(true);
+    const signedIn = session.signIn("B", "right");
+    await flush();
+    expect(waiting("login")).toHaveLength(0);
+    await answer("logout");
+    expect(waiting("login")).toHaveLength(1);
+    await answer("login");
+    await answer("adminMe");
+    await signedIn;
+    expect(state()).toBe("admin(B#2)");
+    // The logout answer cleared the old cookie before the new one was set.
+    expect(world.account()).toBe("B");
+  });
+
+  it("leaves the unreachable page for whatever the next answer says", async () => {
+    const { world, session, answer, lose, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    world.jar = world.open("U");
+    world.admin.U = true;
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable");
+    // By now U has no admin role: trying again shows no access.
+    world.admin.U = false;
+    const tried = session.retry();
+    await answer("adminMe");
+    await answer("me");
+    await tried;
+    expect(state()).toBe("forbidden(U)");
+  });
+
+  it("closes the no-access page too when another account is signed in and its role can't be read", async () => {
+    const { world, session, answer, lose, state } = tab("U");
+    session.start();
+    await answer("adminMe");
+    await answer("me");
+    expect(state()).toBe("forbidden(U)");
+    world.jar = world.open("B");
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable");
+  });
+
+  it("shows the login page when the first load can't read the role of the account it saw", async () => {
+    const { world, session, answer, lose, state } = tab("B");
+    world.refusals = 1;
+    session.start();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("anonymous(plain)");
+  });
+
+  it("tells when a retry is done, whatever the server said", async () => {
+    const { session, answer, lose, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    let done = false;
+    void session.retry().then(() => (done = true));
+    await flush();
+    expect(done).toBe(false);
+    await lose("adminMe");
+    expect(done).toBe(true);
+    expect(state()).toBe("admin(A#1)");
+  });
+
+  it("sends a logout request for every sign-out, one at a time", async () => {
+    const { world, session, answer, state, waiting } = tab("A");
+    session.start();
+    await answer("adminMe");
+    void session.signOut();
+    // A second click while the first request is on its way sends nothing more.
+    void session.signOut();
+    await flush();
+    expect(waiting("logout")).toHaveLength(1);
+    await answer("logout");
+    expect(state()).toBe("anonymous(plain)");
+    const signedIn = session.signIn("B", "right");
+    await flush();
+    await answer("login");
+    await answer("adminMe");
+    await signedIn;
+    void session.signOut();
+    await flush();
+    expect(waiting("logout")).toHaveLength(1);
+    await answer("logout");
+    expect(state()).toBe("anonymous(plain)");
+    expect(world.account()).toBeNull();
+  });
+
+  it("sends no sign-in after stopping, even one that was waiting for a logout", async () => {
+    const { session, answer, shell, waiting } = tab("A");
+    const stop = session.start();
+    await answer("adminMe");
+    void session.signOut();
+    session.expire(shell());
+    void session.signIn("B", "right");
+    await flush();
+    stop();
+    await answer("logout");
+    expect(waiting("login")).toHaveLength(0);
   });
 
   it("takes the console away at once for a 401 while signing out, and says so", async () => {

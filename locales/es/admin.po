@@ -538,6 +538,10 @@ msgstr "Una dirección o un dominio permitidos solo cuentan cuando el mensaje de
 msgid "An S3 bucket: AWS or a compatible service such as Garage, Cloudflare R2 or Backblaze B2 (needed for several servers)"
 msgstr "Un bucket S3: AWS o un servicio compatible como Garage, Cloudflare R2 o Backblaze B2 (necesario para varios servidores)"
 
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "Another tab signed in with a different account. The console can't tell yet what that account may do, so it closed what was open."
+msgstr "Otra pestaña inició sesión con una cuenta distinta. La consola todavía no sabe qué puede hacer esa cuenta, así que cerró lo que estaba abierto."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
 msgstr "La respuesta no cuenta"
@@ -656,6 +660,7 @@ msgid "Can be left empty: the server has keys in its environment."
 msgstr "Puede quedar vacío: el servidor tiene claves en su entorno."
 
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/auth/Unreachable.tsx
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo."
 
@@ -3051,6 +3056,7 @@ msgid "Sign in to the admin console with the administrator account. Once DNS poi
 msgstr "Inicia sesión en la consola de administración con la cuenta de administrador. Cuando el DNS apunte a este servidor, estará en <0>{adminUrl}</0>; hasta entonces, usa la dirección de este servidor. A partir de ahora el navegador mostrará el certificado propio del servidor."
 
 #: apps/admin/src/auth/NotAuthorized.tsx
+#: apps/admin/src/auth/Unreachable.tsx
 msgid "Sign in with another account"
 msgstr "Iniciar sesión con otra cuenta"
 
@@ -3270,6 +3276,10 @@ msgstr "Texto en la línea"
 #: apps/admin/src/api/problems.ts
 msgid "That user no longer exists."
 msgstr "Ese usuario ya no existe."
+
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "The account changed, and the server didn't answer"
+msgstr "La cuenta cambió y el servidor no respondió"
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "The address and port the service listens on are set in the [managesieve] section of rustpost.toml. This server listens on <0>{listener}</0>."
@@ -4230,6 +4240,7 @@ msgstr "Seguimiento"
 msgid "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
 msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y destinatario coinciden con cualquier parte de una dirección."
 
+#: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/components/LoadError.tsx
 msgid "Try again"
 msgstr "Reintentar"

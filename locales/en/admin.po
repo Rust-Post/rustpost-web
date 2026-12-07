@@ -514,6 +514,10 @@ msgstr "An allowed address or domain only counts when the message proves it real
 msgid "An S3 bucket: AWS or a compatible service such as Garage, Cloudflare R2 or Backblaze B2 (needed for several servers)"
 msgstr "An S3 bucket: AWS or a compatible service such as Garage, Cloudflare R2 or Backblaze B2 (needed for several servers)"
 
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "Another tab signed in with a different account. The console can't tell yet what that account may do, so it closed what was open."
+msgstr "Another tab signed in with a different account. The console can't tell yet what that account may do, so it closed what was open."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
 msgstr "Answer doesn't count"
@@ -632,6 +636,7 @@ msgid "Can be left empty: the server has keys in its environment."
 msgstr "Can be left empty: the server has keys in its environment."
 
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/auth/Unreachable.tsx
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "Can't reach the server. Check your connection and try again."
 
@@ -3027,6 +3032,7 @@ msgid "Sign in to the admin console with the administrator account. Once DNS poi
 msgstr "Sign in to the admin console with the administrator account. Once DNS points to this server it is at <0>{adminUrl}</0>; until then, use this server's address. The browser will show the server's own certificate from now on."
 
 #: apps/admin/src/auth/NotAuthorized.tsx
+#: apps/admin/src/auth/Unreachable.tsx
 msgid "Sign in with another account"
 msgstr "Sign in with another account"
 
@@ -3246,6 +3252,10 @@ msgstr "Text in the line"
 #: apps/admin/src/api/problems.ts
 msgid "That user no longer exists."
 msgstr "That user no longer exists."
+
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "The account changed, and the server didn't answer"
+msgstr "The account changed, and the server didn't answer"
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "The address and port the service listens on are set in the [managesieve] section of rustpost.toml. This server listens on <0>{listener}</0>."
@@ -4206,6 +4216,7 @@ msgstr "Tracking"
 msgid "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
 msgstr "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
 
+#: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/components/LoadError.tsx
 msgid "Try again"
 msgstr "Try again"
