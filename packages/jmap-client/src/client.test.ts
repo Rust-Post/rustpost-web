@@ -209,6 +209,24 @@ describe("JmapClient", () => {
     expect(server.fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("does not cache a session that was on its way when it was told to forget", async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve)));
+    const client = new JmapClient({ fetch });
+    const before = client.session();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    client.forgetSession();
+    answers[0]!(json(session));
+    // The caller that asked gets its answer; nobody after it does.
+    expect((await before).primaryAccounts["urn:ietf:params:jmap:mail"]).toBe("A1");
+    const after = client.accountId();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!(json({ ...session, primaryAccounts: { ["urn:ietf:params:jmap:mail"]: "A2" } }));
+    expect(await after).toBe("A2");
+    expect(await client.accountId()).toBe("A2");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("expands the download URL template with percent-encoding", () => {
     const client = new JmapClient({ fetch: vi.fn() });
     expect(client.downloadUrl(session, "A1", "b/1", "Q3 report.pdf", "application/pdf")).toBe(
