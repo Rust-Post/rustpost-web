@@ -227,6 +227,11 @@ export class JmapClient {
     return this.#session;
   }
 
+  /** Drops the cached session: the next use fetches it for whoever is signed in then. */
+  forgetSession(): void {
+    this.#session = null;
+  }
+
   /** The primary mail account id from the session. */
   async accountId(): Promise<Id> {
     const session = await this.session();

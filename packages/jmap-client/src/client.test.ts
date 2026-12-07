@@ -199,6 +199,16 @@ describe("JmapClient", () => {
     expect(server.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("fetches the session again once it was told to forget it", async () => {
+    const server = fakeServer(() => ({}));
+    const client = new JmapClient({ fetch: server.fetch });
+    await client.session();
+    client.forgetSession();
+    expect(server.fetch).toHaveBeenCalledTimes(1);
+    expect(await client.accountId()).toBe("A1");
+    expect(server.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("expands the download URL template with percent-encoding", () => {
     const client = new JmapClient({ fetch: vi.fn() });
     expect(client.downloadUrl(session, "A1", "b/1", "Q3 report.pdf", "application/pdf")).toBe(
