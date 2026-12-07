@@ -720,7 +720,7 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(calls(fetchMock, "GET", "/api/auth/me").length).toBeGreaterThan(sessionReads);
 
     // Said once: the page opened again later has no warning left over.
-    await user.click(within(dialog).getByRole("button", { name: "Out of office" }));
+    await user.click(within(dialog).getByRole("button", { name: "Display and language" }));
     await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
     expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
@@ -872,7 +872,7 @@ describe("connected apps when another tab signs in as someone else", () => {
 
     // The first account comes back in another tab, and the page is opened again.
     elsewhere = false;
-    await user.click(within(other).getByRole("button", { name: "Out of office" }));
+    await user.click(within(other).getByRole("button", { name: "Display and language" }));
     await user.click(await within(other).findByRole("button", { name: "Connected apps" }));
     const dialog = await settingsOf("Demo User");
     const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });

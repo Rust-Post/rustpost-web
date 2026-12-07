@@ -1,7 +1,8 @@
-import { MethodError } from "@rustpost/jmap-client";
+import { MethodError, type Session } from "@rustpost/jmap-client";
 import { describe, expect, it, vi } from "vitest";
 import { OTHER_ACCOUNT } from "./credentials.ts";
-import { ACCOUNT_ID } from "./data.ts";
+import { ACCOUNT_ID, buildEmails } from "./data.ts";
+import type { MockServer } from "./server.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 
 const accountId = ACCOUNT_ID;
@@ -257,5 +258,163 @@ describe("mock server: webmail v2 contract", () => {
     // An upload goes to the account's own id, as the session's uploadUrl says, and not to the demo user's.
     await expect(client.upload(new Blob(["x"]), "text/plain")).resolves.toMatchObject({ accountId: other, size: 1 });
     await expect(client.upload(new Blob(["x"]), "text/plain", { accountId })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+/** One method of every capability the mock knows, mail and submission included. */
+const PROBES: [capability: string, method: string, args: Record<string, unknown>][] = [
+  ["urn:ietf:params:jmap:mail", "Mailbox/get", { ids: null }],
+  ["urn:ietf:params:jmap:submission", "Identity/get", { ids: null }],
+  ["urn:ietf:params:jmap:calendars", "Calendar/get", { ids: null }],
+  ["urn:ietf:params:jmap:principals", "Principal/get", { ids: [] }],
+  ["https://rustpost.org/ns/jmap/calendars", "CalendarInvite/get", { emailIds: [] }],
+  ["urn:ietf:params:jmap:contacts", "AddressBook/get", { ids: null }],
+  ["https://rustpost.org/ns/jmap/contacts", "Recipient/suggest", { text: "a" }],
+  ["urn:ietf:params:jmap:sieve", "SieveScript/get", { ids: null }],
+  ["urn:ietf:params:jmap:vacationresponse", "VacationResponse/get", { ids: null }],
+  ["https://rustpost.org/ns/jmap/sieve", "SieveRun/get", { ids: [] }],
+  ["https://rustpost.org/ns/jmap/crypto", "CryptoKey/get", { ids: null }],
+];
+
+/** Sends every probe under `accountId` in one request and returns, per capability, the account the answer names or the error's type. */
+async function probe(server: MockServer, accountId: string): Promise<Record<string, string>> {
+  const answer = await server.handle("/jmap/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-RustPost-Request": "1" },
+    body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", ...PROBES.map(([capability]) => capability)], methodCalls: PROBES.map(([, method, args], index) => [method, { accountId, ...args }, `c${index}`]) }),
+  });
+  const { methodResponses } = (await answer!.json()) as { methodResponses: [string, { accountId?: string; type?: string }, string][] };
+  return Object.fromEntries(PROBES.map(([capability], index) => {
+    const [name, body] = methodResponses.find(([, , id]) => id === `c${index}`)!;
+    return [capability, name === "error" ? `error: ${body.type}` : String(body.accountId)];
+  }));
+}
+
+const sessionOf = async (server: MockServer) => (await (await server.handle("/jmap/session"))!.json()) as Session;
+
+describe("mock server: the account another tab signed in as", () => {
+  it("names in the session exactly the capabilities whose methods answer for the account, for either account", async () => {
+    let elsewhere = false;
+    const { server } = mockClient({ signedInElsewhere: () => elsewhere });
+    // The table covers what the mock can announce: a capability added to the session needs a probe here.
+    const demo = await sessionOf(server);
+    expect(Object.keys(demo.primaryAccounts).sort()).toEqual(["urn:ietf:params:jmap:core", ...PROBES.map(([capability]) => capability)].sort());
+
+    for (const [signedIn, own, stranger] of [
+      [false, ACCOUNT_ID, OTHER_ACCOUNT.accountId],
+      [true, OTHER_ACCOUNT.accountId, ACCOUNT_ID],
+    ] as const) {
+      elsewhere = signedIn;
+      const session = await sessionOf(server);
+      const answers = await probe(server, own);
+      for (const [capability] of PROBES) {
+        const announced = capability in session.primaryAccounts;
+        // Announced: the session names this account for it, and the method answers under that id. Not announced: it is refused.
+        if (announced) expect([capability, session.primaryAccounts[capability], answers[capability]]).toEqual([capability, own, own]);
+        else expect([capability, answers[capability]]).toEqual([capability, "error: accountNotSupportedByMethod"]);
+        expect([capability, capability in session.capabilities]).toEqual([capability, announced]);
+      }
+      // What the account itself is said to support is what the session says it is the primary account of.
+      const supported = Object.keys(session.accounts[own]!.accountCapabilities);
+      for (const capability of supported) expect(session.primaryAccounts[capability]).toBe(own);
+      // Nothing answers under the id of the account that is not signed in.
+      expect(session.accounts[stranger]).toBeUndefined();
+      expect(new Set(Object.values(await probe(server, stranger)))).toEqual(new Set(["error: accountNotFound"]));
+    }
+
+    // The second account has mail and nothing else: no account of another user either.
+    elsewhere = true;
+    const other = await sessionOf(server);
+    expect(Object.keys(other.primaryAccounts).sort()).toEqual(["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"]);
+    expect(Object.keys(other.accounts)).toEqual([OTHER_ACCOUNT.accountId]);
+  });
+
+  it("keeps the mail of each account apart: what one creates, renames or deletes is not answered under the other's id", async () => {
+    let elsewhere = false;
+    const { client, server } = mockClient({ signedInElsewhere: () => elsewhere });
+    const other = OTHER_ACCOUNT.accountId;
+    const names = async (id: string) => (await client.call("Mailbox/get", { accountId: id, ids: null })).list.map((mailbox) => mailbox.name);
+    const inInbox = async (id: string) => (await client.call("Email/query", { accountId: id, filter: { inMailbox: MAILBOX.inbox }, calculateTotal: true })).total;
+
+    // The demo user adds a folder, renames one, deletes a message, edits a signature and uploads a file.
+    const before = await names(accountId);
+    const total = (await inInbox(accountId))!;
+    const victim = server.emails.find((email) => email.mailboxIds[MAILBOX.inbox])!;
+    await client.call("Mailbox/set", { accountId, create: { k1: { name: "Facturas", parentId: null } }, update: { [MAILBOX.projects]: { name: "Proyectos" } } });
+    await client.call("Email/set", { accountId, destroy: [victim.id] });
+    await client.call("Identity/set", { accountId, update: { I1: { textSignature: "Mine" } } });
+    const upload = await client.upload(new Blob(["demo's"]), "text/plain");
+    expect(await names(accountId)).toEqual(expect.arrayContaining(["Facturas", "Proyectos"]));
+
+    // The other account signs in: it has the mail it started with, and none of that.
+    elsewhere = true;
+    expect(await names(other)).toEqual(before);
+    // The sample messages, without the invitations the demo user's calendar adds, and with the one the demo user deleted.
+    const theirs = buildEmails().filter((email) => email.mailboxIds[MAILBOX.inbox]).length;
+    expect(theirs).toBeLessThan(total);
+    expect(await inInbox(other)).toBe(theirs);
+    expect((await client.call("Email/get", { accountId: other, ids: [victim.id], properties: ["id"] })).notFound).toEqual([]);
+    const identities = (await client.call("Identity/get", { accountId: other })).list;
+    expect(identities.map((identity) => [identity.email, identity.textSignature])).toEqual([[OTHER_ACCOUNT.username, ""]]);
+    expect(await server.handle(`/jmap/download/${other}/${upload.blobId}/x`)).toBeNull();
+    // The test's own view follows the session too.
+    expect(server.mailboxes.map((mailbox) => mailbox.name)).toEqual(before);
+
+    // It changes its own mail: a folder, and a message sent to itself and to the demo user.
+    await client.call("Mailbox/set", { accountId: other, create: { k1: { name: "Trabajo", parentId: null } } });
+    const batch = client.batch();
+    batch.call("Email/set", {
+      accountId: other,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: null, email: OTHER_ACCOUNT.username }],
+          to: [{ name: null, email: OTHER_ACCOUNT.username }, { name: null, email: "demo@rustpost.test" }],
+          subject: "From work",
+          textBody: [{ partId: "t", type: "text/plain" }],
+          bodyValues: { t: { value: "x" } },
+        },
+      },
+    });
+    const sent = batch.call("EmailSubmission/set", { accountId: other, create: { s1: { identityId: identities[0]!.id, emailId: "#d1" } } });
+    expect((await batch.send()).get(sent).created?.s1).toBeDefined();
+    expect(await inInbox(other)).toBe(theirs + 1);
+    expect(server.submissions).toHaveLength(1);
+
+    // The demo user is back: its own changes are there, the other account's are not, and the message arrived once.
+    elsewhere = false;
+    const mine = await names(accountId);
+    expect(mine).toEqual(expect.arrayContaining(["Facturas", "Proyectos"]));
+    expect(mine).not.toContain("Trabajo");
+    expect(await inInbox(accountId)).toBe(total - 1 + 1);
+    expect(server.emails.filter((email) => email.subject === "From work").map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.inbox]]);
+    expect((await client.call("Email/get", { accountId, ids: [victim.id], properties: ["id"] })).notFound).toEqual([victim.id]);
+    expect(server.submissions).toHaveLength(0);
+    expect(server.identities.find((identity) => identity.id === "I1")?.textSignature).toBe("Mine");
+    expect((await server.handle(`/jmap/download/${accountId}/${upload.blobId}/x`))?.status).toBe(200);
+  });
+
+  it("delivers a queued message to the account it was sent to, whoever holds the session when it arrives", async () => {
+    vi.useFakeTimers();
+    try {
+      let elsewhere = false;
+      const { client, server } = mockClient({ deliveryDelayMs: 1500, signedInElsewhere: () => elsewhere });
+      const batch = client.batch();
+      batch.call("Email/set", {
+        accountId,
+        create: { d1: { mailboxIds: { [MAILBOX.drafts]: true }, from: [{ name: null, email: "demo@rustpost.test" }], to: [{ name: null, email: "demo@rustpost.test" }], subject: "Queued", textBody: [{ partId: "t", type: "text/plain" }], bodyValues: { t: { value: "x" } } } },
+      });
+      batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
+      await batch.send();
+      const inInbox = () => server.emails.some((email) => email.subject === "Queued" && email.mailboxIds[MAILBOX.inbox]);
+      // The other account holds the session when the message arrives.
+      elsewhere = true;
+      vi.advanceTimersByTime(1500);
+      expect(inInbox()).toBe(false);
+      elsewhere = false;
+      expect(inInbox()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
