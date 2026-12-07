@@ -1973,6 +1973,10 @@ msgstr ""
 msgid "Deny"
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Denying never shares anything, so nothing was shared with the app."
+msgstr ""
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Department"
 msgstr ""
@@ -3942,6 +3946,10 @@ msgstr ""
 msgid "Nothing was shared with the app. You can close this page."
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Nothing was shared. This page now shows the account signed in to this browser; check it before you decide."
+msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr ""
@@ -4057,6 +4065,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "Only you can see this calendar."
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Open Connected apps"
 msgstr ""
 
 #: apps/webmail/src/mail/AddressChip.tsx
@@ -5525,6 +5537,10 @@ msgstr ""
 msgid "the {nth} {weekday}"
 msgstr ""
 
+#: apps/webmail/src/auth/problems.ts
+msgid "The account signed in to this browser changed in another tab."
+msgstr ""
+
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "The active script cannot be deleted"
 msgstr ""
@@ -5559,6 +5575,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The app chose this name itself; it does not prove who made it."
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app may have access to your mail"
 msgstr ""
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
@@ -5598,6 +5618,10 @@ msgstr ""
 
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The change was refused: {description}"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The connection was lost before the server confirmed your answer."
 msgstr ""
 
 #: apps/webmail/src/mail/AddressChip.tsx
@@ -5879,6 +5903,10 @@ msgstr ""
 msgid "The server does not accept this sender address. Choose another one in From."
 msgstr ""
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server had a problem before it confirmed your answer."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
@@ -5898,6 +5926,10 @@ msgstr ""
 
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "The signature is not valid: this message may have been changed"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The signed-in account changed in another tab"
 msgstr ""
 
 #: apps/webmail/src/people/PeopleSettings.tsx
@@ -6261,6 +6293,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "To connect an assistant such as Claude to your mail, add this address in the assistant as a connector (an MCP server). It then sends you here to sign in and approve."
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "To connect the app, start again from the app."
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
@@ -6862,6 +6898,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Your answer: {answered}"
+msgstr ""
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
 msgstr ""
 
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx

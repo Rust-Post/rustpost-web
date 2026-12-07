@@ -1973,6 +1973,10 @@ msgstr "Densidad"
 msgid "Deny"
 msgstr "Denegar"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Denying never shares anything, so nothing was shared with the app."
+msgstr "Denegar nunca comparte nada, así que no se compartió nada con la aplicación."
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Department"
 msgstr "Departamento"
@@ -3942,6 +3946,10 @@ msgstr "Nada previsto"
 msgid "Nothing was shared with the app. You can close this page."
 msgstr "No se compartió nada con la aplicación. Puedes cerrar esta página."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Nothing was shared. This page now shows the account signed in to this browser; check it before you decide."
+msgstr "No se compartió nada. Esta página muestra ahora la cuenta con la sesión iniciada en este navegador; compruébala antes de decidir."
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr "Lista numerada"
@@ -4058,6 +4066,10 @@ msgstr "Solo tú puedes ver esta libreta de direcciones."
 #: apps/webmail/src/calendar/ShareDialog.tsx
 msgid "Only you can see this calendar."
 msgstr "Solo tú puedes ver este calendario."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Open Connected apps"
+msgstr "Abrir Aplicaciones conectadas"
 
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "Open contact"
@@ -5525,6 +5537,10 @@ msgstr "provisional de {from} a {to}"
 msgid "the {nth} {weekday}"
 msgstr "el {nth} {weekday}"
 
+#: apps/webmail/src/auth/problems.ts
+msgid "The account signed in to this browser changed in another tab."
+msgstr "La cuenta con la sesión iniciada en este navegador cambió en otra pestaña."
+
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "The active script cannot be deleted"
 msgstr "El script activo no se puede eliminar"
@@ -5560,6 +5576,10 @@ msgstr "La aplicación eligió este nombre por su cuenta y nadie responde por é
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The app chose this name itself; it does not prove who made it."
 msgstr "La aplicación eligió este nombre por su cuenta; no demuestra quién la hizo."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app may have access to your mail"
+msgstr "Puede que la aplicación tenga acceso a tu correo"
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "The app stops being able to use your mail at once. To use it again, you connect it again."
@@ -5599,6 +5619,10 @@ msgstr "Se rechazó el cambio: {0}"
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The change was refused: {description}"
 msgstr "Se rechazó el cambio: {description}"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The connection was lost before the server confirmed your answer."
+msgstr "Se perdió la conexión antes de que el servidor confirmara tu respuesta."
 
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "The contact could not be saved. Try again."
@@ -5879,6 +5903,10 @@ msgstr "El servidor no pudo obtener los datos de la aplicación desde su sitio w
 msgid "The server does not accept this sender address. Choose another one in From."
 msgstr "El servidor no acepta esta dirección de remitente. Elige otra en De."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server had a problem before it confirmed your answer."
+msgstr "El servidor tuvo un problema antes de confirmar tu respuesta."
+
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
@@ -5899,6 +5927,10 @@ msgstr "No se pudo guardar la firma."
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "The signature is not valid: this message may have been changed"
 msgstr "La firma no es válida: puede que este mensaje se haya modificado"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The signed-in account changed in another tab"
+msgstr "La cuenta con la sesión iniciada cambió en otra pestaña"
 
 #: apps/webmail/src/people/PeopleSettings.tsx
 msgid "The suggested addresses could not be cleared. Try again."
@@ -6262,6 +6294,10 @@ msgstr "Para {value}"
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "To connect an assistant such as Claude to your mail, add this address in the assistant as a connector (an MCP server). It then sends you here to sign in and approve."
 msgstr "Para conectar un asistente como Claude a tu correo, añade esta dirección en el asistente como conector (un servidor MCP). Después te enviará aquí para iniciar sesión y aprobarlo."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "To connect the app, start again from the app."
+msgstr "Para conectar la aplicación, vuelve a empezar desde la aplicación."
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "To keep it under another passphrase, enter a new one (optional)."
@@ -6863,6 +6899,10 @@ msgstr "Tu respuesta: {answer}"
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Your answer: {answered}"
 msgstr "Tu respuesta: {answered}"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Your approval may have been recorded even though this page did not hear back, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+msgstr "Puede que tu aprobación se haya registrado aunque esta página no recibiera respuesta, así que la aplicación podría tener ya acceso. Revisa Aplicaciones conectadas: si la aplicación aparece ahí y no quieres que tenga acceso, quítaselo."
 
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Your automatic replies are paused by an administrator."
