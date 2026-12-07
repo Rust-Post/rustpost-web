@@ -1,14 +1,14 @@
-import { isAuthRequired } from "@rustpost/jmap-client";
 import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { adminApi, auth } from "../api/admin.ts";
 import type { AdminMe } from "../api/types.ts";
+import { LoadError } from "../components/LoadError.tsx";
 import { permissions, type Permissions } from "../roles.ts";
 import { navigate } from "../router.tsx";
 import { Loading } from "../shell/Loading.tsx";
 import { limited } from "./limited.ts";
-import { LoginPage } from "./LoginPage.tsx";
+import { AuthLayout, LoginPage } from "./LoginPage.tsx";
 import { NotAuthorized } from "./NotAuthorized.tsx";
-import { isForbidden, SessionController, type SessionApi } from "./sessionController.ts";
+import { isForbidden, isSignedOut, SessionController, type SessionApi } from "./sessionController.ts";
 
 const AppShell = lazy(() => import("../shell/AppShell.tsx"));
 
@@ -16,7 +16,7 @@ interface SessionValue {
   me: AdminMe;
   can: Permissions;
   signOut: () => Promise<void>;
-  /** Call when any request answers `auth.required`. True when the console goes away right now. */
+  /** Call when any request answers 401 or `auth.required`. True when the console goes away right now. */
   expire: () => boolean;
   /** Asks the server again who is signed in; call when a request answers `admin.forbidden`. */
   recheck: () => void;
@@ -41,7 +41,7 @@ export function useAuthLost(): (error: unknown) => boolean {
   const { expire, recheck } = useSession();
   return useCallback(
     (error: unknown) => {
-      if (isAuthRequired(error)) return expire();
+      if (isSignedOut(error)) return expire();
       if (isForbidden(error)) recheck();
       return false;
     },
@@ -111,6 +111,14 @@ export function AuthGate() {
 
   if (state.status === "loading") return <Loading />;
   if (state.status === "forbidden") return <NotAuthorized me={state.me} onSignOut={signOut} />;
+  if (state.status === "retry") {
+    return (
+      <AuthLayout>
+        {/* The check was inconclusive; show a generic error rather than a claim about access. */}
+        <LoadError error={null} onRetry={session.retry} />
+      </AuthLayout>
+    );
+  }
   if (state.status === "anonymous" || !value) {
     return <LoginPage expired={state.status === "anonymous" && state.expired} signIn={signIn} />;
   }

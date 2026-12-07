@@ -5,6 +5,7 @@ export type SessionState =
   | { status: "loading" }
   | { status: "anonymous"; expired: boolean }
   | { status: "forbidden"; me: Me }
+  | { status: "retry" }
   /** `shell` numbers the console this state shows; it changes with the account. */
   | { status: "admin"; me: AdminMe; shell: number };
 
@@ -32,7 +33,7 @@ export function isForbidden(error: unknown): boolean {
   return error instanceof ProblemError && (error.code === "admin.forbidden" || error.status === 403);
 }
 
-function isSignedOut(error: unknown): boolean {
+export function isSignedOut(error: unknown): boolean {
   return isAuthRequired(error) || (error instanceof ProblemError && error.status === 401);
 }
 
@@ -52,11 +53,11 @@ type Answer =
   | { is: "forbidden"; me: Me }
   | { is: "nobody"; error: unknown }
   /** No answer (network, server error), or one that is no longer wanted. */
-  | { is: "unknown"; error: unknown };
+  | { is: "unknown"; error: unknown; accountId?: string };
 
 /**
  * Decides what the admin console shows: the loading page, the login page,
- * the no-access page or the console of one admin account.
+ * the no-access page, a retry prompt or the console of one admin account.
  *
  * The session cookie is shared by every tab, so the answer can change behind
  * this tab's back, and several requests about it can be on their way at once.
@@ -131,12 +132,12 @@ export class SessionController {
     try {
       await this.#api.login(username, password);
       if (this.#epoch !== mine) return;
-      this.#following = true;
       const answer = await this.#ask(() => this.#epoch !== mine);
       if (this.#epoch !== mine) return;
+      if (answer.is === "nobody" || answer.is === "unknown") throw answer.error;
+      this.#following = true;
       if (answer.is === "admin") this.#set(this.#admin(answer.me));
-      else if (answer.is === "forbidden") this.#set({ status: "forbidden", me: answer.me });
-      else throw answer.error;
+      else this.#set({ status: "forbidden", me: answer.me });
     } finally {
       this.#done(mine);
     }
@@ -162,7 +163,7 @@ export class SessionController {
   }
 
   /**
-   * A request of shell `shell` answered `auth.required`. Returns whether the
+   * A request of shell `shell` answered 401 or `auth.required`. Returns whether the
    * console goes away right now, so the page need not show the failure.
    */
   expire(shell: number): boolean {
@@ -189,6 +190,11 @@ export class SessionController {
   tabReturned(): void {
     this.#check();
   }
+
+  /** Try again after dropping a shell whose account changed. */
+  readonly retry = (): void => {
+    if (this.#state.status === "retry") this.#check();
+  };
 
   #isShell(shell: number): boolean {
     return this.#state.status === "admin" && this.#state.shell === shell;
@@ -247,7 +253,9 @@ export class SessionController {
    */
   async #ask(stale: () => boolean): Promise<Answer> {
     const unwanted: Answer = { is: "unknown", error: null };
-    const failed = (error: unknown): Answer => (isSignedOut(error) ? { is: "nobody", error } : { is: "unknown", error });
+    let accountId: string | undefined;
+    const failed = (error: unknown): Answer =>
+      isSignedOut(error) ? { is: "nobody", error } : { is: "unknown", error, accountId };
     for (let round = 1; ; round += 1) {
       try {
         return { is: "admin", me: await this.#api.adminMe() };
@@ -261,9 +269,10 @@ export class SessionController {
       } catch (error) {
         return failed(error);
       }
-      // An account the server calls an admin was refused: the refusal was for
-      // an earlier cookie, or came from a proxy. Ask once more to tell.
-      if (me.admin !== true || round === 2) return { is: "forbidden", me };
+      // Unless the server confirms there is no admin role, the refusal may
+      // be for an earlier cookie or from a proxy. Ask once more to tell.
+      if (me.admin === false || round === 2) return { is: "forbidden", me };
+      accountId = me.accountId;
       if (stale()) return unwanted;
     }
   }
@@ -304,7 +313,7 @@ export class SessionController {
     })();
   }
 
-  /** Asks the server who is signed in and follows the answer. No answer changes nothing. */
+  /** Follows the server's answer. An inconclusive check only retires a shell if the account changed. */
   async #checkOnce(): Promise<void> {
     const mine = this.#epoch;
     const answer = await this.#ask(() => this.#epoch !== mine);
@@ -320,6 +329,8 @@ export class SessionController {
       if (now.status === "admin" && now.me.accountId === answer.me.accountId && answer.me.admin === true) return;
       if (now.status === "forbidden" && now.me.accountId === answer.me.accountId) return;
       this.#set({ status: "forbidden", me: answer.me });
+    } else if (now.status === "admin" && answer.accountId !== undefined && answer.accountId !== now.me.accountId) {
+      this.#set({ status: "retry" });
     }
   }
 }

@@ -226,7 +226,7 @@ const show = (state: SessionState) =>
       ? `forbidden(${state.me.accountId})`
       : state.status === "anonymous"
         ? `anonymous(${state.expired ? "expired" : "plain"})`
-        : "loading";
+        : state.status;
 
 interface PageRequest {
   name: string;
@@ -257,6 +257,8 @@ async function run(seed: number, steps: number) {
 
   /** The user signed out here and no sign-in here has succeeded since. */
   let lockedOut = false;
+  /** A login set the cookie after the most recent local sign-out, even if its role check then failed. */
+  let loginCookieArrived = false;
   /** A sign-in whose promise has not settled, and the state it started in. */
   let signingIn: { state: SessionState } | null = null;
   let signIns = 0;
@@ -278,11 +280,11 @@ async function run(seed: number, steps: number) {
   let sentAtStop = 0;
 
   world.onSignedIn = () => {
-    lockedOut = false;
+    loginCookieArrived = true;
   };
   world.onLogoutAnswer = (request) => {
     // The cookie of a sign-in that came after this sign-out must survive it.
-    if (!lockedOut && world.jar !== null && world.jar !== request.cookie) fail("the answer of an old sign-out cleared the cookie of a newer sign-in");
+    if (loginCookieArrived && world.jar !== null && world.jar !== request.cookie) fail("the answer of an old sign-out cleared the cookie of a newer sign-in");
   };
 
   const check = (before: SessionState, action: string, delivered: string | null) => {
@@ -310,8 +312,8 @@ async function run(seed: number, steps: number) {
     // Without a proxy in the way, the no-access page doesn't name an account
     // that the server's answer calls an admin.
     // The controller asks twice to be sure (four questions). Another tab can
-    // still fool it by changing the account three times in between; the next
-    // check puts that right, so only fewer changes break the rule.
+    // still fool it by changing the account or role three times in between;
+    // the next check puts that right, so only fewer changes break the rule.
     if (!proxied && after !== before && after.status === "forbidden" && after.me.admin === true) {
       const fourAgo = world.changesAtQuestion.at(-4) ?? 0;
       if (world.changes - fourAgo < 3) fail(`${action}: no access for ${after.me.accountId}, who is an admin`);
@@ -357,6 +359,7 @@ async function run(seed: number, steps: number) {
         if (stopped) return;
         const after = session.getState();
         if (after.status !== "admin" && after.status !== "forbidden") fail(`a sign-in resolved on ${show(after)}`);
+        lockedOut = false;
       },
       () => {
         signingIn = null;
@@ -506,6 +509,7 @@ async function run(seed: number, steps: number) {
           "the user signs out",
           () => {
             lockedOut = true;
+            loginCookieArrived = false;
             signingOut += 1;
             void session.signOut().then(() => (signingOut -= 1));
           },
@@ -634,6 +638,44 @@ describe("session controller", () => {
     session.start();
     await answer("adminMe");
     session.tabReturned();
+    await lose("adminMe");
+    expect(state()).toBe("admin(A#1)");
+  });
+
+  it("keeps the sign-out gate closed when a new login's role check fails", async () => {
+    const { world, session, waiting, answer, lose, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    const signedOut = session.signOut();
+    await answer("logout");
+    await signedOut;
+
+    const failed = session.signIn("A", "right").catch((error: unknown) => error);
+    await answer("login");
+    session.tabReturned();
+    await lose("adminMe");
+    expect(await failed).toBeInstanceOf(NetworkError);
+
+    world.jar = world.open("B");
+    session.tabReturned();
+    expect(waiting("adminMe")).toHaveLength(0);
+    expect(state()).toBe("anonymous(plain)");
+
+    const signedIn = session.signIn("A", "right");
+    await answer("login");
+    await answer("adminMe");
+    await signedIn;
+    expect(state()).toBe("admin(A#2)");
+  });
+
+  it("keeps the same admin's console when the retry gets no answer", async () => {
+    const { world, session, lose, answer, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
     await lose("adminMe");
     expect(state()).toBe("admin(A#1)");
   });

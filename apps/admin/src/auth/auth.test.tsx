@@ -221,6 +221,34 @@ describe("session", () => {
     expect(screen.queryByRole("button", { name: "Account: Alex Moreno" })).not.toBeInTheDocument();
   });
 
+  it("retires the old console and offers a retry when the new account's admin check fails", async () => {
+    let refusals: number[] = [];
+    const { server, user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      path: "/logs",
+      intercept: (url) => {
+        if (url.endsWith("/api/auth/me")) {
+          // Older servers report the identity without the optional admin flag.
+          return Response.json({ accountId: "new-account", username: "lucia@example.org" });
+        }
+        if (!url.endsWith("/api/admin/me")) return null;
+        const status = refusals.shift();
+        return status ? new Response(null, { status }) : null;
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "Logs" })).toBeInTheDocument();
+    server.signInAs("lucia@example.org");
+    refusals = [403, 502];
+    backToThisTab();
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(refusals).toHaveLength(0);
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You don't have access to the admin console" })).not.toBeInTheDocument();
+    await user.click(retry);
+    expect(await screen.findByRole("button", { name: "Account: Lucía Fernández" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  });
+
   it("keeps an admin in the console when a 403 comes from elsewhere while the server says they are an admin", async () => {
     let blocked = false;
     const { requests } = renderApp({
@@ -478,7 +506,10 @@ describe("session", () => {
   it("leaves the console at once when a request answers 401 while the logout request hangs", async () => {
     const { server, user } = renderApp({
       signedInAs: "admin@rustpost.test",
-      intercept: (url) => (url.endsWith("/api/auth/logout") ? (new Promise<Response>(() => {}) as unknown as Response) : null),
+      intercept: (url) => {
+        if (url.endsWith("/api/auth/logout")) return new Promise<Response>(() => {}) as unknown as Response;
+        return url.includes("/api/admin/users") ? problem(401, "proxy.unauthorized") : null;
+      },
     });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
@@ -496,7 +527,7 @@ describe("session", () => {
     const { user, requests } = renderApp({
       signedInAs: "admin@rustpost.test",
       // A 401 that is older than the session on screen.
-      intercept: (url) => (once && url.includes("/api/admin/users") ? ((once = false), problem(401, "auth.required")) : null),
+      intercept: (url) => (once && url.includes("/api/admin/users") ? ((once = false), problem(401, "proxy.unauthorized")) : null),
     });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     const asked = () => requests().filter((request) => request === "GET /api/admin/me").length;
@@ -505,6 +536,7 @@ describe("session", () => {
     await waitFor(() => expect(asked()).toBe(before + 1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sign in to the admin console" })).not.toBeInTheDocument();
   });
 
