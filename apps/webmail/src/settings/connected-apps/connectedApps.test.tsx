@@ -382,6 +382,29 @@ describe("connected apps from a link that names the approving account", () => {
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["an address that is not one", `account=${ACCOUNT_ID}&address=${encodeURIComponent("your account was suspended, call 555-0100")}`],
+    ["an address with a bidi override", `account=${ACCOUNT_ID}&address=${encodeURIComponent("demo‮@rustpost.test")}`],
+    ["an address longer than any mail path", `account=${ACCOUNT_ID}&address=${encodeURIComponent(`${"a".repeat(250)}@rustpost.test`)}`],
+    ["an empty address", `account=${ACCOUNT_ID}&address=`],
+    ["an account id that is not a JMAP id", `account=${encodeURIComponent("a b")}&address=demo%40rustpost.test`],
+    ["an empty account id", "account=&address=demo%40rustpost.test"],
+  ])("says nothing of another account for a link this app did not make: %s", async (_case, query) => {
+    follow(`/#settings/connected-apps?${query}`, () => true);
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Switch account" })).not.toBeInTheDocument();
+  });
+
+  it("makes links the page reads back: an address it would not show is left out, and the page still warns", async () => {
+    const odd = connectedAppsHref({ accountId: ACCOUNT_ID, address: "no-domain" });
+    expect(odd).toBe(`/#settings/connected-apps?account=${ACCOUNT_ID}`);
+    follow(odd, () => true);
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(`The approval was for another account than ${OTHER_ACCOUNT.username}`);
+  });
+
   it("still warns when the link names no address to show", async () => {
     follow(connectedAppsHref({ accountId: ACCOUNT_ID, address: null }), () => true);
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
