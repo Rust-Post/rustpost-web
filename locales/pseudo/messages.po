@@ -1648,6 +1648,10 @@ msgstr ""
 msgid "Copy to my contacts"
 msgstr ""
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Copying…"
+msgstr ""
+
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Correspondents who look the key up learn that it must not be used any more. This can't be undone."
 msgstr ""
@@ -5572,6 +5576,10 @@ msgstr ""
 
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The address book still has contacts."
+msgstr ""
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The address changed. Copy it again to use the new one."
 msgstr ""
 
 #: apps/webmail/src/mail/AddressChip.tsx

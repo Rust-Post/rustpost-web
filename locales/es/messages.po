@@ -1648,6 +1648,10 @@ msgstr "Copiar a una carpeta"
 msgid "Copy to my contacts"
 msgstr "Copiar a mis contactos"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Copying…"
+msgstr "Copiando…"
+
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Correspondents who look the key up learn that it must not be used any more. This can't be undone."
 msgstr "Quienes busquen la clave sabrán que no debe usarse más. No se puede deshacer."
@@ -5573,6 +5577,10 @@ msgstr "La libreta y todos sus contactos se eliminan, aquí y en tus dispositivo
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The address book still has contacts."
 msgstr "La libreta de direcciones todavía tiene contactos."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The address changed. Copy it again to use the new one."
+msgstr "La dirección cambió. Vuelve a copiarla para usar la nueva."
 
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "The address could not be copied."

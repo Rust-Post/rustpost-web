@@ -100,13 +100,15 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const [attempt, setAttempt] = useState(0);
   /**
    * What the page knows of the clipboard: `holds` is the address its last
-   * successful write put there, `failed` the address of a write that failed
-   * since. A failed write leaves the clipboard as it was, so it neither hides
-   * an earlier copy of the same address nor counts as one. The confirmation
-   * shows only for the address on screen: the announced address can replace
-   * the fallback after a copy, or while one is still being written.
+   * successful write put there, `last` the address of the last write that
+   * settled, whether it worked or not. A failed write leaves the clipboard as
+   * it was, so it neither hides an earlier copy of the same address nor counts
+   * as one. Every message is about the address on screen, which the announced
+   * address can replace after a copy or while one is still being written: then
+   * the page says the address changed, so that nobody pastes the old one
+   * thinking a later click copied the new one.
    */
-  const [clipboard, setClipboard] = useState<{ holds: string | null; failed: string | null }>({ holds: null, failed: null });
+  const [clipboard, setClipboard] = useState<{ holds: string | null; last: string | null }>({ holds: null, last: null });
   /** A write is in flight (see copy); the ref answers a second click in the same tick. */
   const writing = useRef(false);
   const [pendingWrite, setPendingWrite] = useState(false);
@@ -119,7 +121,9 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   // differ behind a development proxy or when the public name is another.
   const [address, setAddress] = useState(window.location.origin + MCP_PATH);
   const copied = clipboard.holds === address;
-  const copyFailed = !copied && clipboard.failed === address;
+  const copyFailed = !copied && clipboard.last === address;
+  // Not while a write is in flight, which may be the one for the new address.
+  const copyOutdated = !copied && !pendingWrite && clipboard.last !== null && clipboard.last !== address;
   const tag = intlLocale(locale);
   const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium" });
   const moment = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" });
@@ -155,7 +159,8 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     // address on the clipboard; and a write queued behind another would start
     // after the click, where Safari, and Firefox once the activation has
     // expired, refuse it. So a click while a write is in flight does nothing,
-    // and the button says it is unavailable until the write settles.
+    // and the button shows it is unavailable until the write settles; if that
+    // click was for a newer address, the status then says to copy it again.
     if (writing.current) return;
     const value = address;
     let write: Promise<void>;
@@ -169,8 +174,8 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     setPendingWrite(true);
     write
       .then(
-        () => setClipboard({ holds: value, failed: null }),
-        () => setClipboard((current) => ({ holds: current.holds, failed: value })),
+        () => setClipboard({ holds: value, last: value }),
+        () => setClipboard((current) => ({ holds: current.holds, last: value })),
       )
       .finally(() => {
         writing.current = false;
@@ -214,8 +219,15 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             input: {
               endAdornment: (
                 <InputAdornment position="end">
-                  <Tooltip title={copied ? t`Copied` : t`Copy`}>
-                    <IconButton aria-label={t`Copy the address`} aria-disabled={pendingWrite || undefined} onClick={copy} edge="end">
+                  <Tooltip title={pendingWrite ? t`Copying…` : copied ? t`Copied` : t`Copy`}>
+                    <IconButton
+                      aria-label={t`Copy the address`}
+                      aria-disabled={pendingWrite || undefined}
+                      onClick={copy}
+                      edge="end"
+                      // Not `disabled`, which would take the focus away: styled as disabled, so a click that does nothing is not a surprise.
+                      sx={{ "&[aria-disabled='true']": { color: "action.disabled", cursor: "default" } }}
+                    >
                       {copied ? <CheckIcon /> : <ContentCopyOutlinedIcon />}
                     </IconButton>
                   </Tooltip>
@@ -225,7 +237,13 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
           }}
         />
         <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 0.5, minHeight: 20 }}>
-          {copied ? t`Copied to the clipboard.` : copyFailed ? t`Couldn't copy the address. Select it and copy it yourself.` : ""}
+          {copied
+            ? t`Copied to the clipboard.`
+            : copyFailed
+              ? t`Couldn't copy the address. Select it and copy it yourself.`
+              : copyOutdated
+                ? t`The address changed. Copy it again to use the new one.`
+                : ""}
         </Typography>
       </Section>
 

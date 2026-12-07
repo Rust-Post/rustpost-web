@@ -80,11 +80,13 @@ describe("connected apps", () => {
     expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
     announce();
     await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
-    // The clipboard holds the old address: the page must not say this one was copied.
+    // The clipboard holds the old address: the page must not say this one was copied, and says to copy it again.
     expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("The address changed. Copy it again to use the new one.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
     expect(writeText).toHaveBeenLastCalledWith("https://mail.example.org/mcp");
     expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+    expect(within(dialog).queryByText("The address changed. Copy it again to use the new one.")).not.toBeInTheDocument();
   });
 
   it("does not confirm a copy of the old address that finishes after the announced one arrived", async () => {
@@ -95,7 +97,7 @@ describe("connected apps", () => {
     announce();
     await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
     finish();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await within(dialog).findByText("The address changed. Copy it again to use the new one.")).toBeInTheDocument();
     expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
   });
 
@@ -136,12 +138,45 @@ describe("connected apps", () => {
     expect(clipboard.state.pending.map((write) => write.value)).toEqual([`${window.location.origin}/mcp`]);
     await clipboard.next();
     await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
-    // The old address landed: no confirmation for the one on screen.
+    // The old address landed: no confirmation for the one on screen, and the click that did nothing is not left unsaid.
     expect(within(dialog).queryByText("Copied to the clipboard.")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("The address changed. Copy it again to use the new one.")).toBeInTheDocument();
     await user.click(button);
     await clipboard.next();
     expect(clipboard.state.text).toBe("https://mail.example.org/mcp");
     expect(await within(dialog).findByText("Copied to the clipboard.")).toBeInTheDocument();
+  });
+
+  it("looks unavailable while a write is in flight, and says nothing of a change until it settles", async () => {
+    const { user, dialog, address, announce } = await openWithSlowDiscovery();
+    const clipboard = slowClipboard();
+    const button = within(dialog).getByRole("button", { name: "Copy the address" });
+    const idle = getComputedStyle(button).color;
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    // Only aria-disabled, so it keeps the focus; but it must not look like the button it was.
+    expect(button).toHaveFocus();
+    expect(getComputedStyle(button).color).not.toBe(idle);
+    expect(getComputedStyle(button).cursor).toBe("default");
+    announce();
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+    // The write in flight is for the old address, but it has not settled: no message yet.
+    expect(within(dialog).queryByText("The address changed. Copy it again to use the new one.")).not.toBeInTheDocument();
+    await clipboard.next();
+    await waitFor(() => expect(getComputedStyle(button).color).toBe(idle));
+    expect(within(dialog).getByText("The address changed. Copy it again to use the new one.")).toBeInTheDocument();
+  });
+
+  it("says the address changed, not that a copy failed, when a failed copy was for the old address", async () => {
+    const { user, dialog, address, announce } = await openWithSlowDiscovery();
+    const clipboard = slowClipboard();
+    await user.click(within(dialog).getByRole("button", { name: "Copy the address" }));
+    await clipboard.next("fail");
+    expect(await within(dialog).findByText("Couldn't copy the address. Select it and copy it yourself.")).toBeInTheDocument();
+    announce();
+    await waitFor(() => expect(address).toHaveValue("https://mail.example.org/mcp"));
+    expect(within(dialog).getByText("The address changed. Copy it again to use the new one.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Couldn't copy/)).not.toBeInTheDocument();
   });
 
   it("starts the write in the click itself, where the browser still counts the user's gesture", async () => {
