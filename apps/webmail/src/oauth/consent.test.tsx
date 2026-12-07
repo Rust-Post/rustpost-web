@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { ProblemError } from "@rustpost/jmap-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isAccountChanged, isOAuthRefusal, isRefusedBeforeRecording, oauthErrorMessage } from "../auth/problems.ts";
@@ -9,7 +9,7 @@ import { ACCOUNT_ID } from "../mock/data.ts";
 import { MOCK_OAUTH_CLAUDE, MOCK_OAUTH_REGISTERED, MOCK_OAUTH_UNREACHABLE } from "../mock/oauth.ts";
 import { MockServer } from "../mock/server.ts";
 import { renderApp } from "../test/renderApp.tsx";
-import { setNavigate } from "./navigate.ts";
+import { setNavigate, STILL_HERE_MS } from "./navigate.ts";
 import { publisherHost } from "./client.ts";
 import { authorizeRequest, isAuthorizePath, isSafeRedirect, redirectTarget } from "./route.ts";
 
@@ -128,6 +128,46 @@ describe("consent page", () => {
     expect(server.oauth?.grants[0]).toMatchObject({ accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_CLAUDE, scopes: ["mail:read"] });
     expect(await screen.findByText(/Returning to the app/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+  });
+
+  it("leads to Connected apps for the approving account if the page is still open a while after an approval", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      open(CLAUDE);
+      await screen.findByRole("heading", { level: 1 });
+      await user.click(screen.getByRole("button", { name: "Allow" }));
+      await waitFor(() => expect(navigated).toHaveLength(1));
+      // Going back is not proof the app received anything, but most of the time it did: no alarm at first.
+      expect(screen.getByRole("status")).toHaveTextContent("Returning to the app…");
+      expect(screen.queryByRole("link", { name: "Open Connected apps" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/You can close this page/)).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(STILL_HERE_MS));
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "If the app did not open, it may not have received your approval, but the approval was recorded for Demo User (demo@rustpost.test).",
+      );
+      expect(screen.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", `/#settings/connected-apps?account=${ACCOUNT_ID}&address=demo%40rustpost.test`);
+      expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+      expect(navigated).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing of Connected apps while leaving after a denial, which records nothing", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      open(CLAUDE);
+      await screen.findByRole("heading", { level: 1 });
+      await user.click(screen.getByRole("button", { name: "Deny" }));
+      await waitFor(() => expect(navigated).toHaveLength(1));
+      act(() => vi.advanceTimersByTime(STILL_HERE_MS * 2));
+      expect(screen.getByRole("status")).toHaveTextContent("Returning to the app… You can close this page if nothing happens.");
+      expect(screen.queryByRole("link", { name: "Open Connected apps" })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends mail:send only when the user ticks it", async () => {
@@ -418,13 +458,16 @@ describe("consent page", () => {
     expect(server.oauth!.grants).toHaveLength(before + 1);
     expect(screen.getByRole("alert")).toHaveTextContent(reason);
     // True for every cause, including an answer the page heard but would not follow.
-    expect(screen.getByText(/^The server may have recorded your approval, so the app could already have access\./)).toBeInTheDocument();
+    // Connected apps lists the signed-in account's grants: the page names the account to check, and the link carries it.
+    expect(screen.getByText(/^The server may have recorded your approval, so the app could already have access to the mail of/)).toHaveTextContent(
+      "the mail of Demo User (demo@rustpost.test). Check Connected apps while signed in as that account",
+    );
     expect(screen.queryByText(/did not hear back/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing was shared/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", "/#settings/connected-apps");
+    expect(screen.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", `/#settings/connected-apps?account=${ACCOUNT_ID}&address=demo%40rustpost.test`);
     expect(posted(fetchMock, "/api/oauth/authorize/decide")).toHaveLength(1);
     expect(navigated).toEqual([]);
   });

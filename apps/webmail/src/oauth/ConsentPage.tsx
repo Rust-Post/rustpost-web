@@ -18,22 +18,24 @@ import { oauth } from "../api.ts";
 import { CardPage } from "../auth/CardPage.tsx";
 import { isAccountChanged, isOAuthRefusal, isRefusedBeforeRecording, oauthErrorMessage } from "../auth/problems.ts";
 import { useSession } from "../auth/session.tsx";
-import { settingsHref } from "../settings/link.ts";
-import { navigateTo } from "./navigate.ts";
+import { connectedAppsHref, type Approver } from "../settings/connected-apps/link.ts";
+import { navigateTo, STILL_HERE_MS } from "./navigate.ts";
 import { publisherHost } from "./client.ts";
 import { authorizeRequest, isSafeRedirect, redirectTarget } from "./route.ts";
 import { scopeText, SEND_SCOPE, tickedByDefault } from "./scopes.ts";
 
 const INVALID_REQUEST = msg`This connection request is not valid. Go back to the app and try again.`;
 const BAD_ANSWER = msg`The server answered in a way this page does not understand.`;
-/** The settings page that lists the grants (pages.ts). */
-const CONNECTED_APPS = "connected-apps";
 
 type State =
   | { status: "checking" }
   | { status: "consent"; consent: OAuthConsent }
-  /** The browser is on its way back to the app. */
-  | { status: "leaving" }
+  /**
+   * The browser is on its way back to the app. `approvedBy` after an
+   * approval: the page may stay open if the handoff fails, and then still
+   * leads to where that account's grants can be checked.
+   */
+  | { status: "leaving"; approvedBy: Approver | null }
   /**
    * The server refused the request and has an error for the app to hear. The
    * page does not go there by itself: an app could otherwise use this server's
@@ -50,9 +52,11 @@ type State =
    * server failed, or it answered with an address the page will not follow.
    * The server may have recorded a grant, so the page neither says that
    * nothing was shared nor offers to approve again (which would add a
-   * second grant); it sends the user to where grants can be checked.
+   * second grant); it sends the user to where grants can be checked, for
+   * the account that approved: Connected apps lists only the signed-in
+   * account's grants, and another may be signed in by the time it opens.
    */
-  | { status: "unconfirmed"; message: MessageDescriptor };
+  | { status: "unconfirmed"; message: MessageDescriptor; approvedBy: Approver };
 
 /** Why an approval's outcome is unknown, in words. */
 function unconfirmedMessage(failure: unknown): MessageDescriptor {
@@ -105,6 +109,19 @@ function httpsUrl(uri: string): string | null {
   }
 }
 
+/** An account as the consent page showed it: its name and, apart, its address. */
+function AccountName({ account }: { account: Approver }) {
+  const name = account.displayName.trim();
+  const address = <bdi dir="ltr">{account.username}</bdi>;
+  return name ? (
+    <>
+      <bdi>{name}</bdi> ({address})
+    </>
+  ) : (
+    address
+  );
+}
+
 /** The page's heading; it takes the focus when the page settles. */
 function Heading({ ref, children }: { ref: React.Ref<HTMLHeadingElement>; children: ReactNode }) {
   return (
@@ -133,15 +150,15 @@ export default function ConsentPage() {
 
   /**
    * Returns to the app, or stops if the answer is not an address to return
-   * to. After an approval that answer came with a grant, so it is not an error
-   * that shared nothing.
+   * to. After an approval (`approvedBy`) that answer came with a grant, so it
+   * is not an error that shared nothing.
    */
-  const leave = (redirect: unknown, approved = false) => {
+  const leave = (redirect: unknown, approvedBy: Approver | null = null) => {
     if (!isSafeRedirect(redirect)) {
-      setState(approved ? { status: "unconfirmed", message: BAD_ANSWER } : { status: "error", message: BAD_ANSWER, retry: false });
+      setState(approvedBy ? { status: "unconfirmed", message: BAD_ANSWER, approvedBy } : { status: "error", message: BAD_ANSWER, retry: false });
       return;
     }
-    setState({ status: "leaving" });
+    setState({ status: "leaving", approvedBy });
     navigateTo(redirect);
   };
   const fail = (error: unknown) => {
@@ -196,7 +213,7 @@ export default function ConsentPage() {
             setAccountChanged(true);
             recheck();
           }}
-          onUnconfirmed={(failure) => setState({ status: "unconfirmed", message: unconfirmedMessage(failure) })}
+          onUnconfirmed={(failure, approvedBy) => setState({ status: "unconfirmed", message: unconfirmedMessage(failure), approvedBy })}
         />
       </CardPage>
     );
@@ -210,17 +227,17 @@ export default function ConsentPage() {
         <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
           {i18n._(state.message)}
         </Alert>
-        <Typography color="text.secondary" sx={{ mb: 1.5 }}>
+        <Typography color="text.secondary" sx={{ mb: 1.5, overflowWrap: "anywhere" }}>
           {/* Said the same for every cause: the page may have heard back with an address it would not follow. */}
           <Trans>
-            The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not
-            want it to have access, remove it.
+            The server may have recorded your approval, so the app could already have access to the mail of <AccountName account={state.approvedBy} />. Check
+            Connected apps while signed in as that account: if the app is listed there and you do not want it to have access, remove it.
           </Trans>
         </Typography>
         <Typography color="text.secondary">
           <Trans>To connect the app, start again from the app.</Trans>
         </Typography>
-        <Button variant="contained" href={settingsHref(CONNECTED_APPS)} sx={{ mt: 3 }}>
+        <Button variant="contained" href={connectedAppsHref({ accountId: state.approvedBy.accountId, address: state.approvedBy.username })} sx={{ mt: 3 }}>
           <Trans>Open Connected apps</Trans>
         </Button>
       </CardPage>
@@ -275,6 +292,13 @@ export default function ConsentPage() {
       </CardPage>
     );
   }
+  if (state.status === "leaving" && state.approvedBy) {
+    return (
+      <CardPage maxWidth={520}>
+        <LeavingAfterApproval approvedBy={state.approvedBy} />
+      </CardPage>
+    );
+  }
   return (
     <CardPage maxWidth={520}>
       <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 2, minHeight: 96 }}>
@@ -284,6 +308,43 @@ export default function ConsentPage() {
         </Typography>
       </Box>
     </CardPage>
+  );
+}
+
+/**
+ * After an approval, while the browser goes back to the app. A redirect that
+ * passed the page's check can still go nowhere (an app scheme the browser has
+ * no handler for), and the grant exists either way: if the page is still
+ * here after a while, it says so and leads to where the grant can be
+ * removed, without claiming the app received anything.
+ */
+function LeavingAfterApproval({ approvedBy }: { approvedBy: Approver }) {
+  const [stillHere, setStillHere] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStillHere(true), STILL_HERE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 2, minHeight: 96 }}>
+        {!stillHere && <CircularProgress size={24} aria-hidden />}
+        <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          {stillHere ? (
+            <Trans>
+              If the app did not open, it may not have received your approval, but the approval was recorded for <AccountName account={approvedBy} />. To check
+              it, or to remove the app's access, open Connected apps while signed in as that account.
+            </Trans>
+          ) : (
+            <Trans>Returning to the app…</Trans>
+          )}
+        </Typography>
+      </Box>
+      {stillHere && (
+        <Button variant="outlined" href={connectedAppsHref({ accountId: approvedBy.accountId, address: approvedBy.username })} sx={{ mt: 1 }}>
+          <Trans>Open Connected apps</Trans>
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -316,13 +377,14 @@ function ConsentForm({
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   /** This consent replaces one shown for an account another tab signed out. */
   accountChanged: boolean;
-  onRedirect: (redirect: unknown, approved: boolean) => void;
+  /** `approvedBy` is the account an approval was sent for, null for a denial. */
+  onRedirect: (redirect: unknown, approvedBy: Approver | null) => void;
   /** The session ended, or the server refused the request itself. */
   onRefused: (error: unknown) => void;
   /** The server refused the decision: the account shown is no longer the one signed in. */
   onAccountChanged: () => void;
-  /** An approval may or may not have been recorded. */
-  onUnconfirmed: (error: unknown) => void;
+  /** An approval for `approvedBy` may or may not have been recorded. */
+  onUnconfirmed: (error: unknown, approvedBy: Approver) => void;
 }) {
   const { t, i18n } = useLingui();
   const theme = useTheme();
@@ -349,16 +411,18 @@ function ConsentForm({
     if (busy || (approve && granted.length === 0)) return;
     setBusy(approve ? "allow" : "deny");
     setError(null);
+    // The account shown: it binds the decision, and it is the one to check for the grant afterwards.
+    const account = me;
     let answer: OAuthRedirect;
     try {
-      // The account shown binds the decision: the cookie may belong to another sign-in by now.
-      answer = await oauth.authorizeDecide(request, me.accountId, approve ? { approve: true, scopes: granted } : { approve: false });
+      // The cookie may belong to another sign-in by now; the server refuses then.
+      answer = await oauth.authorizeDecide(request, account.accountId, approve ? { approve: true, scopes: granted } : { approve: false });
     } catch (failure) {
       if (isAccountChanged(failure)) onAccountChanged();
       // Before the session check: a bare 401 from something in between only looks like
       // auth.required, and after it the login page would lead back to Allow.
       // Only a denial is safe to send again whatever became of it: it never creates anything.
-      else if (approve && !isRefusedBeforeRecording(failure)) onUnconfirmed(failure);
+      else if (approve && !isRefusedBeforeRecording(failure)) onUnconfirmed(failure, account);
       else if (isAuthRequired(failure) || isOAuthRefusal(failure)) onRefused(failure);
       else {
         setError({ message: oauthErrorMessage(failure), denied: !approve });
@@ -366,7 +430,7 @@ function ConsentForm({
       }
       return;
     }
-    onRedirect(answer?.redirect, approve);
+    onRedirect(answer?.redirect, approve ? account : null);
   };
 
   const switchAccount = () => {
