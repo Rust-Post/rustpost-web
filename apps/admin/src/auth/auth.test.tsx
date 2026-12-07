@@ -360,6 +360,81 @@ describe("session", () => {
     expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
   });
 
+  it("keeps the login page after signing out here even if a late 401 arrives", async () => {
+    let release: () => void = () => {};
+    const first = renderApp({ signedInAs: "admin@rustpost.test" });
+    const id = first.server.users.find((candidate) => candidate.address === "lucia@example.org")!.id;
+    first.unmount();
+    const { user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      path: `/users/${id}`,
+      intercept: (url, init) => {
+        if (url.endsWith("/api/auth/logout")) return Promise.reject(new TypeError("offline")) as unknown as Response;
+        if (init.method === "PATCH") {
+          return new Promise<void>((resolve) => (release = resolve)).then(() =>
+            problem(401, "auth.required"),
+          ) as unknown as Response;
+        }
+        return null;
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Name and directory" });
+    await user.clear(within(section).getByLabelText("Job title"));
+    await user.type(within(section).getByLabelText("Job title"), "Head of sales");
+    await user.click(within(section).getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    backToThisTab();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+  });
+
+  it("opens the console from the first login page when another tab signs in", async () => {
+    const { server } = renderApp();
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    server.signInAs("admin@rustpost.test");
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  });
+
+  it("ignores the answer of a sign-in whose admin check outlived a sign-out", async () => {
+    let release: () => void = () => {};
+    let hold = false;
+    const { server, user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url, init) => {
+        // Signing out fails, so the cookie stays valid.
+        if (url.endsWith("/api/auth/logout")) return Promise.reject(new TypeError("offline")) as unknown as Response;
+        if (!hold || !url.endsWith("/api/admin/me")) return null;
+        hold = false;
+        // Answered for the session of now, delivered later.
+        const answer = server.handle(url, init);
+        return new Promise<void>((resolve) => (release = resolve)).then(() => answer) as unknown as Response;
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs(null);
+    backToThisTab();
+    expect(await screen.findByText("Your session has ended. Sign in again.")).toBeInTheDocument();
+    hold = true;
+    await signIn(user, "admin@rustpost.test", "admin");
+    // The sign-in's admin check is held; a return to the tab opens the console meanwhile.
+    await waitFor(() => expect(hold).toBe(false));
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+  });
+
   it("does not reopen the console after signing out here, even if the logout request failed", async () => {
     const { user, requests } = renderApp({
       signedInAs: "admin@rustpost.test",

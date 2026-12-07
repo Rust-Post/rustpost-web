@@ -73,20 +73,27 @@ function sessionChecks() {
   let again = false;
   let away = false;
   let following = false;
+  const snapshot = (): (() => boolean) => {
+    const started = generation;
+    return () => generation === started;
+  };
   return {
     /**
      * Sign-in, sign-out or an expired session changed the session: answers
-     * of checks begun earlier are stale, and a check queued before it is no
-     * longer wanted. `follow` says whether to check from now on. Not after
-     * signing out here: if the logout request failed, the cookie may still
-     * be valid, and nothing (a tab event, a late 403) may reopen the console
-     * without a new sign-in.
+     * begun earlier are stale, and a check queued before it is no longer
+     * wanted. `follow` says whether to check from now on: false only after
+     * signing out here, until the next sign-in. If the logout request
+     * failed, the cookie may still be valid, and nothing (a tab event, a
+     * late 403 or 401) may reopen the console without a new sign-in.
      */
     changed(follow: boolean) {
       generation += 1;
       again = false;
       following = follow;
     },
+    following: () => following,
+    /** Tells later whether the session is still the one of this moment. */
+    snapshot,
     /** Starts tracking absences from the tab as it is now. */
     watch(present: boolean) {
       away = !present;
@@ -119,8 +126,7 @@ function sessionChecks() {
       try {
         do {
           again = false;
-          const started = generation;
-          await check(() => generation === started);
+          await check(snapshot());
         } while (again);
       } finally {
         running = false;
@@ -142,27 +148,35 @@ export function AuthGate() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [checks] = useState(sessionChecks);
 
-  /** Moves to a state that sign-in, sign-out or an expired session decided. */
+  /**
+   * Moves to a state that sign-in, sign-out or an expired session decided.
+   * Only signing out here passes `follow` false.
+   */
   const settle = useCallback(
-    (next: State) => {
-      checks.changed(next.status !== "anonymous" || next.expired);
+    (next: State, follow = true) => {
+      checks.changed(follow);
       setState(next);
     },
     [checks],
   );
 
-  /** Signed in to the server; now check the admin role. */
+  /**
+   * Signed in to the server; now check the admin role. The answer counts only
+   * if nothing changed the session while it was on its way.
+   */
   const checkAdmin = useCallback(
     async (me: Me, signal?: AbortSignal) => {
+      const current = checks.snapshot();
       try {
-        settle({ status: "admin", me: await adminApi.me(signal) });
+        const admin = await adminApi.me(signal);
+        if (current()) settle({ status: "admin", me: admin });
       } catch (error) {
-        if (signal?.aborted) return;
+        if (signal?.aborted || !current()) return;
         if (isForbidden(error)) settle({ status: "forbidden", me });
         else settle({ status: "anonymous", expired: false });
       }
     },
-    [settle],
+    [checks, settle],
   );
 
   useEffect(() => {
@@ -252,15 +266,19 @@ export function AuthGate() {
   }
 
   const signOut = useCallback(async () => {
+    checks.changed(false);
     try {
       await auth.logout();
     } catch {
       // The session is gone either way.
     } finally {
-      settle({ status: "anonymous", expired: false });
+      settle({ status: "anonymous", expired: false }, false);
     }
-  }, [settle]);
-  const expire = useCallback(() => settle({ status: "anonymous", expired: true }), [settle]);
+  }, [checks, settle]);
+  /** A late 401 after signing out here changes nothing: the user is already out. */
+  const expire = useCallback(() => {
+    if (checks.following()) settle({ status: "anonymous", expired: true });
+  }, [checks, settle]);
 
   const me = state.status === "admin" ? state.me : null;
   const value = useMemo(
