@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FIELD_MESSAGES, PROBLEM_MESSAGES, formErrors, problemMessage } from "../api/problems.ts";
 import { problem, renderApp, signIn } from "../test/renderApp.tsx";
 
@@ -151,6 +151,12 @@ describe("session", () => {
     renderApp({ signedInAs: "ana@example.org" });
     await waitFor(() => expect(screen.getByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument());
   });
+
+  // jsdom's document never has focus; a tab opened in front has it.
+  beforeEach(() => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   // The session cookie is shared by every tab of the browser. Leaving the
   // tab and coming back fires both events; jsdom's tab is always visible.
@@ -305,6 +311,46 @@ describe("session", () => {
     backToThisTab();
     await user.click(sections().getByRole("link", { name: "Users" }));
     expect(await screen.findByText("Your admin role doesn't allow this.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+  });
+
+  it("checks on the first return of a tab that was opened in the background", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const { server } = renderApp({ signedInAs: "admin@rustpost.test" });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("ana@example.org");
+    window.dispatchEvent(new Event("focus"));
+    expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
+  });
+
+  it("does not let a 403 that arrives after signing out here reopen the console", async () => {
+    let release: () => void = () => {};
+    const first = renderApp({ signedInAs: "admin@rustpost.test" });
+    const id = first.server.users.find((candidate) => candidate.address === "lucia@example.org")!.id;
+    first.unmount();
+    const { user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      path: `/users/${id}`,
+      intercept: (url, init) => {
+        if (url.endsWith("/api/auth/logout")) return Promise.reject(new TypeError("offline")) as unknown as Response;
+        if (init.method === "PATCH") {
+          return new Promise<void>((resolve) => (release = resolve)).then(() =>
+            problem(403, "admin.forbidden"),
+          ) as unknown as Response;
+        }
+        return null;
+      },
+    });
+    const section = await screen.findByRole("region", { name: "Name and directory" });
+    await user.clear(within(section).getByLabelText("Job title"));
+    await user.type(within(section).getByLabelText("Job title"), "Head of sales");
+    await user.click(within(section).getByRole("button", { name: "Save" }));
     await user.click(screen.getByRole("button", { name: "Account: Alex Moreno" }));
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();

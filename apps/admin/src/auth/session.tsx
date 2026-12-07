@@ -72,14 +72,24 @@ function sessionChecks() {
   let running = false;
   let again = false;
   let away = false;
+  let following = false;
   return {
     /**
-     * The session changed by other means: answers of checks begun earlier
-     * are stale, and a check queued before it is no longer wanted.
+     * Sign-in, sign-out or an expired session changed the session: answers
+     * of checks begun earlier are stale, and a check queued before it is no
+     * longer wanted. `follow` says whether to check from now on. Not after
+     * signing out here: if the logout request failed, the cookie may still
+     * be valid, and nothing (a tab event, a late 403) may reopen the console
+     * without a new sign-in.
      */
-    changed() {
+    changed(follow: boolean) {
       generation += 1;
       again = false;
+      following = follow;
+    },
+    /** Starts tracking absences from the tab as it is now. */
+    watch(present: boolean) {
+      away = !present;
     },
     /** The user left the tab (it was hidden or lost focus). */
     left() {
@@ -100,6 +110,7 @@ function sessionChecks() {
      * whether its answer is still current before it applies it.
      */
     async run(check: (current: () => boolean) => Promise<void>) {
+      if (!following) return;
       if (running) {
         again = true;
         return;
@@ -134,7 +145,7 @@ export function AuthGate() {
   /** Moves to a state that sign-in, sign-out or an expired session decided. */
   const settle = useCallback(
     (next: State) => {
-      checks.changed();
+      checks.changed(next.status !== "anonymous" || next.expired);
       setState(next);
     },
     [checks],
@@ -212,13 +223,11 @@ export function AuthGate() {
   const recheck = useCallback(() => void checks.run(checkOnce), [checks, checkOnce]);
 
   // Coming back to the tab is when a change made in another tab shows up.
-  // Not after signing out here: if the logout request failed, the cookie may
-  // still be valid, and the console must not reopen without a new sign-in.
-  const following =
-    state.status === "admin" || state.status === "forbidden" || (state.status === "anonymous" && state.expired);
+  // A tab opened in the background has been away from the start.
   useEffect(() => {
+    checks.watch(document.visibilityState === "visible" && document.hasFocus());
     const onReturn = () => {
-      if (checks.returned() && following) recheck();
+      if (checks.returned()) recheck();
     };
     const onLeave = () => checks.left();
     const onVisibility = () => (document.visibilityState === "visible" ? onReturn() : onLeave());
@@ -230,7 +239,7 @@ export function AuthGate() {
       window.removeEventListener("focus", onReturn);
       window.removeEventListener("blur", onLeave);
     };
-  }, [checks, following, recheck]);
+  }, [checks, recheck]);
 
   // Another admin account starts on the overview: the page open now may be
   // something it can't see. The last admin shown is kept through the login
