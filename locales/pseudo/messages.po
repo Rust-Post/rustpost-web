@@ -5578,7 +5578,7 @@ msgid "The address book still has contacts."
 msgstr ""
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "The address changed. Copy it again to use the new one."
+msgid "The address changed. Copy the new one."
 msgstr ""
 
 #: apps/webmail/src/mail/AddressChip.tsx

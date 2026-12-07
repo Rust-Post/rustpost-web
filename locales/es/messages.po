@@ -5578,8 +5578,8 @@ msgid "The address book still has contacts."
 msgstr "La libreta de direcciones todavía tiene contactos."
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "The address changed. Copy it again to use the new one."
-msgstr "La dirección cambió. Vuelve a copiarla para usar la nueva."
+msgid "The address changed. Copy the new one."
+msgstr "La dirección cambió. Copia la nueva."
 
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "The address could not be copied."

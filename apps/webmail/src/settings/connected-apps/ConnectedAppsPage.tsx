@@ -244,7 +244,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             : copyFailed
               ? t`Couldn't copy the address. Select it and copy it yourself.`
               : copyOutdated
-                ? t`The address changed. Copy it again to use the new one.`
+                ? t`The address changed. Copy the new one.`
                 : ""}
         </Typography>
       </Section>
