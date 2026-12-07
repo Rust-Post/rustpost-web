@@ -48,7 +48,11 @@ export function isAccountChanged(error: unknown): boolean {
   return error instanceof ProblemError && error.code === "oauth.account_changed";
 }
 
-/** Problem codes the server answers a decision with before it records anything (docs/mcp.md 6.2). */
+/**
+ * Problem codes the server answers a decision with before it records
+ * anything: the decide answers of docs/mcp.md 6.2, and the CSRF refusals
+ * that docs/web-api.md defines for every `POST` (section 6 requires the header).
+ */
 type RefusalCode = "request.invalid" | "auth.required" | "auth.rate_limited" | "csrf.missing_header" | "csrf.bad_origin";
 const REFUSED_BEFORE_RECORDING: ReadonlySet<string> = new Set<RefusalCode>(["request.invalid", "auth.required", "auth.rate_limited", "csrf.missing_header", "csrf.bad_origin"]);
 
