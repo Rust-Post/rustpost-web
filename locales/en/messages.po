@@ -539,6 +539,11 @@ msgstr "+{hidden}"
 msgid "+{hidden} more"
 msgstr "+{hidden} more"
 
+#. An account's display name, then its mail address
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "<0>{name}</0> (<1>{address}</1>)"
+msgstr "<0>{name}</0> (<1>{address}</1>)"
+
 #: apps/webmail/src/auth/CardPage.tsx
 msgid "<0>RustPost</0> is free software under the GNU AGPL."
 msgstr "<0>RustPost</0> is free software under the GNU AGPL."

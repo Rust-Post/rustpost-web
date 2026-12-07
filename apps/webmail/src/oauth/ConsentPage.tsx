@@ -109,16 +109,20 @@ function httpsUrl(uri: string): string | null {
   }
 }
 
-/** An account as the consent page showed it: its name and, apart, its address. */
+/**
+ * An account as the consent page showed it: its name and, apart, its address;
+ * the address alone when the account has no name. The pair is a message of
+ * its own, so that a language can order and punctuate it its own way.
+ */
 function AccountName({ account }: { account: Approver }) {
   const name = account.displayName.trim();
-  const address = <bdi dir="ltr">{account.username}</bdi>;
+  const address = account.username;
   return name ? (
-    <>
-      <bdi>{name}</bdi> ({address})
-    </>
+    <Trans comment="An account's display name, then its mail address">
+      <bdi>{name}</bdi> (<bdi dir="ltr">{address}</bdi>)
+    </Trans>
   ) : (
-    address
+    <bdi dir="ltr">{address}</bdi>
   );
 }
 

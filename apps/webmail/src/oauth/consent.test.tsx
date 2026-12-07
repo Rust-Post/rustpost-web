@@ -472,6 +472,30 @@ describe("consent page", () => {
     expect(navigated).toEqual([]);
   });
 
+  it("names the approving account through a message, so that a language can order the name and the address its own way", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1 });
+    loseDecision(fetchMock, () => problemResponse(502, null));
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    await screen.findByRole("heading", { level: 1, name: "The app may have access to your mail" });
+    const sentence = screen.getByText(/^The server may have recorded your approval/);
+    expect(sentence).toHaveTextContent("the mail of Demo User (demo@rustpost.test). Check");
+    // The catalog's entry for the pair, as the compiler writes "<0>{name}</0> (<1>{address}</1>)".
+    const pair = Object.entries(i18n.messages).find(([, message]) => JSON.stringify(message) === JSON.stringify(["<0>", ["name"], "</0> (<1>", ["address"], "</1>)"]));
+    expect(pair).toBeDefined();
+    const [id, original] = pair!;
+    try {
+      act(() => i18n.load(i18n.locale, { [id]: ["<1>", ["address"], "</1>, <0>", ["name"], "</0>"] }));
+      expect(sentence).toHaveTextContent("the mail of demo@rustpost.test, Demo User. Check");
+      // Still marked up as before: the address left to right, the name isolated.
+      expect(within(sentence).getByText("demo@rustpost.test")).toHaveAttribute("dir", "ltr");
+      expect(within(sentence).getByText("Demo User").tagName).toBe("BDI");
+    } finally {
+      act(() => i18n.load(i18n.locale, { [id]: original }));
+    }
+  });
+
   describe("for an account id no link to Connected apps can carry", () => {
     // Not a JMAP Id (RFC 8620 1.2), which the server's are: Connected apps would not read it back from a link.
     const ODD_ID = "acct 1";
