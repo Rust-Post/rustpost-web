@@ -175,7 +175,7 @@ export class MockOAuth {
     const text = (name: string) => (typeof request[name] === "string" ? (request[name] as string) : null);
     // Step 1: the client and its redirect URI. A failure here is never redirected.
     const clientId = text("client_id");
-    if (clientId === MOCK_OAUTH_UNREACHABLE) return { problem: ["oauth.client_unreachable", "The client metadata document could not be fetched"] };
+    if (clientId === MOCK_OAUTH_UNREACHABLE) return { problem: ["oauth.client_unreachable", "The client's metadata could not be fetched or kept changing"] };
     const client = CLIENTS.find((candidate) => candidate.id === clientId);
     if (!client) return { problem: ["oauth.invalid_client", "Unknown client"] };
     const redirectUri = text("redirect_uri");
