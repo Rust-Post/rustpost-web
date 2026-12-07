@@ -239,15 +239,46 @@ test("an approval whose answer is lost offers no second approval and leads to Co
   await checkAccessibility(page, "an approval with an unknown outcome");
   expect(arrived).toBe(0);
 
-  await page.evaluate(() => localStorage.removeItem("rustpost.mock.decisionAnswer"));
+  await expect(page.getByText(/the mail of Demo User \(demo@rustpost\.test\)/)).toBeVisible();
+
+  // Another tab signs in as someone else before the link is followed.
+  await page.evaluate(() => {
+    localStorage.removeItem("rustpost.mock.decisionAnswer");
+    localStorage.setItem("rustpost.mock.signedInElsewhere", "other");
+  });
   await page.getByRole("link", { name: "Open Connected apps" }).click();
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await expect(dialog.getByRole("heading", { name: "Connected apps" })).toBeVisible();
-  // The link loads a new document: the grant this approval recorded must still be there, newest first.
+  const warning = dialog.getByRole("alert");
+  await expect(warning).toContainText("This is not the account that approved the app");
+  await expect(warning).toContainText("The approval was for demo@rustpost.test, but you are signed in as work@rustpost.test.");
+  await expect(dialog.getByText("No app has access to your mail.")).toBeVisible();
+  await checkAccessibility(page, "connected apps for another account than the approving one");
+  await warning.getByRole("button", { name: "Switch account" }).click();
+
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("rustpost.mock.signedInElsewhere"));
+  await signIn(page);
+  // The link loaded a new document: the grant this approval recorded must still be there, newest first.
   const list = dialog.getByRole("list", { name: "Apps with access to your mail" });
   await expect(list.locator("> li")).toHaveCount(3);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
   const fresh = list.locator("> li").first();
   await expect(fresh.getByRole("list", { name: "What Claude may do" })).toContainText("Send mail as you");
   await expect(fresh).toContainText("Never used");
   expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
+});
+
+test("when the return to the app goes nowhere after an approval, the page leads to Connected apps", async ({ page }) => {
+  await settings(page, { theme: "light" });
+  // A 204 leaves the browser on this page, as when no app takes the redirect.
+  await page.route("https://claude.ai/callback**", (route) => route.fulfill({ status: 204 }));
+  await page.goto(authorizeUrl());
+  await signIn(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect(page.getByRole("status")).toContainText("Returning to the app…");
+  await expect(page.getByRole("status")).toContainText("If the app did not open, it may not have received your approval", { timeout: 10_000 });
+  await expect(page.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", /^\/#settings\/connected-apps\?account=[^&]+&address=demo%40rustpost\.test$/);
+  await checkAccessibility(page, "the page still open after an approval");
 });
