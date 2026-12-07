@@ -1,12 +1,14 @@
-import { isAuthRequired, ProblemError, type Me } from "@rustpost/jmap-client";
-import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
+import { isAuthRequired } from "@rustpost/jmap-client";
+import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { adminApi, auth } from "../api/admin.ts";
 import type { AdminMe } from "../api/types.ts";
 import { permissions, type Permissions } from "../roles.ts";
 import { navigate } from "../router.tsx";
 import { Loading } from "../shell/Loading.tsx";
+import { limited } from "./limited.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { NotAuthorized } from "./NotAuthorized.tsx";
+import { isForbidden, SessionController, type SessionApi } from "./sessionController.ts";
 
 const AppShell = lazy(() => import("../shell/AppShell.tsx"));
 
@@ -14,8 +16,8 @@ interface SessionValue {
   me: AdminMe;
   can: Permissions;
   signOut: () => Promise<void>;
-  /** Call when any request answers `auth.required`. */
-  expire: () => void;
+  /** Call when any request answers `auth.required`. True when the console goes away right now. */
+  expire: () => boolean;
   /** Asks the server again who is signed in; call when a request answers `admin.forbidden`. */
   recheck: () => void;
 }
@@ -29,19 +31,17 @@ export function useSession(): SessionValue {
 }
 
 /**
- * Returns a handler that ends the session when an error means it is gone.
- * A 403 may mean that another tab signed in with another account (the session
- * cookie is shared), so it makes the gate ask the server again; the page still
- * shows the error, in case the role simply doesn't allow the action.
+ * Returns a handler for failed requests. A 401 or a 403 may mean that the
+ * session changed in another tab (the cookie is shared), so the gate asks the
+ * server who is signed in and follows the answer. The handler returns true
+ * only when the console goes away right now; otherwise the page shows the
+ * failure, because the request did fail whatever the gate finds out.
  */
 export function useAuthLost(): (error: unknown) => boolean {
   const { expire, recheck } = useSession();
   return useCallback(
     (error: unknown) => {
-      if (isAuthRequired(error)) {
-        expire();
-        return true;
-      }
+      if (isAuthRequired(error)) return expire();
       if (isForbidden(error)) recheck();
       return false;
     },
@@ -49,247 +49,70 @@ export function useAuthLost(): (error: unknown) => boolean {
   );
 }
 
-type State =
-  | { status: "loading" }
-  | { status: "anonymous"; expired: boolean }
-  | { status: "forbidden"; me: Me }
-  | { status: "admin"; me: AdminMe };
+const sessionApi: SessionApi = {
+  me: () => limited((signal) => auth.me(signal)),
+  adminMe: () => limited((signal) => adminApi.me(signal)),
+  login: (username, password) => limited((signal) => auth.login(username, password, signal)),
+  logout: (cancel) => limited((signal) => auth.logout(signal), cancel),
+};
 
-function isForbidden(error: unknown): boolean {
-  return error instanceof ProblemError && (error.code === "admin.forbidden" || error.status === 403);
-}
+/** Another admin account starts on the overview: the page open now may be something it can't see. */
+const startOnOverview = () => navigate({ page: "overview" }, { replace: true });
 
-function isSignedOut(error: unknown): boolean {
-  return isAuthRequired(error) || (error instanceof ProblemError && error.status === 401);
-}
-
-/**
- * Bookkeeping for the session checks of one AuthGate. It lives outside React
- * state because nothing renders from it.
- */
-function sessionChecks() {
-  let generation = 0;
-  let running = false;
-  let again = false;
-  let away = false;
-  let following = false;
-  const snapshot = (): (() => boolean) => {
-    const started = generation;
-    return () => generation === started;
-  };
-  return {
-    /**
-     * Sign-in, sign-out or an expired session changed the session: answers
-     * begun earlier are stale, and a check queued before it is no longer
-     * wanted. `follow` says whether to check from now on: false only after
-     * signing out here, until the next sign-in. If the logout request
-     * failed, the cookie may still be valid, and nothing (a tab event, a
-     * late 403 or 401) may reopen the console without a new sign-in.
-     */
-    changed(follow: boolean) {
-      generation += 1;
-      again = false;
-      following = follow;
-    },
-    following: () => following,
-    /** Tells later whether the session is still the one of this moment. */
-    snapshot,
-    /** Starts tracking absences from the tab as it is now. */
-    watch(present: boolean) {
-      away = !present;
-    },
-    /** The user left the tab (it was hidden or lost focus). */
-    left() {
-      away = true;
-    },
-    /**
-     * The user came back. True once per absence, so the focus and
-     * visibilitychange of one return ask for one check.
-     */
-    returned(): boolean {
-      const was = away;
-      away = false;
-      return was;
-    },
-    /**
-     * Runs `check`, one at a time (a page that polls can get many 403s in a
-     * row). A request during a run gets one more run after it. `check` learns
-     * whether its answer is still current before it applies it.
-     */
-    async run(check: (current: () => boolean) => Promise<void>) {
-      if (!following) return;
-      if (running) {
-        again = true;
-        return;
-      }
-      running = true;
-      try {
-        do {
-          again = false;
-          await check(snapshot());
-        } while (again);
-      } finally {
-        running = false;
-      }
-    },
-  };
-}
-
-function sameAdmin(a: AdminMe, b: AdminMe): boolean {
-  return (
-    a.accountId === b.accountId &&
-    a.username === b.username &&
-    a.displayName === b.displayName &&
-    JSON.stringify(a.grants) === JSON.stringify(b.grants)
-  );
-}
-
+/** Shows what the session controller decides (see its rules). */
 export function AuthGate() {
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [checks] = useState(sessionChecks);
-
-  /**
-   * Moves to a state that sign-in, sign-out or an expired session decided.
-   * Only signing out here passes `follow` false.
-   */
-  const settle = useCallback(
-    (next: State, follow = true) => {
-      checks.changed(follow);
-      setState(next);
-    },
-    [checks],
-  );
-
-  /**
-   * Signed in to the server; now check the admin role. The answer counts only
-   * if nothing changed the session while it was on its way.
-   */
-  const checkAdmin = useCallback(
-    async (me: Me, signal?: AbortSignal) => {
-      const current = checks.snapshot();
-      try {
-        const admin = await adminApi.me(signal);
-        if (current()) settle({ status: "admin", me: admin });
-      } catch (error) {
-        if (signal?.aborted || !current()) return;
-        if (isForbidden(error)) settle({ status: "forbidden", me });
-        else settle({ status: "anonymous", expired: false });
-      }
-    },
-    [checks, settle],
-  );
+  const [session] = useState(() => new SessionController(sessionApi, { onAccountChange: startOnOverview }));
+  const state = useSyncExternalStore(session.subscribe, session.getState);
 
   useEffect(() => {
-    const controller = new AbortController();
-    auth
-      .me(controller.signal)
-      .then((me) => checkAdmin(me, controller.signal))
-      .catch(() => {
-        if (!controller.signal.aborted) settle({ status: "anonymous", expired: false });
-      });
-    return () => controller.abort();
-  }, [checkAdmin, settle]);
-
-  /**
-   * The session cookie is shared by every tab: another tab can sign out, or
-   * sign in with another account, behind this one's back. Ask the server who
-   * is signed in now and follow it. A network failure changes nothing.
-   */
-  const checkOnce = useCallback(async (current: () => boolean) => {
-    const apply = (next: (previous: State) => State) => {
-      if (current()) setState(next);
+    const stop = session.start();
+    // Coming back to the tab is when a change made in another tab shows up.
+    // The user is here when the tab is visible and its window has the focus;
+    // each time that becomes true again is one return, although focus and
+    // visibilitychange can both fire for it. A tab opened in the background
+    // or in a window without focus has been away from the start.
+    let focused = document.hasFocus();
+    let here = focused && document.visibilityState === "visible";
+    const update = () => {
+      const was = here;
+      here = focused && document.visibilityState === "visible";
+      if (here && !was) session.tabReturned();
     };
-    const signedOut = () =>
-      apply((previous) => (previous.status === "anonymous" ? previous : { status: "anonymous", expired: true }));
-    let me: Me;
-    try {
-      me = await auth.me();
-    } catch (error) {
-      if (isSignedOut(error)) signedOut();
-      return;
-    }
-    try {
-      const admin = await adminApi.me();
-      apply((previous) =>
-        previous.status === "admin" && sameAdmin(previous.me, admin) ? previous : { status: "admin", me: admin },
-      );
-      return;
-    } catch (error) {
-      if (isSignedOut(error)) signedOut();
-      if (!isForbidden(error)) return;
-    }
-    // The cookie may have changed between the two requests, so ask again who
-    // the 403 was for before deciding what it means.
-    try {
-      me = await auth.me();
-    } catch (error) {
-      if (isSignedOut(error)) signedOut();
-      return;
-    }
-    apply((previous) => {
-      // The same admin account, which the server still says is an admin: the
-      // 403 came from somewhere else (a proxy or a firewall). Stay.
-      if (previous.status === "admin" && previous.me.accountId === me.accountId && me.admin === true) return previous;
-      if (previous.status === "forbidden" && previous.me.accountId === me.accountId) return previous;
-      return { status: "forbidden", me };
-    });
-  }, []);
-  const recheck = useCallback(() => void checks.run(checkOnce), [checks, checkOnce]);
-
-  // Coming back to the tab is when a change made in another tab shows up.
-  // A tab opened in the background has been away from the start.
-  useEffect(() => {
-    checks.watch(document.visibilityState === "visible" && document.hasFocus());
-    const onReturn = () => {
-      if (checks.returned()) recheck();
+    const onFocus = () => {
+      focused = true;
+      update();
     };
-    const onLeave = () => checks.left();
-    const onVisibility = () => (document.visibilityState === "visible" ? onReturn() : onLeave());
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", onReturn);
-    window.addEventListener("blur", onLeave);
+    const onBlur = () => {
+      focused = false;
+      update();
+    };
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("blur", onBlur);
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", onReturn);
-      window.removeEventListener("blur", onLeave);
+      stop();
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("blur", onBlur);
     };
-  }, [checks, recheck]);
+  }, [session]);
 
-  // Another admin account starts on the overview: the page open now may be
-  // something it can't see. The last admin shown is kept through the login
-  // and no-access pages; the first one keeps the page it opened on.
-  const accountId = state.status === "admin" ? state.me.accountId : null;
-  const [shownAccount, setShownAccount] = useState(accountId);
-  if (accountId !== null && accountId !== shownAccount) {
-    setShownAccount(accountId);
-    if (shownAccount !== null) navigate({ page: "overview" }, { replace: true });
-  }
-
-  const signOut = useCallback(async () => {
-    checks.changed(false);
-    try {
-      await auth.logout();
-    } catch {
-      // The session is gone either way.
-    } finally {
-      settle({ status: "anonymous", expired: false }, false);
-    }
-  }, [checks, settle]);
-  /** A late 401 after signing out here changes nothing: the user is already out. */
-  const expire = useCallback(() => {
-    if (checks.following()) settle({ status: "anonymous", expired: true });
-  }, [checks, settle]);
+  const signOut = useCallback(() => session.signOut(), [session]);
+  const signIn = useCallback((username: string, password: string) => session.signIn(username, password), [session]);
 
   const me = state.status === "admin" ? state.me : null;
-  const value = useMemo(
-    () => (me ? { me, can: permissions(me), signOut, expire, recheck } : null),
-    [me, signOut, expire, recheck],
+  const shell = state.status === "admin" ? state.shell : 0;
+  // The shell's requests name it, so the answers of an older shell are ignored.
+  const doubts = useMemo(
+    () => ({ expire: () => session.expire(shell), recheck: () => session.recheck(shell) }),
+    [session, shell],
   );
+  const value = useMemo(() => (me ? { me, can: permissions(me), signOut, ...doubts } : null), [me, signOut, doubts]);
 
   if (state.status === "loading") return <Loading />;
   if (state.status === "forbidden") return <NotAuthorized me={state.me} onSignOut={signOut} />;
   if (state.status === "anonymous" || !value) {
-    return <LoginPage expired={state.status === "anonymous" && state.expired} onSignedIn={(signedIn) => checkAdmin(signedIn)} />;
+    return <LoginPage expired={state.status === "anonymous" && state.expired} signIn={signIn} />;
   }
   return (
     <SessionContext value={value}>

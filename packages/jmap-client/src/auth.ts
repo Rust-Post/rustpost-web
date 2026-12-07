@@ -13,8 +13,8 @@ export class AuthApi {
     return this.#http.post<Me>("/api/auth/login", { username, password }, signal);
   }
 
-  async logout(): Promise<void> {
-    await this.#http.post<void>("/api/auth/logout", {});
+  async logout(signal?: AbortSignal): Promise<void> {
+    await this.#http.post<void>("/api/auth/logout", {}, signal);
   }
 
   me(signal?: AbortSignal): Promise<Me> {

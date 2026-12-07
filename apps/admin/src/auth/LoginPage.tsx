@@ -14,11 +14,9 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import type { Me } from "@rustpost/jmap-client";
 import { BrandLogo } from "@rustpost/ui";
 import { msg } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { auth } from "../api/admin.ts";
 import { problemMessage } from "../api/problems.ts";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, DEMO_PASSWORD, DOMAIN_ADMIN_USERNAME, PLAIN_USERNAME } from "../mock/credentials.ts";
 import { DisplayMenu } from "../shell/DisplayMenu.tsx";
@@ -128,7 +126,14 @@ export function AuthLayout({ children, maxWidth = 440, badge }: { children: Reac
   );
 }
 
-export function LoginPage({ onSignedIn, expired }: { onSignedIn: (me: Me) => Promise<void>; expired: boolean }) {
+export function LoginPage({
+  signIn,
+  expired,
+}: {
+  /** Rejects with the failure to show. */
+  signIn: (username: string, password: string) => Promise<void>;
+  expired: boolean;
+}) {
   const { t, i18n } = useLingui();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -146,11 +151,13 @@ export function LoginPage({ onSignedIn, expired }: { onSignedIn: (me: Me) => Pro
     setBusy(true);
     setError(null);
     try {
-      await onSignedIn(await auth.login(username.trim(), password));
+      await signIn(username.trim(), password);
     } catch (failure) {
       setError(problemMessage(failure));
       setPassword("");
       passwordRef.current?.focus();
+    } finally {
+      // Signed in, this page is gone; otherwise the form works again.
       setBusy(false);
     }
   };
