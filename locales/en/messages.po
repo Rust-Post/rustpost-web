@@ -2837,8 +2837,8 @@ msgid "I replaced it with a new key"
 msgstr "I replaced it with a new key"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "If the app did not open, it may not have received your approval, but the approval was recorded for <0/>. To check it, or to remove the app's access, open Connected apps while signed in as that account."
-msgstr "If the app did not open, it may not have received your approval, but the approval was recorded for <0/>. To check it, or to remove the app's access, open Connected apps while signed in as that account."
+msgid "If the app did not open, it may not have received your answer, and your approval may still have been recorded for <0/>. To check, or to remove the app's access, open Connected apps while signed in as that account."
+msgstr "If the app did not open, it may not have received your answer, and your approval may still have been recorded for <0/>. To check, or to remove the app's access, open Connected apps while signed in as that account."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."

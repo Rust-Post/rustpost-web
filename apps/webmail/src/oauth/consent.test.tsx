@@ -144,7 +144,7 @@ describe("consent page", () => {
       expect(screen.queryByText(/You can close this page/)).not.toBeInTheDocument();
       act(() => vi.advanceTimersByTime(STILL_HERE_MS));
       expect(screen.getByRole("status")).toHaveTextContent(
-        "If the app did not open, it may not have received your approval, but the approval was recorded for Demo User (demo@rustpost.test).",
+        "If the app did not open, it may not have received your answer, and your approval may still have been recorded for Demo User (demo@rustpost.test).",
       );
       expect(screen.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", `/#settings/connected-apps?account=${ACCOUNT_ID}&address=demo%40rustpost.test`);
       expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();

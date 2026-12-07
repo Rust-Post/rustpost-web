@@ -278,7 +278,7 @@ test("when the return to the app goes nowhere after an approval, the page leads 
   await expect(page.getByRole("heading", { level: 1, name: "Let Claude use your mail?" })).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByRole("status")).toContainText("Returning to the app…");
-  await expect(page.getByRole("status")).toContainText("If the app did not open, it may not have received your approval", { timeout: 10_000 });
+  await expect(page.getByRole("status")).toContainText("If the app did not open, it may not have received your answer", { timeout: 10_000 });
   await expect(page.getByRole("link", { name: "Open Connected apps" })).toHaveAttribute("href", /^\/#settings\/connected-apps\?account=[^&]+&address=demo%40rustpost\.test$/);
   await checkAccessibility(page, "the page still open after an approval");
 });

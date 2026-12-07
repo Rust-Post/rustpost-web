@@ -314,9 +314,11 @@ export default function ConsentPage() {
 /**
  * After an approval, while the browser goes back to the app. A redirect that
  * passed the page's check can still go nowhere (an app scheme the browser has
- * no handler for), and the grant exists either way: if the page is still
- * here after a while, it says so and leads to where the grant can be
- * removed, without claiming the app received anything.
+ * no handler for), and a grant may exist either way (the page does not read
+ * the redirect, which may also carry an error the server found on its second
+ * validation): if the page is still here after a while, it says so and leads
+ * to where a grant can be removed, claiming neither that the app received
+ * anything nor that a grant exists.
  */
 function LeavingAfterApproval({ approvedBy }: { approvedBy: Approver }) {
   const [stillHere, setStillHere] = useState(false);
@@ -331,8 +333,8 @@ function LeavingAfterApproval({ approvedBy }: { approvedBy: Approver }) {
         <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
           {stillHere ? (
             <Trans>
-              If the app did not open, it may not have received your approval, but the approval was recorded for <AccountName account={approvedBy} />. To check
-              it, or to remove the app's access, open Connected apps while signed in as that account.
+              If the app did not open, it may not have received your answer, and your approval may still have been recorded for{" "}
+              <AccountName account={approvedBy} />. To check, or to remove the app's access, open Connected apps while signed in as that account.
             </Trans>
           ) : (
             <Trans>Returning to the app…</Trans>

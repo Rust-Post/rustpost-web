@@ -2837,8 +2837,8 @@ msgid "I replaced it with a new key"
 msgstr "La he sustituido por una clave nueva"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
-msgid "If the app did not open, it may not have received your approval, but the approval was recorded for <0/>. To check it, or to remove the app's access, open Connected apps while signed in as that account."
-msgstr "Si la aplicación no se abrió, puede que no haya recibido tu aprobación, pero la aprobación quedó registrada para <0/>. Para comprobarlo, o para quitarle el acceso a la aplicación, abre Aplicaciones conectadas con la sesión iniciada en esa cuenta."
+msgid "If the app did not open, it may not have received your answer, and your approval may still have been recorded for <0/>. To check, or to remove the app's access, open Connected apps while signed in as that account."
+msgstr "Si la aplicación no se abrió, puede que no haya recibido tu respuesta, y puede que tu aprobación quedara registrada igualmente para <0/>. Para comprobarlo, o para quitarle el acceso a la aplicación, abre Aplicaciones conectadas con la sesión iniciada en esa cuenta."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
