@@ -356,7 +356,14 @@ describe("mock server: the account another tab signed in as", () => {
     expect((await client.call("Email/get", { accountId: other, ids: [victim.id], properties: ["id"] })).notFound).toEqual([]);
     const identities = (await client.call("Identity/get", { accountId: other })).list;
     expect(identities.map((identity) => [identity.email, identity.textSignature])).toEqual([[OTHER_ACCOUNT.username, ""]]);
-    expect(await server.handle(`/jmap/download/${other}/${upload.blobId}/x`)).toBeNull();
+    // The demo user's blob is refused to the other account, under either account's address, and so is its own blob under the demo user's.
+    expect((await server.handle(`/jmap/download/${other}/${upload.blobId}/x`))?.status).toBe(404);
+    expect((await server.handle(`/jmap/download/${accountId}/${upload.blobId}/x`))?.status).toBe(404);
+    const uploaded = await server.handle(`/jmap/upload/${other}/`, { method: "POST", headers: { "X-RustPost-Request": "1", "Content-Type": "text/plain" }, body: new Blob(["theirs"]) });
+    expect(uploaded?.status).toBe(201);
+    const theirUpload = (await uploaded!.json()) as { blobId: string };
+    expect((await server.handle(`/jmap/download/${other}/${theirUpload.blobId}/x`))?.status).toBe(200);
+    expect((await server.handle(`/jmap/download/${accountId}/${theirUpload.blobId}/x`))?.status).toBe(404);
     // The test's own view follows the session too.
     expect(server.mailboxes.map((mailbox) => mailbox.name)).toEqual(before);
 
@@ -392,6 +399,8 @@ describe("mock server: the account another tab signed in as", () => {
     expect(server.submissions).toHaveLength(0);
     expect(server.identities.find((identity) => identity.id === "I1")?.textSignature).toBe("Mine");
     expect((await server.handle(`/jmap/download/${accountId}/${upload.blobId}/x`))?.status).toBe(200);
+    expect((await server.handle(`/jmap/download/${other}/${upload.blobId}/x`))?.status).toBe(404);
+    expect((await server.handle(`/jmap/download/${accountId}/${theirUpload.blobId}/x`))?.status).toBe(404);
   });
 
   it("delivers a queued message to the account it was sent to, whoever holds the session when it arrives", async () => {

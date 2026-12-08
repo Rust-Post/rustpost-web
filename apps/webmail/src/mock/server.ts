@@ -427,6 +427,12 @@ export class MockServer {
     if (!match) return null;
     const blobId = decodeURIComponent(match[2] ?? "");
     const demo = account === this.#demo;
+    // The other account's address or the other account's blob: refused, like the real server, not left to the dev server.
+    const stranger = demo ? this.#other : this.#demo;
+    const named = decodeURIComponent(match[1] ?? "");
+    if (named === (demo ? OTHER_ACCOUNT.accountId : this.#demo.id) || stranger?.blobs.has(blobId)) {
+      return this.#signedIn ? problem(404, "not_found", "Not found") : problem(401, "auth.required", "Authentication required");
+    }
     const stored = account.blobs.get(blobId);
     if (stored) {
       if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
