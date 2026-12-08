@@ -271,14 +271,16 @@ export class SessionController {
    * it refuses, whom it refused (the cookie may not be the one this tab last
    * saw). Stops asking once `stale` says the answer is not wanted.
    */
-  async #ask(stale: () => boolean): Promise<Answer> {
+  async #ask(stale: () => boolean, recheckingAccess = false): Promise<Answer> {
     let seen: Me | undefined;
     const failed = (error: unknown): Answer => (isSignedOut(error) ? { is: "nobody", error } : { is: "unknown", error, seen });
     for (let round = 1; ; round += 1) {
+      let refusal: unknown;
       try {
         return { is: "admin", me: await this.#api.adminMe() };
       } catch (error) {
         if (!isForbidden(error)) return failed(error);
+        refusal = error;
       }
       if (stale()) return { is: "unknown", error: null };
       try {
@@ -289,6 +291,7 @@ export class SessionController {
       // Unless the server says the account is no admin, the refusal may have
       // been for an earlier cookie, or come from a proxy. Ask once more to
       // tell. (Older servers don't say either way.)
+      if (round === 2 && recheckingAccess && seen.admin === true) return { is: "unknown", error: refusal, seen };
       if (seen.admin === false || round === 2) return { is: "forbidden", me: seen };
       if (stale()) return { is: "unknown", error: null };
     }
@@ -334,17 +337,16 @@ export class SessionController {
   /** Asks the server who is signed in and follows the answer. No answer changes nothing. */
   async #checkOnce(): Promise<void> {
     const mine = this.#epoch;
-    const answer = await this.#ask(() => this.#epoch !== mine);
-    if (this.#epoch !== mine) return;
     const now = this.#state;
+    // Conflicting answers can't establish access for a replacement account.
+    const recheckingAccess = now.status === "admin" || now.status === "forbidden" || now.status === "unreachable";
+    const answer = await this.#ask(() => this.#epoch !== mine, recheckingAccess);
+    if (this.#epoch !== mine) return;
     if (answer.is === "admin") {
       this.#set(this.#admin(answer.me));
     } else if (answer.is === "nobody") {
       this.#set(now.status === "anonymous" ? now : { status: "anonymous", expired: true });
     } else if (answer.is === "forbidden") {
-      // The same admin account, which the server still says is an admin: the
-      // 403 came from somewhere else (a proxy or a firewall). Stay.
-      if (now.status === "admin" && now.me.accountId === answer.me.accountId && answer.me.admin === true) return;
       if (now.status === "forbidden" && now.me.accountId === answer.me.accountId) return;
       this.#set({ status: "forbidden", me: answer.me });
     } else if (answer.seen && (now.status === "admin" || now.status === "forbidden") && now.me.accountId !== answer.seen.accountId) {

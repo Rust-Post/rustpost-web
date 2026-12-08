@@ -683,16 +683,16 @@ describe("session", () => {
     expect(await screen.findByRole("heading", { name: "You don't have access to the admin console" })).toBeInTheDocument();
   });
 
-  it("closes the console when another account is signed in and the server doesn't say what it may do", async () => {
+  it.each([403, 502])("offers a retry after an account switch when the second admin check returns %i", async (status) => {
     let failing = false;
     let refused = false;
     const { server, user } = renderApp({
       signedInAs: "admin@rustpost.test",
       intercept: (url) => {
         if (!failing || !url.endsWith("/api/admin/me")) return null;
-        // Refused once by something in front of the server, then no answer.
+        // Refused by something in front of the server, then refused again or unavailable.
         if (!refused) return ((refused = true), new Response("blocked", { status: 403 }));
-        return problem(502, "server.error");
+        return status === 403 ? new Response("blocked", { status }) : problem(status, "server.error");
       },
     });
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
