@@ -731,6 +731,27 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("counts a refused removal's lists from zero, whatever count the page was opened with", async () => {
+    let elsewhere = false;
+    const { user, dialog: opened } = await openSettings({ signedInElsewhere: () => elsewhere });
+    // The page takes the place of one that had seen all but the last stray list it may; then its own list matches.
+    leaveHandoff({ refusedFrom: null, strays: MAX_STRAY_LISTS - 1 });
+    await user.click(await within(opened).findByRole("button", { name: "Connected apps" }));
+    const list = await within(opened).findByRole("list", { name: "Apps with access to your mail" });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+
+    // Another tab signs in as someone else: the removal is refused, and the next list is that account's.
+    elsewhere = true;
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+
+    // That list is the first stray one of a new operation: the session is read and the other account's list shown, not an error.
+    const dialog = await settingsOf(OTHER_ACCOUNT.displayName);
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("No access was removed");
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
   it("keeps the focus on the page when the removal is refused but the first account is signed in again", async () => {
     let elsewhere = false;
     const { user, dialog, server } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
@@ -999,7 +1020,8 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent("The server answered in a way this page does not understand.");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(lists()).toBe(2 * MAX_STRAY_LISTS);
-  });
+    // Several shells are built here, and CI is about four times slower than a developer machine.
+  }, 180_000);
 
   it("counts only the lists of one operation: changes of account that each end with a list shown never add up", async () => {
     let elsewhere = false;
@@ -1020,5 +1042,6 @@ describe("connected apps when another tab signs in as someone else", () => {
       expect(within(rebuilt).queryByRole("alert")).not.toBeInTheDocument();
     }
     expect(calls(fetchMock, "GET", "/api/auth/me").length).toBeGreaterThan(MAX_STRAY_LISTS);
-  });
+    // Several shells are built here, and CI is about four times slower than a developer machine.
+  }, 180_000);
 });

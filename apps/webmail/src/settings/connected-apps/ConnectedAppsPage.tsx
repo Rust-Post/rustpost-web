@@ -206,6 +206,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         const next = loaded(answer);
         if (next.status !== "ready" || next.accountId === accountId) {
           // The operation ends here; whatever asks for the list again starts its own count (handoff.ts, rule 5).
+          strays.current = 0;
           setLoad(next);
           return;
         }
@@ -324,7 +325,6 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         setRemoving(null);
         setAnnouncement("");
         sayChanged(owner);
-        strays.current = 0;
         setLoad({ status: "loading" });
         setAttempt((count) => count + 1);
       } else if (!authLost(error)) setRemoveError(failureMessage(error));
