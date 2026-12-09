@@ -8,21 +8,21 @@ import { renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
-import { leaveHandoff, MAX_STRAY_LISTS, pendingHandoff } from "./handoff.ts";
+import { MAX_STRAY_LISTS } from "./handoff.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function openSettings(server: MockServerOptions = {}) {
+async function openSettings(server: MockServerOptions = {}, strict = false) {
   const user = userEvent.setup();
-  const view = renderApp({ signedIn: true, server });
+  const view = renderApp({ signedIn: true, server, strict });
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   return { user, dialog, ...view };
 }
 
-async function openConnectedApps(server: MockServerOptions = {}) {
-  const view = await openSettings(server);
+async function openConnectedApps(server: MockServerOptions = {}, strict = false) {
+  const view = await openSettings(server, strict);
   await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
   await within(view.dialog).findByRole("heading", { name: "Connected apps" });
   return view;
@@ -530,6 +530,10 @@ describe("connected apps", () => {
     expect(within(view.dialog).queryByText("No app has access to your mail.")).not.toBeInTheDocument();
     expect(within(view.dialog).queryByRole("list", { name: "Apps with access to your mail" })).not.toBeInTheDocument();
     expect(within(view.dialog).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    // An answer the page cannot read ends the operation: it is not a stray list, so the session is not read for it.
+    const asked = (path: string) => view.fetchMock.mock.calls.filter(([input]) => String(input).split("?")[0] === path).length;
+    expect(asked("/api/oauth/grants")).toBe(1);
+    expect(asked("/api/auth/me")).toBe(1);
   });
 
   it("shows a well-formed list, so the cases above fail for what each one breaks", async () => {
@@ -693,9 +697,12 @@ describe("connected apps when another tab signs in as someone else", () => {
     ),
   ];
 
-  it("removes nothing with the other account's session: it says the account changed and shows that account's list", async () => {
+  it.each([
+    ["", false],
+    [" (strict mode: the page mounted again keeps what it took)", true],
+  ])("removes nothing with the other account's session: it says the account changed and shows that account's list%s", async (_mode, strict) => {
     let elsewhere = false;
-    const { user, dialog: first, server, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const { user, dialog: first, server, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere }, strict);
     const list = await within(first).findByRole("list", { name: "Apps with access to your mail" });
     await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
     const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
@@ -733,11 +740,27 @@ describe("connected apps when another tab signs in as someone else", () => {
 
   it("counts a refused removal's lists from zero, whatever count the page was opened with", async () => {
     let elsewhere = false;
-    const { user, dialog: opened } = await openSettings({ signedInElsewhere: () => elsewhere });
-    // The page takes the place of one that had seen all but the last stray list it may; then its own list matches.
-    leaveHandoff({ refusedFrom: null, strays: MAX_STRAY_LISTS - 1 });
+    const { user, dialog: opened, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    // The page arrives with all but the last stray list it may: two shells, each built from a list of the account the session did not name.
+    // The cookie is the other account's for the first list, and the first account's again once that account's session was read.
+    const real = fetchMock.getMockImplementation()!;
+    let flipped = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      const answer = await real(input, init);
+      if (String(input).endsWith("/api/auth/me") && !flipped) {
+        flipped = true;
+        elsewhere = false;
+      }
+      return answer;
+    });
+    const reads = calls(fetchMock, "GET", "/api/auth/me").length;
+    elsewhere = true;
     await user.click(await within(opened).findByRole("button", { name: "Connected apps" }));
-    const list = await within(opened).findByRole("list", { name: "Apps with access to your mail" });
+    // The second read is asked from the other account's shell, so the first account's shell is gone by then.
+    await waitFor(() => expect(calls(fetchMock, "GET", "/api/auth/me")).toHaveLength(reads + 2));
+    const back = await settingsOf("Demo User");
+    const list = await within(back).findByRole("list", { name: "Apps with access to your mail" });
+    expect(calls(fetchMock, "GET", "/api/oauth/grants")).toHaveLength(MAX_STRAY_LISTS);
     await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
     const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
 
@@ -750,7 +773,8 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("No access was removed");
     expect(within(dialog).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-  });
+    // Several shells are built here, and CI is about four times slower than a developer machine.
+  }, 180_000);
 
   it("keeps the focus on the page when the removal is refused but the first account is signed in again", async () => {
     let elsewhere = false;
@@ -802,7 +826,6 @@ describe("connected apps when another tab signs in as someone else", () => {
 
     // Signed out by the expiry; somebody signs in again in the same tab.
     await user.type(await screen.findByLabelText("Username"), "demo@rustpost.test");
-    expect(pendingHandoff()).toBeNull();
     ended = false;
     await user.type(screen.getByLabelText("Password"), "demo");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
@@ -848,15 +871,143 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(within(again).queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("drops a refusal that still waits when the user signs out", async () => {
-    const { user, dialog } = await openSettings();
-    await user.click(within(dialog).getByRole("button", { name: "Close settings" }));
-    // Left for a page that never opened.
-    leaveHandoff({ refusedFrom: ACCOUNT_ID, strays: 1 });
-    await user.click(await screen.findByRole("button", { name: "Account: Demo User" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
-    await screen.findByLabelText("Username");
-    expect(pendingHandoff()).toBeNull();
+  /**
+   * Holds every session read from now on until the test lets it through, like
+   * a slow server that ignores the request's signal: a read given up can
+   * still answer. The answer is the server's when the read is let through;
+   * `answered` counts the reads the server has answered.
+   */
+  function holdSessionReads(fetchMock: Awaited<ReturnType<typeof openConnectedApps>>["fetchMock"]) {
+    const held: (() => void)[] = [];
+    const state = { answered: 0 };
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith("/api/auth/me")) return real(input, init);
+      await new Promise<void>((resolve) => held.push(resolve));
+      const answer = await real(input, init);
+      state.answered += 1;
+      return answer;
+    });
+    return { held, state };
+  }
+
+  it("opens Connected apps again in the same shell with no refusal and a count of its own while the read after a refused removal waits", async () => {
+    let elsewhere = false;
+    const { user, dialog, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    const { held, state } = holdSessionReads(fetchMock);
+    /** When set, the next list is the first account's whoever is signed in: one more stray list for the page that gets it. */
+    let strayNext = false;
+    const holding = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (strayNext && String(input).endsWith("/api/oauth/grants") && (init?.method ?? "GET") === "GET") {
+        strayNext = false;
+        return new Response(JSON.stringify({ accountId: ACCOUNT_ID, grants: [] }), { headers: { "Content-Type": "application/json" } });
+      }
+      return holding(input, init);
+    });
+
+    // The removal is refused, the list is the other account's, and the session read waits.
+    elsewhere = true;
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("The signed-in account changed");
+    await waitFor(() => expect(held).toHaveLength(1));
+
+    // Connected apps is selected again in the same shell: a page of its own, not the one a new shell opens.
+    await user.click(within(dialog).getByRole("button", { name: "Connected apps" }));
+    await waitFor(() => expect(held).toHaveLength(2));
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+
+    // The read the first page gave up answers first: it builds nothing, so its refusal reaches no page.
+    held[0]!();
+    await waitFor(() => expect(state.answered).toBe(1));
+    expect(dialog).toBeInTheDocument();
+    // The second page's read builds the other account's shell. Its page gets one more stray list: the count
+    // started at the second page, so it reads the session again instead of stopping at MAX_STRAY_LISTS.
+    expect(MAX_STRAY_LISTS).toBe(3);
+    strayNext = true;
+    held[1]!();
+    const other = await settingsOf(OTHER_ACCOUNT.displayName);
+    await waitFor(() => expect(held).toHaveLength(3));
+    held[2]!();
+    expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(within(other).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the refusal for the new shell when a read given up earlier answers after a newer page handed it over", async () => {
+    let elsewhere = false;
+    const { user, dialog, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    const { held, state } = holdSessionReads(fetchMock);
+    // The first page learns of the other account from its list, and its session read waits.
+    elsewhere = true;
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    await waitFor(() => expect(held).toHaveLength(1));
+
+    // The first account is back; the page is opened again, which gives that read up, and shows that account's list.
+    elsewhere = false;
+    await user.click(within(dialog).getByRole("button", { name: "Display and language" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    // Another tab signs in as someone else again: the removal is refused, and this page's read waits too.
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    elsewhere = true;
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    await waitFor(() => expect(held).toHaveLength(2));
+
+    // The read given up answers first, for the first account; then the newer one, for the other.
+    elsewhere = false;
+    held[0]!();
+    await waitFor(() => expect(state.answered).toBe(1));
+    elsewhere = true;
+    held[1]!();
+    const other = await settingsOf(OTHER_ACCOUNT.displayName);
+    const alert = await within(other).findByRole("alert");
+    expect(alert).toHaveTextContent(`No access was removed. You are now signed in as ${OTHER_ACCOUNT.username}, and the list below is only for ${OTHER_ACCOUNT.username}.`);
+    expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
+  });
+
+  it("builds no shell and asks for nothing more while the sign-out of Switch account waits for the server", async () => {
+    let elsewhere = true;
+    const link = connectedAppsHref({ accountId: ACCOUNT_ID, address: "demo@rustpost.test" })!;
+    window.history.replaceState(null, "", link);
+    const view = renderApp({ signedIn: true, server: { signedInElsewhere: () => elsewhere } });
+    // The page's first list and the sign-out wait until the test lets them through.
+    const real = view.fetchMock.getMockImplementation()!;
+    const held = { list: null as (() => void) | null, logout: null as (() => void) | null, listed: 0 };
+    view.fetchMock.mockImplementation(async (input, init) => {
+      const path = String(input).split("?")[0];
+      if (path === "/api/oauth/grants" && (init?.method ?? "GET") === "GET" && held.listed === 0) {
+        await new Promise<void>((resolve) => (held.list = resolve));
+        held.listed += 1;
+      }
+      if (path === "/api/auth/logout") await new Promise<void>((resolve) => (held.logout = resolve));
+      return real(input, init);
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("This is not the account that approved the app");
+    await waitFor(() => expect(held.list).not.toBeNull());
+    const reads = calls(view.fetchMock, "GET", "/api/auth/me").length;
+
+    await userEvent.setup().click(within(alert).getByRole("button", { name: "Switch account" }));
+    await waitFor(() => expect(held.logout).not.toBeNull());
+    // Meanwhile another tab signs the approving account in, and the list asked before the click answers with its list.
+    elsewhere = false;
+    held.list!();
+    await waitFor(() => expect(held.listed).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    // The session is ending: nothing is built for that account, and nothing more is asked.
+    expect(screen.queryByRole("button", { name: "Account: Demo User", hidden: true })).not.toBeInTheDocument();
+    expect(calls(view.fetchMock, "GET", "/api/oauth/grants")).toHaveLength(1);
+    expect(calls(view.fetchMock, "GET", "/api/auth/me")).toHaveLength(reads);
+
+    held.logout!();
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    // The link Switch account made is still there for the next sign-in.
+    expect(window.location.pathname + window.location.hash).toBe(link);
   });
 
   it("builds the mailbox anew for the account now signed in, so nothing of the first account stays under its name", async () => {
@@ -1011,8 +1162,6 @@ describe("connected apps when another tab signs in as someone else", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(lists()).toBe(MAX_STRAY_LISTS);
     expect(shells).toHaveLength(MAX_STRAY_LISTS - 1);
-    // Nothing waits for a later page: the count went with the pages that used it.
-    expect(pendingHandoff()).toBeNull();
 
     // "Try again" is the user's: the count starts again, and the page stops again after as many.
     await view.user.click(within(alert).getByRole("button", { name: "Try again" }));

@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { NetworkError, type OAuthGrant, type OAuthGrantList } from "@rustpost/jmap-client";
 import { msg } from "@lingui/core/macro";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { oauth } from "../../api.ts";
 import { isAccountChanged, requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost, useSession } from "../../auth/session.tsx";
@@ -29,7 +29,7 @@ import type { SettingsPageProps } from "../pages.ts";
 import { Section } from "../Section.tsx";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { CONNECTED_APPS, connectedAppsHref, expectedAccount } from "./link.ts";
-import { leaveHandoff, MAX_STRAY_LISTS, pendingHandoff, settleHandoff } from "./handoff.ts";
+import { afterList } from "./handoff.ts";
 
 /** The MCP endpoint's path; the address shown is the server's own when it can be read (docs/mcp.md 3). */
 const MCP_PATH = "/mcp";
@@ -85,7 +85,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const { t, i18n } = useLingui();
   const theme = useTheme();
   const { locale } = useLocale();
-  const { me, signOut, reload } = useSession();
+  const { me, shell, signOut, reload } = useSession();
   const authLost = useAuthLost();
   /**
    * A link from the consent page names the account that approved. The list
@@ -126,41 +126,40 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   /** The grant the confirmation is for, with the account whose list showed it: the removal is for that account or for none. */
   const [removing, setRemoving] = useState<{ grant: OAuthGrant; accountId: string } | null>(null);
   /**
-   * What the page before left for this one, when the shell was built anew
-   * for another account while that page read the list again (handoff.ts):
-   * this page goes on with the same operation, not with a new one. It waits
-   * there only across that step: a page that goes away for any other reason
-   * takes what it knew with it.
-   */
-  const [handed] = useState(pendingHandoff);
-  /**
    * The account a removal was for when the server refused it because another
    * one is signed in now. The page that asked may be gone by the time it is
    * said: the shell is built anew for the other account (see the list below)
    * and opens this page again, which says it.
    */
-  const [changedFrom, setChangedFrom] = useState<string | null>(handed?.refusedFrom ?? null);
+  const [changedFrom, setChangedFrom] = useState<string | null>(null);
   /** The same, for the list request to read when it hands the refusal over. */
   const refused = useRef(changedFrom);
   const sayChanged = (from: string | null) => {
     refused.current = from;
     setChangedFrom(from);
   };
-  useEffect(() => {
-    // This page holds what it started with; nothing waits any more.
-    settleHandoff();
-  }, []);
-  const changedRef = useRef<HTMLDivElement>(null);
-  // The button that had the focus went with the list; the warning takes it, so a keyboard user is where the news is.
-  useEffect(() => {
-    if (changedFrom !== null) changedRef.current?.focus();
-  }, [changedFrom]);
   /**
    * Lists in a row that were another account's than the session's
    * (MAX_STRAY_LISTS), those the pages before this one got included: a new
    * shell does not start the count again, or shells would be built without end.
    */
-  const strays = useRef(handed?.strays ?? 0);
+  const strays = useRef(0);
+  // The first Connected apps page of a shell built for another account goes on
+  // with the operation of the page before (handoff.ts). Taken when the page is
+  // on screen, before its list is asked for: a render can be thrown away, and
+  // a page mounted again (strict mode) finds nothing more and keeps what it took.
+  useLayoutEffect(() => {
+    const handed = shell.handoff?.take();
+    if (!handed) return;
+    strays.current = handed.strays;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once per page, from what waited outside React (controller.ts, rule 2)
+    sayChanged(handed.refusedFrom);
+  }, [shell]);
+  const changedRef = useRef<HTMLDivElement>(null);
+  // The button that had the focus went with the list; the warning takes it, so a keyboard user is where the news is.
+  useEffect(() => {
+    if (changedFrom !== null) changedRef.current?.focus();
+  }, [changedFrom]);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -204,32 +203,26 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       .then(async (answer: unknown) => {
         if (signal.aborted) return;
         const next = loaded(answer);
-        if (next.status !== "ready" || next.accountId === accountId) {
+        const step = afterList(strays.current, next.status === "ready" ? next.accountId : null, accountId);
+        if (step.kind === "show") {
           // The operation ends here; whatever asks for the list again starts its own count (handoff.ts, rule 5).
           strays.current = 0;
           setLoad(next);
           return;
         }
-        strays.current += 1;
-        if (strays.current >= MAX_STRAY_LISTS) {
+        strays.current = step.strays;
+        if (step.kind === "stop") {
           setLoad({ status: "error", message: BAD_ANSWER });
           return;
         }
-        // Another account: this page ends here, and the one the new shell opens
+        // Another account: when the session names it too, the shell is built
+        // anew for it and this page ends here. The page the new shell opens
         // asks, says the refusal this page had to say and counts on from this
-        // page's count. Left for it before the session is read, since the new
-        // shell starts before this resumes; taken back when no shell was built
-        // (the same account after all, a session that ended, a request that
-        // failed or was given up).
-        leaveHandoff({ refusedFrom: refused.current, strays: strays.current });
-        let changed = false;
-        try {
-          changed = await reload(signal, back);
-        } finally {
-          if (!changed) settleHandoff();
-        }
-        if (changed) return;
-        if (!signal.aborted) setAttempt((count) => count + 1);
+        // page's count. When it names the same account the list is asked for
+        // again; an answer not used (a read given up, a session or shell that
+        // is going away) asks for nothing more.
+        const reloaded = await reload(signal, back, { refusedFrom: refused.current, strays: step.strays }, shell);
+        if (reloaded === "same") setAttempt((count) => count + 1);
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;
@@ -237,7 +230,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         setLoad({ status: "error", message: failureMessage(error) });
       });
     return () => controller.abort();
-  }, [attempt, authLost, reload, accountId, back]);
+  }, [attempt, authLost, reload, accountId, back, shell]);
   // A list held for another account than `me` is not shown, whatever led to it.
   const shown: Load = load.status === "ready" && load.accountId !== accountId ? { status: "loading" } : load;
 

@@ -1,10 +1,11 @@
 import { isAuthRequired, type Me } from "@rustpost/jmap-client";
-import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, lazy, Suspense, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { auth, jmap } from "../api.ts";
 import { resetCryptoStores } from "../crypto/store.ts";
 import { isAuthorizePath } from "../oauth/route.ts";
-import { settleHandoff } from "../settings/connected-apps/handoff.ts";
+import type { Handoff } from "../settings/connected-apps/handoff.ts";
 import { resetJmapSession } from "../settings/session.ts";
+import { SessionController, type Reloaded, type Shell } from "./controller.ts";
 import { LoginPage } from "./LoginPage.tsx";
 import { ShellSkeleton } from "../shell/ShellSkeleton.tsx";
 
@@ -13,6 +14,8 @@ const ConsentPage = lazy(() => import("../oauth/ConsentPage.tsx"));
 
 interface SessionValue {
   me: Me;
+  /** The mailbox shell on screen, built for `me` (controller.ts). */
+  shell: Shell;
   signOut: () => Promise<void>;
   /** Call when any request answers `auth.required`. */
   expire: () => void;
@@ -21,12 +24,16 @@ interface SessionValue {
    * and another one may have signed in as someone else. Fails like `auth.me`,
    * except that `auth.required` ends the session.
    *
-   * Resolves true when another account is signed in now. The mailbox shell is
+   * "changed" when another account is signed in now. The mailbox shell is
    * then built anew for it, since its stores hold the account before, and
    * whatever was open in it is gone: `back`, a link the shell reads when it
-   * starts (settingsHref), says what the new one opens.
+   * starts (settingsHref), says what the new one opens, and `handoff` waits
+   * in the new shell for its first Connected apps page (handoff.ts). `from`
+   * is the caller's shell, when it belongs to one. "stale"
+   * when the answer was not used: the request was given up, or the session
+   * or the shell that asked is gone (controller.ts, rule 3).
    */
-  reload: (signal?: AbortSignal, back?: string) => Promise<boolean>;
+  reload: (signal?: AbortSignal, back?: string, handoff?: Handoff, from?: Shell) => Promise<Reloaded>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -63,92 +70,55 @@ function forgetAccount(): void {
   resetJmapSession();
 }
 
-/**
- * The session is over: besides the account, forgets what waited for a page
- * of this session (handoff.ts), which is not for whoever signs in next.
- */
-function endSession(): void {
-  forgetAccount();
-  settleHandoff();
-}
-
-type State =
-  | { status: "loading" }
-  | { status: "anonymous"; expired: boolean }
-  | { status: "signed-in"; me: Me };
-
 export function AuthGate() {
   // The OAuth authorization endpoint is this app at another path (docs/mcp.md 2):
   // the same sign-in, then the consent page in place of the mailbox.
   const [consent] = useState(() => isAuthorizePath(window.location.pathname));
-  const [state, setState] = useState<State>({ status: "loading" });
+  const [controller] = useState(
+    () =>
+      new SessionController({
+        me: (signal) => auth.me(signal),
+        logout: () => auth.logout(),
+        forgetAccount,
+        // Before the new shell starts, which reads the link once (AppShell).
+        openLink: (back) => {
+          if (!consent) window.history.replaceState(window.history.state, "", back);
+        },
+      }),
+  );
+  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
 
   useEffect(() => {
-    const controller = new AbortController();
-    auth
-      .me(controller.signal)
-      .then((me) => setState({ status: "signed-in", me }))
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setState({ status: "anonymous", expired: false });
-        void error;
-      });
-    return () => controller.abort();
-  }, []);
+    const abort = new AbortController();
+    void controller.load(abort.signal);
+    return () => abort.abort();
+  }, [controller]);
 
-  const signOut = useCallback(async () => {
-    endSession();
-    try {
-      await auth.logout();
-    } finally {
-      // Again: until the answer the shell was still there with a cookie that
-      // worked, and whatever it asked for meanwhile is the account's too.
-      endSession();
-      setState({ status: "anonymous", expired: false });
-    }
-  }, []);
-  const expire = useCallback(() => {
-    endSession();
-    setState({ status: "anonymous", expired: true });
-  }, []);
-
-  const me = state.status === "signed-in" ? state.me : null;
-  const accountId = me?.accountId ?? null;
+  const signOut = useCallback(() => controller.signOut(), [controller]);
+  const expire = useCallback(() => controller.expire(), [controller]);
   const reload = useCallback(
-    async (signal?: AbortSignal, back?: string) => {
-      let fresh: Me;
-      try {
-        fresh = await auth.me(signal);
-      } catch (error) {
-        if (!isAuthRequired(error)) throw error;
-        expire();
-        return false;
-      }
-      const changed = accountId !== null && accountId !== fresh.accountId;
-      if (changed) {
-        forgetAccount();
-        // Before the new shell starts, which reads the link once (AppShell).
-        if (back !== undefined && !consent) window.history.replaceState(window.history.state, "", back);
-      }
-      setState({ status: "signed-in", me: fresh });
-      return changed;
-    },
-    [expire, accountId, consent],
+    (signal?: AbortSignal, back?: string, handoff?: Handoff, from?: Shell) => controller.reload(signal, back, handoff, from),
+    [controller],
   );
-  const value = useMemo(() => (me ? { me, signOut, expire, reload } : null), [me, signOut, expire, reload]);
+  const signedIn = state.status === "signed-in" ? state : null;
+  const value = useMemo(
+    () => (signedIn ? { me: signedIn.me, shell: signedIn.shell, signOut, expire, reload } : null),
+    [signedIn, signOut, expire, reload],
+  );
 
   if (state.status === "loading") return <ShellSkeleton />;
   if (state.status === "anonymous" || !value) {
     return (
       <LoginPage
         expired={state.status === "anonymous" && state.expired}
-        onSignedIn={(signedIn) => setState({ status: "signed-in", me: signedIn })}
+        onSignedIn={(me) => controller.signedIn(me)}
       />
     );
   }
   return (
     <SessionContext value={value}>
       {/* One shell for one account: its stores (mail, calendar, contacts) are made for the account they start with. */}
-      <Suspense fallback={consent ? null : <ShellSkeleton />}>{consent ? <ConsentPage /> : <AppShell key={value.me.accountId} />}</Suspense>
+      <Suspense fallback={consent ? null : <ShellSkeleton />}>{consent ? <ConsentPage /> : <AppShell key={value.shell.id} />}</Suspense>
     </SessionContext>
   );
 }

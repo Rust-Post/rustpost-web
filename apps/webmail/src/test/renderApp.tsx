@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { vi } from "vitest";
 import { App } from "../App.tsx";
@@ -8,8 +9,13 @@ import { resetScriptsStores } from "../settings/rules/store.ts";
 import { resetJmapSession } from "../settings/session.ts";
 import { reloadSettings } from "../settings/store.ts";
 
-/** Renders the whole app against the in-process mock server. */
-export function renderApp({ signedIn = false, locale, server: serverOptions = {} }: { signedIn?: boolean; locale?: string; server?: MockServerOptions } = {}) {
+/** Renders the whole app against the in-process mock server; `strict` in React's strict mode, as main.tsx does. */
+export function renderApp({
+  signedIn = false,
+  locale,
+  strict = false,
+  server: serverOptions = {},
+}: { signedIn?: boolean; locale?: string; strict?: boolean; server?: MockServerOptions } = {}) {
   const storage = new Map<string, string>();
   if (signedIn) storage.set("rustpost.mock.signedIn", "1");
   const server = new MockServer({
@@ -30,11 +36,12 @@ export function renderApp({ signedIn = false, locale, server: serverOptions = {}
   resetJmapSession();
   resetScriptsStores();
   resetVacationStores();
-  const view = render(
+  const app = (
     <VirtuosoMockContext.Provider value={{ viewportHeight: 3000, itemHeight: 86 }}>
       <App locale={locale} />
-    </VirtuosoMockContext.Provider>,
+    </VirtuosoMockContext.Provider>
   );
+  const view = render(strict ? <StrictMode>{app}</StrictMode> : app);
   return { ...view, server, fetchMock };
 }
 
