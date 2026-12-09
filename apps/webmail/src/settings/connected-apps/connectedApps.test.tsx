@@ -1010,6 +1010,41 @@ describe("connected apps when another tab signs in as someone else", () => {
     expect(window.location.pathname + window.location.hash).toBe(link);
   });
 
+  it("keeps the new account's shell when a mail poll of the shell before answers auth.required late", async () => {
+    let elsewhere = false;
+    const { user, dialog, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });
+    // The next JMAP request, a mail poll of the first account's shell, waits; it then answers that the session ended.
+    const real = fetchMock.getMockImplementation()!;
+    const poll = { held: null as (() => void) | null, waiting: true };
+    fetchMock.mockImplementation(async (input, init) => {
+      if (poll.waiting && String(input).endsWith("/jmap/api") && init?.method === "POST") {
+        poll.waiting = false;
+        await new Promise<void>((resolve) => (poll.held = resolve));
+        return new Response(JSON.stringify({ type: "about:blank", title: "Authentication required", status: 401, code: "auth.required" }), {
+          status: 401,
+          headers: { "Content-Type": "application/problem+json" },
+        });
+      }
+      return real(input, init);
+    });
+    // The window regains focus: the mail module polls.
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(poll.held).not.toBeNull());
+
+    // Another tab signs in as someone else, and Connected apps builds that account's shell.
+    elsewhere = true;
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    const other = await settingsOf(OTHER_ACCOUNT.displayName);
+    expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
+
+    // The first shell's poll answers now: it was for a shell that is gone, and ends nothing.
+    poll.held!();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole("heading", { level: 1, name: "Sign in" })).not.toBeInTheDocument();
+    expect(other).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}`, hidden: true })).toBeInTheDocument();
+  });
+
   it("builds the mailbox anew for the account now signed in, so nothing of the first account stays under its name", async () => {
     let elsewhere = false;
     const { user, dialog: first, server, fetchMock } = await openSettings({ signedInElsewhere: () => elsewhere });

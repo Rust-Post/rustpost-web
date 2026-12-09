@@ -17,7 +17,11 @@ interface SessionValue {
   /** The mailbox shell on screen, built for `me` (controller.ts). */
   shell: Shell;
   signOut: () => Promise<void>;
-  /** Call when any request answers `auth.required`. */
+  /**
+   * Call when any request answers `auth.required`. It ends the session only
+   * while this shell is the current one: a request of a shell replaced since
+   * answers for nothing (controller.ts, rule 8).
+   */
   expire: () => void;
   /**
    * Asks the server who is signed in now: the cookie is shared by the tabs,
@@ -95,15 +99,15 @@ export function AuthGate() {
   }, [controller]);
 
   const signOut = useCallback(() => controller.signOut(), [controller]);
-  const expire = useCallback(() => controller.expire(), [controller]);
   const reload = useCallback(
     (signal?: AbortSignal, back?: string, handoff?: Handoff, from?: Shell) => controller.reload(signal, back, handoff, from),
     [controller],
   );
   const signedIn = state.status === "signed-in" ? state : null;
+  // `expire` is bound to the shell: a component keeps the one of the shell it was rendered in, after that shell was replaced.
   const value = useMemo(
-    () => (signedIn ? { me: signedIn.me, shell: signedIn.shell, signOut, expire, reload } : null),
-    [signedIn, signOut, expire, reload],
+    () => (signedIn ? { me: signedIn.me, shell: signedIn.shell, signOut, expire: () => controller.expire(signedIn.shell), reload } : null),
+    [signedIn, signOut, reload, controller],
   );
 
   if (state.status === "loading") return <ShellSkeleton />;

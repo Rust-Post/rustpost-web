@@ -252,6 +252,37 @@ describe("session controller", () => {
     expect(calls).toEqual([]);
   });
 
+  it("ends nothing on an auth.required of a shell replaced since, and ends the session on one of the shell on screen", async () => {
+    const { controller, reads, calls, signedIn } = setup();
+    controller.signedIn(A);
+    const first = signedIn().shell;
+    const changed = controller.reload(undefined, "#back", HANDOFF, first);
+    await reads[0]!.answer(B);
+    expect(await changed).toBe("changed");
+    const second = signedIn().shell;
+    calls.length = 0;
+    // A mail poll of the first shell, sent before the new one was built, answers late.
+    controller.expire(first);
+    expect(signedIn().shell).toBe(second);
+    expect(calls).toEqual([]);
+    controller.expire(second);
+    expect(controller.getSnapshot()).toEqual({ status: "anonymous", expired: true });
+  });
+
+  it("ends nothing on an auth.required that answers after the session ended", async () => {
+    const { controller, logouts, signedIn } = setup();
+    controller.signedIn(A);
+    const shell = signedIn().shell;
+    const out = controller.signOut();
+    await logouts[0]!();
+    await out;
+    controller.expire(shell);
+    expect(controller.getSnapshot()).toEqual({ status: "anonymous", expired: false });
+    controller.signedIn(B);
+    controller.expire(shell);
+    expect(signedIn().me).toBe(B);
+  });
+
   it("signs in once when the first read is asked twice and the first one was given up (strict mode)", async () => {
     const { controller, reads, calls } = setup();
     const first = new AbortController();

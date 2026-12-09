@@ -83,7 +83,12 @@ interface Logout {
   reject: (error: unknown) => void;
 }
 
-type Cause = { kind: "read"; read: Read } | { kind: "list"; list: List } | { kind: "logout"; logout: Logout } | { kind: "ui"; what: string };
+type Cause =
+  | { kind: "read"; read: Read }
+  | { kind: "list"; list: List }
+  | { kind: "logout"; logout: Logout }
+  | { kind: "expired"; shell: Shell }
+  | { kind: "ui"; what: string };
 
 /** How often each case worth seeing came up, over all the seeds: a model that never reaches one tests nothing of it. */
 const seen = new Map<string, number>();
@@ -119,6 +124,8 @@ class World {
   lastApplied = 0;
   cause: Cause = { kind: "ui", what: "start" };
   shells = new Map<number, { builtBy: Read | null; taken: Page | null }>();
+  /** Every shell built so far, in order. */
+  built: Shell[] = [];
   #ids = 0;
   #asked = 0;
   #operations = 0;
@@ -202,6 +209,7 @@ class World {
     this.#forgetsAtPrev = this.forgets;
     this.#linksAtPrev = this.links;
     this.log(`  state ${show(prev)} -> ${show(next)}`);
+    if (next.status === "signed-in" && (prev.status !== "signed-in" || prev.shell !== next.shell)) this.built.push(next.shell);
     const read = cause.kind === "read" ? cause.read : null;
     /** Whatever a reload's answer does, a session or a shell built, or a session ended, it may do it only when all of these hold (rules 3 to 5). */
     const usable = (read: Read, reload: NonNullable<Read["reload"]>) => {
@@ -254,6 +262,9 @@ class World {
       if (prev.status === "signed-in" && !forgot) this.fail("rule 6", "the session ended and the account was not forgotten");
       if (cause.kind === "logout" && cause.logout.generation !== this.generation) this.fail("rule 5", `logout #${cause.logout.id} ended a session that started after it`);
       if (read?.reload) usable(read, read.reload);
+      // Rule 8: an auth.required answers for the shell that asked, and ends the session only while that shell is the current one.
+      const asker = cause.kind === "expired" ? cause.shell : cause.kind === "list" ? cause.list.page.shell : null;
+      if (asker && (prev.status !== "signed-in" || prev.shell.id !== asker.id)) this.fail("rule 8", `an auth.required for shell ${asker.id} ended ${show(prev)}`);
       if (read && !read.reload && (prev.status !== "loading" || read.signal?.aborted)) this.fail("rule 3", "a first read given up, or answered after the session had started, was used");
       this.generation++;
       return;
@@ -380,7 +391,7 @@ class World {
       .catch((error: unknown) => {
         if (signal.aborted) return;
         if (error instanceof ProblemError && error.status === 401) {
-          this.controller.expire();
+          this.controller.expire(page.shell);
           return;
         }
         page.load = "error";
@@ -436,6 +447,8 @@ function describeCause(cause: Cause): string {
       return `list #${cause.list.id}`;
     case "logout":
       return `logout #${cause.logout.id}`;
+    case "expired":
+      return `auth.required for shell ${cause.shell.id}`;
     case "ui":
       return cause.what;
   }
@@ -458,6 +471,17 @@ async function step(world: World): Promise<void> {
   const screen = world.committed;
   const page = world.page;
   const actions: [number, () => void][] = [];
+  if (world.built.length > 1) {
+    actions.push([1, () => {
+      // A request of any shell built so far, often one replaced since, answers auth.required late.
+      const shell = world.pick(world.built);
+      world.cause = { kind: "expired", shell };
+      world.log(`a late request of shell ${shell.id} answers auth.required`);
+      const state = world.controller.getSnapshot();
+      if (state.status !== "signed-in" || state.shell !== shell) saw("auth.required from a shell replaced since");
+      world.controller.expire(shell);
+    }]);
+  }
   if (world.reads.length > 0) {
     actions.push([6, () => {
       const read = world.pick(world.reads);
@@ -539,9 +563,10 @@ async function step(world: World): Promise<void> {
       if (world.forgets === forgets) world.fail("rule 6", "the sign-out forgot nothing at the click");
     }]);
     actions.push([0.5, () => {
-      world.cause = { kind: "ui", what: "expire" };
-      world.log("another request answers auth.required");
-      world.controller.expire();
+      // Another request of the shell on screen (a mail poll, a calendar load) answers auth.required.
+      world.cause = { kind: "expired", shell: screen.shell };
+      world.log(`a request of shell ${screen.shell.id}, on screen, answers auth.required`);
+      world.controller.expire(screen.shell);
     }]);
     actions.push([1, () => {
       world.cause = { kind: "ui", what: "another caller" };
@@ -607,6 +632,7 @@ describe("session and handoff model", () => {
       "a page mounted in strict mode",
       "a sign-out answered after the session changed",
       "a sign-out clicked again while it waits",
+      "auth.required from a shell replaced since",
     ];
     expect(Object.fromEntries(cases.map((what) => [what, (seen.get(what) ?? 0) > 0]))).toEqual(Object.fromEntries(cases.map((what) => [what, true])));
     console.log(Object.fromEntries(seen));

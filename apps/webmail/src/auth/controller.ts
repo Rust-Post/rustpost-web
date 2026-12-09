@@ -44,6 +44,11 @@ import type { Handoff } from "../settings/connected-apps/handoff.ts";
  * 7. A sign-out clicked again while the server has not answered the first
  *    is the same sign-out: it asks nothing more and waits for the same
  *    answer, and that answer ends the session.
+ * 8. An auth.required answer ends the session only for the shell whose
+ *    request it answers (`expire(from)`), and only while that shell is the
+ *    current one: a request of a shell replaced since, such as a mail poll
+ *    sent before another account's shell was built, or of a session that
+ *    ended, ends nothing.
  */
 export interface SessionIO {
   /** Who is signed in now (auth.me). */
@@ -163,7 +168,10 @@ export class SessionController {
     return signingOut;
   }
 
-  expire(): void {
+  /** A request answered auth.required: `from` is the shell that asked it (rule 8); without it, the session on screen. */
+  expire(from?: Shell): void {
+    const state = this.#state;
+    if (from !== undefined && (state.status !== "signed-in" || state.shell.id !== from.id)) return;
     this.#io.forgetAccount();
     this.#session++;
     this.#set({ status: "anonymous", expired: true });
