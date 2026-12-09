@@ -403,6 +403,58 @@ describe("mock server: the account another tab signed in as", () => {
     expect((await server.handle(`/jmap/download/${accountId}/${theirUpload.blobId}/x`))?.status).toBe(404);
   });
 
+  it("gives the other account the bytes of an uploaded attachment, under an id of its own, and keeps shared samples and own copies working", async () => {
+    let elsewhere = false;
+    const { client, server } = mockClient({ signedInElsewhere: () => elsewhere });
+    const other = OTHER_ACCOUNT.accountId;
+    const upload = await client.upload(new Blob(["%PDF-1.4 demo"], { type: "application/pdf" }), "application/pdf");
+    const batch = client.batch();
+    batch.call("Email/set", {
+      accountId,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: null, email: "demo@rustpost.test" }],
+          to: [{ name: null, email: OTHER_ACCOUNT.username }, { name: null, email: "demo@rustpost.test" }],
+          subject: "With a file",
+          textBody: [{ partId: "t", type: "text/plain" }],
+          bodyValues: { t: { value: "x" } },
+          attachments: [
+            { blobId: upload.blobId, name: "a.pdf", type: "application/pdf", disposition: "attachment" },
+            { blobId: "Bx1a7f", name: "sample.pdf", type: "application/pdf", disposition: "attachment" },
+          ],
+        },
+      },
+    });
+    batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
+    await batch.send();
+    const bytes = async (account: string, blobId: string) => {
+      const answer = await server.handle(`/jmap/download/${account}/${blobId}/x`);
+      return answer?.status === 200 ? await answer.text() : answer?.status;
+    };
+    const arrived = () => server.emails.find((email) => email.subject === "With a file" && email.mailboxIds[MAILBOX.inbox])!;
+
+    // The demo user's own copy names the blob it already holds.
+    const own = arrived().attachments.map((part) => part.blobId);
+    expect(own).toEqual([upload.blobId, "Bx1a7f"]);
+    expect(await bytes(accountId, upload.blobId)).toBe("%PDF-1.4 demo");
+
+    // The recipient reads the bytes as itself, from a blob of its own; the shared sample keeps its id.
+    elsewhere = true;
+    const [copied, sample] = arrived().attachments.map((part) => part.blobId);
+    expect(copied).not.toBe(upload.blobId);
+    expect(sample).toBe("Bx1a7f");
+    expect(await bytes(other, copied!)).toBe("%PDF-1.4 demo");
+    expect(await bytes(other, sample!)).toBe("sample Factura-2026-0117.pdf");
+    // The sender's blob is still not the recipient's.
+    expect(await bytes(other, upload.blobId)).toBe(404);
+
+    // The copy is the recipient's alone, and the sender keeps its own.
+    elsewhere = false;
+    expect(await bytes(accountId, copied!)).toBe(404);
+    expect(await bytes(accountId, upload.blobId)).toBe("%PDF-1.4 demo");
+  });
+
   it("delivers a queued message to the account it was sent to, whoever holds the session when it arrives", async () => {
     vi.useFakeTimers();
     try {

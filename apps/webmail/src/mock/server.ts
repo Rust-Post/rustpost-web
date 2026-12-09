@@ -286,6 +286,12 @@ export class MockServer {
       recordSent,
       deliver: (from, sent, recipients) => {
         const raw = from.blobs.get(sent.blobId);
+        // The sender's own blobs among the attachments (an upload, not a shared sample), read when the message is sent.
+        const stored = new Map<string, StoredBlob>();
+        for (const { blobId } of sent.attachments) {
+          const blob = blobId === null ? undefined : from.blobs.get(blobId);
+          if (blobId !== null && blob) stored.set(blobId, blob);
+        }
         // Decided when the message is sent: whoever holds the session when it arrives has no part in it.
         const to = [
           ...(recipients.includes(ME.email.toLowerCase()) ? [this.#demo] : []),
@@ -293,8 +299,10 @@ export class MockServer {
         ];
         const delay = this.#options.deliveryDelayMs ?? 0;
         for (const account of to) {
-          if (delay > 0) setTimeout(() => account.receive(sent, raw), delay);
-          else account.receive(sent, raw);
+          // Blobs are per account: another account gets copies of the sender's, under ids of its own.
+          const attached = account === from ? new Map<string, StoredBlob>() : stored;
+          if (delay > 0) setTimeout(() => account.receive(sent, raw, attached), delay);
+          else account.receive(sent, raw, attached);
         }
       },
     };
@@ -1242,8 +1250,13 @@ class MailAccount {
     this.#host.recordSent(recipients.filter((address) => !own.has(address)).map((address) => ({ address, name: names.get(address) ?? null })));
   }
 
-  /** A message arrives: `sent` as its sender stored it, `raw` its bytes when the sender kept them. */
-  receive(sent: Email, raw: StoredBlob | undefined): void {
+  /**
+   * A message arrives: `sent` as its sender stored it, `raw` its bytes when
+   * the sender kept them, and `attached` the sender's blobs its attachments
+   * name, by their ids, to be stored here under new ids. An attachment not in
+   * `attached` keeps its id: a shared sample, or a blob of this account.
+   */
+  receive(sent: Email, raw: StoredBlob | undefined, attached: ReadonlyMap<string, StoredBlob> = new Map()): void {
     const inbox = this.mailboxes.find((mailbox) => mailbox.role === "inbox");
     if (!inbox) return;
     const id = this.#host.nextId("E");
@@ -1252,8 +1265,15 @@ class MailAccount {
       const bytes = removeTopBcc(new Uint8Array(raw.data));
       this.blobs.set(`M${id}`, { id: `M${id}`, type: raw.type, size: bytes.length, data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
     }
+    const copies = new Map<string, string>();
+    for (const [from, blob] of attached) {
+      const copyId = this.#host.nextId("B");
+      this.blobs.set(copyId, { ...blob, id: copyId, data: blob.data.slice(0) });
+      copies.set(from, copyId);
+    }
     const copy: Email = {
       ...sent,
+      attachments: sent.attachments.map((part) => ({ ...part, blobId: (part.blobId !== null && copies.get(part.blobId)) || part.blobId })),
       id,
       blobId: `M${id}`,
       threadId: `T${id}`,
