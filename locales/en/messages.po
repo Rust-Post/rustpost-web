@@ -60,6 +60,10 @@ msgstr "(unknown sender)"
 msgid "(unnamed group)"
 msgstr "(unnamed group)"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "(verified)"
+msgstr "(verified)"
+
 #: apps/webmail/src/mail/MessageRow.tsx
 msgid "[Draft]"
 msgstr "[Draft]"
@@ -535,7 +539,12 @@ msgstr "+{hidden}"
 msgid "+{hidden} more"
 msgstr "+{hidden} more"
 
-#: apps/webmail/src/auth/LoginPage.tsx
+#. An account's display name, then its mail address
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "<0>{name}</0> (<1>{address}</1>)"
+msgstr "<0>{name}</0> (<1>{address}</1>)"
+
+#: apps/webmail/src/auth/CardPage.tsx
 msgid "<0>RustPost</0> is free software under the GNU AGPL."
 msgstr "<0>RustPost</0> is free software under the GNU AGPL."
 
@@ -592,6 +601,7 @@ msgid "A script with this name exists already."
 msgstr "A script with this name exists already."
 
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
 msgstr "A security check blocked the request. Reload the page and try again."
 
@@ -627,6 +637,10 @@ msgstr "Access"
 #: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Access for {personName}"
 msgstr "Access for {personName}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Access removed for {name}."
+msgstr "Access removed for {name}."
 
 #. placeholder {0}: me.displayName
 #: apps/webmail/src/shell/AccountMenu.tsx
@@ -815,6 +829,10 @@ msgstr "Address books"
 msgid "Address copied"
 msgstr "Address copied"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Address for AI assistants"
+msgstr "Address for AI assistants"
+
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Addresses"
 msgstr "Addresses"
@@ -879,6 +897,10 @@ msgstr "All keys are locked."
 msgid "All settings"
 msgstr "All settings"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Allow"
+msgstr "Allow"
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "Also tells others' mail programs that you prefer encrypted mail (Autocrypt)."
 msgstr "Also tells others' mail programs that you prefer encrypted mail (Autocrypt)."
@@ -895,6 +917,10 @@ msgstr "An administrator paused your filters and automatic replies: {0}"
 msgid "An administrator paused your filters and automatic replies."
 msgstr "An administrator paused your filters and automatic replies."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "An app is asking for access to your mailbox on this server. Check who is asking before you decide."
+msgstr "An app is asking for access to your mailbox on this server. Check who is asking before you decide."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "An attachment is no longer available. Remove it and attach it again."
@@ -906,6 +932,10 @@ msgstr "An extension is used without “require”"
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "An OpenPGP public key (.asc, .gpg) or an S/MIME certificate (.cer, .crt, .pem) of someone you write to."
 msgstr "An OpenPGP public key (.asc, .gpg) or an S/MIME certificate (.cer, .crt, .pem) of someone you write to."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "An unnamed app"
+msgstr "An unnamed app"
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Another rule is already running on a folder. Try again when it has finished."
@@ -919,6 +949,10 @@ msgstr "Answered tentative"
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "any"
 msgstr "any"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Any program on this computer can send this request and use any name, and the access goes to whichever program is listening. Allow it only if you started connecting an app yourself, just now."
+msgstr "Any program on this computer can send this request and use any name, and the access goes to whichever program is listening. Allow it only if you started connecting an app yourself, just now."
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Anyone with this file and its passphrase can read your encrypted mail and sign as you. Keep it safe."
@@ -937,6 +971,10 @@ msgstr "Apply"
 #: apps/webmail/src/shell/Rail.tsx
 msgid "Apps"
 msgstr "Apps"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Apps with access to your mail"
+msgstr "Apps with access to your mail"
 
 #: apps/webmail/src/mail/MessageMenu.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
@@ -1169,6 +1207,10 @@ msgstr "Calendars and views"
 msgid "Call"
 msgstr "Call"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Calls itself"
+msgstr "Calls itself"
+
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/people/ShareBookDialog.tsx
@@ -1188,6 +1230,8 @@ msgid "Can't decrypt"
 msgstr "Can't decrypt"
 
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "Can't reach the server. Check your connection and try again."
 
@@ -1289,6 +1333,10 @@ msgstr "Check"
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx
 msgid "Checking the message's protection"
 msgstr "Checking the message's protection"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Checking the request…"
+msgstr "Checking the request…"
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Checking…"
@@ -1488,6 +1536,18 @@ msgstr "Condition {0}"
 msgid "Connect a device"
 msgstr "Connect a device"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Connected {connected} · Last used {used}"
+msgstr "Connected {connected} · Last used {used}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Connected {connected} · Never used"
+msgstr "Connected {connected} · Never used"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "Connected apps"
+msgstr "Connected apps"
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Contact"
 msgstr "Contact"
@@ -1532,6 +1592,7 @@ msgstr "Conversations"
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copied"
 msgstr "Copied"
 
@@ -1541,12 +1602,14 @@ msgstr "Copied to the clipboard"
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copied to the clipboard."
 msgstr "Copied to the clipboard."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/PeopleDialogs.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copy"
 msgstr "Copy"
 
@@ -1568,6 +1631,7 @@ msgid "Copy on server"
 msgstr "Copy on server"
 
 #: apps/webmail/src/people/ContactDetail.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Copy the address"
 msgstr "Copy the address"
 
@@ -1589,6 +1653,10 @@ msgstr "Copy to folder"
 msgid "Copy to my contacts"
 msgstr "Copy to my contacts"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Copying…"
+msgstr "Copying…"
+
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Correspondents who look the key up learn that it must not be used any more. This can't be undone."
 msgstr "Correspondents who look the key up learn that it must not be used any more. This can't be undone."
@@ -1602,6 +1670,10 @@ msgstr "Correspondents' keys"
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Could not be checked"
 msgstr "Could not be checked"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Couldn't copy the address. Select it and copy it yourself."
+msgstr "Couldn't copy the address. Select it and copy it yourself."
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Country"
@@ -1909,6 +1981,14 @@ msgstr "Demo mode: sign in as <0>{username}</0> with password <1>{password}</1>.
 #: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Density"
 msgstr "Density"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Deny"
+msgstr "Deny"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Denying never shares anything, so nothing was shared with the app."
+msgstr "Denying never shares anything, so nothing was shared with the app."
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Department"
@@ -2590,6 +2670,10 @@ msgstr "From"
 msgid "From {value}"
 msgstr "From {value}"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "from <0>{publisher}</0>"
+msgstr "from <0>{publisher}</0>"
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "From a signed message"
 msgstr "From a signed message"
@@ -2761,6 +2845,14 @@ msgstr "I no longer use it"
 msgid "I replaced it with a new key"
 msgstr "I replaced it with a new key"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "If the app did not open, it may not have received your answer, and your approval may still have been recorded for <0/>. To check, or to remove the app's access, open Connected apps while signed in as that account."
+msgstr "If the app did not open, it may not have received your answer, and your approval may still have been recorded for <0/>. To check, or to remove the app's access, open Connected apps while signed in as that account."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
+msgstr "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
 msgstr "image.png"
@@ -2916,6 +3008,10 @@ msgstr "It is stored under the same passphrase unless you choose another one her
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Italic"
 msgstr "Italic"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Its website"
+msgstr "Its website"
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Job title"
@@ -3125,6 +3221,10 @@ msgctxt "settings page"
 msgid "Layout"
 msgstr "Layout"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Let {app} use your mail?"
+msgstr "Let {app} use your mail?"
+
 #: apps/webmail/src/settings/general/GeneralPage.tsx
 msgid "Light"
 msgstr "Light"
@@ -3150,6 +3250,7 @@ msgid "List {value}"
 msgstr "List {value}"
 
 #: apps/webmail/src/people/ContactList.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -3312,6 +3413,10 @@ msgstr "Mark as unread"
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "Mark as verified"
 msgstr "Mark as verified"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Mark, flag and move messages, and save drafts. It can move messages to Deleted items, but it cannot delete them permanently."
+msgstr "Mark, flag and move messages, and save drafts. It can move messages to Deleted items, but it cannot delete them permanently."
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Match all or any of the conditions"
@@ -3696,6 +3801,20 @@ msgstr "Next period"
 msgid "No — compare the fingerprint with the sender"
 msgstr "No — compare the fingerprint with the sender"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
+msgstr "No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
+
+#. placeholder {0}: me.username
+#. placeholder {1}: me.username
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "No access was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
+msgstr "No access was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "No app has access to your mail."
+msgstr "No app has access to your mail."
+
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "No contacts in this address book match"
 msgstr "No contacts in this address book match"
@@ -3850,6 +3969,14 @@ msgstr "Nothing matches “{search}” in {selectionName}."
 msgid "Nothing planned"
 msgstr "Nothing planned"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Nothing was shared with the app. You can close this page."
+msgstr "Nothing was shared with the app. You can close this page."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Nothing was shared. This page now shows the account signed in to this browser; check it before you decide."
+msgstr "Nothing was shared. This page now shows the account signed in to this browser; check it before you decide."
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr "Numbered list"
@@ -3880,6 +4007,10 @@ msgstr "Off"
 msgctxt "rule state"
 msgid "Off"
 msgstr "Off"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Off unless you tick it. What the app sends goes out under your name, and a sent message cannot be taken back."
+msgstr "Off unless you tick it. What the app sends goes out under your name, and a sent message cannot be taken back."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "OK"
@@ -3963,6 +4094,10 @@ msgstr "Only you can see this address book."
 msgid "Only you can see this calendar."
 msgstr "Only you can see this calendar."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Open Connected apps"
+msgstr "Open Connected apps"
+
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "Open contact"
 msgstr "Open contact"
@@ -4042,6 +4177,14 @@ msgstr "Organization"
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Organize"
 msgstr "Organize"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Organize mail and save drafts"
+msgstr "Organize mail and save drafts"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Organize your mail and save drafts"
+msgstr "Organize your mail and save drafts"
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "organizer"
@@ -4238,6 +4381,10 @@ msgstr "Publish in the directory"
 msgid "Published"
 msgstr "Published"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Published by"
+msgstr "Published by"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
 msgstr "Purple"
@@ -4245,6 +4392,14 @@ msgstr "Purple"
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Quote"
 msgstr "Quote"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Read mail"
+msgstr "Read mail"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Read your mail"
+msgstr "Read your mail"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Read-only"
@@ -4319,13 +4474,23 @@ msgstr "Remove {name}"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/people/ShareBookDialog.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Remove access"
 msgstr "Remove access"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Remove access for {name}"
+msgstr "Remove access for {name}"
 
 #: apps/webmail/src/calendar/ShareDialog.tsx
 #: apps/webmail/src/people/ShareBookDialog.tsx
 msgid "Remove access for {personName}"
 msgstr "Remove access for {personName}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Remove access for {removingName}?"
+msgstr "Remove access for {removingName}?"
 
 #. placeholder {0}: index + 1
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -4571,6 +4736,18 @@ msgstr "Results in Directory"
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Retry"
 msgstr "Retry"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Return to <0>{target}</0>"
+msgstr "Return to <0>{target}</0>"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Returning to the app…"
+msgstr "Returning to the app…"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Returning to the app… You can close this page if nothing happens."
+msgstr "Returning to the app… You can close this page if nothing happens."
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Revocation"
@@ -4823,6 +5000,10 @@ msgstr "Security details…"
 msgid "Security options"
 msgstr "Security options"
 
+#: apps/webmail/src/oauth/scopes.ts
+msgid "See your folders, and search and read your messages."
+msgstr "See your folders, and search and read your messages."
+
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Select"
 msgstr "Select"
@@ -4878,6 +5059,15 @@ msgstr "Send anyway"
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Send automatic replies"
 msgstr "Send automatic replies"
+
+#: apps/webmail/src/oauth/scopes.ts
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Send mail as you"
+msgstr "Send mail as you"
+
+#: apps/webmail/src/oauth/scopes.ts
+msgid "Send messages from your address, to anyone."
+msgstr "Send messages from your address, to anyone."
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "Send my public key with messages"
@@ -5108,6 +5298,10 @@ msgstr "Signed by a different address"
 msgid "Signed by a different address: {address}"
 msgstr "Signed by a different address: {address}"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Signed in as"
+msgstr "Signed in as"
+
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Signed on"
 msgstr "Signed on"
@@ -5180,6 +5374,7 @@ msgstr "Some details were refused."
 msgid "Some fields need attention."
 msgstr "Some fields need attention."
 
+#: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/crypto/errors.ts
@@ -5338,6 +5533,10 @@ msgstr "Suggested addresses"
 msgid "Sunday"
 msgstr "Sunday"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Switch account"
+msgstr "Switch account"
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Syntax error"
 msgstr "Syntax error"
@@ -5373,6 +5572,10 @@ msgstr "tentative {from} to {to}"
 msgid "the {nth} {weekday}"
 msgstr "the {nth} {weekday}"
 
+#: apps/webmail/src/auth/problems.ts
+msgid "The account signed in to this browser changed in another tab."
+msgstr "The account signed in to this browser changed in another tab."
+
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "The active script cannot be deleted"
 msgstr "The active script cannot be deleted"
@@ -5389,9 +5592,50 @@ msgstr "The address book and all its contacts are deleted, here and on your devi
 msgid "The address book still has contacts."
 msgstr "The address book still has contacts."
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The address changed. Copy the new one."
+msgstr "The address changed. Copy the new one."
+
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "The address could not be copied."
 msgstr "The address could not be copied."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app asked for access in a way this server does not accept. Nothing was shared with the app."
+msgstr "The app asked for access in a way this server does not accept. Nothing was shared with the app."
+
+#: apps/webmail/src/auth/problems.ts
+msgid "The app asked to return to an address that is not one of its own, so the request was stopped."
+msgstr "The app asked to return to an address that is not one of its own, so the request was stopped."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app chose this name itself and nobody vouches for it, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
+msgstr "The app chose this name itself and nobody vouches for it, so it does not prove who made it. Decide by the address you will return to, and allow it only if you started this connection."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The app chose this name itself; it does not prove who made it."
+msgstr "The app chose this name itself; it does not prove who made it."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The app may have access to your mail"
+msgstr "The app may have access to your mail"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The app stops being able to use your mail at once. To use it again, you connect it again."
+msgstr "The app stops being able to use your mail at once. To use it again, you connect it again."
+
+#. placeholder {0}: otherAccount.address
+#. placeholder {1}: me.username
+#. placeholder {2}: me.username
+#. placeholder {3}: otherAccount.address
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The approval was for <0>{0}</0>, but you are signed in as <1>{1}</1>. The list below is only for <2>{2}</2>: to see whether the app has access, sign in as <3>{3}</3>."
+msgstr "The approval was for <0>{0}</0>, but you are signed in as <1>{1}</1>. The list below is only for <2>{2}</2>: to see whether the app has access, sign in as <3>{3}</3>."
+
+#. placeholder {0}: me.username
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
+msgstr "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
@@ -5427,6 +5671,10 @@ msgstr "The change was refused: {0}"
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The change was refused: {description}"
 msgstr "The change was refused: {description}"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The connection was lost before the server confirmed your answer."
+msgstr "The connection was lost before the server confirmed your answer."
 
 #: apps/webmail/src/mail/AddressChip.tsx
 msgid "The contact could not be saved. Try again."
@@ -5614,6 +5862,10 @@ msgstr "The messages could not be loaded. They will be retried automatically."
 msgid "The name could not be saved."
 msgstr "The name could not be saved."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The name of this app is not verified"
+msgstr "The name of this app is not verified"
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "The organizer is told you declined, and the event is removed from your calendar."
 msgstr "The organizer is told you declined, and the event is removed from your calendar."
@@ -5683,6 +5935,11 @@ msgstr "The script no longer exists."
 msgid "The sender's domain (WKD)"
 msgstr "The sender's domain (WKD)"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The server answered in a way this page does not understand."
+msgstr "The server answered in a way this page does not understand."
+
 #: apps/webmail/src/crypto/errors.ts
 msgid "The server copy of a secret key must be protected with a passphrase."
 msgstr "The server copy of a secret key must be protected with a passphrase."
@@ -5691,13 +5948,31 @@ msgstr "The server copy of a secret key must be protected with a passphrase."
 msgid "The server could not be reached. Try again."
 msgstr "The server could not be reached. Try again."
 
+#: apps/webmail/src/auth/problems.ts
+msgid "The server could not get the app's details from its website. Try again later from the app."
+msgstr "The server could not get the app's details from its website. Try again later from the app."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The server does not accept this sender address. Choose another one in From."
 msgstr "The server does not accept this sender address. Choose another one in From."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server had a problem before it confirmed your answer."
+msgstr "The server had a problem before it confirmed your answer."
+
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/auth/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr "The server had a problem. Try again later."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The server may have recorded your approval, so the app could already have access to the mail of <0/>. Check Connected apps while signed in as that account: if the app is listed there and you do not want it to have access, remove it."
+msgstr "The server may have recorded your approval, so the app could already have access to the mail of <0/>. Check Connected apps while signed in as that account: if the app is listed there and you do not want it to have access, remove it."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+#~ msgid "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
+#~ msgstr "The server may have recorded your approval, so the app could already have access. Check Connected apps: if the app is listed there and you do not want it to have access, remove it."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The server refused this message."
@@ -5714,6 +5989,14 @@ msgstr "The signature could not be saved."
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "The signature is not valid: this message may have been changed"
 msgstr "The signature is not valid: this message may have been changed"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "The signed-in account changed"
+msgstr "The signed-in account changed"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "The signed-in account changed in another tab"
+msgstr "The signed-in account changed in another tab"
 
 #: apps/webmail/src/people/PeopleSettings.tsx
 msgid "The suggested addresses could not be cleared. Try again."
@@ -5787,6 +6070,14 @@ msgstr "This and following events"
 msgid "This answer is for an event you don't organize."
 msgstr "This answer is for an event you don't organize."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This app can't be connected"
+msgstr "This app can't be connected"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This app's request is not valid"
+msgstr "This app's request is not valid"
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This browser"
 msgstr "This browser"
@@ -5806,6 +6097,11 @@ msgstr "This certificate isn't valid for email (it lacks email protection or you
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "This command is not allowed here"
 msgstr "This command is not allowed here"
+
+#: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This connection request is not valid. Go back to the app and try again."
+msgstr "This connection request is not valid. Go back to the app and try again."
 
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "This contact has an encryption key."
@@ -5886,6 +6182,10 @@ msgstr "This is a secret key. Import it under “My keys”, not as a public key
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
 msgid "This is a secret key. Import it under “My OpenPGP keys”."
 msgstr "This is a secret key. Import it under “My OpenPGP keys”."
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "This is not the account that approved the app"
+msgstr "This is not the account that approved the app"
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This is the only copy of the key"
@@ -5988,6 +6288,10 @@ msgstr "This picture could not be read."
 msgid "This picture stays too large even when made smaller."
 msgstr "This picture stays too large even when made smaller."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This request comes from a program on this computer"
+msgstr "This request comes from a program on this computer"
+
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "This rule has nothing to do on existing messages."
 msgstr "This rule has nothing to do on existing messages."
@@ -6000,9 +6304,21 @@ msgstr "This rule was made in another app and can't be edited here. Keep it, or 
 msgid "This sender could not be verified. Answer only if you expected this invitation."
 msgstr "This sender could not be verified. Answer only if you expected this invitation."
 
+#: apps/webmail/src/auth/problems.ts
+msgid "This server does not know the app that sent you here. Go back to the app and connect it again."
+msgstr "This server does not know the app that sent you here. Go back to the app and connect it again."
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "This server doesn't offer encryption for your account."
 msgstr "This server doesn't offer encryption for your account."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "This webmail has no description for this permission."
+msgstr "This webmail has no description for this permission."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Tick at least one permission to allow."
+msgstr "Tick at least one permission to allow."
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 #: apps/webmail/src/calendar/TimeGrid.tsx
@@ -6044,6 +6360,14 @@ msgstr "To"
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "To {value}"
 msgstr "To {value}"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "To connect an assistant such as Claude to your mail, add this address in the assistant as a connector (an MCP server). It then sends you here to sign in and approve."
+msgstr "To connect an assistant such as Claude to your mail, add this address in the assistant as a connector (an MCP server). It then sends you here to sign in and approve."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "To connect the app, start again from the app."
+msgstr "To connect the app, start again from the app."
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "To keep it under another passphrase, enter a new one (optional)."
@@ -6098,6 +6422,7 @@ msgid "Too many commands and tests"
 msgstr "Too many commands and tests"
 
 #: apps/webmail/src/auth/problems.ts
+#: apps/webmail/src/auth/problems.ts
 msgid "Too many requests. Wait a moment and try again."
 msgstr "Too many requests. Wait a moment and try again."
 
@@ -6131,6 +6456,8 @@ msgstr "Trust this certificate for {0}"
 msgid "Trusted root"
 msgstr "Trusted root"
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "Try again"
 msgstr "Try again"
@@ -6269,6 +6596,10 @@ msgstr "Untitled attachment"
 msgid "Unverified"
 msgstr "Unverified"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Unverified name"
+msgstr "Unverified name"
+
 #: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Up to {megabytes} MB, exported from any address book."
 msgstr "Up to {megabytes} MB, exported from any address book."
@@ -6288,6 +6619,10 @@ msgstr "Upload failed"
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Uploading, {progress}%"
 msgstr "Uploading, {progress}%"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "Use another account"
+msgstr "Use another account"
 
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Use at most {MAX_NAME_CHARS} characters."
@@ -6438,6 +6773,14 @@ msgstr "Weekly on {weekday}"
 msgid "weeks"
 msgstr "weeks"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "What {name} may do"
+msgstr "What {name} may do"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "What the app may do"
+msgstr "What the app may do"
+
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "When"
 msgstr "When"
@@ -6543,6 +6886,10 @@ msgstr "You are not allowed to send from this address. Choose another one in Fro
 msgid "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
 msgstr "You are replying to an encrypted message. Without encryption, the quoted text travels readable."
 
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You can close this page. If you came from the app, you can also go back to it so it can tell you what went wrong."
+msgstr "You can close this page. If you came from the app, you can also go back to it so it can tell you what went wrong."
+
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "You can close this window; the rule keeps running on the server."
 msgstr "You can close this window; the rule keeps running on the server."
@@ -6578,6 +6925,14 @@ msgstr "You need your own OpenPGP key to sign and encrypt. Encrypted messages ar
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "You need your own S/MIME certificate to sign and encrypt with S/MIME."
 msgstr "You need your own S/MIME certificate to sign and encrypt with S/MIME."
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You will return to"
+msgstr "You will return to"
+
+#: apps/webmail/src/oauth/ConsentPage.tsx
+msgid "You would return to"
+msgstr "You would return to"
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "You'll need this to read your encrypted mail. We can't recover it."

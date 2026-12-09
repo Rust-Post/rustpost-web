@@ -213,6 +213,8 @@ export class JmapClient {
   readonly http: Http;
   readonly #sessionUrl: string;
   #session: Session | null = null;
+  /** Counts `forgetSession` calls: an answer asked for before one is not kept after it. */
+  #forgotten = 0;
 
   constructor(options: JmapClientOptions = {}) {
     this.http = new Http(options);
@@ -222,9 +224,22 @@ export class JmapClient {
   /** Fetches the session resource once and caches it; `refresh` fetches it again. */
   async session(refresh = false): Promise<Session> {
     if (!this.#session || refresh) {
-      this.#session = await this.http.get<Session>(this.#sessionUrl);
+      const forgotten = this.#forgotten;
+      const session = await this.http.get<Session>(this.#sessionUrl);
+      // Asked for before `forgetSession`: it may be the account's before, so only this caller gets it.
+      if (forgotten !== this.#forgotten) return session;
+      this.#session = session;
     }
     return this.#session;
+  }
+
+  /**
+   * Drops the cached session: the next use fetches it for whoever is signed
+   * in then. A fetch still on its way is not cached when it answers.
+   */
+  forgetSession(): void {
+    this.#session = null;
+    this.#forgotten += 1;
   }
 
   /** The primary mail account id from the session. */

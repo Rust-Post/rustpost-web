@@ -19,4 +19,18 @@ export {
   type JmapClientOptions,
 } from "./client.ts";
 export { AuthApi } from "./auth.ts";
+export {
+  OAuthApi,
+  isOAuthRedirect,
+  type OAuthAuthorizeAnswer,
+  type OAuthClient,
+  type OAuthClientKind,
+  type OAuthConsent,
+  type OAuthDecision,
+  type OAuthGrant,
+  type OAuthGrantClient,
+  type OAuthGrantList,
+  type OAuthRedirect,
+  type OAuthRequest,
+} from "./oauth.ts";
 export { startPolling, type PollerOptions } from "./poller.ts";

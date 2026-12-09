@@ -13,7 +13,8 @@ import { CALENDARS, MockCalendar, PRINCIPALS, RUSTPOST_CALENDARS } from "./calen
 import { CONTACTS, MockContacts, RUSTPOST_CONTACTS } from "./contacts.ts";
 import { CRYPTO, MockCrypto, cryptoSampleEmails, type MockCryptoOptions } from "./crypto.ts";
 import { emailFromRaw, removeTopBcc } from "./cryptoDetect.ts";
-import { DEMO_PASSWORD, DEMO_USERNAME } from "./credentials.ts";
+import { DEMO_PASSWORD, DEMO_USERNAME, OTHER_ACCOUNT } from "./credentials.ts";
+import { MockOAuth, type MockOAuthOptions } from "./oauth.ts";
 import { listIdOf, MockSieve, RUSTPOST_SIEVE, SIEVE, VACATION, type MockSieveOptions } from "./sieve.ts";
 import {
   ACCOUNT_ID,
@@ -55,6 +56,27 @@ export interface MockServerOptions {
   sieve?: Partial<Pick<MockSieveOptions, "seed" | "suspended" | "filters" | "vacation" | "redirect" | "runDurationMs">>;
   /** OpenPGP and S/MIME (docs/crypto.md 5); false hides the capability. */
   crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
+  /** AI access (docs/mcp.md 6); false leaves `mcp` out of `Me` and the endpoints unanswered. */
+  oauth?: false | Pick<MockOAuthOptions, "noGrants">;
+  /**
+   * True while another tab has replaced this browser's sign-in with
+   * OTHER_ACCOUNT: the session cookie is shared, so `Me`, the JMAP session,
+   * the mail methods, uploads, downloads and the consent decision then answer
+   * for that account, which has mail of its own and nothing else
+   * (credentials.ts).
+   */
+  signedInElsewhere?: () => boolean;
+  /** True makes a consent decision take effect and then answer 502, as when the answer is lost on the way back. */
+  decisionAnswerLost?: () => boolean;
+  /**
+   * Called when an account stores an upload, or the copy of an attachment
+   * delivered from another account: the bytes a Download link names. In the
+   * browser those links are navigations the in-page mock cannot answer, so
+   * install.ts hands these to the dev server, under the account they belong
+   * to. Other stored bytes (raw messages, the crypto mock's) are read through
+   * fetch, which the page answers.
+   */
+  onBlobStored?: (accountId: string, blob: StoredBlob) => void;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -161,13 +183,10 @@ export interface StoredBlob {
 }
 
 export class MockServer {
-  #emails: Email[];
-  #mailboxes: Mailbox[];
-  #identities: Identity[];
-  #submissions: EmailSubmission[] = [];
-  #blobs = new Map<string, StoredBlob>();
-  #state = 1;
-  #identityState = 1;
+  /** The demo user's mail; calendars, contacts, filters and keys are the demo user's too, and nobody else's. */
+  #demo: MailAccount;
+  /** OTHER_ACCOUNT's mail, made when that account first asks. */
+  #other: MailAccount | null = null;
   #counter = 0;
   #failures = 0;
   #signedIn: boolean;
@@ -178,6 +197,7 @@ export class MockServer {
   readonly contacts: MockContacts;
   readonly sieve: MockSieve;
   readonly crypto: MockCrypto | null;
+  readonly oauth: MockOAuth | null;
   /** Every JMAP request body, in order, for tests. */
   readonly requests: { using: string[]; methodCalls: [string, Json, string][] }[] = [];
 
@@ -185,13 +205,12 @@ export class MockServer {
     this.#options = options;
     const now = options.now?.() ?? Date.now();
     this.#startedAt = now;
-    this.#mailboxes = buildMailboxes();
     this.calendar = new MockCalendar({
       now: () => this.#now(),
       zone: options.calendarZone,
       mailboxRole: (emailId) => {
-        const email = this.#emails.find((candidate) => candidate.id === emailId);
-        return this.#mailboxes.find((mailbox) => email?.mailboxIds[mailbox.id])?.role ?? null;
+        const email = this.#demo.emails.find((candidate) => candidate.id === emailId);
+        return this.#demo.mailboxes.find((mailbox) => email?.mailboxIds[mailbox.id])?.role ?? null;
       },
     });
     this.crypto =
@@ -200,51 +219,125 @@ export class MockServer {
         : new MockCrypto({
             ...options.crypto,
             now: () => this.#now(),
-            ownAddresses: () => this.#identities.map((identity) => identity.email),
-            storeBlob: (id, data, type) => this.#blobs.set(id, { id, type, size: data.length, data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer }),
+            ownAddresses: () => this.#demo.identities.map((identity) => identity.email),
+            storeBlob: (id, data, type) => this.#demo.blobs.set(id, { id, type, size: data.length, data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer }),
           });
     this.contacts = new MockContacts({
       now: () => this.#now(),
-      blob: (id) => this.#blobs.get(id),
+      blob: (id) => this.#demo.blobs.get(id),
       sessionAccounts: () => this.calendar.sharers().map((user) => user.accountId),
     });
-    const inbox = this.#mailboxes.find((mailbox) => mailbox.role === "inbox")!.id;
-    this.#emails = [...buildEmails(now), ...this.calendar.emails(), ...(this.crypto && options.crypto && options.crypto.samples ? cryptoSampleEmails(now, inbox) : [])];
+    const inbox = buildMailboxes().find((mailbox) => mailbox.role === "inbox")!.id;
+    this.#demo = new MailAccount(
+      ACCOUNT_ID,
+      {
+        emails: [...buildEmails(now), ...this.calendar.emails(), ...(this.crypto && options.crypto && options.crypto.samples ? cryptoSampleEmails(now, inbox) : [])],
+        identities: buildIdentities(),
+      },
+      this.#host(this.crypto, (recipients) => this.contacts.recordSent(recipients)),
+    );
     this.sieve = new MockSieve({
       ...options.sieve,
       now: () => this.#now(),
-      mailboxes: () => this.#mailboxes,
-      blob: (id) => this.#blobs.get(id)?.data,
-      countIn: (mailboxId) => this.#emails.filter((email) => email.mailboxIds[mailboxId]).length,
+      mailboxes: () => this.#demo.mailboxes,
+      blob: (id) => this.#demo.blobs.get(id)?.data,
+      countIn: (mailboxId) => this.#demo.emails.filter((email) => email.mailboxIds[mailboxId]).length,
     });
-    this.#identities = buildIdentities();
+    this.oauth =
+      options.oauth === false
+        ? null
+        : new MockOAuth({
+            ...options.oauth,
+            now: () => this.#now(),
+            origin: () => (typeof window !== "undefined" && window.location.origin.startsWith("http") ? window.location.origin : "https://mail.example.test"),
+            accountId: () => this.#me().accountId,
+            storage: options.storage,
+          });
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
 
+  /** The emails of the account that holds the session now; so are the mailboxes, identities and submissions below. */
   get emails(): readonly Email[] {
-    return this.#emails;
+    return this.#account().emails;
   }
 
   get mailboxes(): readonly Mailbox[] {
-    return this.#mailboxes;
+    return this.#account().mailboxes;
   }
 
   get identities(): readonly Identity[] {
-    return this.#identities;
+    return this.#account().identities;
   }
 
   get submissions(): readonly EmailSubmission[] {
-    return this.#submissions;
+    return this.#account().submissions;
   }
 
+  /** A stored blob, whichever account holds it: ids are not shared between accounts. */
   blob(id: string): StoredBlob | undefined {
-    return this.#blobs.get(id);
+    return this.#demo.blobs.get(id) ?? this.#other?.blobs.get(id);
   }
 
-  /** Test hook: replace emails (for example, to build real threads). */
+  /** Test hook: replace emails (for example, to build real threads) of the account that holds the session now. */
   mutateEmails(change: (emails: Email[]) => Email[]): void {
-    this.#emails = change(this.#emails);
-    this.#state++;
+    const account = this.#account();
+    account.emails = change(account.emails);
+    account.touch();
+  }
+
+  #host(crypto: MockCrypto | null, recordSent: MailHost["recordSent"]): MailHost {
+    return {
+      now: () => this.#now(),
+      nextId: (prefix) => this.#nextId(prefix),
+      counter: () => this.#counter,
+      canSend: this.#options.canSend,
+      crypto,
+      recordSent,
+      blobStored: (accountId, blob) => this.#options.onBlobStored?.(accountId, blob),
+      deliver: (from, sent, recipients) => {
+        const raw = from.blobs.get(sent.blobId);
+        // The sender's own blobs among the attachments (an upload, not a shared sample), read when the message is sent.
+        const stored = new Map<string, StoredBlob>();
+        for (const { blobId } of sent.attachments) {
+          const blob = blobId === null ? undefined : from.blobs.get(blobId);
+          if (blobId !== null && blob) stored.set(blobId, blob);
+        }
+        // Decided when the message is sent: whoever holds the session when it arrives has no part in it.
+        const to = [
+          ...(recipients.includes(ME.email.toLowerCase()) ? [this.#demo] : []),
+          ...(recipients.includes(OTHER_ACCOUNT.username) ? [this.#otherAccount()] : []),
+        ];
+        const delay = this.#options.deliveryDelayMs ?? 0;
+        for (const account of to) {
+          // Blobs are per account: another account gets copies of the sender's, under ids of its own.
+          const attached = account === from ? new Map<string, StoredBlob>() : stored;
+          if (delay > 0) setTimeout(() => account.receive(sent, raw, attached), delay);
+          else account.receive(sent, raw, attached);
+        }
+      },
+    };
+  }
+
+  /**
+   * OTHER_ACCOUNT's mail: its own copy of the sample messages (none of the
+   * calendar invitations or protected samples, which need what it lacks) and
+   * one identity, its own address. No contacts: nothing records its recipients.
+   */
+  #otherAccount(): MailAccount {
+    this.#other ??= new MailAccount(
+      OTHER_ACCOUNT.accountId,
+      {
+        emails: buildEmails(this.#startedAt),
+        identities: [{ ...buildIdentities()[0]!, name: OTHER_ACCOUNT.displayName, email: OTHER_ACCOUNT.username, textSignature: "", htmlSignature: "" }],
+      },
+      this.#host(null, () => undefined),
+    );
+    return this.#other;
+  }
+
+  /** The mail account of whoever holds the session: a request that names another one is refused, as on the server. */
+  #account(): MailAccount {
+    return this.#options.signedInElsewhere?.() ? this.#otherAccount() : this.#demo;
   }
 
   #now(): number {
@@ -257,29 +350,35 @@ export class MockServer {
   }
 
   async handle(url: string, init: RequestInit = {}): Promise<Response | null> {
-    const { pathname } = new URL(url, "http://mock.invalid");
-    if (!/^\/(api|jmap)\//.test(pathname) && pathname !== "/.well-known/jmap") return null;
+    const { pathname, searchParams } = new URL(url, "http://mock.invalid");
     const method = (init.method ?? "GET").toUpperCase();
+    // Public, like the real one: the MCP address the server announces.
+    if (this.oauth && method === "GET" && pathname === "/.well-known/oauth-protected-resource/mcp") {
+      return json({ resource: `${globalThis.location?.origin ?? "http://mock.invalid"}/mcp` });
+    }
+    if (!/^\/(api|jmap)\//.test(pathname) && pathname !== "/.well-known/jmap") return null;
     if (pathname.startsWith("/jmap/download/")) {
       // The sample protected messages are generated on first use.
       if (this.crypto && /\/M?Ecr\d/.test(pathname)) await this.crypto.ready();
-      return this.#download(pathname);
+      return this.#download(pathname, this.#account());
     }
     const [min, max] = this.#options.latency ?? [0, 0];
     if (max > 0) await new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)));
     this.#maybeDeliver();
 
     const headers = new Headers(init.headers);
-    if (method === "POST" && headers.get("X-RustPost-Request") !== "1") {
+    if ((method === "POST" || method === "DELETE") && headers.get("X-RustPost-Request") !== "1") {
       return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
     }
     const upload = /^\/jmap\/upload\/([^/]+)\/?$/.exec(pathname);
     if (upload && method === "POST") {
       if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
       const target = decodeURIComponent(upload[1] ?? "");
-      // A shared account takes uploads when the user may write one of its books (contacts.md 5.8).
-      if (target !== ACCOUNT_ID && !this.contacts.mayUploadTo(target)) return problem(404, "not_found", "Not found");
-      return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream", target);
+      // The account of whoever holds the session; for the demo user also a shared
+      // account, when the user may write one of its books (contacts.md 5.8).
+      const account = this.#account();
+      if (target !== account.id && (account !== this.#demo || !this.contacts.mayUploadTo(target))) return problem(404, "not_found", "Not found");
+      return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream", target, account);
     }
     if (method === "POST" && !headers.get("Content-Type")?.startsWith("application/json")) {
       return problem(400, "request.invalid", "Expected a JSON body");
@@ -306,26 +405,55 @@ export class MockServer {
     switch (`${method} ${pathname}`) {
       case "GET /jmap/session":
       case "GET /.well-known/jmap":
-        return json(this.#session());
+        return json(this.#session(this.#account()));
       case "POST /jmap/api":
-        return json(await this.#api(body));
+        return json(await this.#api(body, this.#account()));
+    }
+    if (this.oauth) {
+      const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(result.status ?? 400, ...result.problem) : json(result.body, result.status));
+      const grant = /^\/api\/oauth\/grants\/([^/]+)$/.exec(pathname);
+      if (grant && method === "DELETE") {
+        const refused = this.oauth.remove(decodeURIComponent(grant[1] ?? ""), searchParams.get("accountId"));
+        return refused ? problem(refused.status ?? 400, ...refused.problem) : new Response(null, { status: 204 });
+      }
+      switch (`${method} ${pathname}`) {
+        case "POST /api/oauth/authorize/check":
+          return answer(this.oauth.check(body));
+        case "POST /api/oauth/authorize/decide": {
+          const decided = this.oauth.decide(body);
+          return this.#options.decisionAnswerLost?.() ? problem(502, "server.error", "Bad gateway") : answer(decided);
+        }
+        case "GET /api/oauth/grants":
+          return json(this.oauth.list());
+      }
     }
     return problem(404, "not_found", "Not found");
   }
 
-  async #upload(body: unknown, type: string, accountId = ACCOUNT_ID): Promise<Response> {
+  /** Stores an upload with the mail of `account`, who sent it, and answers under `accountId`, the account the address named. */
+  async #upload(body: unknown, type: string, accountId: string, account: MailAccount): Promise<Response> {
     const data = await bytesOf(body);
     if (data.byteLength > MAX_UPLOAD_BYTES) return problem(413, "request.invalid", "Upload too large");
     const id = this.#nextId("B");
-    this.#blobs.set(id, { id, type, size: data.byteLength, data });
+    const blob = { id, type, size: data.byteLength, data };
+    account.blobs.set(id, blob);
+    this.#options.onBlobStored?.(account.id, blob);
     return json({ accountId, blobId: id, type, size: data.byteLength }, 201);
   }
 
-  #download(pathname: string): Response | null {
+  /** A download for `account`, who holds the session: its own blobs, and for the demo user also contact and script exports. */
+  #download(pathname: string, account: MailAccount): Response | null {
     const match = /^\/jmap\/download\/([^/]+)\/([^/]+)\/([^/?]+)/.exec(pathname);
     if (!match) return null;
     const blobId = decodeURIComponent(match[2] ?? "");
-    const stored = this.#blobs.get(blobId);
+    const demo = account === this.#demo;
+    // The other account's address or the other account's blob: refused, like the real server, not left to the dev server.
+    const stranger = demo ? this.#other : this.#demo;
+    const named = decodeURIComponent(match[1] ?? "");
+    if (named === (demo ? OTHER_ACCOUNT.accountId : this.#demo.id) || stranger?.blobs.has(blobId)) {
+      return this.#signedIn ? problem(404, "not_found", "Not found") : problem(401, "auth.required", "Authentication required");
+    }
+    const stored = account.blobs.get(blobId);
     if (stored) {
       if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
       return new Response(stored.data.slice(0), {
@@ -338,7 +466,7 @@ export class MockServer {
         },
       });
     }
-    const contact = this.#signedIn ? this.contacts.download(blobId) : null;
+    const contact = this.#signedIn && demo ? this.contacts.download(blobId) : null;
     if (contact) {
       const body = typeof contact.body === "string" ? new TextEncoder().encode(contact.body) : contact.body;
       return new Response(body.slice(0), {
@@ -351,7 +479,7 @@ export class MockServer {
         },
       });
     }
-    const script = this.sieve.download(blobId);
+    const script = demo ? this.sieve.download(blobId) : null;
     if (script !== null) {
       if (!this.#signedIn) return problem(401, "auth.required", "Authentication required");
       return new Response(new TextEncoder().encode(script), { status: 200, headers: { "Content-Type": "application/sieve", "X-Content-Type-Options": "nosniff" } });
@@ -367,7 +495,9 @@ export class MockServer {
   }
 
   #me() {
-    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true };
+    const mcp = this.oauth ? { mcp: true } : {};
+    if (this.#options.signedInElsewhere?.()) return { ...OTHER_ACCOUNT, admin: false, ...mcp };
+    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...mcp };
   }
 
   #setSignedIn(value: boolean) {
@@ -395,45 +525,64 @@ export class MockServer {
     return json(this.#me());
   }
 
-  #session(): Session {
+  /**
+   * The session of `account`. The demo user's names every capability; the
+   * other account's names mail and submission only, since the methods of the
+   * rest answer for the demo user alone (see #call).
+   */
+  #session(account: MailAccount): Session {
+    const own = account.id;
+    const demo = account === this.#demo;
+    const { username } = this.#me();
+    const submission = { maxDelayedSend: 0, submissionExtensions: {} };
     return {
       capabilities: {
         "urn:ietf:params:jmap:core": { maxSizeUpload: MAX_UPLOAD_BYTES, maxCallsInRequest: 16, maxObjectsInGet: 256 },
         "urn:ietf:params:jmap:mail": { mayCreateTopLevelMailbox: true },
-        [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} },
-        [CALENDARS]: {},
-        [PRINCIPALS]: {},
-        [RUSTPOST_CALENDARS]: {},
-        [CONTACTS]: {},
-        [RUSTPOST_CONTACTS]: {},
-        ...this.sieve.sessionCapabilities(),
-        ...(this.crypto ? { [CRYPTO]: this.crypto.sessionCapability() } : {}),
+        [SUBMISSION]: submission,
+        ...(demo
+          ? {
+              [CALENDARS]: {},
+              [PRINCIPALS]: {},
+              [RUSTPOST_CALENDARS]: {},
+              [CONTACTS]: {},
+              [RUSTPOST_CONTACTS]: {},
+              ...this.sieve.sessionCapabilities(),
+              ...(this.crypto ? { [CRYPTO]: this.crypto.sessionCapability() } : {}),
+            }
+          : {}),
       },
       accounts: {
-        [ACCOUNT_ID]: {
-          name: USERNAME,
+        [own]: {
+          name: username,
           isPersonal: true,
           isReadOnly: false,
-          accountCapabilities: { [SUBMISSION]: { maxDelayedSend: 0, submissionExtensions: {} }, ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities(), ...this.sieve.ownCapabilities(), ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}) },
+          accountCapabilities: {
+            [SUBMISSION]: submission,
+            ...(demo ? { ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities(), ...this.sieve.ownCapabilities(), ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}) } : {}),
+          },
         },
-        ...this.#sharedAccounts(),
-        ...this.contacts.directoryAccount(),
-      },
+        ...(demo ? { ...this.#sharedAccounts(), ...this.contacts.directoryAccount() } : {}),
+      } as Session["accounts"],
       primaryAccounts: {
-        "urn:ietf:params:jmap:core": ACCOUNT_ID,
-        "urn:ietf:params:jmap:mail": ACCOUNT_ID,
-        [SUBMISSION]: ACCOUNT_ID,
-        [CALENDARS]: ACCOUNT_ID,
-        [PRINCIPALS]: ACCOUNT_ID,
-        [RUSTPOST_CALENDARS]: ACCOUNT_ID,
-        [CONTACTS]: ACCOUNT_ID,
-        [RUSTPOST_CONTACTS]: ACCOUNT_ID,
-        [SIEVE]: ACCOUNT_ID,
-        [VACATION]: ACCOUNT_ID,
-        [RUSTPOST_SIEVE]: ACCOUNT_ID,
-        ...(this.crypto ? { [CRYPTO]: ACCOUNT_ID } : {}),
+        "urn:ietf:params:jmap:core": own,
+        "urn:ietf:params:jmap:mail": own,
+        [SUBMISSION]: own,
+        ...(demo
+          ? {
+              [CALENDARS]: own,
+              [PRINCIPALS]: own,
+              [RUSTPOST_CALENDARS]: own,
+              [CONTACTS]: own,
+              [RUSTPOST_CONTACTS]: own,
+              [SIEVE]: own,
+              [VACATION]: own,
+              [RUSTPOST_SIEVE]: own,
+              ...(this.crypto ? { [CRYPTO]: own } : {}),
+            }
+          : {}),
       },
-      username: USERNAME,
+      username,
       apiUrl: "/jmap/api",
       downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
       uploadUrl: "/jmap/upload/{accountId}/",
@@ -468,12 +617,14 @@ export class MockServer {
     const now = this.#now();
     if (!this.#arrived && after > 0 && now - this.#startedAt >= after) {
       this.#arrived = true;
-      this.#emails = [arrivingEmail(now), ...this.#emails];
-      this.#state++;
+      // Written to the demo user, whoever holds the session now.
+      this.#demo.emails = [arrivingEmail(now), ...this.#demo.emails];
+      this.#demo.touch();
     }
   }
 
-  async #api(request: Json) {
+  /** One JMAP request, for `account`: the one that held the session when the request was read, for all of its calls. */
+  async #api(request: Json, account: MailAccount) {
     const calls = (request.methodCalls ?? []) as [string, Json, string][];
     const using = Array.isArray(request.using) ? (request.using as string[]) : [];
     this.requests.push({ using, methodCalls: calls });
@@ -487,7 +638,7 @@ export class MockServer {
           throw new Error("unknownMethod");
         }
         const args = this.#resolveReferences(rawArgs, responses);
-        for (const [responseName, response] of await this.#call(name, args, created, capabilities)) {
+        for (const [responseName, response] of await this.#call(account, name, args, created, capabilities)) {
           responses.push([responseName, response, callId]);
         }
       } catch (error) {
@@ -513,8 +664,73 @@ export class MockServer {
     return resolved;
   }
 
+  /**
+   * Calendars, contacts, filters and keys exist for the demo user only, and
+   * the session of another account names none of them (see #session): there
+   * a method of theirs is refused, as for any account without the capability.
+   */
+  async #call(account: MailAccount, name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): Promise<[string, Json][]> {
+    const crypto = this.crypto?.handles(name) ?? false;
+    if (this.contacts.handles(name) || this.calendar.handles(name) || this.sieve.handles(name) || crypto) {
+      if (account !== this.#demo) throw new Error(args.accountId === account.id ? "accountNotSupportedByMethod" : "accountNotFound");
+      if (this.contacts.handles(name)) return this.contacts.call(name, args, created, using);
+      if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
+      if (this.sieve.handles(name)) return this.sieve.call(name, args, created, using);
+      if (!using.has(CRYPTO)) throw new Error("unknownMethod");
+      return this.crypto!.call(name, args);
+    }
+    return account.call(name, args, created, using);
+  }
+}
+
+/** What a mail account takes from the server it lives in. */
+interface MailHost {
+  now: () => number;
+  /** Ids are the server's, not the account's: no two accounts share one. */
+  nextId: (prefix: string) => string;
+  counter: () => number;
+  canSend: boolean | undefined;
+  /** Null for an account without the crypto capability. */
+  crypto: MockCrypto | null;
+  /** Feeds the account's recent recipients (contacts.md 2.10). */
+  recordSent: (recipients: { address: string; name: string | null }[]) => void;
+  /** Hands a sent message to the accounts of this server among its recipients. */
+  deliver: (from: MailAccount, sent: Email, recipients: string[]) => void;
+  /** An account stored bytes a download may ask for (MockServerOptions.onBlobStored). */
+  blobStored: (accountId: string, blob: StoredBlob) => void;
+}
+
+/**
+ * The mail of one account: mailboxes, emails, identities, submissions and
+ * blobs, with their states. Every account has its own, so nothing one account
+ * created, renamed or deleted is answered under the id of another.
+ */
+class MailAccount {
+  readonly id: string;
+  emails: Email[];
+  mailboxes: Mailbox[];
+  identities: Identity[];
+  submissions: EmailSubmission[] = [];
+  readonly blobs = new Map<string, StoredBlob>();
+  #state = 1;
+  #identityState = 1;
+  #host: MailHost;
+
+  constructor(id: string, seed: { emails: Email[]; identities: Identity[] }, host: MailHost) {
+    this.id = id;
+    this.mailboxes = buildMailboxes();
+    this.emails = seed.emails;
+    this.identities = seed.identities;
+    this.#host = host;
+  }
+
+  /** A change made from outside a method call: the states move on. */
+  touch(): void {
+    this.#state++;
+  }
+
   #counts(mailbox: Mailbox): Mailbox {
-    const inBox = this.#emails.filter((email) => email.mailboxIds[mailbox.id]);
+    const inBox = this.emails.filter((email) => email.mailboxIds[mailbox.id]);
     const unread = inBox.filter((email) => !email.keywords.$seen).length;
     return { ...mailbox, totalEmails: inBox.length, unreadEmails: unread, totalThreads: inBox.length, unreadThreads: unread };
   }
@@ -524,32 +740,26 @@ export class MockServer {
     return Object.fromEntries(properties.filter((p): p is string => typeof p === "string" && p in object).map((p) => [p, (object as Json)[p]])) as Partial<T>;
   }
 
-  async #call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): Promise<[string, Json][]> {
-    if (this.contacts.handles(name)) return this.contacts.call(name, args, created, using);
-    if (this.calendar.handles(name)) return this.calendar.call(name, args, created, using);
-    if (this.sieve.handles(name)) return this.sieve.call(name, args, created, using);
-    if (this.crypto?.handles(name)) {
-      if (!using.has(CRYPTO)) throw new Error("unknownMethod");
-      return this.crypto.call(name, args);
-    }
-    if (args.accountId !== ACCOUNT_ID) throw new Error("accountNotFound");
+  /** A mail method (RFC 8621), for this account and for no other. */
+  async call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): Promise<[string, Json][]> {
+    if (args.accountId !== this.id) throw new Error("accountNotFound");
     const state = String(this.#state);
     switch (name) {
       case "Mailbox/get": {
-        const list = this.#mailboxes.map((mailbox) => this.#pick(this.#counts(mailbox), args.properties));
-        return [[name, { accountId: ACCOUNT_ID, state: `m${state}`, list, notFound: [] }]];
+        const list = this.mailboxes.map((mailbox) => this.#pick(this.#counts(mailbox), args.properties));
+        return [[name, { accountId: this.id, state: `m${state}`, list, notFound: [] }]];
       }
       case "Mailbox/set":
         return [[name, this.#mailboxSet(args, created)]];
       case "Email/query":
         return [[name, this.#emailQuery(args, state)]];
       case "Email/get": {
-        const ids = args.ids === null || args.ids === undefined ? this.#emails.map((e) => e.id) : (args.ids as string[]);
+        const ids = args.ids === null || args.ids === undefined ? this.emails.map((e) => e.id) : (args.ids as string[]);
         const list: Json[] = [];
         const notFound: string[] = [];
         for (const rawId of ids) {
           const id = rawId.startsWith("#") ? (created.get(rawId.slice(1)) ?? rawId) : rawId;
-          const email = this.#emails.find((candidate) => candidate.id === id);
+          const email = this.emails.find((candidate) => candidate.id === id);
           if (!email) {
             notFound.push(rawId);
             continue;
@@ -558,14 +768,14 @@ export class MockServer {
           const copy: Email = { ...email, bodyValues: wantsBodies ? email.bodyValues : {}, security: email.security ?? null };
           // `security` exists only with the crypto capability in `using` (crypto.md 5.2).
           const properties = Array.isArray(args.properties) ? (args.properties as string[]) : Object.keys(copy).filter((key) => key !== "security");
-          if (properties.includes("security") && !(this.crypto && using.has(CRYPTO))) throw new Error("invalidArguments");
+          if (properties.includes("security") && !(this.#host.crypto && using.has(CRYPTO))) throw new Error("invalidArguments");
           const unknownHeader = properties.find((property) => property.startsWith("header:") && property !== "header:List-Id:asText");
           if (unknownHeader) throw new Error("invalidArguments");
           const picked = this.#pick(copy, properties) as Json;
           if (properties.includes("header:List-Id:asText")) picked["header:List-Id:asText"] = listIdOf(email);
           list.push(picked);
         }
-        return [[name, { accountId: ACCOUNT_ID, state: `e${state}`, list, notFound }]];
+        return [[name, { accountId: this.id, state: `e${state}`, list, notFound }]];
       }
       case "Email/set":
         return [[name, this.#emailSet(args, created)]];
@@ -574,29 +784,29 @@ export class MockServer {
       case "Thread/get": {
         const ids = (args.ids as string[] | null) ?? [];
         const list = ids
-          .filter((id) => this.#emails.some((email) => email.threadId === id))
+          .filter((id) => this.emails.some((email) => email.threadId === id))
           .map((id) => ({
             id,
-            emailIds: this.#emails
+            emailIds: this.emails
               .filter((email) => email.threadId === id)
               .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
               .map((email) => email.id),
           }));
         const notFound = ids.filter((id) => !list.some((thread) => thread.id === id));
-        return [[name, { accountId: ACCOUNT_ID, state: `t${state}`, list, notFound }]];
+        return [[name, { accountId: this.id, state: `t${state}`, list, notFound }]];
       }
       case "Identity/get": {
         const ids = args.ids as string[] | null | undefined;
-        const list = this.#identities.filter((identity) => !ids || ids.includes(identity.id)).map((identity) => this.#pick(identity, args.properties));
-        const notFound = (ids ?? []).filter((id) => !this.#identities.some((identity) => identity.id === id));
-        return [[name, { accountId: ACCOUNT_ID, state: `i${this.#identityState}`, list, notFound }]];
+        const list = this.identities.filter((identity) => !ids || ids.includes(identity.id)).map((identity) => this.#pick(identity, args.properties));
+        const notFound = (ids ?? []).filter((id) => !this.identities.some((identity) => identity.id === id));
+        return [[name, { accountId: this.id, state: `i${this.#identityState}`, list, notFound }]];
       }
       case "Identity/set":
         return [[name, this.#identitySet(args)]];
       case "EmailSubmission/get": {
         const ids = args.ids as string[] | null | undefined;
-        const list = this.#submissions.filter((submission) => !ids || ids.includes(submission.id));
-        return [[name, { accountId: ACCOUNT_ID, state: `s${state}`, list, notFound: [] }]];
+        const list = this.submissions.filter((submission) => !ids || ids.includes(submission.id));
+        return [[name, { accountId: this.id, state: `s${state}`, list, notFound: [] }]];
       }
       case "EmailSubmission/set":
         return this.#submissionSet(args, created);
@@ -618,7 +828,7 @@ export class MockServer {
       throw new Error("unsupportedSort");
     }
     const text = typeof filter.text === "string" ? filter.text.toLocaleLowerCase() : "";
-    const matches = this.#emails
+    const matches = this.emails
       .filter((email) => email.mailboxIds[filter.inMailbox as string])
       .filter((email) => {
         if (!text) return true;
@@ -633,7 +843,7 @@ export class MockServer {
     const limit = Math.min(256, Number(args.limit ?? 256));
     const ids = matches.slice(position, position + limit).map((email) => email.id);
     return {
-      accountId: ACCOUNT_ID,
+      accountId: this.id,
       queryState: `q${state}`,
       canCalculateChanges: false,
       position,
@@ -693,13 +903,13 @@ export class MockServer {
       }
     }
     if (changed) this.#state++;
-    return { accountId: ACCOUNT_ID, oldState, newState: `${prefix}${this.#state}`, ...result };
+    return { accountId: this.id, oldState, newState: `${prefix}${this.#state}`, ...result };
   }
 
   // Mailboxes -----------------------------------------------------------------
 
   #mailbox(id: string): Mailbox {
-    return this.#mailboxes.find((mailbox) => mailbox.id === id) ?? fail("notFound");
+    return this.mailboxes.find((mailbox) => mailbox.id === id) ?? fail("notFound");
   }
 
   #checkName(name: unknown, parentId: string | null, selfId: string | null): string {
@@ -708,17 +918,17 @@ export class MockServer {
     if (trimmed.includes("/") || /[\u0000-\u001f\u007f]/.test(trimmed) || trimmed.length > 255) {
       fail("invalidProperties", ["name"], "Names are 1 to 255 characters without / or control characters");
     }
-    if (parentId === null && trimmed.toUpperCase() === "INBOX" && selfId !== this.#mailboxes.find((m) => m.role === "inbox")?.id) {
+    if (parentId === null && trimmed.toUpperCase() === "INBOX" && selfId !== this.mailboxes.find((m) => m.role === "inbox")?.id) {
       fail("invalidProperties", ["name"], "INBOX is taken");
     }
-    const clash = this.#mailboxes.some((mailbox) => mailbox.id !== selfId && mailbox.parentId === parentId && mailbox.name === trimmed);
+    const clash = this.mailboxes.some((mailbox) => mailbox.id !== selfId && mailbox.parentId === parentId && mailbox.name === trimmed);
     if (clash) fail("invalidProperties", ["name"], "A sibling already has this name");
     return trimmed;
   }
 
   #checkParent(parentId: unknown, selfId: string | null): string | null {
     if (parentId === null || parentId === undefined) return null;
-    if (typeof parentId !== "string" || !this.#mailboxes.some((mailbox) => mailbox.id === parentId)) {
+    if (typeof parentId !== "string" || !this.mailboxes.some((mailbox) => mailbox.id === parentId)) {
       fail("invalidProperties", ["parentId"], "No such parent");
     }
     // A mailbox cannot move inside itself or one of its descendants.
@@ -739,9 +949,9 @@ export class MockServer {
         if (typeof object.parentId === "string" && object.parentId.startsWith("#") && !rawParent) fail("invalidProperties", ["parentId"]);
         const parentId = this.#checkParent(rawParent, null);
         const name = this.#checkName(object.name, parentId, null);
-        const id = this.#nextId("M");
+        const id = this.#host.nextId("M");
         const template = buildMailboxes().find((mailbox) => mailbox.role === null)!;
-        this.#mailboxes.push({
+        this.mailboxes.push({
           ...template,
           id,
           name,
@@ -765,22 +975,22 @@ export class MockServer {
           if (property === "isSubscribed") next.isSubscribed = value === true;
         }
         if ("name" in patch || "parentId" in patch) next.name = this.#checkName("name" in patch ? patch.name : mailbox.name, next.parentId, id);
-        this.#mailboxes = this.#mailboxes.map((candidate) => (candidate.id === id ? next : candidate));
+        this.mailboxes = this.mailboxes.map((candidate) => (candidate.id === id ? next : candidate));
       },
       destroy: (id) => {
         const mailbox = this.#mailbox(id);
         if (mailbox.role) fail("forbidden", undefined, "Special folders cannot be deleted");
-        if (this.#mailboxes.some((candidate) => candidate.parentId === id)) fail("mailboxHasChild");
-        const inside = this.#emails.filter((email) => email.mailboxIds[id]);
+        if (this.mailboxes.some((candidate) => candidate.parentId === id)) fail("mailboxHasChild");
+        const inside = this.emails.filter((email) => email.mailboxIds[id]);
         if (inside.length > 0 && !removeEmails) fail("mailboxHasEmail");
-        this.#emails = this.#emails.flatMap((email) => {
+        this.emails = this.emails.flatMap((email) => {
           if (!email.mailboxIds[id]) return [email];
           const mailboxIds = { ...email.mailboxIds };
           delete mailboxIds[id];
           // Emails left in no mailbox are destroyed.
           return Object.keys(mailboxIds).length > 0 ? [{ ...email, mailboxIds }] : [];
         });
-        this.#mailboxes = this.#mailboxes.filter((candidate) => candidate.id !== id);
+        this.mailboxes = this.mailboxes.filter((candidate) => candidate.id !== id);
       },
     });
   }
@@ -788,13 +998,13 @@ export class MockServer {
   // Emails --------------------------------------------------------------------
 
   #email(id: string): Email {
-    return this.#emails.find((email) => email.id === id) ?? fail("notFound");
+    return this.emails.find((email) => email.id === id) ?? fail("notFound");
   }
 
   #checkMailboxIds(mailboxIds: Record<string, unknown>): Record<string, true> {
     const ids = Object.entries(mailboxIds).filter(([, value]) => value === true).map(([id]) => id);
     if (ids.length === 0) fail("invalidProperties", ["mailboxIds"], "An email must stay in at least one mailbox");
-    if (ids.some((id) => !this.#mailboxes.some((mailbox) => mailbox.id === id))) fail("invalidProperties", ["mailboxIds"], "No such mailbox");
+    if (ids.some((id) => !this.mailboxes.some((mailbox) => mailbox.id === id))) fail("invalidProperties", ["mailboxIds"], "No such mailbox");
     return Object.fromEntries(ids.map((id) => [id, true as const]));
   }
 
@@ -808,7 +1018,7 @@ export class MockServer {
   }
 
   #ownAddress(email: string | undefined): Identity | undefined {
-    return this.#identities.find((identity) => identity.email.toLowerCase() === (email ?? "").toLowerCase());
+    return this.identities.find((identity) => identity.email.toLowerCase() === (email ?? "").toLowerCase());
   }
 
   #createEmail(object: Json): Email {
@@ -825,7 +1035,7 @@ export class MockServer {
       return value as EmailAddress[];
     };
     const bodyValues = (object.bodyValues ?? {}) as Record<string, { value?: unknown }>;
-    const id = this.#nextId("E");
+    const id = this.#host.nextId("E");
     const stored: Email["bodyValues"] = {};
     let nextPart = 1;
     const bodyParts = (key: "textBody" | "htmlBody"): EmailBodyPart[] => {
@@ -845,7 +1055,7 @@ export class MockServer {
     const missing: string[] = [];
     const attachments = ((object.attachments ?? []) as Partial<EmailBodyPart>[]).map((part, index): EmailBodyPart => {
       const blobId = String(part.blobId ?? "");
-      const blob = this.#blobs.get(blobId) ?? MOCK_BLOBS.find((sample) => sample.id === blobId);
+      const blob = this.blobs.get(blobId) ?? MOCK_BLOBS.find((sample) => sample.id === blobId);
       if (!blob) missing.push(blobId);
       return {
         partId: String(100 + index),
@@ -859,7 +1069,7 @@ export class MockServer {
       };
     });
     if (missing.length > 0) throw new SetFailure({ type: "blobNotFound", notFound: missing });
-    const now = new Date(this.#now()).toISOString();
+    const now = new Date(this.#host.now()).toISOString();
     const text = textBody.map((part) => stored[part.partId!]!.value).join("\n") ||
       htmlBody.map((part) => htmlToText(stored[part.partId!]!.value)).join("\n");
     const subject = typeof object.subject === "string" ? object.subject : null;
@@ -871,7 +1081,7 @@ export class MockServer {
       keywords,
       size: text.length + attachments.reduce((sum, part) => sum + part.size, 0) + 600,
       receivedAt: now,
-      messageId: [`${id}.${this.#counter}@rustpost.test`],
+      messageId: [`${id}.${this.#host.counter()}@rustpost.test`],
       inReplyTo: (object.inReplyTo as string[] | null | undefined) ?? null,
       references: (object.references as string[] | null | undefined) ?? null,
       sender: null,
@@ -920,41 +1130,41 @@ export class MockServer {
       }
     }
     const next = { ...email, mailboxIds: this.#checkMailboxIds(mailboxIds), keywords: this.#checkKeywords(keywords) };
-    this.#emails = this.#emails.map((candidate) => (candidate.id === id ? next : candidate));
+    this.emails = this.emails.map((candidate) => (candidate.id === id ? next : candidate));
   }
 
   #emailSet(args: Json, created: Map<string, string>): Json {
     return this.#setResponse("e", args, created, {
       create: (_creationId, object) => {
         const email = this.#createEmail(object);
-        this.#emails = [email, ...this.#emails];
+        this.emails = [email, ...this.emails];
         return { id: email.id, blobId: email.blobId, threadId: email.threadId, size: email.size };
       },
       update: (id, patch) => this.#updateEmail(id, patch),
       destroy: (id) => {
         this.#email(id);
-        this.#emails = this.#emails.filter((email) => email.id !== id);
+        this.emails = this.emails.filter((email) => email.id !== id);
       },
     });
   }
 
   /** RFC 8621 §4.8: stores the uploaded bytes unchanged (docs/crypto.md 5.2). */
   async #emailImport(args: Json, created: Map<string, string>): Promise<Json> {
-    if (this.crypto) await this.crypto.ready();
+    if (this.#host.crypto) await this.#host.crypto.ready();
     const oldState = `e${this.#state}`;
-    const result: Json = { accountId: ACCOUNT_ID, oldState, created: null, notCreated: null };
+    const result: Json = { accountId: this.id, oldState, created: null, notCreated: null };
     for (const [creationId, object] of Object.entries((args.emails ?? {}) as Record<string, Json>)) {
-      const blob = this.#blobs.get(String(object.blobId ?? ""));
+      const blob = this.blobs.get(String(object.blobId ?? ""));
       try {
         if (!blob) throw new SetFailure({ type: "blobNotFound" });
         if (blob.size > MAX_UPLOAD_BYTES) throw new SetFailure({ type: "tooLarge" });
         const mailboxIds = this.#checkMailboxIds((object.mailboxIds ?? {}) as Record<string, unknown>);
         const keywords = this.#checkKeywords((object.keywords ?? {}) as Record<string, unknown>);
-        const id = this.#nextId("E");
+        const id = this.#host.nextId("E");
         const raw = new Uint8Array(blob.data);
-        const email = await emailFromRaw(raw, id, { mailboxIds, keywords, receivedAt: typeof object.receivedAt === "string" ? object.receivedAt : new Date(this.#now()).toISOString() });
-        this.#blobs.set(email.blobId, { id: email.blobId, type: "message/rfc822", size: raw.length, data: blob.data.slice(0) });
-        this.#emails = [email, ...this.#emails];
+        const email = await emailFromRaw(raw, id, { mailboxIds, keywords, receivedAt: typeof object.receivedAt === "string" ? object.receivedAt : new Date(this.#host.now()).toISOString() });
+        this.blobs.set(email.blobId, { id: email.blobId, type: "message/rfc822", size: raw.length, data: blob.data.slice(0) });
+        this.emails = [email, ...this.emails];
         created.set(creationId, id);
         result.created = { ...((result.created as Json | null) ?? {}), [creationId]: { id, blobId: email.blobId, threadId: email.threadId, size: email.size } };
       } catch (error) {
@@ -972,14 +1182,14 @@ export class MockServer {
     const before = this.#identityState;
     const response = this.#setResponse("i", { ...args }, new Map(), {
       update: (id, patch) => {
-        const identity = this.#identities.find((candidate) => candidate.id === id) ?? fail("notFound");
+        const identity = this.identities.find((candidate) => candidate.id === id) ?? fail("notFound");
         const next = { ...identity };
         for (const [property, value] of Object.entries(patch)) {
           if (property !== "name" && property !== "textSignature" && property !== "htmlSignature") fail("invalidProperties", [property]);
           if (typeof value !== "string") fail("invalidProperties", [property]);
           next[property as "name" | "textSignature" | "htmlSignature"] = value as string;
         }
-        this.#identities = this.#identities.map((candidate) => (candidate.id === id ? next : candidate));
+        this.identities = this.identities.map((candidate) => (candidate.id === id ? next : candidate));
         this.#identityState++;
       },
     });
@@ -993,9 +1203,9 @@ export class MockServer {
         const rawEmailId = String(object.emailId ?? "");
         const emailId = rawEmailId.startsWith("#") ? created.get(rawEmailId.slice(1)) : rawEmailId;
         if (!emailId) fail("invalidProperties", ["emailId"], "Unknown creation id");
-        const email = this.#emails.find((candidate) => candidate.id === emailId) ?? fail("invalidProperties", ["emailId"]);
-        const identity = this.#identities.find((candidate) => candidate.id === object.identityId) ?? fail("invalidProperties", ["identityId"]);
-        if (this.#options.canSend === false) fail("forbiddenToSend", undefined, "This account may not send");
+        const email = this.emails.find((candidate) => candidate.id === emailId) ?? fail("invalidProperties", ["emailId"]);
+        const identity = this.identities.find((candidate) => candidate.id === object.identityId) ?? fail("invalidProperties", ["identityId"]);
+        if (this.#host.canSend === false) fail("forbiddenToSend", undefined, "This account may not send");
         if (email.from?.[0]?.email.toLowerCase() !== identity.email.toLowerCase()) fail("forbiddenFrom");
         const envelope = object.envelope as { rcptTo?: { email: string }[] } | null | undefined;
         const recipients = envelope?.rcptTo
@@ -1004,9 +1214,9 @@ export class MockServer {
         const unique = [...new Set(recipients.map((address) => address.toLowerCase()))];
         if (unique.length === 0) fail("noRecipients");
         if (unique.length > MAX_RECIPIENTS) fail("tooManyRecipients");
-        const sendAt = new Date(this.#now()).toISOString();
+        const sendAt = new Date(this.#host.now()).toISOString();
         const submission: EmailSubmission = {
-          id: this.#nextId("S"),
+          id: this.#host.nextId("S"),
           identityId: identity.id,
           emailId: email.id,
           threadId: email.threadId,
@@ -1018,16 +1228,11 @@ export class MockServer {
           undoStatus: "final",
           deliveryStatus: Object.fromEntries(unique.map((address) => [address, { smtpReply: "250 2.0.0 OK", delivered: "yes", displayed: "unknown" }])),
         };
-        this.#submissions.push(submission);
+        this.submissions.push(submission);
         succeeded.set(creationId, submission);
         this.#recordRecipients(email, unique);
-        // Mail to the demo user lands in their own inbox, without the Bcc header.
-        if (unique.includes(ME.email.toLowerCase())) {
-          const delay = this.#options.deliveryDelayMs ?? 0;
-          const copy = this.#emails.find((candidate) => candidate.id === email.id)!;
-          if (delay > 0) setTimeout(() => this.#deliver(copy), delay);
-          else this.#deliver(copy);
-        }
+        // Mail to an account of this server lands in its inbox, without the Bcc header.
+        this.#host.deliver(this, this.emails.find((candidate) => candidate.id === email.id)!, unique);
         return { id: submission.id, sendAt, undoStatus: "final", threadId: submission.threadId };
       },
     });
@@ -1035,7 +1240,7 @@ export class MockServer {
     const onUpdate = (args.onSuccessUpdateEmail ?? {}) as Record<string, Json>;
     const onDestroy = (args.onSuccessDestroyEmail ?? []) as string[];
     const target = (key: string) => {
-      const submission = key.startsWith("#") ? succeeded.get(key.slice(1)) : this.#submissions.find((candidate) => candidate.id === key);
+      const submission = key.startsWith("#") ? succeeded.get(key.slice(1)) : this.submissions.find((candidate) => candidate.id === key);
       return submission?.emailId;
     };
     const update = Object.fromEntries(
@@ -1046,40 +1251,54 @@ export class MockServer {
     );
     const destroy = onDestroy.flatMap((key) => target(key) ?? []);
     if (Object.keys(update).length > 0 || destroy.length > 0) {
-      responses.push(["Email/set", this.#emailSet({ accountId: ACCOUNT_ID, update, destroy }, created)]);
+      responses.push(["Email/set", this.#emailSet({ accountId: this.id, update, destroy }, created)]);
     }
     return responses;
   }
 
   /** Feeds the recent recipients (contacts.md 2.10): names from To and Cc, none for Bcc. */
   #recordRecipients(email: Email, recipients: string[]) {
-    const own = new Set(this.#identities.map((identity) => identity.email.toLowerCase()));
+    const own = new Set(this.identities.map((identity) => identity.email.toLowerCase()));
     const names = new Map<string, string>();
     for (const address of [...(email.to ?? []), ...(email.cc ?? [])]) if (address.name) names.set(address.email.toLowerCase(), address.name);
-    this.contacts.recordSent(recipients.filter((address) => !own.has(address)).map((address) => ({ address, name: names.get(address) ?? null })));
+    this.#host.recordSent(recipients.filter((address) => !own.has(address)).map((address) => ({ address, name: names.get(address) ?? null })));
   }
 
-  #deliver(sent: Email) {
-    const inbox = this.#mailboxes.find((mailbox) => mailbox.role === "inbox");
+  /**
+   * A message arrives: `sent` as its sender stored it, `raw` its bytes when
+   * the sender kept them, and `attached` the sender's blobs its attachments
+   * name, by their ids, to be stored here under new ids. An attachment not in
+   * `attached` keeps its id: a shared sample, or a blob of this account.
+   */
+  receive(sent: Email, raw: StoredBlob | undefined, attached: ReadonlyMap<string, StoredBlob> = new Map()): void {
+    const inbox = this.mailboxes.find((mailbox) => mailbox.role === "inbox");
     if (!inbox) return;
-    const id = this.#nextId("E");
-    const raw = this.#blobs.get(sent.blobId);
+    const id = this.#host.nextId("E");
     if (raw) {
       // Submission removes Bcc from the top-level header block, nothing else (crypto.md 4.1).
       const bytes = removeTopBcc(new Uint8Array(raw.data));
-      this.#blobs.set(`M${id}`, { id: `M${id}`, type: raw.type, size: bytes.length, data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
+      this.blobs.set(`M${id}`, { id: `M${id}`, type: raw.type, size: bytes.length, data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
+    }
+    const copies = new Map<string, string>();
+    for (const [from, blob] of attached) {
+      const copyId = this.#host.nextId("B");
+      const copied = { ...blob, id: copyId, data: blob.data.slice(0) };
+      this.blobs.set(copyId, copied);
+      this.#host.blobStored(this.id, copied);
+      copies.set(from, copyId);
     }
     const copy: Email = {
       ...sent,
+      attachments: sent.attachments.map((part) => ({ ...part, blobId: (part.blobId !== null && copies.get(part.blobId)) || part.blobId })),
       id,
       blobId: `M${id}`,
       threadId: `T${id}`,
       mailboxIds: { [inbox.id]: true },
       keywords: {},
       bcc: null,
-      receivedAt: new Date(this.#now() + 1).toISOString(),
+      receivedAt: new Date(this.#host.now() + 1).toISOString(),
     };
-    this.#emails = [copy, ...this.#emails];
+    this.emails = [copy, ...this.emails];
     this.#state++;
   }
 }

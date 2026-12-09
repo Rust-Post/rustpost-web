@@ -68,6 +68,15 @@ export class Http {
     return (await response.json()) as T;
   }
 
+  /** DELETE a resource; carries the CSRF header like every state-changing request. */
+  async delete(path: string, signal?: AbortSignal): Promise<void> {
+    await this.#send(path, {
+      method: "DELETE",
+      headers: { Accept: "application/json", [CSRF_HEADER]: "1" },
+      signal,
+    });
+  }
+
   /**
    * POST raw bytes with their media type (RFC 8620 §6.1 upload). Carries the
    * CSRF header like every POST.

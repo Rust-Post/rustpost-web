@@ -1,6 +1,8 @@
-import { MethodError } from "@rustpost/jmap-client";
+import { MethodError, type Session } from "@rustpost/jmap-client";
 import { describe, expect, it, vi } from "vitest";
-import { ACCOUNT_ID } from "./data.ts";
+import { OTHER_ACCOUNT } from "./credentials.ts";
+import { ACCOUNT_ID, buildEmails } from "./data.ts";
+import type { MockServer } from "./server.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 
 const accountId = ACCOUNT_ID;
@@ -234,5 +236,275 @@ describe("mock server: webmail v2 contract", () => {
     expect(server.identities.find((identity) => identity.id === "I2")?.textSignature).toBe("Support");
     await expect(client.call("Thread/get", { accountId, ids: ["nope"] })).resolves.toMatchObject({ notFound: ["nope"] });
     await expect(client.call("Mailbox/changes" as "Mailbox/get", { accountId })).rejects.toBeInstanceOf(MethodError);
+  });
+
+  it("answers mail and takes uploads for the account another tab signed in as, and for no other", async () => {
+    const { client } = mockClient({ signedInElsewhere: () => true });
+    const other = OTHER_ACCOUNT.accountId;
+    await expect(client.accountId()).resolves.toBe(other);
+
+    // Every mail answer names the account it was asked for.
+    const batch = client.batch();
+    const mailboxes = batch.call("Mailbox/get", { accountId: other });
+    const query = batch.call("Email/query", { accountId: other, filter: { inMailbox: MAILBOX.inbox }, limit: 1 });
+    const emails = batch.call("Email/get", { accountId: other, ids: [] });
+    const threads = batch.call("Thread/get", { accountId: other, ids: [] });
+    const identities = batch.call("Identity/get", { accountId: other });
+    const set = batch.call("Email/set", { accountId: other });
+    const answers = await batch.send();
+    for (const handle of [mailboxes, query, emails, threads, identities, set]) expect(answers.get(handle).accountId).toBe(other);
+    await expect(client.call("Mailbox/get", { accountId })).rejects.toMatchObject({ type: "accountNotFound" });
+
+    // An upload goes to the account's own id, as the session's uploadUrl says, and not to the demo user's.
+    await expect(client.upload(new Blob(["x"]), "text/plain")).resolves.toMatchObject({ accountId: other, size: 1 });
+    await expect(client.upload(new Blob(["x"]), "text/plain", { accountId })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+/** One method of every capability the mock knows, mail and submission included. */
+const PROBES: [capability: string, method: string, args: Record<string, unknown>][] = [
+  ["urn:ietf:params:jmap:mail", "Mailbox/get", { ids: null }],
+  ["urn:ietf:params:jmap:submission", "Identity/get", { ids: null }],
+  ["urn:ietf:params:jmap:calendars", "Calendar/get", { ids: null }],
+  ["urn:ietf:params:jmap:principals", "Principal/get", { ids: [] }],
+  ["https://rustpost.org/ns/jmap/calendars", "CalendarInvite/get", { emailIds: [] }],
+  ["urn:ietf:params:jmap:contacts", "AddressBook/get", { ids: null }],
+  ["https://rustpost.org/ns/jmap/contacts", "Recipient/suggest", { text: "a" }],
+  ["urn:ietf:params:jmap:sieve", "SieveScript/get", { ids: null }],
+  ["urn:ietf:params:jmap:vacationresponse", "VacationResponse/get", { ids: null }],
+  ["https://rustpost.org/ns/jmap/sieve", "SieveRun/get", { ids: [] }],
+  ["https://rustpost.org/ns/jmap/crypto", "CryptoKey/get", { ids: null }],
+];
+
+/** Sends every probe under `accountId` in one request and returns, per capability, the account the answer names or the error's type. */
+async function probe(server: MockServer, accountId: string): Promise<Record<string, string>> {
+  const answer = await server.handle("/jmap/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-RustPost-Request": "1" },
+    body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", ...PROBES.map(([capability]) => capability)], methodCalls: PROBES.map(([, method, args], index) => [method, { accountId, ...args }, `c${index}`]) }),
+  });
+  const { methodResponses } = (await answer!.json()) as { methodResponses: [string, { accountId?: string; type?: string }, string][] };
+  return Object.fromEntries(PROBES.map(([capability], index) => {
+    const [name, body] = methodResponses.find(([, , id]) => id === `c${index}`)!;
+    return [capability, name === "error" ? `error: ${body.type}` : String(body.accountId)];
+  }));
+}
+
+const sessionOf = async (server: MockServer) => (await (await server.handle("/jmap/session"))!.json()) as Session;
+
+describe("mock server: the account another tab signed in as", () => {
+  it("names in the session exactly the capabilities whose methods answer for the account, for either account", async () => {
+    let elsewhere = false;
+    const { server } = mockClient({ signedInElsewhere: () => elsewhere });
+    // The table covers what the mock can announce: a capability added to the session needs a probe here.
+    const demo = await sessionOf(server);
+    expect(Object.keys(demo.primaryAccounts).sort()).toEqual(["urn:ietf:params:jmap:core", ...PROBES.map(([capability]) => capability)].sort());
+
+    for (const [signedIn, own, stranger] of [
+      [false, ACCOUNT_ID, OTHER_ACCOUNT.accountId],
+      [true, OTHER_ACCOUNT.accountId, ACCOUNT_ID],
+    ] as const) {
+      elsewhere = signedIn;
+      const session = await sessionOf(server);
+      const answers = await probe(server, own);
+      for (const [capability] of PROBES) {
+        const announced = capability in session.primaryAccounts;
+        // Announced: the session names this account for it, and the method answers under that id. Not announced: it is refused.
+        if (announced) expect([capability, session.primaryAccounts[capability], answers[capability]]).toEqual([capability, own, own]);
+        else expect([capability, answers[capability]]).toEqual([capability, "error: accountNotSupportedByMethod"]);
+        expect([capability, capability in session.capabilities]).toEqual([capability, announced]);
+      }
+      // What the account itself is said to support is what the session says it is the primary account of.
+      const supported = Object.keys(session.accounts[own]!.accountCapabilities);
+      for (const capability of supported) expect(session.primaryAccounts[capability]).toBe(own);
+      // Nothing answers under the id of the account that is not signed in.
+      expect(session.accounts[stranger]).toBeUndefined();
+      expect(new Set(Object.values(await probe(server, stranger)))).toEqual(new Set(["error: accountNotFound"]));
+    }
+
+    // The second account has mail and nothing else: no account of another user either.
+    elsewhere = true;
+    const other = await sessionOf(server);
+    expect(Object.keys(other.primaryAccounts).sort()).toEqual(["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"]);
+    expect(Object.keys(other.accounts)).toEqual([OTHER_ACCOUNT.accountId]);
+  });
+
+  it("keeps the mail of each account apart: what one creates, renames or deletes is not answered under the other's id", async () => {
+    let elsewhere = false;
+    const { client, server } = mockClient({ signedInElsewhere: () => elsewhere });
+    const other = OTHER_ACCOUNT.accountId;
+    const names = async (id: string) => (await client.call("Mailbox/get", { accountId: id, ids: null })).list.map((mailbox) => mailbox.name);
+    const inInbox = async (id: string) => (await client.call("Email/query", { accountId: id, filter: { inMailbox: MAILBOX.inbox }, calculateTotal: true })).total;
+
+    // The demo user adds a folder, renames one, deletes a message, edits a signature and uploads a file.
+    const before = await names(accountId);
+    const total = (await inInbox(accountId))!;
+    const victim = server.emails.find((email) => email.mailboxIds[MAILBOX.inbox])!;
+    await client.call("Mailbox/set", { accountId, create: { k1: { name: "Facturas", parentId: null } }, update: { [MAILBOX.projects]: { name: "Proyectos" } } });
+    await client.call("Email/set", { accountId, destroy: [victim.id] });
+    await client.call("Identity/set", { accountId, update: { I1: { textSignature: "Mine" } } });
+    const upload = await client.upload(new Blob(["demo's"]), "text/plain");
+    expect(await names(accountId)).toEqual(expect.arrayContaining(["Facturas", "Proyectos"]));
+
+    // The other account signs in: it has the mail it started with, and none of that.
+    elsewhere = true;
+    expect(await names(other)).toEqual(before);
+    // The sample messages, without the invitations the demo user's calendar adds, and with the one the demo user deleted.
+    const theirs = buildEmails().filter((email) => email.mailboxIds[MAILBOX.inbox]).length;
+    expect(theirs).toBeLessThan(total);
+    expect(await inInbox(other)).toBe(theirs);
+    expect((await client.call("Email/get", { accountId: other, ids: [victim.id], properties: ["id"] })).notFound).toEqual([]);
+    const identities = (await client.call("Identity/get", { accountId: other })).list;
+    expect(identities.map((identity) => [identity.email, identity.textSignature])).toEqual([[OTHER_ACCOUNT.username, ""]]);
+    // The demo user's blob is refused to the other account, under either account's address, and so is its own blob under the demo user's.
+    expect((await server.handle(`/jmap/download/${other}/${upload.blobId}/x`))?.status).toBe(404);
+    expect((await server.handle(`/jmap/download/${accountId}/${upload.blobId}/x`))?.status).toBe(404);
+    const uploaded = await server.handle(`/jmap/upload/${other}/`, { method: "POST", headers: { "X-RustPost-Request": "1", "Content-Type": "text/plain" }, body: new Blob(["theirs"]) });
+    expect(uploaded?.status).toBe(201);
+    const theirUpload = (await uploaded!.json()) as { blobId: string };
+    expect((await server.handle(`/jmap/download/${other}/${theirUpload.blobId}/x`))?.status).toBe(200);
+    expect((await server.handle(`/jmap/download/${accountId}/${theirUpload.blobId}/x`))?.status).toBe(404);
+    // The test's own view follows the session too.
+    expect(server.mailboxes.map((mailbox) => mailbox.name)).toEqual(before);
+
+    // It changes its own mail: a folder, and a message sent to itself and to the demo user.
+    await client.call("Mailbox/set", { accountId: other, create: { k1: { name: "Trabajo", parentId: null } } });
+    const batch = client.batch();
+    batch.call("Email/set", {
+      accountId: other,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: null, email: OTHER_ACCOUNT.username }],
+          to: [{ name: null, email: OTHER_ACCOUNT.username }, { name: null, email: "demo@rustpost.test" }],
+          subject: "From work",
+          textBody: [{ partId: "t", type: "text/plain" }],
+          bodyValues: { t: { value: "x" } },
+        },
+      },
+    });
+    const sent = batch.call("EmailSubmission/set", { accountId: other, create: { s1: { identityId: identities[0]!.id, emailId: "#d1" } } });
+    expect((await batch.send()).get(sent).created?.s1).toBeDefined();
+    expect(await inInbox(other)).toBe(theirs + 1);
+    expect(server.submissions).toHaveLength(1);
+
+    // The demo user is back: its own changes are there, the other account's are not, and the message arrived once.
+    elsewhere = false;
+    const mine = await names(accountId);
+    expect(mine).toEqual(expect.arrayContaining(["Facturas", "Proyectos"]));
+    expect(mine).not.toContain("Trabajo");
+    expect(await inInbox(accountId)).toBe(total - 1 + 1);
+    expect(server.emails.filter((email) => email.subject === "From work").map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.inbox]]);
+    expect((await client.call("Email/get", { accountId, ids: [victim.id], properties: ["id"] })).notFound).toEqual([victim.id]);
+    expect(server.submissions).toHaveLength(0);
+    expect(server.identities.find((identity) => identity.id === "I1")?.textSignature).toBe("Mine");
+    expect((await server.handle(`/jmap/download/${accountId}/${upload.blobId}/x`))?.status).toBe(200);
+    expect((await server.handle(`/jmap/download/${other}/${upload.blobId}/x`))?.status).toBe(404);
+    expect((await server.handle(`/jmap/download/${accountId}/${theirUpload.blobId}/x`))?.status).toBe(404);
+  });
+
+  it("gives the other account the bytes of an uploaded attachment, under an id of its own, and keeps shared samples and own copies working", async () => {
+    let elsewhere = false;
+    const { client, server } = mockClient({ signedInElsewhere: () => elsewhere });
+    const other = OTHER_ACCOUNT.accountId;
+    const upload = await client.upload(new Blob(["%PDF-1.4 demo"], { type: "application/pdf" }), "application/pdf");
+    const batch = client.batch();
+    batch.call("Email/set", {
+      accountId,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: null, email: "demo@rustpost.test" }],
+          to: [{ name: null, email: OTHER_ACCOUNT.username }, { name: null, email: "demo@rustpost.test" }],
+          subject: "With a file",
+          textBody: [{ partId: "t", type: "text/plain" }],
+          bodyValues: { t: { value: "x" } },
+          attachments: [
+            { blobId: upload.blobId, name: "a.pdf", type: "application/pdf", disposition: "attachment" },
+            { blobId: "Bx1a7f", name: "sample.pdf", type: "application/pdf", disposition: "attachment" },
+          ],
+        },
+      },
+    });
+    batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
+    await batch.send();
+    const bytes = async (account: string, blobId: string) => {
+      const answer = await server.handle(`/jmap/download/${account}/${blobId}/x`);
+      return answer?.status === 200 ? await answer.text() : answer?.status;
+    };
+    const arrived = () => server.emails.find((email) => email.subject === "With a file" && email.mailboxIds[MAILBOX.inbox])!;
+
+    // The demo user's own copy names the blob it already holds.
+    const own = arrived().attachments.map((part) => part.blobId);
+    expect(own).toEqual([upload.blobId, "Bx1a7f"]);
+    expect(await bytes(accountId, upload.blobId)).toBe("%PDF-1.4 demo");
+
+    // The recipient reads the bytes as itself, from a blob of its own; the shared sample keeps its id.
+    elsewhere = true;
+    const [copied, sample] = arrived().attachments.map((part) => part.blobId);
+    expect(copied).not.toBe(upload.blobId);
+    expect(sample).toBe("Bx1a7f");
+    expect(await bytes(other, copied!)).toBe("%PDF-1.4 demo");
+    expect(await bytes(other, sample!)).toBe("sample Factura-2026-0117.pdf");
+    // The sender's blob is still not the recipient's.
+    expect(await bytes(other, upload.blobId)).toBe(404);
+
+    // The copy is the recipient's alone, and the sender keeps its own.
+    elsewhere = false;
+    expect(await bytes(accountId, copied!)).toBe(404);
+    expect(await bytes(accountId, upload.blobId)).toBe("%PDF-1.4 demo");
+  });
+
+  it("says which account stores which bytes, for the dev server to serve downloads under that account", async () => {
+    const stored: [string, string, string][] = [];
+    const { client } = mockClient({ onBlobStored: (account, blob) => stored.push([account, blob.id, new TextDecoder().decode(blob.data)]) });
+    const upload = await client.upload(new Blob(["%PDF-1.4 demo"], { type: "application/pdf" }), "application/pdf");
+    expect(stored).toEqual([[accountId, upload.blobId, "%PDF-1.4 demo"]]);
+    const batch = client.batch();
+    batch.call("Email/set", {
+      accountId,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: null, email: "demo@rustpost.test" }],
+          to: [{ name: null, email: OTHER_ACCOUNT.username }, { name: null, email: "demo@rustpost.test" }],
+          subject: "With a file",
+          textBody: [{ partId: "t", type: "text/plain" }],
+          bodyValues: { t: { value: "x" } },
+          attachments: [{ blobId: upload.blobId, name: "a.pdf", type: "application/pdf", disposition: "attachment" }],
+        },
+      },
+    });
+    batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
+    await batch.send();
+    // The copy delivered to the other account, under its id and that account; the demo user's own copy needs nothing new.
+    expect(stored).toHaveLength(2);
+    const [owner, copied, bytes] = stored[1]!;
+    expect([owner, bytes]).toEqual([OTHER_ACCOUNT.accountId, "%PDF-1.4 demo"]);
+    expect(copied).not.toBe(upload.blobId);
+  });
+
+  it("delivers a queued message to the account it was sent to, whoever holds the session when it arrives", async () => {
+    vi.useFakeTimers();
+    try {
+      let elsewhere = false;
+      const { client, server } = mockClient({ deliveryDelayMs: 1500, signedInElsewhere: () => elsewhere });
+      const batch = client.batch();
+      batch.call("Email/set", {
+        accountId,
+        create: { d1: { mailboxIds: { [MAILBOX.drafts]: true }, from: [{ name: null, email: "demo@rustpost.test" }], to: [{ name: null, email: "demo@rustpost.test" }], subject: "Queued", textBody: [{ partId: "t", type: "text/plain" }], bodyValues: { t: { value: "x" } } } },
+      });
+      batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
+      await batch.send();
+      const inInbox = () => server.emails.some((email) => email.subject === "Queued" && email.mailboxIds[MAILBOX.inbox]);
+      // The other account holds the session when the message arrives.
+      elsewhere = true;
+      vi.advanceTimersByTime(1500);
+      expect(inInbox()).toBe(false);
+      elsewhere = false;
+      expect(inInbox()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

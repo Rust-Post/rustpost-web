@@ -7,14 +7,19 @@ import {
   JmapClient,
   MethodError,
   NetworkError,
+  OAuthApi,
+  isOAuthRedirect,
   PRINCIPALS_CAPABILITY,
   ProblemError,
+  type ProblemDocument,
   RUSTPOST_CALENDARS_CAPABILITY,
   RUSTPOST_CONTACTS_CAPABILITY,
   calendarAccounts,
   capabilitiesFor,
   contactsAccounts,
+  contractCode,
   expandUriTemplate,
+  isAuthRequired,
   startPolling,
   type Session,
   RUSTPOST_SIEVE_CAPABILITY,
@@ -146,6 +151,38 @@ describe("JmapClient", () => {
     await expect(client.session()).rejects.toMatchObject({ status: 502, code: "server.error" });
   });
 
+  it("believes a problem code only with the status the contract gives it", () => {
+    const cases: [number, string | undefined, string][] = [
+      [401, "auth.required", "auth.required"],
+      [401, undefined, "auth.required"],
+      [401, "auth.invalid_credentials", "auth.invalid_credentials"],
+      [500, "auth.required", "server.error"],
+      [503, "auth.rate_limited", "server.error"],
+      [400, "auth.required", "request.invalid"],
+      [409, "oauth.account_changed", "oauth.account_changed"],
+      [400, "oauth.account_changed", "request.invalid"],
+      [500, "oauth.account_changed", "server.error"],
+      [400, "oauth.invalid_client", "oauth.invalid_client"],
+      [403, "oauth.invalid_client", "csrf.missing_header"],
+      [413, "request.invalid", "request.invalid"],
+      [500, "request.invalid", "server.error"],
+      [404, "not_found", "not_found"],
+      // Another app's own code, from a 4xx and from a failing server.
+      [409, "domain.not_empty", "domain.not_empty"],
+      [500, "domain.not_empty", "server.error"],
+      // A name Object.prototype has is just an unknown code.
+      [400, "constructor", "constructor"],
+    ];
+    for (const [status, code, believed] of cases) {
+      const error = new ProblemError(status, code === undefined ? {} : { code });
+      expect([status, code, contractCode(error)]).toEqual([status, code, believed]);
+      expect([status, code, isAuthRequired(error)]).toEqual([status, code, believed === "auth.required"]);
+    }
+    // A code that is not text, from a body that is not a problem document.
+    expect(contractCode(new ProblemError(429, { code: 7 } as unknown as ProblemDocument))).toBe("auth.rate_limited");
+    expect(isAuthRequired(new Error("auth.required"))).toBe(false);
+  });
+
   it("wraps transport failures in NetworkError", async () => {
     const fetch = vi.fn(async () => {
       throw new TypeError("Failed to fetch");
@@ -160,6 +197,34 @@ describe("JmapClient", () => {
     expect(await client.accountId()).toBe("A1");
     await client.session();
     expect(server.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches the session again once it was told to forget it", async () => {
+    const server = fakeServer(() => ({}));
+    const client = new JmapClient({ fetch: server.fetch });
+    await client.session();
+    client.forgetSession();
+    expect(server.fetch).toHaveBeenCalledTimes(1);
+    expect(await client.accountId()).toBe("A1");
+    expect(server.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not cache a session that was on its way when it was told to forget", async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve)));
+    const client = new JmapClient({ fetch });
+    const before = client.session();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    client.forgetSession();
+    answers[0]!(json(session));
+    // The caller that asked gets its answer; nobody after it does.
+    expect((await before).primaryAccounts["urn:ietf:params:jmap:mail"]).toBe("A1");
+    const after = client.accountId();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!(json({ ...session, primaryAccounts: { ["urn:ietf:params:jmap:mail"]: "A2" } }));
+    expect(await after).toBe("A2");
+    expect(await client.accountId()).toBe("A2");
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("expands the download URL template with percent-encoding", () => {
@@ -195,6 +260,74 @@ describe("AuthApi", () => {
   it("accepts 204 on logout", async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 204 }));
     await expect(new AuthApi({ fetch }).logout()).resolves.toBeUndefined();
+  });
+});
+
+describe("OAuthApi", () => {
+  const request = { client_id: "https://app.example/client.json", redirect_uri: "https://app.example/cb", state: "s" };
+
+  it("posts the page's parameters to check and tells a redirect from a consent", async () => {
+    const consent = { client: { id: request.client_id, name: "App", kind: "metadata", redirectHost: "app.example", loopback: false }, scopes: ["mail:read"], resource: "https://mail.example/mcp" };
+    const fetch = vi
+      .fn(async (_url: string, _init: RequestInit = {}) => json(consent))
+      .mockImplementationOnce(async () => json({ redirect: "https://app.example/cb?error=invalid_scope" }));
+    const api = new OAuthApi({ fetch });
+    const first = await api.authorizeCheck(request);
+    expect(isOAuthRedirect(first)).toBe(true);
+    const second = await api.authorizeCheck(request);
+    expect(isOAuthRedirect(second)).toBe(false);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("/api/oauth/authorize/check");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>)["X-RustPost-Request"]).toBe("1");
+    expect(JSON.parse(String(init?.body))).toEqual({ request });
+  });
+
+  it("tells a redirect from any other answer without throwing", () => {
+    expect(isOAuthRedirect({ redirect: "https://app.example/cb?error=x" })).toBe(true);
+    for (const answer of [null, undefined, 7, "https://app.example/cb", [], { redirect: 7 }, { redirect: null }, { client: {} }]) {
+      expect(isOAuthRedirect(answer)).toBe(false);
+    }
+  });
+
+  it("sends the ticked scopes only with an approval, and the account shown with either decision", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit = {}) => json({ redirect: "https://app.example/cb?code=c" }));
+    const api = new OAuthApi({ fetch });
+    await api.authorizeDecide(request, "A1", { approve: true, scopes: ["mail:read"] });
+    await api.authorizeDecide(request, "A1", { approve: false });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/api/oauth/authorize/decide", "/api/oauth/authorize/decide"]);
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ request, accountId: "A1", approve: true, scopes: ["mail:read"] });
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ request, accountId: "A1", approve: false });
+  });
+
+  it("reports a decision for an account that is no longer signed in", async () => {
+    const fetch = vi.fn(async () => json({ status: 409, code: "oauth.account_changed" }, 409));
+    await expect(new OAuthApi({ fetch }).authorizeDecide(request, "A1", { approve: false })).rejects.toMatchObject({ status: 409, code: "oauth.account_changed" });
+  });
+
+  it("reports the oauth problem codes", async () => {
+    const fetch = vi.fn(async () => json({ status: 400, code: "oauth.invalid_redirect_uri" }, 400));
+    await expect(new OAuthApi({ fetch }).authorizeCheck(request)).rejects.toMatchObject({ status: 400, code: "oauth.invalid_redirect_uri" });
+  });
+
+  it("lists grants with their account and deletes one for that account with the CSRF header, accepting 204", async () => {
+    const list = { accountId: "A 1&x", grants: [{ id: "g/1", client: { id: "r4nd0m", name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null }] };
+    const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => (init.method === "DELETE" ? new Response(null, { status: 204 }) : json(list)));
+    const api = new OAuthApi({ fetch });
+    await expect(api.listGrants()).resolves.toEqual(list);
+    await expect(api.deleteGrant("g/1", list.accountId)).resolves.toBeUndefined();
+    const [url, init] = fetch.mock.calls[1]!;
+    // The account the list was shown for travels with the removal (mcp.md 6.3).
+    expect(url).toBe("/api/oauth/grants/g%2F1?accountId=A%201%26x");
+    expect(new URL(url, "https://mail.example.test").searchParams.get("accountId")).toBe(list.accountId);
+    expect(init?.method).toBe("DELETE");
+    expect((init?.headers as Record<string, string>)["X-RustPost-Request"]).toBe("1");
+    expect(init?.credentials).toBe("same-origin");
+  });
+
+  it("reports a removal for an account that is no longer signed in", async () => {
+    const fetch = vi.fn(async () => json({ status: 409, code: "oauth.account_changed" }, 409));
+    await expect(new OAuthApi({ fetch }).deleteGrant("g1", "A1")).rejects.toMatchObject({ status: 409, code: "oauth.account_changed" });
   });
 });
 

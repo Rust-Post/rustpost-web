@@ -365,4 +365,6 @@ export interface Me {
   displayName: string;
   /** The account holds an admin role; the console is at `/admin/`. Absent on older servers. */
   admin?: boolean;
+  /** AI access over MCP is enabled; Settings offers "Connected apps" (mcp.md 6.1). Absent when it is off. */
+  mcp?: boolean;
 }
