@@ -183,9 +183,9 @@ export class SessionController {
     void this.reload(undefined, undefined, undefined, from).catch(() => undefined);
   }
 
+  /** A session read answered auth.required: what an older read asked is stale already, as the state is no longer signed in. */
   #end(): void {
     this.#io.forgetAccount();
-    this.#session++;
     this.#set({ status: "anonymous", expired: true });
   }
 
