@@ -175,7 +175,7 @@ export class SessionController {
     const state = this.#state;
     if (from !== undefined && (state.status !== "signed-in" || state.shell.id !== from.id || this.#leaving === this.#session)) return;
     this.#io.forgetAccount();
-    this.#session++;
+    // No new session number: what was asked before is stale already, as nobody is signed in.
     this.#set({ status: "anonymous", expired: true });
   }
 
