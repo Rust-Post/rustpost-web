@@ -69,10 +69,12 @@ export interface MockServerOptions {
   /** True makes a consent decision take effect and then answer 502, as when the answer is lost on the way back. */
   decisionAnswerLost?: () => boolean;
   /**
-   * Called when an account stores bytes a download may ask for: an upload, or
-   * the copy of an attachment delivered from another account. In the browser,
-   * downloads are navigations the in-page mock cannot answer, so install.ts
-   * hands these to the dev server, under the account they belong to.
+   * Called when an account stores an upload, or the copy of an attachment
+   * delivered from another account: the bytes a Download link names. In the
+   * browser those links are navigations the in-page mock cannot answer, so
+   * install.ts hands these to the dev server, under the account they belong
+   * to. Other stored bytes (raw messages, the crypto mock's) are read through
+   * fetch, which the page answers.
    */
   onBlobStored?: (accountId: string, blob: StoredBlob) => void;
 }

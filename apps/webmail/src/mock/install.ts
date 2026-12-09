@@ -7,6 +7,9 @@ import { MockServer } from "./server.ts";
  * in-memory mock. Only imported when `__RUSTPOST_MOCK__` is true, so
  * production builds do not contain it.
  */
+/** How long a request of the mock waits for the dev server to take bytes an account stored. */
+export const MIRROR_WAIT_MS = 10_000;
+
 export function installMock(): MockServer {
   let storage: Storage | null = null;
   try {
@@ -48,6 +51,8 @@ export function installMock(): MockServer {
         method: "PUT",
         headers: { "Content-Type": blob.type },
         body: blob.data.slice(0),
+        // A dev server that does not answer must not hold up every request of the mock.
+        signal: AbortSignal.timeout(MIRROR_WAIT_MS),
       }).catch(() => undefined);
       mirroring.add(put);
       void put.finally(() => mirroring.delete(put));
