@@ -2,14 +2,14 @@ import { MOCK_UPLOAD_PATH } from "./blobs.ts";
 import { LOST_DECISION_KEY, OTHER_SIGN_IN_KEY } from "./credentials.ts";
 import { MockServer } from "./server.ts";
 
+/** How long a request of the mock waits for the dev server to take bytes an account stored. */
+export const MIRROR_WAIT_MS = 10_000;
+
 /**
  * Replaces `window.fetch` with one that answers the web API from an
  * in-memory mock. Only imported when `__RUSTPOST_MOCK__` is true, so
  * production builds do not contain it.
  */
-/** How long a request of the mock waits for the dev server to take bytes an account stored. */
-export const MIRROR_WAIT_MS = 10_000;
-
 export function installMock(): MockServer {
   let storage: Storage | null = null;
   try {

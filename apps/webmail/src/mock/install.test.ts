@@ -6,11 +6,11 @@ import { installMock } from "./install.ts";
 
 /** The dev server behind the mock: it takes the bytes the mock hands it only when the test says so. */
 function devServer() {
-  const puts: { url: string; release: () => void }[] = [];
+  const puts: { url: string; signal: AbortSignal | null | undefined; release: () => void }[] = [];
   const realFetch = vi.fn(
-    (input: RequestInfo | URL) =>
+    (input: RequestInfo | URL, init?: RequestInit) =>
       new Promise<Response>((resolve) => {
-        puts.push({ url: String(input), release: () => resolve(new Response(null, { status: 204 })) });
+        puts.push({ url: String(input), signal: init?.signal, release: () => resolve(new Response(null, { status: 204 })) });
       }),
   );
   vi.stubGlobal("fetch", realFetch);
@@ -40,6 +40,8 @@ describe("mock install", () => {
     expect(puts[0]!.url).toMatch(new RegExp(`^${MOCK_UPLOAD_PATH}${ACCOUNT_ID}/B`));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(answered).toBe(false);
+    // A dev server that never answers holds the mock up for a while, not for ever.
+    expect(puts[0]!.signal).toBeInstanceOf(AbortSignal);
     puts[0]!.release();
     expect((await answer).status).toBe(201);
   });
