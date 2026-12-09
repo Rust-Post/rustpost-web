@@ -178,6 +178,23 @@ describe("logs", () => {
     expect(lastLogRequest(requests).get("since")).toBeTruthy();
   });
 
+  it("follows again from Try again on an error, even while paused", async () => {
+    let fail = true;
+    const { user, server } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url) => (fail && url.includes("/api/admin/logs") ? problem(500, "server.error") : null),
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The server had a problem. Try again later.");
+    await user.click(headerButton("Pause"));
+    fail = false;
+    server.tracking.appendLog({ message: "after the error" });
+    await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("after the error")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Following: new lines appear by themselves.");
+  });
+
   it("keeps trying after a failed request and shows the error meanwhile", async () => {
     let fail = false;
     const { server } = renderApp({
@@ -277,6 +294,97 @@ describe("logs when the session refuses", () => {
     await waitFor(() => expect(logRequests(requests).length).toBeGreaterThan(sent));
     expect(logRequests(requests)[sent]!.get("since")).toBeNull();
     expect(await screen.findByRole("button", { name: "Account: Priya Natarajan" })).toBeInTheDocument();
+  });
+
+  it("follows again when the user goes back to refused filters after other filters got an answer", async () => {
+    const state = { refuse: false };
+    const { user, server, requests } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url) =>
+        state.refuse && url.includes("/api/admin/logs") && !url.includes("level=") ? new Response("blocked", { status: 403 }) : null,
+    });
+    const pick = async (name: string) => {
+      await user.click(screen.getByRole("combobox", { name: "Level" }));
+      await user.click(await screen.findByRole("option", { name }));
+    };
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    // All levels (A) is refused; Errors only (B) is not.
+    state.refuse = true;
+    await expectStopped(requests);
+    await pick("Errors only");
+    expect(await screen.findByText("Following: new lines appear by themselves.")).toBeInTheDocument();
+    await waitFor(() => expect(logRequests(requests).at(-1)!.get("level")).toBe("error"));
+    state.refuse = false;
+    await pick("All levels");
+    server.tracking.appendLog({ message: "back on all levels" });
+    expect(await screen.findByText("back on all levels")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Following: new lines appear by themselves.");
+    expect(headerButton("Pause")).toBeInTheDocument();
+    expect(screen.queryByText(STOPPED)).not.toBeInTheDocument();
+  });
+
+  it("starts over on other filters without the refusal, and asks again when the user goes back to the refused ones", async () => {
+    const state = { refuse: false, hold: false };
+    const { user, requests } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url) => {
+        if (!url.includes("/api/admin/logs")) return null;
+        // Errors only (B) never gets an answer.
+        if (state.hold && url.includes("level=error")) return new Promise<Response>(() => {}) as unknown as Response;
+        return state.refuse && !url.includes("level=") ? new Response("blocked", { status: 403 }) : null;
+      },
+    });
+    const pick = async (name: string) => {
+      await user.click(screen.getByRole("combobox", { name: "Level" }));
+      await user.click(await screen.findByRole("option", { name }));
+    };
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    state.refuse = true;
+    state.hold = true;
+    await expectStopped(requests);
+    await pick("Errors only");
+    await waitFor(() => expect(logRequests(requests).at(-1)!.get("level")).toBe("error"));
+    // Other filters, no answer yet: following, without the earlier refusal or any other error.
+    expect(screen.getByRole("status")).toHaveTextContent("Following: new lines appear by themselves.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(headerButton("Pause")).toBeInTheDocument();
+    // Back on the refused filters: a new run asks again, and stops again when refused.
+    const before = logRequests(requests).length;
+    await pick("All levels");
+    await waitFor(() => expect(logRequests(requests).length).toBe(before + 1));
+    expect(logRequests(requests).at(-1)!.get("level")).toBeNull();
+    await expectStopped(requests);
+    expect(logRequests(requests)).toHaveLength(before + 1);
+  });
+
+  it("ignores a refusal that arrives after the user paused", async () => {
+    let hold = false;
+    let refuse: (() => void) | null = null;
+    const { user, requests } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url) => {
+        if (!hold || !url.includes("/api/admin/logs")) return null;
+        hold = false;
+        return new Promise<Response>((resolve) => {
+          refuse = () => resolve(new Response("blocked", { status: 403 }));
+        }) as unknown as Response;
+      },
+    });
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    hold = true;
+    await waitFor(() => expect(refuse).not.toBeNull());
+    await user.click(headerButton("Pause"));
+    const shown = lines().length;
+    const sent = logRequests(requests).length;
+    refuse!();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.getByRole("status")).toHaveTextContent("Paused: new lines aren't fetched.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(lines()).toHaveLength(shown);
+    expect(logRequests(requests)).toHaveLength(sent);
   });
 
   it("starts nothing when an answer arrives after the user paused", async () => {

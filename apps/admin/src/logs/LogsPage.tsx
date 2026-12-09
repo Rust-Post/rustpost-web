@@ -164,26 +164,40 @@ function LogView() {
   const [paused, setPaused] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [stream, setStream] = useState<Stream>(EMPTY);
-  const [error, setError] = useState<unknown>(null);
   /** Where the log continues: the server's cursor, for the filters it belongs to. */
   const cursor = useRef<{ key: string; since: string | null }>({ key: "", since: null });
   /** The session refused the last request, and no request has succeeded since. */
   const refused = useRef(false);
   const filterKey = `${level}\u0000${target}\u0000${q}`;
-  /** One run of the polling loop: new filters or a retry start another. */
+  /** The polling loop for these filters; a retry starts another. */
   const run = `${filterKey}\u0001${generation}`;
-  /** The run that stopped because the session refused it, if any. */
-  const [stoppedRun, setStoppedRun] = useState<string | null>(null);
-  const stopped = stoppedRun === run;
+  /**
+   * What went wrong in the current run, if anything: the failure the page
+   * shows, and whether the session refused, which stops the run. The page
+   * and the polling both follow this one record, so the page never says it
+   * stopped while it polls, nor polls while it says so. It names its run,
+   * because a request of the previous run can still fail before React
+   * cleans that run up.
+   */
+  const [failure, setFailure] = useState<{ run: string; error: unknown; stop: boolean } | null>(null);
+  // Other filters, or a retry, start a run with nothing gone wrong: going
+  // back to filters that were refused asks again.
+  const [failureRun, setFailureRun] = useState(run);
+  if (failureRun !== run) {
+    setFailureRun(run);
+    setFailure(null);
+  }
+  const mine = failure?.run === run ? failure : null;
+  const error = mine?.error ?? null;
+  const stopped = mine?.stop === true;
   const following = !paused && !stopped;
   const restart = () => {
-    setError(null);
     setPaused(false);
     setGeneration((value) => value + 1);
   };
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || stopped) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
@@ -202,12 +216,13 @@ function LogView() {
         }
         cursor.current = { key: filterKey, since: answer.nextCursor };
         setStream((previous) => merge(previous, filterKey, answer, since !== null));
-        setError(null);
+        setFailure(null);
         timer = setTimeout(() => void poll(), logPolling.intervalMs);
-      } catch (failure) {
-        if (controller.signal.aborted || authLost(failure)) return;
-        setError(failure);
-        if (isSignedOut(failure) || isForbidden(failure)) {
+      } catch (reason) {
+        if (controller.signal.aborted || authLost(reason)) return;
+        const refusal = isSignedOut(reason) || isForbidden(reason);
+        setFailure({ run, error: reason, stop: refusal });
+        if (refusal) {
           // The session refused: it ended, lost the role, or is another
           // account's by now, and the gate is asking which. The lines and the
           // cursor were for the session before that, so they go, and nothing
@@ -215,7 +230,6 @@ function LogView() {
           refused.current = true;
           cursor.current = { key: "", since: null };
           setStream(EMPTY);
-          setStoppedRun(run);
           return;
         }
         // Anything else may pass.
@@ -227,7 +241,7 @@ function LogView() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [filterKey, level, target, q, paused, run, authLost, recheck]);
+  }, [filterKey, level, target, q, paused, stopped, run, authLost, recheck]);
 
   const current = stream.key === filterKey;
   const entries = current ? stream.entries : [];
@@ -291,7 +305,7 @@ function LogView() {
           <Trans>The server refused the request for the log, so the lines shown so far were cleared. Try again to start over from the newest lines.</Trans>
         </Alert>
       ) : error ? (
-        <LoadError error={error} onRetry={() => setGeneration((value) => value + 1)} />
+        <LoadError error={error} onRetry={restart} />
       ) : null}
       <Surface>
         <Box sx={{ pt: 2.5 }}>
