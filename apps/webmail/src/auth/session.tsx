@@ -105,9 +105,12 @@ export function AuthGate() {
   );
   const signedIn = state.status === "signed-in" ? state : null;
   // `expire` is bound to the shell: a component keeps the one of the shell it was rendered in, after that shell was replaced.
+  // One per shell, not per answer: a read that confirms the same account must not restart what depends on it.
+  const shell = signedIn?.shell ?? null;
+  const expire = useMemo(() => (shell ? () => controller.expire(shell) : null), [controller, shell]);
   const value = useMemo(
-    () => (signedIn ? { me: signedIn.me, shell: signedIn.shell, signOut, expire: () => controller.expire(signedIn.shell), reload } : null),
-    [signedIn, signOut, reload, controller],
+    () => (signedIn && expire ? { me: signedIn.me, shell: signedIn.shell, signOut, expire, reload } : null),
+    [signedIn, signOut, expire, reload],
   );
 
   if (state.status === "loading") return <ShellSkeleton />;
