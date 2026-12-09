@@ -111,6 +111,8 @@ class World {
   page: Page | null = null;
   /** Session generations, as the rules count them: one more whenever a session starts or ends. */
   generation = 0;
+  /** The generation the step's answer to a sign-out must end. */
+  ends: number | null = null;
   /** The generation a sign-out the server has not answered yet is ending. */
   leaving: number | null = null;
   /** The last reload whose answer changed the state, by the order the reads were asked. */
@@ -500,6 +502,8 @@ async function step(world: World): Promise<void> {
       world.cause = { kind: "logout", logout };
       const mode = world.pick(["acted", "acted", "acted after which it was lost", "lost before the server"] as const);
       world.log(`logout #${logout.id} answers: ${mode}`);
+      // The answer to the sign-out of the session on screen ends it (rules 5, 7).
+      if (logout.generation === world.generation) world.ends = world.generation;
       if (logout.generation !== world.generation) saw("a sign-out answered after the session changed");
       if (mode !== "lost before the server") world.cookie = null;
       if (mode === "acted") logout.resolve();
@@ -526,8 +530,9 @@ async function step(world: World): Promise<void> {
     actions.push([0.5, () => {
       world.cause = { kind: "ui", what: "sign out" };
       world.log("the user signs out");
-      // The rules count a session as ended from the sign-out on.
-      world.generation++;
+      // The rules count a session as ended from the sign-out on; a second click while it waits is the same sign-out (rule 7).
+      if (world.leaving === world.generation) saw("a sign-out clicked again while it waits");
+      else world.generation++;
       world.leaving = world.generation;
       const forgets = world.forgets;
       void world.controller.signOut().catch(() => undefined);
@@ -564,6 +569,8 @@ async function step(world: World): Promise<void> {
     }
   }
   await settleStep(world);
+  if (world.ends !== null && world.ends === world.generation) world.fail("rule 7", "the server answered the sign-out of the session on screen, and the session goes on");
+  world.ends = null;
   world.check();
 }
 
@@ -599,6 +606,7 @@ describe("session and handoff model", () => {
       "a read answered after one asked later",
       "a page mounted in strict mode",
       "a sign-out answered after the session changed",
+      "a sign-out clicked again while it waits",
     ];
     expect(Object.fromEntries(cases.map((what) => [what, (seen.get(what) ?? 0) > 0]))).toEqual(Object.fromEntries(cases.map((what) => [what, true])));
     console.log(Object.fromEntries(seen));

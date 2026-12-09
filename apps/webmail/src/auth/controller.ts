@@ -41,6 +41,9 @@ import type { Handoff } from "../settings/connected-apps/handoff.ts";
  * 6. Whatever was kept for an account is forgotten before another account's
  *    shell is built, when someone signs in, and when the session ends: at
  *    the sign-out click and again when the server has answered it.
+ * 7. A sign-out clicked again while the server has not answered the first
+ *    is the same sign-out: it asks nothing more and waits for the same
+ *    answer, and that answer ends the session.
  */
 export interface SessionIO {
   /** Who is signed in now (auth.me). */
@@ -101,6 +104,8 @@ export class SessionController {
   #answered = 0;
   /** The session a sign-out is ending, while the server has not answered it. */
   #leaving: number | null = null;
+  /** That sign-out, for a click on it again (rule 7). */
+  #signingOut: Promise<void> | null = null;
 
   constructor(io: SessionIO) {
     this.#io = io;
@@ -135,21 +140,27 @@ export class SessionController {
     this.#set({ status: "signed-in", me, shell: this.#shell(null) });
   }
 
-  async signOut(): Promise<void> {
+  signOut(): Promise<void> {
     this.#io.forgetAccount();
+    // Clicked again while the server has not answered: the same sign-out (rule 7).
+    if (this.#signingOut && this.#leaving === this.#session) return this.#signingOut;
     // The shell stays until the server answers, but what it asked before is not for any session after this one.
     const session = ++this.#session;
     this.#leaving = session;
-    try {
-      await this.#io.logout();
-    } finally {
-      // Not when the session ended otherwise meanwhile, or another one started (rule 5).
-      if (session === this.#session) {
-        // Again: until the answer the shell was still there with a cookie that worked.
-        this.#io.forgetAccount();
-        this.#set({ status: "anonymous", expired: false });
+    const signingOut = (async () => {
+      try {
+        await this.#io.logout();
+      } finally {
+        // Not when the session ended otherwise meanwhile, or another one started (rule 5).
+        if (session === this.#session) {
+          // Again: until the answer the shell was still there with a cookie that worked.
+          this.#io.forgetAccount();
+          this.#set({ status: "anonymous", expired: false });
+        }
       }
-    }
+    })();
+    this.#signingOut = signingOut;
+    return signingOut;
   }
 
   expire(): void {

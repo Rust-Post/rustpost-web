@@ -212,6 +212,31 @@ describe("session controller", () => {
     expect(calls).toEqual(["forget", "shell 1 for A", "forget", "anonymous"]);
   });
 
+  it("takes a second sign-out click while the first waits for the server as the same sign-out", async () => {
+    const { controller, logouts } = setup();
+    controller.signedIn(A);
+    const first = controller.signOut();
+    const second = controller.signOut();
+    expect(logouts).toHaveLength(1);
+    await logouts[0]!();
+    await Promise.all([first, second]);
+    expect(controller.getSnapshot()).toEqual({ status: "anonymous", expired: false });
+  });
+
+  it("signs out anew after a sign-out was answered and someone signed in again", async () => {
+    const { controller, logouts } = setup();
+    controller.signedIn(A);
+    const first = controller.signOut();
+    await logouts[0]!();
+    await first;
+    controller.signedIn(B);
+    const second = controller.signOut();
+    expect(logouts).toHaveLength(2);
+    await logouts[1]!();
+    await second;
+    expect(controller.getSnapshot().status).toBe("anonymous");
+  });
+
   it("does not end the session that began after a sign-out the server answers late", async () => {
     const { controller, logouts, signedIn, calls } = setup();
     controller.signedIn(A);
