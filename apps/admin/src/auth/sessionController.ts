@@ -5,8 +5,8 @@ export type SessionState =
   | { status: "loading" }
   | { status: "anonymous"; expired: boolean }
   | { status: "forbidden"; me: Me }
-  /** Another account is signed in than the one that was on screen, and the server didn't say what it may do. */
-  | { status: "unreachable" }
+  /** `me` is signed in, and the server didn't say what it may do here (rule 6). */
+  | { status: "unreachable"; me: Me }
   /** `shell` numbers the console this state shows; it changes with the account. */
   | { status: "admin"; me: AdminMe; shell: number };
 
@@ -54,8 +54,9 @@ type Answer =
   | { is: "forbidden"; me: Me }
   | { is: "nobody"; error: unknown }
   /**
-   * No answer (network, server error), or one that is no longer wanted.
-   * `seen` is the account the cookie belonged to, if the server got to say.
+   * Nothing about the role: no answer (network, server error), a refusal that
+   * the server contradicts, or an answer that is no longer wanted. `seen` is
+   * the account the cookie belonged to, if the server got to say.
    */
   | { is: "unknown"; error: unknown; seen?: Me };
 
@@ -65,7 +66,7 @@ type Answer =
  *
  * The session cookie is shared by every tab, so the answer can change behind
  * this tab's back, and several requests about it can be on their way at once.
- * Five rules keep their answers from crossing:
+ * Six rules keep their answers from crossing:
  *
  * 1. Only the controller's own questions (`adminMe`, `me`) and the user's
  *    actions here decide the state. A 401 or 403 of a page is a reason to
@@ -84,10 +85,19 @@ type Answer =
  *    sign-in that failed halfway) may use it.
  * 5. The console's requests carry the number of the shell that sent them. An
  *    answer for an older shell is no reason to ask anything.
+ * 6. The no-access page takes the server's word that the account holds no
+ *    admin role. The server can also say who is signed in without saying
+ *    what they may do: the admin API gave no answer, or it refused an
+ *    account that `me` calls an admin (so a proxy or a firewall refused, or
+ *    the refusal was for an earlier cookie). Then the tab keeps what it
+ *    shows only if that is about the same account and the server didn't
+ *    contradict it. Otherwise it shows the "can't tell" page for that
+ *    account, which offers to ask again: never the console or the no-access
+ *    page of another account, and never "no admin role" for an admin.
  *
- * Known limit: a check is up to four questions, and what they are about can
- * change between them. Three or more changes within one check (another tab
- * signing in with another account, or an administrator changing a role) can
+ * Known limit: an older server's `me` doesn't say whether the account is an
+ * admin, so two refusals in a row count as its word. A proxy that refuses
+ * twice, or another tab that changes the account during the check, can then
  * make the no-access page name an account that is an admin. The next check
  * puts it right.
  */
@@ -139,7 +149,9 @@ export class SessionController {
 
   /**
    * Signs in from the login page. Rejects with the failure to show there; the
-   * state, and whether checks may run, then stay as they were.
+   * state, and whether checks may run, then stay as they were. A sign-in that
+   * the server accepted without saying what the account may do is done: the
+   * "can't tell" page takes over (rule 6).
    */
   async signIn(username: string, password: string): Promise<void> {
     const mine = this.#act("in");
@@ -150,9 +162,13 @@ export class SessionController {
       if (this.#epoch !== mine) return;
       const answer = await this.#ask(() => this.#epoch !== mine);
       if (this.#epoch !== mine) return;
-      if (answer.is !== "admin" && answer.is !== "forbidden") throw answer.error;
+      if (answer.is === "nobody") throw answer.error;
+      const seen = answer.is === "unknown" ? answer.seen : undefined;
+      if (answer.is === "unknown" && !seen) throw answer.error;
       this.#following = true;
-      this.#set(answer.is === "admin" ? this.#admin(answer.me) : { status: "forbidden", me: answer.me });
+      if (answer.is === "admin") this.#set(this.#admin(answer.me));
+      else if (answer.is === "forbidden") this.#set({ status: "forbidden", me: answer.me });
+      else if (seen) this.#unsure(seen);
     } finally {
       this.#done(mine);
     }
@@ -267,6 +283,22 @@ export class SessionController {
   }
 
   /**
+   * The server says `seen` is signed in, and not what it may do (rule 6).
+   * What is on screen stays if it is about that account and the server
+   * didn't contradict it; otherwise the "can't tell" page replaces it.
+   */
+  #unsure(seen: Me): void {
+    const now = this.#state;
+    const same =
+      (now.status === "admin" || now.status === "forbidden" || now.status === "unreachable") &&
+      now.me.accountId === seen.accountId;
+    // The no-access page says the account is no admin, and the server now says it is.
+    const contradicted = now.status === "forbidden" && seen.admin === true;
+    if (same && !contradicted) return;
+    this.#set({ status: "unreachable", me: seen });
+  }
+
+  /**
    * Asks the server who the cookie belongs to: the admin API first, and when
    * it refuses, whom it refused (the cookie may not be the one this tab last
    * saw). Stops asking once `stale` says the answer is not wanted.
@@ -286,10 +318,13 @@ export class SessionController {
       } catch (error) {
         return failed(error);
       }
-      // Unless the server says the account is no admin, the refusal may have
-      // been for an earlier cookie, or come from a proxy. Ask once more to
-      // tell. (Older servers don't say either way.)
-      if (seen.admin === false || round === 2) return { is: "forbidden", me: seen };
+      if (seen.admin === false) return { is: "forbidden", me: seen };
+      // The server didn't say that the account is no admin, so the refusal
+      // may have been for an earlier cookie, or come from a proxy. Ask once
+      // more to tell. After two refusals, a server that calls the account an
+      // admin contradicts them: that is no word about the role (rule 6). An
+      // older server doesn't say either way, and the refusals stand.
+      if (round === 2) return seen.admin === true ? { is: "unknown", error: null, seen } : { is: "forbidden", me: seen };
       if (stale()) return { is: "unknown", error: null };
     }
   }
@@ -300,6 +335,7 @@ export class SessionController {
     if (this.#epoch !== mine) return;
     if (answer.is === "admin") this.#set(this.#admin(answer.me));
     else if (answer.is === "forbidden") this.#set({ status: "forbidden", me: answer.me });
+    else if (answer.is === "unknown" && answer.seen) this.#unsure(answer.seen);
     // Not signed in, or the server can't be reached: the login page.
     else this.#set({ status: "anonymous", expired: false });
     this.#runWanted();
@@ -331,7 +367,7 @@ export class SessionController {
     })();
   }
 
-  /** Asks the server who is signed in and follows the answer. No answer changes nothing. */
+  /** Asks the server who is signed in and follows the answer. No answer at all changes nothing. */
   async #checkOnce(): Promise<void> {
     const mine = this.#epoch;
     const answer = await this.#ask(() => this.#epoch !== mine);
@@ -342,15 +378,10 @@ export class SessionController {
     } else if (answer.is === "nobody") {
       this.#set(now.status === "anonymous" ? now : { status: "anonymous", expired: true });
     } else if (answer.is === "forbidden") {
-      // The same admin account, which the server still says is an admin: the
-      // 403 came from somewhere else (a proxy or a firewall). Stay.
-      if (now.status === "admin" && now.me.accountId === answer.me.accountId && answer.me.admin === true) return;
       if (now.status === "forbidden" && now.me.accountId === answer.me.accountId) return;
       this.#set({ status: "forbidden", me: answer.me });
-    } else if (answer.seen && (now.status === "admin" || now.status === "forbidden") && now.me.accountId !== answer.seen.accountId) {
-      // Another account is signed in, and the server didn't get to say what
-      // it may do. What is on screen belongs to the previous one: it goes.
-      this.#set({ status: "unreachable" });
+    } else if (answer.seen) {
+      this.#unsure(answer.seen);
     }
   }
 }

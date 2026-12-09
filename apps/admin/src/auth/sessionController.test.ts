@@ -71,12 +71,10 @@ class World {
   refusals = 0;
   readonly requests: Request[] = [];
   readonly sent: Record<string, number> = { me: 0, adminMe: 0, login: 0, logout: 0 };
-  /** How often another tab changed who is signed in. */
-  changes = 0;
-  /** The value of `changes` when each `me` and `adminMe` was sent. */
-  readonly changesAtQuestion: number[] = [];
   /** Sessions that a sign-in of this tab opened. */
   readonly own = new Set<number>();
+  /** The account of the last `me` answer that reached the tab. */
+  lastMe: Account | null = null;
   /** An older server: `me` doesn't say whether the account is an admin. */
   old = false;
   /** The answer of a sign-out of this tab is about to clear the cookie. */
@@ -111,7 +109,6 @@ class World {
    */
   send<T>(name: string, serve: (request: Request) => { value: T; arrive?: () => void }, signal?: AbortSignal): Promise<T> {
     this.sent[name] = (this.sent[name] ?? 0) + 1;
-    if (name === "me" || name === "adminMe") this.changesAtQuestion.push(this.changes);
     return new Promise<T>((resolve, reject) => {
       let answer: () => void = () => reject(new NetworkError("never reached the server"));
       const request: Request = {
@@ -163,7 +160,7 @@ class World {
       this.send("me", (request) => {
         const account = this.account(request.cookie);
         if (!account) throw problem(401, "auth.required");
-        return { value: this.me(account) };
+        return { value: this.me(account), arrive: () => (this.lastMe = account) };
       }),
     adminMe: () =>
       this.send("adminMe", (request) => {
@@ -221,8 +218,8 @@ async function flush() {
 const show = (state: SessionState) =>
   state.status === "admin"
     ? `admin(${state.me.accountId}#${state.shell})`
-    : state.status === "forbidden"
-      ? `forbidden(${state.me.accountId})`
+    : state.status === "forbidden" || state.status === "unreachable"
+      ? `${state.status}(${state.me.accountId})`
       : state.status === "anonymous"
         ? `anonymous(${state.expired ? "expired" : "plain"})`
         : state.status;
@@ -296,24 +293,37 @@ async function run(seed: number, steps: number) {
     if (before.status === "anonymous" && after.status === "anonymous" && after !== before) {
       fail(`${action}: the login page changed its message`);
     }
-    // The console of an admin never turns into "no access" for that same
-    // account when the server's answer still calls it an admin.
-    if (
-      before.status === "admin" &&
-      after.status === "forbidden" &&
-      after.me.accountId === before.me.accountId &&
-      after.me.admin === true
-    ) {
-      fail(`${action}: no access for the admin whose console was open`);
+    // Rule 6: the no-access page never names an account that the server's
+    // answer calls an admin, whatever a proxy refused and however often the
+    // account or its role changed during the check.
+    if (after.status === "forbidden" && after.me.admin === true) {
+      fail(`${action}: no access for ${after.me.accountId}, whom the server calls an admin`);
     }
-    // Without a proxy in the way, the no-access page doesn't name an account
-    // that the server's answer calls an admin.
-    // The controller asks twice to be sure (four questions). Three changes of
-    // account or role in between can still fool it; the next check puts that
-    // right, so only fewer changes break the rule.
-    if (!proxied && after !== before && after.status === "forbidden" && after.me.admin === true) {
-      const fourAgo = world.changesAtQuestion.at(-4) ?? 0;
-      if (world.changes - fourAgo < 3) fail(`${action}: no access for ${after.me.accountId}, who is an admin`);
+    // A page about one account stays as it is while the answers are about that
+    // account: it keeps what the user typed or saw (a retry message, for one).
+    if (
+      (before.status === "forbidden" || before.status === "unreachable") &&
+      after.status === before.status &&
+      after.me.accountId === before.me.accountId &&
+      after !== before
+    ) {
+      fail(`${action}: the ${before.status} page of ${before.me.accountId} started over`);
+    }
+    if (after.status === "unreachable") {
+      // Rule 6: the "can't tell" page is for an account the server didn't
+      // call a non-admin, it never replaces that account's own console, and
+      // only an answer to the controller's own questions brings it up.
+      if (after.me.admin === false) fail(`${action}: can't tell about ${after.me.accountId}, whom the server calls no admin`);
+      if (before.status === "admin" && before.me.accountId === after.me.accountId) {
+        fail(`${action}: the console closed although the account is the same`);
+      }
+      if (after !== before && !delivered?.startsWith("me:") && !delivered?.startsWith("adminMe:")) {
+        fail(`${action}: the can't-tell page came up without an answer to a question`);
+      }
+      // It names the account that the server last said is signed in.
+      if (after !== before && after.me.accountId !== world.lastMe) {
+        fail(`${action}: can't tell about ${after.me.accountId}, but the server last said ${world.lastMe ?? "nobody"}`);
+      }
     }
     // Rule 4: after signing out here, the only change left is to the login page.
     if (lockedOut) {
@@ -355,7 +365,7 @@ async function run(seed: number, steps: number) {
         signingIn = null;
         if (stopped) return;
         const after = session.getState();
-        if (after.status !== "admin" && after.status !== "forbidden") fail(`a sign-in resolved on ${show(after)}`);
+        if (after.status === "anonymous" || after.status === "loading") fail(`a sign-in resolved on ${show(after)}`);
         lockedOut = false;
       },
       () => {
@@ -459,14 +469,12 @@ async function run(seed: number, steps: number) {
     actions.push([
       `another tab signs in as ${other}`,
       () => {
-        world.changes += 1;
         world.jar = world.open(other);
       },
     ]);
     actions.push([
       "another tab signs out",
       () => {
-        world.changes += 1;
         if (world.jar !== null) world.sessions.delete(world.jar);
         world.jar = null;
       },
@@ -475,14 +483,12 @@ async function run(seed: number, steps: number) {
     actions.push([
       `the role of ${changed} changes`,
       () => {
-        world.changes += 1;
         world.admin[changed] = !world.admin[changed];
       },
     ]);
     actions.push([
       "the session ends on the server",
       () => {
-        world.changes += 1;
         if (world.jar !== null) world.sessions.delete(world.jar);
       },
     ]);
@@ -506,11 +512,11 @@ async function run(seed: number, steps: number) {
           "the user tries again",
           () => {
             triggers += 1;
-            session.tabReturned();
+            void session.retry();
           },
         ]);
       }
-      if (before.status === "admin" || before.status === "forbidden") {
+      if (before.status === "admin" || before.status === "forbidden" || before.status === "unreachable") {
         actions.push([
           "the user signs out",
           () => {
@@ -570,7 +576,7 @@ async function run(seed: number, steps: number) {
   const end = session.getState();
   const account = world.account();
   const expected = lockedOut || !account ? "anonymous" : world.admin[account] ? `admin(${account})` : `forbidden(${account})`;
-  const got = end.status === "admin" || end.status === "forbidden" ? `${end.status}(${end.me.accountId})` : end.status;
+  const got = end.status === "anonymous" || end.status === "loading" ? end.status : `${end.status}(${end.me.accountId})`;
   if (got !== expected) fail(`settled on ${show(end)}, expected ${expected}`);
   // No request storm: each reason to ask costs at most one round of questions.
   const budget = 4 * (triggers + signIns + 1);
@@ -639,6 +645,24 @@ describe("session controller", () => {
     expect(state()).toBe("admin(B#1)");
   });
 
+  it("asks nothing more after a sign-in once the checks asked for earlier are done", async () => {
+    const { session, answer, waiting, state } = tab();
+    session.start();
+    // A return to the tab during the first load: one check after it.
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("adminMe");
+    expect(state()).toBe("anonymous(plain)");
+    const signedIn = session.signIn("B", "right");
+    await flush();
+    await answer("login");
+    await answer("adminMe");
+    await signedIn;
+    expect(state()).toBe("admin(B#1)");
+    expect(waiting("adminMe")).toHaveLength(0);
+    expect(waiting("me")).toHaveLength(0);
+  });
+
   it("changes nothing when a check gets no answer", async () => {
     const { session, lose, answer, state } = tab("A");
     session.start();
@@ -659,7 +683,7 @@ describe("session controller", () => {
     expect(state()).toBe("forbidden(B)");
   });
 
-  it("stays when something else refuses an admin who still has the role", async () => {
+  it("keeps the console when something else refuses an admin who still has the role", async () => {
     const { world, session, answer, state, waiting } = tab("B");
     session.start();
     await answer("adminMe");
@@ -683,11 +707,121 @@ describe("session controller", () => {
     await answer("adminMe");
     await answer("me");
     await lose("adminMe");
-    expect(state()).toBe("unreachable");
+    expect(state()).toBe("unreachable(B)");
     // Trying again asks once more.
     session.tabReturned();
     await answer("adminMe");
     expect(state()).toBe("admin(B#2)");
+  });
+
+  it("can't tell, instead of no access, when something else refuses another admin twice", async () => {
+    const { world, session, answer, state, waiting } = tab("A");
+    session.start();
+    await answer("adminMe");
+    // Another tab signs in as B, an admin, and a proxy refuses the admin API twice.
+    world.jar = world.open("B");
+    world.refusals = 2;
+    session.tabReturned();
+    for (const name of ["adminMe", "me", "adminMe", "me"]) await answer(name);
+    expect(waiting("adminMe")).toHaveLength(0);
+    expect(state()).toBe("unreachable(B)");
+    const tried = session.retry();
+    await answer("adminMe");
+    await tried;
+    expect(state()).toBe("admin(B#2)");
+  });
+
+  it("can't tell, instead of no access, when the first load is refused twice for an admin", async () => {
+    const { world, session, answer, state } = tab("B");
+    world.refusals = 2;
+    session.start();
+    for (const name of ["adminMe", "me", "adminMe", "me"]) await answer(name);
+    expect(state()).toBe("unreachable(B)");
+  });
+
+  it("takes two refusals as an older server's word that the account is no admin", async () => {
+    const { world, session, answer, state } = tab("B");
+    world.old = true;
+    world.refusals = 2;
+    session.start();
+    for (const name of ["adminMe", "me", "adminMe", "me"]) await answer(name);
+    expect(state()).toBe("forbidden(B)");
+  });
+
+  it("leaves the no-access page when the server now calls the account an admin and something else refuses", async () => {
+    const { world, session, answer, state } = tab("U");
+    session.start();
+    await answer("adminMe");
+    await answer("me");
+    expect(state()).toBe("forbidden(U)");
+    world.admin.U = true;
+    world.refusals = 2;
+    session.tabReturned();
+    for (const name of ["adminMe", "me", "adminMe", "me"]) await answer(name);
+    expect(state()).toBe("unreachable(U)");
+  });
+
+  it("keeps the no-access page when the role of the same account can't be read", async () => {
+    const { world, session, answer, lose, state } = tab("U");
+    world.old = true;
+    session.start();
+    for (const name of ["adminMe", "me", "adminMe", "me"]) await answer(name);
+    expect(state()).toBe("forbidden(U)");
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("forbidden(U)");
+  });
+
+  it("ends a sign-in on the can't-tell page when the server accepts it and doesn't say what the account may do", async () => {
+    const { world, session, answer, lose, state } = tab("A");
+    session.start();
+    await answer("adminMe");
+    void session.signOut();
+    await answer("logout");
+    world.refusals = 1;
+    const signedIn = session.signIn("B", "right");
+    await flush();
+    for (const name of ["login", "adminMe", "me"]) await answer(name);
+    await lose("adminMe");
+    await signedIn;
+    expect(state()).toBe("unreachable(B)");
+    // The sign-in was not reported as failed, so the next answer may open the console.
+    session.tabReturned();
+    await answer("adminMe");
+    expect(state()).toBe("admin(B#2)");
+  });
+
+  it("moves the can't-tell page to the account that the server says is signed in now", async () => {
+    const { world, session, answer, lose, state } = tab("B");
+    world.refusals = 1;
+    session.start();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable(B)");
+    world.jar = world.open("A");
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable(A)");
+  });
+
+  it("can't tell from the login page either, once the server says who is signed in", async () => {
+    const { world, session, answer, lose, state } = tab();
+    session.start();
+    await answer("adminMe");
+    expect(state()).toBe("anonymous(plain)");
+    world.jar = world.open("B");
+    world.refusals = 1;
+    session.tabReturned();
+    await answer("adminMe");
+    await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable(B)");
   });
 
   it("keeps the console when the account is the same and its role can't be read", async () => {
@@ -768,7 +902,7 @@ describe("session controller", () => {
     await answer("adminMe");
     await answer("me");
     await lose("adminMe");
-    expect(state()).toBe("unreachable");
+    expect(state()).toBe("unreachable(U)");
     // By now U has no admin role: trying again shows no access.
     world.admin.U = false;
     const tried = session.retry();
@@ -790,15 +924,22 @@ describe("session controller", () => {
     await answer("adminMe");
     await answer("me");
     await lose("adminMe");
-    expect(state()).toBe("unreachable");
+    expect(state()).toBe("unreachable(B)");
   });
 
-  it("shows the login page when the first load can't read the role of the account it saw", async () => {
+  it("can't tell when the first load can't read the role of the account it saw", async () => {
     const { world, session, answer, lose, state } = tab("B");
     world.refusals = 1;
     session.start();
     await answer("adminMe");
     await answer("me");
+    await lose("adminMe");
+    expect(state()).toBe("unreachable(B)");
+  });
+
+  it("shows the login page when the first load gets no answer at all", async () => {
+    const { session, lose, state } = tab("B");
+    session.start();
     await lose("adminMe");
     expect(state()).toBe("anonymous(plain)");
   });
