@@ -455,6 +455,35 @@ describe("mock server: the account another tab signed in as", () => {
     expect(await bytes(accountId, upload.blobId)).toBe("%PDF-1.4 demo");
   });
 
+  it("says which account stores which bytes, for the dev server to serve downloads under that account", async () => {
+    const stored: [string, string, string][] = [];
+    const { client } = mockClient({ onBlobStored: (account, blob) => stored.push([account, blob.id, new TextDecoder().decode(blob.data)]) });
+    const upload = await client.upload(new Blob(["%PDF-1.4 demo"], { type: "application/pdf" }), "application/pdf");
+    expect(stored).toEqual([[accountId, upload.blobId, "%PDF-1.4 demo"]]);
+    const batch = client.batch();
+    batch.call("Email/set", {
+      accountId,
+      create: {
+        d1: {
+          mailboxIds: { [MAILBOX.drafts]: true },
+          from: [{ name: null, email: "demo@rustpost.test" }],
+          to: [{ name: null, email: OTHER_ACCOUNT.username }, { name: null, email: "demo@rustpost.test" }],
+          subject: "With a file",
+          textBody: [{ partId: "t", type: "text/plain" }],
+          bodyValues: { t: { value: "x" } },
+          attachments: [{ blobId: upload.blobId, name: "a.pdf", type: "application/pdf", disposition: "attachment" }],
+        },
+      },
+    });
+    batch.call("EmailSubmission/set", { accountId, create: { s1: { identityId: "I1", emailId: "#d1" } } });
+    await batch.send();
+    // The copy delivered to the other account, under its id and that account; the demo user's own copy needs nothing new.
+    expect(stored).toHaveLength(2);
+    const [owner, copied, bytes] = stored[1]!;
+    expect([owner, bytes]).toEqual([OTHER_ACCOUNT.accountId, "%PDF-1.4 demo"]);
+    expect(copied).not.toBe(upload.blobId);
+  });
+
   it("delivers a queued message to the account it was sent to, whoever holds the session when it arrives", async () => {
     vi.useFakeTimers();
     try {

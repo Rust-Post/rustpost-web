@@ -10,14 +10,19 @@ import { MOCK_BLOBS, MOCK_SESSION_COOKIE, MOCK_UPLOAD_PATH, type MockBlob } from
  * the download safety headers.
  */
 export function mockDownloads(): Plugin {
-  /** Bytes the in-page mock received as uploads, so downloads of them work. */
+  /**
+   * Bytes the in-page mock stored for an account (its uploads, and the
+   * attachments delivered to it), by "accountId/blobId": a download of them
+   * works under that account's address only, as blobs are per account.
+   */
   const uploaded = new Map<string, { type: string; body: Buffer }>();
   return {
     name: "rustpost:mock-downloads",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const signedIn = (req.headers.cookie ?? "").split(/;\s*/).includes(`${MOCK_SESSION_COOKIE}=1`);
-        const store = (req.url ?? "").startsWith(MOCK_UPLOAD_PATH) ? decodeURIComponent((req.url ?? "").slice(MOCK_UPLOAD_PATH.length)) : null;
+        const target = (req.url ?? "").startsWith(MOCK_UPLOAD_PATH) ? /^([^/]+)\/([^/?]+)$/.exec((req.url ?? "").slice(MOCK_UPLOAD_PATH.length)) : null;
+        const store = target ? `${decodeURIComponent(target[1] ?? "")}/${decodeURIComponent(target[2] ?? "")}` : null;
         if (store !== null && req.method === "PUT") {
           if (!signedIn) {
             res.statusCode = 401;
@@ -45,7 +50,7 @@ export function mockDownloads(): Plugin {
           return;
         }
         const blobId = decodeURIComponent(match[2] ?? "");
-        const upload = uploaded.get(blobId);
+        const upload = uploaded.get(`${decodeURIComponent(match[1] ?? "")}/${blobId}`);
         if (upload) {
           const name = decodeURIComponent(match[3] ?? "attachment");
           res.setHeader("Content-Type", new URL(req.url ?? "", "http://x").searchParams.get("type") ?? upload.type);

@@ -29,6 +29,9 @@ export function installMock(): MockServer {
       return false;
     }
   };
+  const realFetch = window.fetch.bind(window);
+  /** Bytes on their way to the dev server: a download of them waits for them. */
+  const mirroring = new Set<Promise<unknown>>();
   const server = new MockServer({
     latency: [120, 450],
     storage,
@@ -37,24 +40,24 @@ export function installMock(): MockServer {
     crypto: { samples: true, noDemoKey },
     signedInElsewhere: stored(OTHER_SIGN_IN_KEY, "other"),
     decisionAnswerLost: stored(LOST_DECISION_KEY, "lost"),
+    // Downloads are navigations the in-page mock cannot answer: hand the bytes
+    // an account stores (its uploads, and the attachments delivered to it) to
+    // the dev server, under that account, which then serves them like the sample files.
+    onBlobStored: (accountId, blob) => {
+      const put = realFetch(`${MOCK_UPLOAD_PATH}${encodeURIComponent(accountId)}/${encodeURIComponent(blob.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": blob.type },
+        body: blob.data.slice(0),
+      }).catch(() => undefined);
+      mirroring.add(put);
+      void put.finally(() => mirroring.delete(put));
+    },
   });
-  const realFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const answer = await server.handle(url, init);
-    if (answer?.status === 201 && /\/jmap\/upload\//.test(url)) {
-      // Downloads are navigations the in-page mock cannot answer: hand the
-      // bytes to the dev server, which then serves them like the sample files.
-      const { blobId } = (await answer.clone().json()) as { blobId: string };
-      const blob = server.blob(blobId);
-      if (blob) {
-        await realFetch(`${MOCK_UPLOAD_PATH}${encodeURIComponent(blobId)}`, {
-          method: "PUT",
-          headers: { "Content-Type": blob.type },
-          body: blob.data,
-        });
-      }
-    }
+    // An upload answers once the dev server holds its bytes, so a download right after it works.
+    await Promise.all(mirroring);
     return answer ?? realFetch(input, init);
   };
   console.info("[rustpost] mock mode: sign in as demo@rustpost.test / demo");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const SCREENS = process.env.SCREENSHOT_DIR ?? path.join("test-results", "screens");
@@ -202,6 +202,46 @@ test("compose and send a message to the demo user and see it arrive", async ({ p
 
   await page.getByRole("treeitem", { name: /Sent/ }).click();
   await expect(page.getByRole("option", { name: /Smoke test: hello from the composer/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("an attachment sent to the mock's other account downloads for that account, and only under it", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await page.getByRole("button", { name: "New message" }).first().click();
+  const window = composer(page);
+  const to = window.getByRole("combobox", { name: "To" });
+  for (const address of ["work@rustpost.test", "demo@rustpost.test"]) {
+    await to.fill(address);
+    await to.press("Enter");
+  }
+  await window.getByRole("textbox", { name: "Subject" }).fill("Notes for the work account");
+  await window.getByTestId("compose-file-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("bytes for work") });
+  await expect(window.getByText("notes.txt")).toBeVisible();
+  await expect(window.getByText(/Draft saved/)).toBeVisible({ timeout: 15_000 });
+  await window.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Message sent")).toBeVisible();
+  // Both copies are delivered together: once the demo user's arrives, so has the other account's.
+  await expect(page.getByRole("option", { name: /Notes for the work account/ })).toBeVisible({ timeout: 15_000 });
+
+  // The mock's stand-in for another tab signing in as the other account; Connected apps learns of it and builds that account's shell.
+  await page.evaluate(() => localStorage.setItem("rustpost.mock.signedInElsewhere", "other"));
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Connected apps" }).click();
+  await expect(page.getByRole("button", { name: "Account: Work Account", includeHidden: true })).toHaveCount(1);
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close settings" }).click();
+
+  await page.getByRole("option", { name: /Notes for the work account/ }).click();
+  const link = page.getByRole("link", { name: /Download notes\.txt/ });
+  const href = (await link.getAttribute("href"))!;
+  expect(href).toMatch(/^\/jmap\/download\/B5e3a8c0\//);
+  const download = page.waitForEvent("download");
+  await link.click();
+  const saved = await (await download).path();
+  expect(readFileSync(saved, "utf8")).toBe("bytes for work");
+  // Blobs are per account: the same blob under the demo user's address is not served.
+  const mine = await page.request.get(href.replace("/B5e3a8c0/", "/A7c2f9d1/"));
+  expect(mine.status()).toBe(404);
   expect(errors).toEqual([]);
 });
 

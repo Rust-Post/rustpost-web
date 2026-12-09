@@ -68,6 +68,13 @@ export interface MockServerOptions {
   signedInElsewhere?: () => boolean;
   /** True makes a consent decision take effect and then answer 502, as when the answer is lost on the way back. */
   decisionAnswerLost?: () => boolean;
+  /**
+   * Called when an account stores bytes a download may ask for: an upload, or
+   * the copy of an attachment delivered from another account. In the browser,
+   * downloads are navigations the in-page mock cannot answer, so install.ts
+   * hands these to the dev server, under the account they belong to.
+   */
+  onBlobStored?: (accountId: string, blob: StoredBlob) => void;
 }
 
 const USERNAME = DEMO_USERNAME;
@@ -284,6 +291,7 @@ export class MockServer {
       canSend: this.#options.canSend,
       crypto,
       recordSent,
+      blobStored: (accountId, blob) => this.#options.onBlobStored?.(accountId, blob),
       deliver: (from, sent, recipients) => {
         const raw = from.blobs.get(sent.blobId);
         // The sender's own blobs among the attachments (an upload, not a shared sample), read when the message is sent.
@@ -425,7 +433,9 @@ export class MockServer {
     const data = await bytesOf(body);
     if (data.byteLength > MAX_UPLOAD_BYTES) return problem(413, "request.invalid", "Upload too large");
     const id = this.#nextId("B");
-    account.blobs.set(id, { id, type, size: data.byteLength, data });
+    const blob = { id, type, size: data.byteLength, data };
+    account.blobs.set(id, blob);
+    this.#options.onBlobStored?.(account.id, blob);
     return json({ accountId, blobId: id, type, size: data.byteLength }, 201);
   }
 
@@ -684,6 +694,8 @@ interface MailHost {
   recordSent: (recipients: { address: string; name: string | null }[]) => void;
   /** Hands a sent message to the accounts of this server among its recipients. */
   deliver: (from: MailAccount, sent: Email, recipients: string[]) => void;
+  /** An account stored bytes a download may ask for (MockServerOptions.onBlobStored). */
+  blobStored: (accountId: string, blob: StoredBlob) => void;
 }
 
 /**
@@ -1268,7 +1280,9 @@ class MailAccount {
     const copies = new Map<string, string>();
     for (const [from, blob] of attached) {
       const copyId = this.#host.nextId("B");
-      this.blobs.set(copyId, { ...blob, id: copyId, data: blob.data.slice(0) });
+      const copied = { ...blob, id: copyId, data: blob.data.slice(0) };
+      this.blobs.set(copyId, copied);
+      this.#host.blobStored(this.id, copied);
       copies.set(from, copyId);
     }
     const copy: Email = {
