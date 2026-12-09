@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { vi } from "vitest";
 import { App } from "../App.tsx";
 import { MockAdminServer } from "../mock/server.ts";
@@ -14,10 +15,12 @@ export interface RenderOptions {
   path?: string;
   /** Answer some requests differently (return null to let the mock answer). */
   intercept?: (url: string, init: RequestInit) => Response | null;
+  /** Render in React's StrictMode, as the real build does (`main.tsx`). */
+  strict?: boolean;
 }
 
 /** Renders the whole console against the in-process mock server. */
-export function renderApp({ signedInAs, locale, path = "/", intercept }: RenderOptions = {}) {
+export function renderApp({ signedInAs, locale, path = "/", intercept, strict = false }: RenderOptions = {}) {
   const server = new MockAdminServer();
   if (signedInAs) server.signInAs(signedInAs);
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -32,7 +35,8 @@ export function renderApp({ signedInAs, locale, path = "/", intercept }: RenderO
   window.history.replaceState(null, "", `${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`);
   resetRouter();
   const user = userEvent.setup();
-  const view = render(<App locale={locale} />);
+  const app = <App locale={locale} />;
+  const view = render(strict ? <StrictMode>{app}</StrictMode> : app);
   /** Requests sent so far, as `METHOD path?query`. */
   const requests = () =>
     fetchMock.mock.calls.map(([input, init]) => {

@@ -699,16 +699,97 @@ describe("session", () => {
     server.signInAs("lucia@example.org");
     failing = true;
     backToThisTab();
-    expect(await screen.findByRole("heading", { name: "The account changed, and the server didn't answer" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
+    expect(screen.getByText("lucia@example.org")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
     // Trying again says so when the server still doesn't answer.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server. Check your connection and try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Still no answer about this account. Try again later.");
     failing = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: "Account: Lucía Fernández" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  });
+
+  it("keeps Try again busy until the server has answered, and only then says it still can't tell", async () => {
+    let blocked = true;
+    let release: (() => void) | null = null;
+    const { user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => {
+        if (!url.endsWith("/api/admin/me")) return null;
+        if (release === null && blocked) return new Response("blocked", { status: 403 });
+        // While trying again, the answer waits until the test releases it, and is refused again.
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(new Response("blocked", { status: 403 }));
+        }) as unknown as Response;
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
+    release = () => {};
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(release).not.toBeNull());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in with another account" })).toBeDisabled();
+    blocked = true;
+    // Answer each admin question of the retry as it comes.
+    for (let i = 0; i < 2; i += 1) {
+      await waitFor(() => expect(release).toBeInstanceOf(Function));
+      const answer = release!;
+      release = () => {};
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await screen.findByRole("alert")).toHaveTextContent("Still no answer about this account. Try again later.");
+    expect(screen.getByRole("button", { name: "Sign in with another account" })).toBeEnabled();
+  });
+
+  it("loads the console in StrictMode, as the real build renders it", async () => {
+    const { requests } = renderApp({ signedInAs: "admin@rustpost.test", strict: true });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // StrictMode mounts the gate twice; the first load is stopped before it is asked again.
+    expect(requests().filter((request) => request === "GET /api/admin/me").length).toBeLessThanOrEqual(2);
+    expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+  });
+
+  it("starts the can't-tell page over when it is about another account", async () => {
+    const { server, user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => (url.endsWith("/api/admin/me") ? new Response("blocked", { status: 403 }) : null),
+    });
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    server.signInAs("priya@rustpost.test");
+    backToThisTab();
+    expect(await screen.findByText("priya@rustpost.test")).toBeInTheDocument();
+    // Nobody tried again for this account yet.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("doesn't offer to try again while signing in with another account from the can't-tell page", async () => {
+    let release: (() => void) | null = null;
+    const { user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => {
+        if (url.endsWith("/api/admin/me")) return new Response("blocked", { status: 403 });
+        if (url.endsWith("/api/auth/logout")) {
+          return new Promise<Response>((resolve) => {
+            release = () => resolve(new Response(null, { status: 204 }));
+          }) as unknown as Response;
+        }
+        return null;
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign in with another account" }));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(release).not.toBeNull());
+    release!();
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
   });
 
   it("lets the user sign in with another account from the unreachable page", async () => {
@@ -726,10 +807,43 @@ describe("session", () => {
     server.signInAs("lucia@example.org");
     failing = true;
     backToThisTab();
-    expect(await screen.findByRole("heading", { name: "The account changed, and the server didn't answer" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Sign in with another account" }));
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
     expect(requests()).toContain("POST /api/auth/logout");
+  });
+
+  it("doesn't say that an admin has no role when a proxy refuses the admin API after the account changed", async () => {
+    let blocked = false;
+    const { server, user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      // Something in front of the server refuses, every time; the server itself calls the account an admin.
+      intercept: (url) => (blocked && url.endsWith("/api/admin/me") ? new Response("blocked", { status: 403 }) : null),
+    });
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    server.signInAs("priya@rustpost.test");
+    blocked = true;
+    backToThisTab();
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
+    expect(screen.getByText("priya@rustpost.test")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You don't have access to the admin console" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+    blocked = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Account: Priya Natarajan" })).toBeInTheDocument();
+  });
+
+  it("doesn't say that an admin has no role when a proxy refuses the admin API as the page loads", async () => {
+    let blocked = true;
+    const { user } = renderApp({
+      signedInAs: "admin@rustpost.test",
+      intercept: (url) => (blocked && url.endsWith("/api/admin/me") ? new Response("blocked", { status: 403 }) : null),
+    });
+    expect(await screen.findByRole("heading", { name: "The console can't tell what this account may do" })).toBeInTheDocument();
+    expect(screen.getByText("admin@rustpost.test")).toBeInTheDocument();
+    blocked = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
   });
 
   it("takes a 401 with any problem code as a reason to ask who is signed in", async () => {

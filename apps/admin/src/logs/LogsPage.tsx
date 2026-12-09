@@ -26,10 +26,10 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { CopyButton, EmptyState, PageHeader } from "@rustpost/ui";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType } from "react";
-import { problemCode } from "../api/http.ts";
 import { PROBLEM_MESSAGES } from "../api/problems.ts";
 import { trackingApi, type LogAnswer, type LogLine } from "../api/tracking.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
+import { isForbidden, isSignedOut } from "../auth/sessionController.ts";
 import { ListToolbar, SearchField, useDebounced } from "../components/ListToolbar.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Surface } from "../components/Surface.tsx";
@@ -154,6 +154,7 @@ function LogView() {
   const { t, i18n } = useLingui();
   const { intl } = useLocale();
   const authLost = useAuthLost();
+  const { recheck } = useSession();
   const levelId = useId();
   const [level, setLevel] = useState("");
   const [targetText, setTargetText] = useState("");
@@ -163,13 +164,40 @@ function LogView() {
   const [paused, setPaused] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [stream, setStream] = useState<Stream>(EMPTY);
-  const [error, setError] = useState<unknown>(null);
   /** Where the log continues: the server's cursor, for the filters it belongs to. */
   const cursor = useRef<{ key: string; since: string | null }>({ key: "", since: null });
+  /** The session refused the last request, and no request has succeeded since. */
+  const refused = useRef(false);
   const filterKey = `${level}\u0000${target}\u0000${q}`;
+  /** The polling loop for these filters; a retry starts another. */
+  const run = `${filterKey}\u0001${generation}`;
+  /**
+   * What went wrong in the current run, if anything: the failure the page
+   * shows, and whether the session refused, which stops the run. The page
+   * and the polling both follow this one record, so the page never says it
+   * stopped while it polls, nor polls while it says so. It names its run,
+   * because a request of the previous run can still fail before React
+   * cleans that run up.
+   */
+  const [failure, setFailure] = useState<{ run: string; error: unknown; stop: boolean } | null>(null);
+  // Other filters, or a retry, start a run with nothing gone wrong: going
+  // back to filters that were refused asks again.
+  const [failureRun, setFailureRun] = useState(run);
+  if (failureRun !== run) {
+    setFailureRun(run);
+    setFailure(null);
+  }
+  const mine = failure?.run === run ? failure : null;
+  const error = mine?.error ?? null;
+  const stopped = mine?.stop === true;
+  const following = !paused && !stopped;
+  const restart = () => {
+    setPaused(false);
+    setGeneration((value) => value + 1);
+  };
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || stopped) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
@@ -180,15 +208,32 @@ function LogView() {
           controller.signal,
         );
         if (controller.signal.aborted) return;
+        if (refused.current) {
+          // The session answers again after refusing: it may be another
+          // account's by now. These lines start a new stream; ask whose it is.
+          refused.current = false;
+          recheck();
+        }
         cursor.current = { key: filterKey, since: answer.nextCursor };
         setStream((previous) => merge(previous, filterKey, answer, since !== null));
-        setError(null);
+        setFailure(null);
         timer = setTimeout(() => void poll(), logPolling.intervalMs);
-      } catch (failure) {
-        if (controller.signal.aborted || authLost(failure)) return;
-        setError(failure);
-        // Losing the role is final; anything else may pass.
-        if (problemCode(failure) !== "admin.forbidden") timer = setTimeout(() => void poll(), logPolling.retryMs);
+      } catch (reason) {
+        if (controller.signal.aborted || authLost(reason)) return;
+        const refusal = isSignedOut(reason) || isForbidden(reason);
+        setFailure({ run, error: reason, stop: refusal });
+        if (refusal) {
+          // The session refused: it ended, lost the role, or is another
+          // account's by now, and the gate is asking which. The lines and the
+          // cursor were for the session before that, so they go, and nothing
+          // more is fetched until the user asks.
+          refused.current = true;
+          cursor.current = { key: "", since: null };
+          setStream(EMPTY);
+          return;
+        }
+        // Anything else may pass.
+        timer = setTimeout(() => void poll(), logPolling.retryMs);
       }
     };
     void poll();
@@ -196,7 +241,7 @@ function LogView() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [filterKey, level, target, q, paused, generation, authLost]);
+  }, [filterKey, level, target, q, paused, stopped, run, authLost, recheck]);
 
   const current = stream.key === filterKey;
   const entries = current ? stream.entries : [];
@@ -222,11 +267,11 @@ function LogView() {
         description={t`What the server process is logging right now, to see a problem while it happens.`}
         actions={
           <Button
-            variant={paused ? "contained" : "outlined"}
-            startIcon={paused ? <PlayArrowIcon /> : <PauseIcon />}
-            onClick={() => setPaused(!paused)}
+            variant={following ? "outlined" : "contained"}
+            startIcon={following ? <PauseIcon /> : <PlayArrowIcon />}
+            onClick={() => (stopped ? restart() : setPaused(!paused))}
           >
-            {paused ? <Trans>Resume</Trans> : <Trans>Pause</Trans>}
+            {following ? <Trans>Pause</Trans> : <Trans>Resume</Trans>}
           </Button>
         }
       />
@@ -246,7 +291,22 @@ function LogView() {
           </Trans>
         )}
       </Alert>
-      {error ? <LoadError error={error} onRetry={() => setGeneration((value) => value + 1)} /> : null}
+      {stopped ? (
+        <Alert
+          severity="warning"
+          role="alert"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={restart}>
+              <Trans>Try again</Trans>
+            </Button>
+          }
+        >
+          <Trans>The server refused the request for the log, so the lines shown so far were cleared. Try again to start over from the newest lines.</Trans>
+        </Alert>
+      ) : error ? (
+        <LoadError error={error} onRetry={restart} />
+      ) : null}
       <Surface>
         <Box sx={{ pt: 2.5 }}>
           <ListToolbar>
@@ -276,8 +336,20 @@ function LogView() {
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, px: { xs: 2, sm: 3 }, pb: 1.5 }}>
           <Typography variant="body2" role="status" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, fontWeight: 600 }}>
-            {paused ? <PauseIcon aria-hidden sx={{ fontSize: 18 }} /> : <PlayArrowIcon aria-hidden sx={{ fontSize: 18 }} />}
-            {paused ? <Trans>Paused: new lines aren't fetched.</Trans> : <Trans>Following: new lines appear by themselves.</Trans>}
+            {stopped ? (
+              <SyncProblemIcon aria-hidden sx={{ fontSize: 18 }} />
+            ) : paused ? (
+              <PauseIcon aria-hidden sx={{ fontSize: 18 }} />
+            ) : (
+              <PlayArrowIcon aria-hidden sx={{ fontSize: 18 }} />
+            )}
+            {stopped ? (
+              <Trans>Stopped: the server refused the last request.</Trans>
+            ) : paused ? (
+              <Trans>Paused: new lines aren't fetched.</Trans>
+            ) : (
+              <Trans>Following: new lines appear by themselves.</Trans>
+            )}
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {current && <Trans>{shown} lines shown</Trans>}
@@ -287,7 +359,7 @@ function LogView() {
           ref={box}
           role="log"
           aria-label={t`Server log`}
-          aria-live={paused ? "off" : "polite"}
+          aria-live={following ? "polite" : "off"}
           tabIndex={0}
           onScroll={(event) => {
             const element = event.currentTarget;
@@ -295,7 +367,13 @@ function LogView() {
           }}
           sx={{ maxHeight: { xs: "60dvh", md: "62dvh" }, minHeight: 160, overflow: "auto", borderTop: 1, borderColor: "divider" }}
         >
-          {!current && paused ? (
+          {!current && stopped ? (
+            <EmptyState
+              icon={<SyncProblemIcon />}
+              title={<Trans>Stopped</Trans>}
+              description={<Trans>Try again to fetch the log from its newest lines.</Trans>}
+            />
+          ) : !current && paused ? (
             <EmptyState icon={<PauseIcon />} title={<Trans>Paused</Trans>} description={<Trans>Resume to fetch the lines that match these filters.</Trans>} />
           ) : !current ? (
             !error && (
