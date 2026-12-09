@@ -189,6 +189,19 @@ describe("session controller", () => {
     expect(signedIn().me).toBe(B);
   });
 
+  it("does not end the session on an auth.required answer older than one already used", async () => {
+    const { controller, reads, signedIn } = setup();
+    controller.signedIn(A);
+    const older = controller.reload();
+    const newer = controller.reload();
+    await reads[1]!.answer(A);
+    expect(await newer).toBe("same");
+    // The older read reached the server while another tab had signed out, before it signed in again.
+    await reads[0]!.fail(new ProblemError(401, { code: "auth.required" }));
+    expect(await older).toBe("stale");
+    expect(signedIn().me.accountId).toBe("A");
+  });
+
   it("ends the session when a read that is still current answers auth.required", async () => {
     const { controller, reads, calls } = setup();
     controller.signedIn(A);

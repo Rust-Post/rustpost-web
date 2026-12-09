@@ -201,14 +201,18 @@ class World {
     this.#linksAtPrev = this.links;
     this.log(`  state ${show(prev)} -> ${show(next)}`);
     const read = cause.kind === "read" ? cause.read : null;
-    const applied = (changed: boolean) => {
-      const reload = read?.reload;
-      if (!read || !reload) return this.fail("rule 3", `the state changed without a session read: ${describeCause(cause)}`);
+    /** Whatever a reload's answer does, a session or a shell built, or a session ended, it may do it only when all of these hold (rules 3 to 5). */
+    const usable = (read: Read, reload: NonNullable<Read["reload"]>) => {
       if (read.signal?.aborted) this.fail("rule 3", `read #${read.id} was given up, and its answer was used`);
       if (reload.generation !== this.generation) this.fail("rule 4", `read #${read.id} was asked in another session, and its answer was used`);
       if (reload.leaving || this.leaving === this.generation) this.fail("rule 4", `read #${read.id} was used while a sign-out waited for the server`);
       if (prev.status !== "signed-in" || prev.shell.id !== reload.shell) this.fail("rule 3", `read #${read.id} was asked from shell ${reload.shell}, not from the one on screen`);
       if (reload.asked < this.lastApplied) this.fail("rule 5", `read #${read.id} was answered after a read asked later`);
+    };
+    const applied = (changed: boolean) => {
+      const reload = read?.reload;
+      if (!read || !reload) return this.fail("rule 3", `the state changed without a session read: ${describeCause(cause)}`);
+      usable(read, reload);
       this.lastApplied = Math.max(this.lastApplied, reload.asked);
       if (prev.status === "signed-in" && next.status === "signed-in" && (prev.me.accountId !== next.me.accountId) !== changed) {
         this.fail("rule 1", `the shell was ${changed ? "" : "not "}built anew, from ${prev.me.accountId} to ${next.me.accountId}`);
@@ -247,11 +251,7 @@ class World {
     if (next.status === "anonymous") {
       if (prev.status === "signed-in" && !forgot) this.fail("rule 6", "the session ended and the account was not forgotten");
       if (cause.kind === "logout" && cause.logout.generation !== this.generation) this.fail("rule 5", `logout #${cause.logout.id} ended a session that started after it`);
-      if (read?.reload) {
-        if (read.signal?.aborted || read.reload.generation !== this.generation || prev.status !== "signed-in" || prev.shell.id !== read.reload.shell) {
-          this.fail("rule 3", `read #${read.id}, given up or asked by another session or shell, ended the session`);
-        }
-      }
+      if (read?.reload) usable(read, read.reload);
       if (read && !read.reload && (prev.status !== "loading" || read.signal?.aborted)) this.fail("rule 3", "a first read given up, or answered after the session had started, was used");
       this.generation++;
       return;
