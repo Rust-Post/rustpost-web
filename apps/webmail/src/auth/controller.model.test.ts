@@ -198,27 +198,6 @@ class World {
     return answer;
   }
 
-  /**
-   * A request of `shell` answered auth.required: the controller may ask who is
-   * signed in for it (rule 8), and that read is checked like any other.
-   */
-  authRequired(shell: Shell) {
-    this.#reload = {
-      asked: 0,
-      generation: this.generation,
-      leaving: this.leaving === this.generation,
-      shell: shell.id,
-      handoff: null,
-      back: false,
-      operation: null,
-      page: null,
-    };
-    const reads = this.reads.length;
-    this.controller.expire(shell);
-    this.#reload = null;
-    if (this.reads.length > reads) saw("an auth.required that asks who is signed in");
-  }
-
   /** Every change of state the controller makes, checked against what caused it. */
   #changed(): void {
     const prev = this.#prev;
@@ -284,8 +263,9 @@ class World {
       if (cause.kind === "logout" && cause.logout.generation !== this.generation) this.fail("rule 5", `logout #${cause.logout.id} ended a session that started after it`);
       if (read?.reload) usable(read, read.reload);
       // Rule 8: an auth.required answers for the shell that asked, and ends the session only while that shell is the current one.
-      // Rule 8: an auth.required of another request than a session read ends nothing by itself; only the read it asks for can.
-      if (cause.kind === "expired" || cause.kind === "list") this.fail("rule 8", `${describeCause(cause)} ended ${show(prev)} without a session read`);
+      const asker = cause.kind === "expired" ? cause.shell : cause.kind === "list" ? cause.list.page.shell : null;
+      if (asker && (prev.status !== "signed-in" || prev.shell.id !== asker.id)) this.fail("rule 8", `an auth.required for shell ${asker.id} ended ${show(prev)}`);
+      if (asker && this.leaving === this.generation) this.fail("rule 8", `an auth.required for shell ${asker.id} ended the session while its sign-out waited`);
       if (read && !read.reload && (prev.status !== "loading" || read.signal?.aborted)) this.fail("rule 3", "a first read given up, or answered after the session had started, was used");
       this.generation++;
       return;
@@ -412,7 +392,7 @@ class World {
       .catch((error: unknown) => {
         if (signal.aborted) return;
         if (error instanceof ProblemError && error.status === 401) {
-          this.authRequired(page.shell);
+          this.controller.expire(page.shell);
           return;
         }
         page.load = "error";
@@ -500,7 +480,7 @@ async function step(world: World): Promise<void> {
       world.log(`a late request of shell ${shell.id} answers auth.required`);
       const state = world.controller.getSnapshot();
       if (state.status !== "signed-in" || state.shell !== shell) saw("auth.required from a shell replaced since");
-      world.authRequired(shell);
+      world.controller.expire(shell);
     }]);
   }
   if (world.reads.length > 0) {
@@ -587,7 +567,7 @@ async function step(world: World): Promise<void> {
       // Another request of the shell on screen (a mail poll, a calendar load) answers auth.required.
       world.cause = { kind: "expired", shell: screen.shell };
       world.log(`a request of shell ${screen.shell.id}, on screen, answers auth.required`);
-      world.authRequired(screen.shell);
+      world.controller.expire(screen.shell);
     }]);
     actions.push([1, () => {
       world.cause = { kind: "ui", what: "another caller" };
@@ -654,7 +634,6 @@ describe("session and handoff model", () => {
       "a sign-out answered after the session changed",
       "a sign-out clicked again while it waits",
       "auth.required from a shell replaced since",
-      "an auth.required that asks who is signed in",
     ];
     expect(Object.fromEntries(cases.map((what) => [what, (seen.get(what) ?? 0) > 0]))).toEqual(Object.fromEntries(cases.map((what) => [what, true])));
     console.log(Object.fromEntries(seen));

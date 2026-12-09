@@ -1037,11 +1037,9 @@ describe("connected apps when another tab signs in as someone else", () => {
     const other = await settingsOf(OTHER_ACCOUNT.displayName);
     expect(await within(other).findByText("No app has access to your mail.")).toBeInTheDocument();
 
-    // The first shell's poll answers now: it was for a shell that is gone, and asks nothing and ends nothing.
-    const reads = calls(fetchMock, "GET", "/api/auth/me").length;
+    // The first shell's poll answers now: it was for a shell that is gone, and ends nothing.
     poll.held!();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(calls(fetchMock, "GET", "/api/auth/me")).toHaveLength(reads);
     expect(screen.queryByRole("heading", { level: 1, name: "Sign in" })).not.toBeInTheDocument();
     expect(other).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}`, hidden: true })).toBeInTheDocument();

@@ -182,10 +182,7 @@ describe("session controller", () => {
     const { controller, reads, signedIn } = setup();
     controller.signedIn(A);
     const reloaded = controller.reload();
-    // Another request answers auth.required, and the session read it asks confirms it.
-    controller.expire(signedIn().shell);
-    await reads[1]!.fail(new ProblemError(401, { code: "auth.required" }));
-    expect(controller.getSnapshot().status).toBe("anonymous");
+    controller.expire();
     controller.signedIn(B);
     await reads[0]!.fail(new ProblemError(401, { code: "auth.required" }));
     expect(await reloaded).toBe("stale");
@@ -240,32 +237,32 @@ describe("session controller", () => {
     expect(controller.getSnapshot().status).toBe("anonymous");
   });
 
-  it("does not end the session that began after a sign-out clicked as the session ended", async () => {
-    const { controller, reads, logouts, signedIn } = setup();
-    controller.signedIn(A);
-    const shell = signedIn().shell;
-    // The session ends; React has not taken the shell away yet when Sign out is clicked in it.
-    controller.expire(shell);
-    await reads[0]!.fail(new ProblemError(401, { code: "auth.required" }));
-    const out = controller.signOut();
-    controller.signedIn(B);
-    const next = signedIn().shell;
-    await logouts[0]!();
-    await out;
-    expect(signedIn().shell).toBe(next);
-  });
-
-  it("asks nothing for an auth.required while a sign-out waits, and ends the session as a sign-out", async () => {
-    const { controller, reads, logouts, signedIn } = setup();
+  it("ends the session as a sign-out, not an expiry, when a request answers auth.required while the sign-out waits", async () => {
+    const { controller, logouts, signedIn } = setup();
     controller.signedIn(A);
     const shell = signedIn().shell;
     const out = controller.signOut();
     // A mail poll sent with the cookie the server has just deleted.
     controller.expire(shell);
-    expect(reads).toHaveLength(0);
+    expect(signedIn().shell).toBe(shell);
     await logouts[0]!();
     await out;
     expect(controller.getSnapshot()).toEqual({ status: "anonymous", expired: false });
+  });
+
+  it("does not end the session that began after a sign-out the server answers late", async () => {
+    const { controller, logouts, signedIn, calls } = setup();
+    controller.signedIn(A);
+    const out = controller.signOut();
+    controller.expire();
+    controller.signedIn(B);
+    const shell = signedIn().shell;
+    calls.length = 0;
+    await logouts[0]!();
+    await out;
+    expect(signedIn().shell).toBe(shell);
+    // Nor does it forget what the new session keeps.
+    expect(calls).toEqual([]);
   });
 
   it("ends nothing on an auth.required of a shell replaced since, and ends the session on one of the shell on screen", async () => {
@@ -277,35 +274,16 @@ describe("session controller", () => {
     expect(await changed).toBe("changed");
     const second = signedIn().shell;
     calls.length = 0;
-    // A mail poll of the first shell, sent before the new one was built, answers late: it asks nothing.
+    // A mail poll of the first shell, sent before the new one was built, answers late.
     controller.expire(first);
-    expect(reads).toHaveLength(1);
     expect(signedIn().shell).toBe(second);
     expect(calls).toEqual([]);
-    // One of the shell on screen asks who is signed in, and the session ends when that read answers auth.required too.
     controller.expire(second);
-    expect(reads).toHaveLength(2);
-    expect(signedIn().shell).toBe(second);
-    await reads[1]!.fail(new ProblemError(401, { code: "auth.required" }));
     expect(controller.getSnapshot()).toEqual({ status: "anonymous", expired: true });
   });
 
-  it("keeps the session when an auth.required answers a request sent before a session read already used", async () => {
-    const { controller, reads, signedIn } = setup();
-    controller.signedIn(A);
-    const shell = signedIn().shell;
-    // Another tab signed out and in again; the session read says A is signed in.
-    const confirmed = controller.reload(undefined, undefined, undefined, shell);
-    await reads[0]!.answer(A);
-    expect(await confirmed).toBe("same");
-    // A mail poll sent while the cookie was gone answers now: a reason to ask, and the answer is that A is signed in.
-    controller.expire(shell);
-    await reads[1]!.answer(A);
-    expect(signedIn().shell).toBe(shell);
-  });
-
   it("ends nothing on an auth.required that answers after the session ended", async () => {
-    const { controller, logouts, reads, signedIn } = setup();
+    const { controller, logouts, signedIn } = setup();
     controller.signedIn(A);
     const shell = signedIn().shell;
     const out = controller.signOut();
@@ -316,7 +294,6 @@ describe("session controller", () => {
     controller.signedIn(B);
     controller.expire(shell);
     expect(signedIn().me).toBe(B);
-    expect(reads).toHaveLength(0);
   });
 
   it("signs in once when the first read is asked twice and the first one was given up (strict mode)", async () => {
