@@ -195,6 +195,117 @@ describe("logs", () => {
   });
 });
 
+describe("logs when the session refuses", () => {
+  it("doesn't ask who is signed in while the log follows normally", async () => {
+    const { requests } = renderApp({ signedInAs: ADMIN, path: "/logs" });
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    const asked = requests().filter((request) => request === "GET /api/admin/me").length;
+    const polls = logRequests(requests).length;
+    await waitFor(() => expect(logRequests(requests).length).toBeGreaterThan(polls + 3));
+    expect(requests().filter((request) => request === "GET /api/admin/me")).toHaveLength(asked);
+  });
+
+  const STOPPED = "The server refused the request for the log, so the lines shown so far were cleared. Try again to start over from the newest lines.";
+  const adminQuestions = (requests: () => string[]) => requests().filter((request) => request === "GET /api/admin/me").length;
+
+  /** The page after a refusal that left the console open: stopped, and saying so. */
+  async function expectStopped(requests: () => string[]) {
+    expect(await screen.findByRole("alert")).toHaveTextContent(STOPPED);
+    expect(screen.getByRole("status")).toHaveTextContent("Stopped: the server refused the last request.");
+    expect(headerButton("Resume")).toBeInTheDocument();
+    expect(lines()).toHaveLength(0);
+    expect(within(screen.getByRole("log", { name: "Server log" })).getByText("Stopped")).toBeInTheDocument();
+    // Neither the role nor the session is blamed: the gate kept the console.
+    expect(screen.queryByText("Your admin role doesn't allow this.")).not.toBeInTheDocument();
+    const sent = logRequests(requests).length;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(logRequests(requests)).toHaveLength(sent);
+    return sent;
+  }
+
+  it("stops after a proxy's 403 while the server still calls the admin an admin, and starts over on Try again", async () => {
+    const state = { refuse: false };
+    const { user, server, requests } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url) => (state.refuse && url.includes("/api/admin/logs") ? new Response("blocked", { status: 403 }) : null),
+    });
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    state.refuse = true;
+    const sent = await expectStopped(requests);
+    // The gate asked and kept the console of the same admin.
+    expect(screen.getByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+
+    state.refuse = false;
+    server.tracking.appendLog({ message: "after the refusal" });
+    const asked = adminQuestions(requests);
+    await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("after the refusal")).toBeInTheDocument();
+    // The stream starts over, without the cursor of the run that was refused...
+    expect(logRequests(requests)[sent]!.get("since")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Following: new lines appear by themselves.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // ...the first answer makes the gate ask whose session it is, once.
+    await waitFor(() => expect(adminQuestions(requests)).toBe(asked + 1));
+    const polls = logRequests(requests).length;
+    await waitFor(() => expect(logRequests(requests).length).toBeGreaterThan(polls + 3));
+    expect(adminQuestions(requests)).toBe(asked + 1);
+  });
+
+  it("stops after a 401 while the gate can't reach the server, and follows the account signed in by then", async () => {
+    const state = { offline: false, refuse: false };
+    const { user, server, requests } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url) => {
+        if (state.offline && url.endsWith("/api/admin/me")) return Promise.reject(new TypeError("offline")) as unknown as Response;
+        return state.refuse && url.includes("/api/admin/logs") ? problem(401, "auth.required") : null;
+      },
+    });
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    state.offline = true;
+    state.refuse = true;
+    const sent = await expectStopped(requests);
+    expect(screen.queryByText("Your session has ended. Sign in again.")).not.toBeInTheDocument();
+
+    // Meanwhile another server administrator signed in with the same browser.
+    server.signInAs("priya@rustpost.test");
+    state.refuse = false;
+    state.offline = false;
+    // Resume in the header starts over too.
+    await user.click(headerButton("Resume"));
+    await waitFor(() => expect(logRequests(requests).length).toBeGreaterThan(sent));
+    expect(logRequests(requests)[sent]!.get("since")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Account: Priya Natarajan" })).toBeInTheDocument();
+  });
+
+  it("starts nothing when an answer arrives after the user paused", async () => {
+    let hold = false;
+    let release: (() => void) | null = null;
+    const { user, server, requests } = renderApp({
+      signedInAs: ADMIN,
+      path: "/logs",
+      intercept: (url, init) => {
+        if (!hold || !url.includes("/api/admin/logs")) return null;
+        hold = false;
+        // The server answers; the answer reaches the page only when released, whatever the signal says.
+        const answer = server.handle(url, { ...init, signal: undefined });
+        return new Promise<Response>((resolve) => {
+          release = () => void answer.then((response) => resolve(response!));
+        }) as unknown as Response;
+      },
+    });
+    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    hold = true;
+    await waitFor(() => expect(release).not.toBeNull());
+    await user.click(headerButton("Pause"));
+    const sent = logRequests(requests).length;
+    release!();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(logRequests(requests)).toHaveLength(sent);
+  });
+});
+
 describe("mock log", () => {
   it("answers with the newest lines, then only what is new, and resets on a foreign cursor", async () => {
     const server = new MockAdminServer();

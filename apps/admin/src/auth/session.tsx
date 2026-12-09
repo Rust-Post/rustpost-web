@@ -112,7 +112,7 @@ export function AuthGate() {
 
   if (state.status === "loading") return <Loading />;
   if (state.status === "forbidden") return <NotAuthorized me={state.me} onSignOut={signOut} />;
-  if (state.status === "unreachable") return <Unreachable onRetry={retry} onSignOut={signOut} />;
+  if (state.status === "unreachable") return <Unreachable key={state.me.accountId} me={state.me} onRetry={retry} onSignOut={signOut} />;
   if (state.status === "anonymous" || !value) {
     return <LoginPage expired={state.status === "anonymous" && state.expired} signIn={signIn} />;
   }

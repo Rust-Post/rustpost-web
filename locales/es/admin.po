@@ -538,10 +538,6 @@ msgstr "Una dirección o un dominio permitidos solo cuentan cuando el mensaje de
 msgid "An S3 bucket: AWS or a compatible service such as Garage, Cloudflare R2 or Backblaze B2 (needed for several servers)"
 msgstr "Un bucket S3: AWS o un servicio compatible como Garage, Cloudflare R2 o Backblaze B2 (necesario para varios servidores)"
 
-#: apps/admin/src/auth/Unreachable.tsx
-msgid "Another tab signed in with a different account. The console can't tell yet what that account may do, so it closed what was open."
-msgstr "Otra pestaña inició sesión con una cuenta distinta. La consola todavía no sabe qué puede hacer esa cuenta, así que cerró lo que estaba abierto."
-
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
 msgstr "La respuesta no cuenta"
@@ -660,7 +656,6 @@ msgid "Can be left empty: the server has keys in its environment."
 msgstr "Puede quedar vacío: el servidor tiene claves en su entorno."
 
 #: apps/admin/src/api/problems.ts
-#: apps/admin/src/auth/Unreachable.tsx
 msgid "Can't reach the server. Check your connection and try again."
 msgstr "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo."
 
@@ -3190,6 +3185,18 @@ msgstr "Paso {number} de {total}: {title}"
 msgid "Steps the filter took: {steps}"
 msgstr "Pasos que dio el filtro: {steps}"
 
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "Still no answer about this account. Try again later. If this keeps happening, check your connection, or ask whoever runs the proxy or firewall in front of the server."
+msgstr "Sigue sin haber respuesta sobre esta cuenta. Vuelve a intentarlo más tarde. Si sigue pasando, revisa tu conexión o pregunta a quien administra el proxy o el cortafuegos que hay delante del servidor."
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Stopped"
+msgstr "Detenido"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Stopped: the server refused the last request."
+msgstr "Detenido: el servidor rechazó la última solicitud."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Storage"
@@ -3285,10 +3292,6 @@ msgstr "Texto en la línea"
 msgid "That user no longer exists."
 msgstr "Ese usuario ya no existe."
 
-#: apps/admin/src/auth/Unreachable.tsx
-msgid "The account changed, and the server didn't answer"
-msgstr "La cuenta cambió y el servidor no respondió"
-
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "The address and port the service listens on are set in the [managesieve] section of rustpost.toml. This server listens on <0>{listener}</0>."
 msgstr "La dirección y el puerto en los que escucha el servicio se configuran en la sección [managesieve] de rustpost.toml. Este servidor escucha en <0>{listener}</0>."
@@ -3376,6 +3379,10 @@ msgstr "La configuración se escribió en <0>{configPath}</0> y el servidor de c
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The connection was not encrypted."
 msgstr "La conexión no estaba cifrada."
+
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "The console can't tell what this account may do"
+msgstr "La consola no sabe qué puede hacer esta cuenta"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The copy has its own outbound trace."
@@ -3830,6 +3837,10 @@ msgstr "El servidor no registró ningún evento de este mensaje."
 msgid "The server records the quota but doesn't enforce it yet: mail keeps arriving above it."
 msgstr "El servidor registra la cuota pero todavía no la aplica: el correo sigue llegando aunque se supere."
 
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "The server refused the request for the log, so the lines shown so far were cleared. Try again to start over from the newest lines."
+msgstr "El servidor rechazó la solicitud del registro, así que se borraron las líneas que se mostraban. Vuelve a intentarlo para empezar de nuevo desde las líneas más recientes."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The server reported a problem this version of the console can't explain. Compare what DNS answered with the expected value."
 msgstr "El servidor informó de un problema que esta versión de la consola no sabe explicar. Compara lo que respondió el DNS con el valor esperado."
@@ -4258,8 +4269,13 @@ msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y dest
 
 #: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/components/LoadError.tsx
+#: apps/admin/src/logs/LogsPage.tsx
 msgid "Try again"
 msgstr "Reintentar"
+
+#: apps/admin/src/logs/LogsPage.tsx
+msgid "Try again to fetch the log from its newest lines."
+msgstr "Vuelve a intentarlo para obtener el registro desde sus líneas más recientes."
 
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Try another search or filter."
@@ -4538,6 +4554,10 @@ msgstr "No puedes desactivar tu propia cuenta."
 #: apps/admin/src/auth/NotAuthorized.tsx
 msgid "You don't have access to the admin console"
 msgstr "No tienes acceso a la consola de administración"
+
+#: apps/admin/src/auth/Unreachable.tsx
+msgid "You're signed in as <0>{username}</0>, but the server didn't say what this account may do here. Either it didn't answer, or a proxy or firewall in between refused the request."
+msgstr "Has iniciado sesión como <0>{username}</0>, pero el servidor no ha dicho qué puede hacer esta cuenta aquí. O no ha respondido, o un proxy o un cortafuegos intermedio ha rechazado la solicitud."
 
 #: apps/admin/src/auth/NotAuthorized.tsx
 msgid "You're signed in as <0>{username}</0>, which has no admin role. Ask a server administrator if you need one. Your mail is in the webmail."
