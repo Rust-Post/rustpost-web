@@ -680,14 +680,32 @@ describe("consent and the session", () => {
     const { fetchMock } = open(CLAUDE);
     await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
     const real = fetchMock.getMockImplementation()!;
+    // The session ended: the decision and the session read that it leads to both answer auth.required.
     fetchMock.mockImplementation(async (input, init) =>
-      String(input).endsWith("/decide")
+      String(input).endsWith("/decide") || String(input).endsWith("/api/auth/me")
         ? new Response(JSON.stringify({ status: 401, code: "auth.required" }), { status: 401, headers: { "Content-Type": "application/problem+json" } })
         : real(input, init),
     );
     await user.click(screen.getByRole("button", { name: "Allow" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Your session has ended. Sign in again.");
+    expect(navigated).toEqual([]);
+  });
+
+  it("stays on the consent page, and says the request failed, when the decision answers auth.required but the session goes on", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = open(CLAUDE);
+    await screen.findByRole("heading", { level: 1, name: "Let Claude use your mail?" });
+    const real = fetchMock.getMockImplementation()!;
+    // Sent while another tab had signed out and before it signed in again: the session read says the user is signed in.
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/decide")
+        ? new Response(JSON.stringify({ status: 401, code: "auth.required" }), { status: 401, headers: { "Content-Type": "application/problem+json" } })
+        : real(input, init),
+    );
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveTextContent("Sign in");
     expect(navigated).toEqual([]);
   });
 

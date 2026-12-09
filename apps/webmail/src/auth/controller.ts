@@ -37,18 +37,23 @@ import type { Handoff } from "../settings/connected-apps/handoff.ts";
  *    answered in that wait builds nothing.
  * 5. The answer of a read asked later is never undone by one asked earlier
  *    (rule 3's last condition), and a sign-out answered after the session it
- *    ended was replaced leaves the new one alone.
+ *    ended was replaced leaves the new one alone. Nothing ends a session
+ *    while its sign-out waits (rules 4, 8), but the click may come when the
+ *    session has just ended, before React has taken the shell away.
  * 6. Whatever was kept for an account is forgotten before another account's
  *    shell is built, when someone signs in, and when the session ends: at
  *    the sign-out click and again when the server has answered it.
  * 7. A sign-out clicked again while the server has not answered the first
  *    is the same sign-out: it asks nothing more and waits for the same
  *    answer, and that answer ends the session.
- * 8. An auth.required answer ends the session only for the shell whose
- *    request it answers (`expire(from)`), and only while that shell is the
- *    current one: a request of a shell replaced since, such as a mail poll
- *    sent before another account's shell was built, or of a session that
- *    ended, ends nothing.
+ * 8. An auth.required answer to any other request than a session read is a
+ *    reason to ask who is signed in, not a fact (`expire(from)`): the
+ *    request may have been sent before a session read already used, or
+ *    while a sign-out waits. It asks only for the shell whose request it
+ *    answers, while that shell is the current one, so a request of a shell
+ *    replaced since (a mail poll sent before another account's shell was
+ *    built) or of a session that ended asks nothing. The session then ends
+ *    only by that read, under rules 3 to 5.
  */
 export interface SessionIO {
   /** Who is signed in now (auth.me). */
@@ -168,10 +173,17 @@ export class SessionController {
     return signingOut;
   }
 
-  /** A request answered auth.required: `from` is the shell that asked it (rule 8); without it, the session on screen. */
-  expire(from?: Shell): void {
-    const state = this.#state;
-    if (from !== undefined && (state.status !== "signed-in" || state.shell.id !== from.id)) return;
+  /**
+   * A request of `from` answered auth.required (rule 8): who is signed in is
+   * asked again, for that shell, and the session ends if that read answers
+   * auth.required too.
+   */
+  expire(from: Shell): void {
+    // A shell that is not the current one, a session that ended or a sign-out that waits ask nothing (reload).
+    void this.reload(undefined, undefined, undefined, from).catch(() => undefined);
+  }
+
+  #end(): void {
     this.#io.forgetAccount();
     this.#session++;
     this.#set({ status: "anonymous", expired: true });
@@ -200,7 +212,7 @@ export class SessionController {
     } catch (error) {
       if (!isAuthRequired(error)) throw error;
       if (!this.#current(ticket, signal)) return STALE;
-      this.expire();
+      this.#end();
       return STALE;
     }
     const now = this.#current(ticket, signal);

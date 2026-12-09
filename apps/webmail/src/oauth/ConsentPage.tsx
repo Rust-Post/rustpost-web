@@ -166,8 +166,10 @@ export default function ConsentPage() {
     navigateTo(redirect);
   };
   const fail = (error: unknown) => {
+    // A reason to ask who is signed in (controller.ts, rule 8): the login page takes this page's place if the
+    // session ended. If it did not, the request failed, and the page says so.
     if (isAuthRequired(error)) expire();
-    else setState({ status: "error", message: oauthErrorMessage(error), retry: !isOAuthRefusal(error) });
+    setState({ status: "error", message: oauthErrorMessage(error), retry: !isOAuthRefusal(error) });
   };
   const recheck = () => {
     setState({ status: "checking" });
