@@ -73,6 +73,12 @@ describe("plain-text alternative", () => {
     expect([...cids]).toEqual(["a1@rustpost"]);
   });
 
+  it("drops inline images whose Content-ID could not travel in a header", () => {
+    const { html, cids } = prepareEmailHtml(`<p><img src="blob:x/1" data-cid='a"><script>x</script>'><img src="blob:x/2" data-cid="a b@c"><img src="blob:x/3" data-cid="ok@c"></p>`);
+    expect(html).toBe('<p><img src="cid:ok@c"></p>');
+    expect([...cids]).toEqual(["ok@c"]);
+  });
+
   it("normalizes links and refuses dangerous schemes", () => {
     expect(normalizeLink("example.org")).toBe("https://example.org");
     expect(normalizeLink("ana@example.org")).toBe("mailto:ana@example.org");

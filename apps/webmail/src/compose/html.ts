@@ -204,20 +204,27 @@ export function cleanPastedHtml(html: string): string {
 }
 
 /**
+ * Characters a Content-ID never holds: the header wraps it in `<…>`, and it
+ * has no double quotes, spaces or controls. `data-cid` can come from a received
+ * message (a quoted or forwarded inline image), so it is checked here.
+ */
+const NOT_IN_CONTENT_ID = /[<>"\s\x00-\x1f\x7f]/;
+
+/**
  * The HTML that leaves: inline images point at their parts by Content-ID
  * (`cid:`), and editor-only attributes are gone. Images that are only local
- * previews without a part are dropped.
+ * previews without a part, or whose Content-ID is malformed, are dropped.
  */
 export function prepareEmailHtml(html: string): { html: string; cids: Set<string> } {
   const doc = parse(html);
   const cids = new Set<string>();
   for (const image of Array.from(doc.body.querySelectorAll("img"))) {
     const cid = image.getAttribute("data-cid");
-    if (cid) {
+    if (cid && !NOT_IN_CONTENT_ID.test(cid)) {
       image.setAttribute("src", `cid:${cid}`);
       image.removeAttribute("data-cid");
       cids.add(cid);
-    } else if (/^blob:/i.test(image.getAttribute("src") ?? "")) {
+    } else if (cid || /^blob:/i.test(image.getAttribute("src") ?? "")) {
       image.remove();
     }
   }
