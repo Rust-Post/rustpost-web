@@ -161,6 +161,28 @@ describe("composer", () => {
     for (const part of create.d1!.attachments) expect(server.blob(part.blobId)).toBeTruthy();
   });
 
+  it("forwards inline images under new Content-IDs that the HTML and the parts share", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("option", { name: /LA-20931/ }));
+    await screen.findByRole("heading", { name: /LA-20931/ });
+    await user.keyboard("f");
+    await waitFor(() => expect(composer()).toBeTruthy());
+    const root = composer();
+    const body = within(root).getByRole("textbox", { name: "Message body" });
+    await waitFor(() => expect(body.querySelectorAll("img[data-cid]")).toHaveLength(2));
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "kenji@wrenhollow.example{Enter}");
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Message sent")).toBeInTheDocument();
+    const create = jmapCalls(server).filter(([name, args]) => name === "Email/set" && args.create).at(-1)![1].create as Record<string, { attachments: { cid?: string }[]; bodyValues: Record<string, { value: string }> }>;
+    const cids = create.d1!.attachments.map((part) => part.cid);
+    expect(cids).toEqual([expect.stringMatching(/@rustpost$/), expect.stringMatching(/@rustpost$/)]);
+    const html = Object.values(create.d1!.bodyValues).map((body) => body.value).join("");
+    for (const cid of cids) expect(html).toContain(`src="cid:${cid}"`);
+    expect(html).not.toMatch(/cid:[^"]*libreria-atlantida/i);
+  });
+
   it("swaps the signature when the From address changes", async () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true });

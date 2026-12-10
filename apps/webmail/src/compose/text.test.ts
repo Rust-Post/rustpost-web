@@ -74,9 +74,14 @@ describe("plain-text alternative", () => {
   });
 
   it("drops inline images whose Content-ID could not travel in a header", () => {
-    const { html, cids } = prepareEmailHtml(`<p><img src="blob:x/1" data-cid='a"><script>x</script>'><img src="blob:x/2" data-cid="a b@c"><img src="blob:x/3" data-cid="a\u0085b@c"><img src="blob:x/4" data-cid="ok@c"></p>`);
-    expect(html).toBe('<p><img src="cid:ok@c"></p>');
-    expect([...cids]).toEqual(["ok@c"]);
+    for (const cid of ['a"b@c', "a<b@c", "a>b@c", "a b@c", "a\u0001b@c", "a\u007fb@c", "a\u0085b@c"]) {
+      const image = document.createElement("img");
+      image.setAttribute("src", "blob:x/1");
+      image.setAttribute("data-cid", cid);
+      expect(prepareEmailHtml(`<p>${image.outerHTML}</p>`), JSON.stringify(cid)).toEqual({ html: "<p></p>", cids: new Set() });
+    }
+    expect(prepareEmailHtml('<p><img src="https://x.example/a.png" data-cid="a<b@c"></p>')).toEqual({ html: "<p></p>", cids: new Set() });
+    expect(prepareEmailHtml(`<p><img src="blob:x/1" data-cid="o'k@c"></p>`)).toEqual({ html: `<p><img src="cid:o'k@c"></p>`, cids: new Set(["o'k@c"]) });
   });
 
   it("normalizes links and refuses dangerous schemes", () => {
@@ -169,9 +174,24 @@ describe("reply and forward", () => {
     expect(quote).toContain("Hi");
   });
 
-  it("keeps inline images that are carried along, marked with their Content-ID", () => {
-    const quote = quotedBody(original, new Map([["logo", "blob:local/1"]]));
-    expect(quote).toContain('<img src="blob:local/1" data-cid="logo">');
+  it("keeps inline images that are carried along, marked with their new Content-ID", () => {
+    const quote = quotedBody(original, new Map([["logo", { url: "blob:local/1", cid: "n1@rustpost" }]]));
+    expect(quote).toContain('<img src="blob:local/1" data-cid="n1@rustpost">');
+  });
+
+  it("ignores markers written by the sender", () => {
+    for (const forged of ["data:image/png;rp-cid,%E0", "data:image/png;rp-cid,logo"]) {
+      const email: Email = { ...original, bodyValues: { ...original.bodyValues, "2": { value: `<p>Hi <img src="cid:logo"><img src="${forged}"></p>`, isEncodingProblem: false, isTruncated: false } } };
+      expect(quotedBody(email, new Map([["logo", { url: "blob:local/1", cid: "n1@rustpost" }]]))).toBe('<p>Hi <img src="blob:local/1" data-cid="n1@rustpost"></p>');
+    }
+  });
+
+  it("does not reuse a received Content-ID that would not survive the trip back", () => {
+    for (const received of ["Image001.PNG@01DA", "a\u0085b@c"]) {
+      const email: Email = { ...original, bodyValues: { ...original.bodyValues, "2": { value: `<p><img src="cid:${received}"></p>`, isEncodingProblem: false, isTruncated: false } } };
+      const quote = quotedBody(email, new Map([[received.toLowerCase(), { url: "blob:local/1", cid: "n1@rustpost" }]]));
+      expect(prepareEmailHtml(quote)).toEqual({ html: '<p><img src="cid:n1@rustpost"></p>', cids: new Set(["n1@rustpost"]) });
+    }
   });
 
   it("quotes plain text as paragraphs, escaped", () => {

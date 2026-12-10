@@ -4,7 +4,8 @@
  * new message starts with.
  */
 import type { Email, KeyType } from "@rustpost/jmap-client";
-import type { DraftController, DraftFields } from "../../compose/draft.ts";
+import { type DraftController, type DraftFields, newContentId } from "../../compose/draft.ts";
+import type { CarriedImage } from "../../compose/quote.ts";
 import { cachedRead } from "../reading/cache.ts";
 
 const ENCRYPTED = new Set(["pgp-encrypted", "pgp-inline-encrypted", "smime-encrypted"]);
@@ -23,7 +24,7 @@ export interface ProtectedOriginal {
   email: Email;
   protection: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>;
   /** Inline images and attachments of the decrypted content, kept in the browser. */
-  localParts?: { inline: Map<string, string>; pending: Pending };
+  localParts?: { inline: Map<string, CarriedImage>; pending: Pending };
   /** An encrypted draft that was not decrypted in this tab. */
   locked: boolean;
 }
@@ -36,15 +37,16 @@ export function protectedOriginal(email: Email, isDraft = false): ProtectedOrigi
   if (!read?.email) return { email, protection: encrypted ? { encrypt: true, cryptoType: type } : {}, locked: encrypted && isDraft };
   const marker = isDraft ? draftMarker(read.innerHeaders) : null;
   const protection = marker ? { sign: marker.sign, encrypt: marker.encrypt, cryptoType: marker.type } : read.encrypted ? { encrypt: true, cryptoType: type } : {};
-  const inline = new Map<string, string>();
+  const inline = new Map<string, CarriedImage>();
   const pending: Pending = [];
   for (const part of read.parts) {
     const blob = new Blob([part.data.slice() as Uint8Array<ArrayBuffer>], { type: part.part.type });
-    const cid = part.part.cid?.replace(/^<|>$/g, "");
-    if (cid && part.part.type.startsWith("image/") && part.part.disposition !== "attachment") {
+    const received = part.part.cid?.replace(/^<|>$/g, "");
+    if (received && part.part.type.startsWith("image/") && part.part.disposition !== "attachment") {
       const previewUrl = URL.createObjectURL(blob);
-      inline.set(cid.toLowerCase(), previewUrl);
-      pending.push({ name: part.part.name ?? cid, type: part.part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
+      const cid = newContentId();
+      inline.set(received.toLowerCase(), { url: previewUrl, cid });
+      pending.push({ name: part.part.name ?? received, type: part.part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
     } else {
       pending.push({ name: part.part.name ?? "attachment", type: part.part.type, size: blob.size, bytes: Promise.resolve(blob) });
     }

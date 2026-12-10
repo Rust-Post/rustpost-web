@@ -18,8 +18,8 @@ import { useToast } from "../shell/toasts.tsx";
 import { AddressBook, ContactsSource, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
-import { DEFAULT_MAX_UPLOAD, DraftController, type DraftAttachment, type DraftFields } from "./draft.ts";
-import { forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
+import { DEFAULT_MAX_UPLOAD, DraftController, newContentId, type DraftAttachment, type DraftFields } from "./draft.ts";
+import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { initialBody, signatureBlock } from "./signature.ts";
 
 interface Session {
@@ -119,17 +119,18 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   /** Fetches inline images for the editor and lists every part to carry over. */
   const carryParts = useCallback(
     async (email: Email, includeAttachments: boolean) => {
-      const inline = new Map<string, string>();
+      const inline = new Map<string, CarriedImage>();
       const pending: Parameters<DraftController["addPending"]>[0] = [];
       const referenced = inlineParts(email);
       await Promise.all(
         referenced.map(async (part) => {
           try {
             const blob = await fetchPart(store, part);
-            const cid = stripCid(part.cid ?? "");
+            const received = stripCid(part.cid ?? "");
             const previewUrl = URL.createObjectURL(blob);
-            inline.set(cid.toLowerCase(), previewUrl);
-            pending.push({ name: part.name ?? cid, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
+            const cid = newContentId();
+            inline.set(received.toLowerCase(), { url: previewUrl, cid });
+            pending.push({ name: part.name ?? received, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
           } catch {
             // The image is left out of the quote.
           }

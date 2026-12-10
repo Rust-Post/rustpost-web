@@ -179,7 +179,7 @@ function travelHtml(): string {
 
 function inlineLogoHtml(): string {
   return `<div style="font-family:Arial,sans-serif;max-width:560px;color:#222">
-  <p><img src="cid:logo@libreria-atlantida" width="120" height="40" alt="Librería Atlántida"></p>
+  <p><img src="cid:Logo@Libreria-Atlantida" width="120" height="40" alt="Librería Atlántida"></p>
   <h2 style="color:#b5532f;margin:16px 0 8px">Tu pedido está en camino</h2>
   <p>Hola, tu pedido <b>#LA-20931</b> salió hoy de nuestro almacén.</p>
   <table style="border-collapse:collapse;width:100%;margin:12px 0">
@@ -210,7 +210,7 @@ const SPECS: Spec[] = [
   { mailbox: "inbox", from: people.news, subject: "Issue 612: async closures, faster builds and mail at scale", ago: 95, unread: true, html: newsletterHtml() },
   { mailbox: "inbox", from: people.priya, to: [ME, people.daniel], subject: "Q3 report: numbers for the board", ago: m(3), flagged: true, attachments: ["Bq3r9c", "Bc4h2t"], text: "Hi both,\n\nAttached is the Q3 report with the traffic chart. Highlights:\n\n• Revenue up 18% quarter over quarter\n• Churn down to 2.1%\n• Support tickets per customer down a third\n\nCan you sanity-check the chart before Friday? The board deck locks on Monday.\n\nThanks,\nPriya" },
   { mailbox: "inbox", from: people.marco, subject: "Re: Re: Re: Planning the offsite in Valencia", ago: m(5), unread: true, attachments: ["Bp7o1s"], text: "Great, so it's settled: Thursday to Sunday. I booked the hotel by the beach (see the photo from last year).\n\nOn Fri, 21 Nov, Emma Thompson wrote:\n> Thursday works for me if we can finish by Sunday lunch.\n>\n> On Thu, 20 Nov, Marco Rossi wrote:\n>> What about the first weekend of December?\n" },
-  { mailbox: "inbox", from: people.shop, subject: "Tu pedido #LA-20931 está en camino", ago: m(7), html: inlineLogoHtml(), inline: [{ blob: "Bl0g0n", cid: "logo@libreria-atlantida" }, { blob: "Bh3r0b", cid: "hero@libreria-atlantida" }] },
+  { mailbox: "inbox", from: people.shop, subject: "Tu pedido #LA-20931 está en camino", ago: m(7), html: inlineLogoHtml(), inline: [{ blob: "Bl0g0n", cid: "Logo@Libreria-Atlantida" }, { blob: "Bh3r0b", cid: "hero@libreria-atlantida" }] },
   // Yesterday and this week
   { mailbox: "inbox", from: people.travel, subject: "Confirmación de reserva VMD-48213 · Valencia", ago: d(1, 9), html: travelHtml() },
   { mailbox: "inbox", from: people.emma, subject: "Re: Re: Planning the offsite in Valencia", ago: d(1, 14), text: "Thursday works for me if we can finish by Sunday lunch.\n\nEmma" },
