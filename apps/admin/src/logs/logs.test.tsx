@@ -108,8 +108,10 @@ describe("logs", () => {
   });
 
   it("pauses and resumes without losing lines", async () => {
+    // A small initial window exercises the same cursor with fewer rows for jsdom to render.
+    logPolling.firstLines = 3;
     const { user, server, requests } = renderApp({ signedInAs: ADMIN, path: "/logs" });
-    await waitFor(() => expect(lines().length).toBeGreaterThan(100));
+    await waitFor(() => expect(lines()).toHaveLength(logPolling.firstLines));
 
     await user.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByText("Paused: new lines aren't fetched.")).toBeInTheDocument();

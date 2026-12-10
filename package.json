@@ -4,7 +4,7 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "workspaces": [
     "apps/*",
@@ -27,8 +27,8 @@
   },
   "devDependencies": {
     "@lingui/cli": "^6.12.0",
-    "@lingui/conf": "^5.9.5",
-    "@lingui/format-po": "^5.9.5",
+    "@lingui/conf": "^6.12.0",
+    "@lingui/format-po": "^6.12.0",
     "@playwright/test": "^1.65.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
