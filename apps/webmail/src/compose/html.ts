@@ -208,7 +208,7 @@ export function cleanPastedHtml(html: string): string {
  * has no double quotes, spaces or controls. `data-cid` can come from a received
  * message (a quoted or forwarded inline image), so it is checked here.
  */
-const NOT_IN_CONTENT_ID = /[<>"\s\x00-\x1f\x7f]/;
+const NOT_IN_CONTENT_ID = /[<>"\s\x00-\x1f\x7f-\x9f]/;
 
 /**
  * The HTML that leaves: inline images point at their parts by Content-ID

@@ -74,7 +74,7 @@ describe("plain-text alternative", () => {
   });
 
   it("drops inline images whose Content-ID could not travel in a header", () => {
-    const { html, cids } = prepareEmailHtml(`<p><img src="blob:x/1" data-cid='a"><script>x</script>'><img src="blob:x/2" data-cid="a b@c"><img src="blob:x/3" data-cid="ok@c"></p>`);
+    const { html, cids } = prepareEmailHtml(`<p><img src="blob:x/1" data-cid='a"><script>x</script>'><img src="blob:x/2" data-cid="a b@c"><img src="blob:x/3" data-cid="a\u0085b@c"><img src="blob:x/4" data-cid="ok@c"></p>`);
     expect(html).toBe('<p><img src="cid:ok@c"></p>');
     expect([...cids]).toEqual(["ok@c"]);
   });
