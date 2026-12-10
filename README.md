@@ -59,7 +59,7 @@ in the server repository.
 
 ## Development
 
-Requires Node.js 22.12 or later and npm.
+Requires Node.js 22.19 or later and npm.
 
 ```sh
 npm ci
