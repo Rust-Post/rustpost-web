@@ -93,20 +93,23 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   const ids = useMailState(store, (state) => state.ids);
   const emails = useMailState(store, (state) => state.emails);
 
-  const [chosenOpenId, setOpenId] = useState<string | null>(null);
+  // Whether the selected message is open on its own, where there is no reading
+  // pane. Which message that is, only the store says: a second id here would
+  // let a command act on a message that is not the one on screen.
+  const [opened, setOpened] = useState(false);
   const [narrowView, setNarrowView] = useState<NarrowView>("list");
   const [checkboxMode, setCheckboxMode] = useState(false);
   const listRef = useRef<MessageListHandle>(null);
 
-  // A message that left the list (moved, deleted) gives way to the next one.
-  const openId = chosenOpenId && !ids.includes(chosenOpenId) ? selectedId : chosenOpenId;
+  // The reading pane shows the selection; without it, a message opens on its own.
+  const paneVisible = !narrow && settings.readingPane !== "off";
+  if (opened && !selectedId) setOpened(false);
+  const openId = !paneVisible && opened ? selectedId : null;
   const view: NarrowView = narrowView === "message" && !openId ? "list" : narrowView;
   const current = mailboxes.find((mailbox) => mailbox.id === mailboxId);
   const currentName = current ? folderName(current) : "";
   const rows = useMemo(() => threadRows(ids, emails, settings.conversationView), [ids, emails, settings.conversationView]);
 
-  // The reading pane shows the selection; without it, a message opens on its own.
-  const paneVisible = !narrow && settings.readingPane !== "off";
   const shownId = paneVisible ? selectedId : openId;
   const fullView = !paneVisible && Boolean(openId);
   const multiple = selection.length > 1;
@@ -138,7 +141,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
 
   const openMailbox = useCallback(
     (id: string) => {
-      setOpenId(null);
+      setOpened(false);
       setSearchText("");
       setCheckboxMode(false);
       void store.openMailbox(id);
@@ -153,7 +156,8 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         compose.editDraft(id);
         return;
       }
-      setOpenId(id);
+      store.select(id);
+      setOpened(true);
       setNarrowView("message");
     },
     [store, compose],
@@ -168,7 +172,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   );
 
   const closeMessage = useCallback(() => {
-    setOpenId(null);
+    setOpened(false);
     setNarrowView("list");
     requestAnimationFrame(() => listRef.current?.focus());
   }, []);
@@ -187,9 +191,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
       const index = state.selectedId ? order.indexOf(state.selectedId) : -1;
       const moveTo = (next: number) => {
         const id = order[Math.max(0, Math.min(order.length - 1, next))];
-        if (!id) return;
-        store.select(id);
-        if (openId || (narrow && view === "message")) setOpenId(id);
+        if (id) store.select(id);
       };
       const single = openId ?? state.selectedId;
       const run = (fn: () => void) => {
