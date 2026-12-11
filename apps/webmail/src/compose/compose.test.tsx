@@ -580,6 +580,31 @@ describe("composer", () => {
     expect(jmapCalls(server).some(([name]) => name === "EmailSubmission/set")).toBe(false);
   });
 
+  it("does not open the draft of a message that went out while it is removed", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Going soon");
+    await user.keyboard("{Control>}s{/Control}");
+    await within(root).findByText(/Draft saved at/);
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "!");
+    const answer = fetchMock.getMockImplementation()!;
+    const gate = deferred<void>();
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(init?.body ?? "").includes('"destroy"')) await gate.promise;
+      return answer(input, init);
+    });
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Message sent")).toBeInTheDocument();
+    await user.click(screen.getByRole("treeitem", { name: /Drafts/ }));
+    await user.click(await screen.findByRole("option", { name: /Going soon/ }));
+    await user.click(within(await screen.findByRole("article")).getByRole("button", { name: "Edit draft" }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(composer()).toBeNull();
+    gate.resolve();
+  });
+
   it("leaves Sign off when it was turned off, also in a composer shown anew", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true, server: { crypto: {} } });

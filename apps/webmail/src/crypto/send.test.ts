@@ -190,6 +190,17 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(await sendProtected(store, input({ encrypt: false, encryptNow: () => false }))).toMatchObject({ ok: true });
   }, 60_000);
 
+  it("moves the message to Sent with the folders as they are by then, or says that it could not", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    // Sent was gone when the message was put together.
+    const notMoved = vi.fn();
+    expect(await sendProtected(store, input({ sent: "Mgone", folders: () => ({ drafts: MAILBOX.drafts, sent: MAILBOX.sent }), notMoved }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.sent])).toHaveLength(1));
+    expect(await sendProtected(store, input({ sent: "Mgone", folders: () => ({ drafts: MAILBOX.drafts, sent: "Mgone" }), notMoved }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(notMoved).toHaveBeenCalledTimes(1));
+  }, 60_000);
+
   it("gives up tidying after some time, also while it waits for the session", async () => {
     const { store, input } = await setup({ canSend: false });
     await store.unlock(DEMO_KEY_PASSPHRASE);

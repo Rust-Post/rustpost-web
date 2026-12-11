@@ -5812,6 +5812,10 @@ msgstr "El mensaje es demasiado grande para enviarlo."
 msgid "The message is too long."
 msgstr "El mensaje es demasiado largo."
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "The message was sent, but it is still in Drafts."
+msgstr "El mensaje se envió, pero sigue en Borradores."
+
 #. placeholder {0}: outcome.bccFailed.join(", ")
 #: apps/webmail/src/compose/Composer.tsx
 msgid "The message was sent, but not to {0}."

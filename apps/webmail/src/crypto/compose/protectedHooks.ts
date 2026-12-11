@@ -40,6 +40,8 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
       .map((attachment) => ({ name: attachment.name, type: attachment.type, size: attachment.size, inline: attachment.inline, cid: attachment.cid, bytes: (signal) => controller.attachmentBytes(attachment, signal) })),
     drafts: mailbox("drafts")!,
     sent: mailbox("sent"),
+    folders: () => ({ drafts: mailbox("drafts"), sent: mailbox("sent") }),
+    notMoved: controller.environment.onNotMoved,
     chosen: choices.get(controller),
   };
 }

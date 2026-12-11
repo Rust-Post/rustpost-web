@@ -8,7 +8,7 @@
 import type { EmailAddress, Id, Identity, KeyCandidate, KeyType } from "@rustpost/jmap-client";
 import { htmlDocument, htmlToText, inlineCids, prepareEmailHtml } from "../compose/html.ts";
 import type { Imported } from "../compose/draft.ts";
-import { isStateMismatch, moveToSent, sentPatch } from "../compose/moveToSent.ts";
+import { isStateMismatch, moveToSent, sentPatch, type SentFolders } from "../compose/moveToSent.ts";
 import { fromBase64 } from "./mime/bytes.ts";
 import { buildPayload, buildPgpEncrypted, buildPgpSigned, buildSmimeEnveloped, buildSmimeSigned, type BuildAttachment, type MessageFields } from "./mime/build.ts";
 import { CRYPTO_RANDOM, foldBase64Header, newMessageId } from "./mime/headers.ts";
@@ -43,6 +43,10 @@ export interface ProtectedInput {
   attachments: ProtectedAttachment[];
   drafts: Id;
   sent: Id | undefined;
+  /** The folders as they are when they are needed, later on. */
+  folders?: () => SentFolders;
+  /** Says that a message that went out stays in Drafts. */
+  notMoved?: () => void;
   /** Keys the person chose in the send dialogs (a changed key kept or replaced). */
   chosen?: Map<string, KeyCandidate>;
   now?: number;
@@ -293,7 +297,7 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     }
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
     // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
-    if (!(main in (followed?.updated ?? {}))) moveToSent(store.client, accountId, main, () => input, AbortSignal.timeout(30_000)).catch(() => {});
+    if (!(main in (followed?.updated ?? {}))) moveToSent(store.client, accountId, main, input.folders ?? (() => input), AbortSignal.timeout(30_000)).catch(() => input.notMoved?.());
     // The server removes the copies for Bcc that it sent, if it gets to it.
     tidyUp(store, imported.filter((id) => id !== main && !followed?.destroyed?.includes(id)));
     const failed = [

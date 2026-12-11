@@ -1476,6 +1476,41 @@ describe("DraftController", () => {
       await expect(moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.sent, sent: "Mgone" }), new AbortController().signal)).rejects.toThrow("not moved");
     });
 
+    it.each(["plain", "protected"])("says when a message that went out stays in Drafts (%s)", async (kind) => {
+      const { client, clock } = setup();
+      const onNotMoved = vi.fn();
+      const send = vi.fn<ProtectedHooks["send"]>(async (controller) => {
+        controller.environment.onNotMoved?.();
+        return { ok: true, emailId: "E9" };
+      });
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : "Mgone"), identities: () => identities(), timers: clock.timers, onNotMoved, protected: { send, save: vi.fn() } },
+        { to: [recipient({ name: null, email: "ana@example.org" })], subject: "Stays", sign: kind === "protected" },
+      );
+      expect((await controller.send()).ok).toBe(true);
+      await vi.waitFor(() => expect(onNotMoved).toHaveBeenCalledTimes(1));
+    });
+
+    it("keeps the drafts of a sent message from being opened until they are gone", async () => {
+      const { controller, client } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "One" });
+      await controller.save();
+      controller.update({ subject: "Two" });
+      const call = client.call.bind(client);
+      const gate = deferred<void>();
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        if (name === "Email/set" && "destroy" in args) await gate.promise;
+        return call(name, args, signal);
+      });
+      expect((await controller.send()).ok).toBe(true);
+      let settled = false;
+      void controller.settled.then(() => (settled = true));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(settled).toBe(false);
+      gate.resolve();
+      await vi.waitFor(() => expect(settled).toBe(true));
+    });
+
     it("closes also when it cannot find out", async () => {
       const { controller } = await lost({ arrived: true, look: "fails" });
       expect(await controller.close()).toEqual({ ok: true });
@@ -1859,6 +1894,28 @@ describe("DraftController", () => {
       await vi.advanceTimersByTimeAsync(100);
       expect(await last).toBe(true);
       expect(stored()).toEqual(["Three"]);
+    });
+
+    it("a draft that is stored too late stays while it is the only one with a file", async () => {
+      const { client, clock } = setup();
+      const gate = deferred<{ ok: true; draftId: string }>();
+      const save = vi.fn(() => gate.promise);
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { send: vi.fn(), save } }, { encrypt: true });
+      controller.addFiles([{ blob: new Blob(["x"]), name: "a.pdf", type: "application/pdf" }]);
+      const saving = controller.save();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(await saving).toBe(false);
+      // The file is uploaded now, and stored without it in the meantime.
+      vi.spyOn(client, "upload").mockReturnValue(new Promise(() => {}));
+      controller.setSecurity({ encrypt: false });
+      controller.update({ subject: "Plain" });
+      const plain = controller.save();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await plain).toBe(true);
+      const destroys = vi.spyOn(client, "call");
+      gate.resolve({ ok: true, draftId: "E77" });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(destroys.mock.calls.filter(([name, args]) => name === "Email/set" && JSON.stringify(args).includes("E77"))).toEqual([]);
     });
 
     it("what is missing is not waited for forever", async () => {

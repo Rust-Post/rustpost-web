@@ -118,6 +118,8 @@ export interface DraftEnvironment {
   now?: () => number;
   /** After a save or a send, so lists and counts catch up. */
   onSaved?: () => void;
+  /** A message went out and stays in Drafts: it could not be moved to Sent. */
+  onNotMoved?: () => void;
   protected?: ProtectedHooks;
   /** The bytes of an uploaded attachment (signing downloads what it signs). */
   download?: (blobId: Id, name: string, type: string, signal?: AbortSignal) => Promise<Blob>;
@@ -460,7 +462,7 @@ export class DraftController {
 
   #moveToSent(id: Id): void {
     within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal))
-      .catch(() => {})
+      .catch(() => this.#env.onNotMoved?.())
       .then(() => this.#env.onSaved?.());
   }
 
@@ -569,7 +571,7 @@ export class DraftController {
     const keys = this.#storable();
     this.#set({ saveStatus: "saving" });
     try {
-      const result = await (this.#state.encrypt ? this.#storing(PROTECTED_TIMEOUT_MS, (signal) => this.#env.protected!.save(this, signal)) : this.#store());
+      const result = await (this.#state.encrypt ? this.#storing(PROTECTED_TIMEOUT_MS, keys, (signal) => this.#env.protected!.save(this, signal)) : this.#store(keys));
       if (!result.ok) {
         this.#set({ saveStatus: "error", saveError: result.error });
         return false;
@@ -585,8 +587,8 @@ export class DraftController {
     }
   }
 
-  #store(): Promise<Stored> {
-    return this.#storing(SAVE_TIMEOUT_MS, async () => {
+  #store(keys: Set<string>): Promise<Stored> {
+    return this.#storing(SAVE_TIMEOUT_MS, keys, async () => {
       // Not given up: the answer, late as it is, tells which version it stored.
       const response = await this.#env.client.call("Email/set", { accountId: this.#env.accountId, create: { d1: this.emailObject() } });
       const created = response.created?.d1;
@@ -595,7 +597,7 @@ export class DraftController {
   }
 
   /** Stores a version within `ms`. One that is stored later is one too many: it goes when the next one is stored. */
-  async #storing(ms: number, ask: (signal: AbortSignal) => Promise<Stored>): Promise<Stored> {
+  async #storing(ms: number, keys: Set<string>, ask: (signal: AbortSignal) => Promise<Stored>): Promise<Stored> {
     let storing: Promise<Stored> | undefined;
     try {
       return await within(ms, (signal) => (storing = ask(signal)));
@@ -603,7 +605,7 @@ export class DraftController {
       storing?.then(
         (late) => {
           if (!late.ok) return;
-          this.#stored.set(late.draftId, new Set());
+          this.#stored.set(late.draftId, keys);
           if (this.#sent || this.#discarded) return this.#destroy(() => [late.draftId]).catch(() => {});
           if (this.#state.draftId && !this.#state.dirty && !this.#disposed) return this.#sweep(this.#state.draftId);
         },
@@ -676,9 +678,16 @@ export class DraftController {
   #over(emailId: Id): void {
     this.#sent = true;
     this.dispose();
-    void this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== emailId))
+    this.#cleanup = this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== emailId))
       .catch(() => {})
       .then(() => this.#env.onSaved?.());
+  }
+
+  #cleanup: Promise<void> = Promise.resolve();
+
+  /** Once the drafts of a message that went out are gone, or could not be: until then they are not to be opened. */
+  get settled(): Promise<void> {
+    return this.#cleanup;
   }
 
   #takeDefaultSecurity(): void {
@@ -724,7 +733,7 @@ export class DraftController {
     if (!id || this.#state.dirty || id === this.#reopened) {
       let stored: Stored;
       try {
-        stored = await this.#store();
+        stored = await this.#store(keys);
       } catch (error) {
         return this.#notSent(error);
       }
