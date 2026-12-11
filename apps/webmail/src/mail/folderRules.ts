@@ -1,8 +1,16 @@
 import type { Mailbox } from "@rustpost/jmap-client";
 
-/** Special folders cannot be renamed, moved or deleted (webmail v2 contract). */
+/**
+ * Special folders cannot be renamed, moved or deleted (webmail v2 contract).
+ * The notes folder can be deleted, but not renamed or moved (virtual-folders.md 2).
+ */
 export function canRename(mailbox: Mailbox): boolean {
-  return !mailbox.role && mailbox.myRights.mayRename;
+  return !mailbox.role && !mailbox.isNotes && mailbox.myRights.mayRename;
+}
+
+/** Whether a subfolder can be made in a folder: never in the notes folder. */
+export function canCreateChild(mailbox: Mailbox): boolean {
+  return !mailbox.isNotes && mailbox.myRights.mayCreateChild;
 }
 
 export function canDelete(mailbox: Mailbox): boolean {

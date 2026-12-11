@@ -10,11 +10,14 @@ import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import type { MailboxRole } from "@rustpost/jmap-client";
+import type { AssistantNote, MailboxRole } from "@rustpost/jmap-client";
 import { memo, type DragEvent, type MouseEvent } from "react";
 import { isObscuredSubject } from "../crypto/reading/cache.ts";
 import { useDecryptedSubject } from "../crypto/reading/useDecrypted.ts";
 import { displayName, listDate } from "./format.ts";
+import { NoteKindChip } from "./NoteParts.tsx";
+import { NOTE_KIND_LABELS } from "./noteLabels.ts";
+import { notePreview, noteTitle } from "./notes.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";
 import type { ListEmail } from "./store.ts";
 
@@ -22,6 +25,8 @@ export const ROW_HEIGHT = { comfortable: 84, compact: 52 } as const;
 
 interface Props {
   email: ListEmail;
+  /** In the notes folder, what the server records of the note: its kind shows as a chip and its author as the sender. */
+  note?: AssistantNote;
   optionId: string;
   index: number;
   count: number;
@@ -45,6 +50,7 @@ interface Props {
 
 export const MessageRow = memo(function MessageRow({
   email,
+  note,
   optionId,
   index,
   count,
@@ -61,7 +67,7 @@ export const MessageRow = memo(function MessageRow({
   onDragStart,
   onDragEnd,
 }: Props) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const theme = useTheme();
   const c = theme.m3;
   const compact = theme.density === "compact";
@@ -71,13 +77,14 @@ export const MessageRow = memo(function MessageRow({
   const draft = role === "drafts";
   const showRecipients = role === "sent" || draft;
   const people = showRecipients ? (email.to ?? []) : (email.from ?? []);
-  const who = people.map(displayName).join(", ") || (showRecipients ? t`(no recipients)` : t`(unknown sender)`);
+  const who = note?.clientName || people.map(displayName).join(", ") || (showRecipients ? t`(no recipients)` : t`(unknown sender)`);
   const encrypted = email.security === "pgp-encrypted" || email.security === "pgp-inline-encrypted" || email.security === "smime-encrypted";
   const signed = Boolean(email.security) && !encrypted;
   // After decryption in this tab, the real subject from the in-memory cache (crypto.md 7.3).
   const decrypted = useDecryptedSubject(email.id);
   const placeholder = encrypted && !decrypted && (isObscuredSubject(email.subject) || !email.subject?.trim());
-  const subject = decrypted?.trim() || (placeholder ? t`Encrypted message` : email.subject?.trim() || t`(no subject)`);
+  const subject = decrypted?.trim() || (placeholder ? t`Encrypted message` : (note ? noteTitle(email.subject, note.kind) : email.subject?.trim()) || t`(no subject)`);
+  const preview = note ? notePreview(email.preview) : email.preview;
   const date = listDate(email.receivedAt, locale);
   const label = [
     unread ? t`Unread` : null,
@@ -85,6 +92,7 @@ export const MessageRow = memo(function MessageRow({
     answered ? t`Replied` : null,
     who,
     threadSize > 1 ? t`${threadSize} messages` : null,
+    note ? i18n._(NOTE_KIND_LABELS[note.kind]) : null,
     subject,
     date,
     email.hasAttachment ? t`Has attachments` : null,
@@ -201,17 +209,22 @@ export const MessageRow = memo(function MessageRow({
           </Typography>
         </Box>
         <Typography noWrap component="span" dir="auto" sx={{ fontSize: 13.5, fontWeight: unread ? 600 : 400, textAlign: "start", fontStyle: placeholder ? "italic" : undefined }}>
+          {note && (
+            <Box component="span" aria-hidden sx={{ marginInlineEnd: 0.75, verticalAlign: "1px" }}>
+              <NoteKindChip kind={note.kind} />
+            </Box>
+          )}
           {subject}
-          {compact && email.preview && (
+          {compact && preview && (
             <Box component="span" sx={{ color: selected ? "inherit" : c.onSurfaceVariant, fontWeight: 400, opacity: selected ? 0.8 : 1 }}>
               {"  ·  "}
-              {email.preview}
+              {preview}
             </Box>
           )}
         </Typography>
         {!compact && (
           <Typography noWrap component="span" dir="auto" sx={{ fontSize: 13, color: selected ? "inherit" : c.onSurfaceVariant, opacity: selected ? 0.8 : 1, textAlign: "start" }}>
-            {email.preview}
+            {preview}
           </Typography>
         )}
       </Box>

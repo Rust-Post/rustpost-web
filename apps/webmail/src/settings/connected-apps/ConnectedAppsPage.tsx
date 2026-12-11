@@ -1,4 +1,5 @@
 import type { MessageDescriptor } from "@lingui/core";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import CheckIcon from "@mui/icons-material/Check";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
@@ -6,15 +7,17 @@ import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { NetworkError, type OAuthGrant, type OAuthGrantList } from "@rustpost/jmap-client";
+import { NetworkError, type OAuthGrant, type OAuthGrantList, type OAuthNoteAuthor } from "@rustpost/jmap-client";
 import { msg } from "@lingui/core/macro";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { oauth } from "../../api.ts";
@@ -23,6 +26,7 @@ import { useAuthLost, useSession } from "../../auth/session.tsx";
 import { useSignOut } from "../../shell/useSignOut.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
+import { announceNotesRemoved } from "../../shell/noteEvents.ts";
 import { settingsHref } from "../link.ts";
 import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
@@ -69,17 +73,53 @@ function isGrant(value: unknown): value is OAuthGrant {
   );
 }
 
+/**
+ * A count of notes in the notes folder (virtual-folders.md 7). Older servers
+ * leave the counts out; a value that is not a count is read as none, so the
+ * list still shows and nothing offers to delete notes on a number the page
+ * cannot trust.
+ */
+function countOf(notes: unknown): number {
+  return typeof notes === "number" && Number.isSafeInteger(notes) && notes > 0 ? notes : 0;
+}
+
+/** None for an app that cannot be named to the server: its notes are removed by its id. */
+const notesOf = (grant: OAuthGrant): number => (typeof grant.client.id === "string" && grant.client.id !== "" ? countOf(grant.notes) : 0);
+
+/** The clients with notes and no grant; entries the page cannot read are left out, like a missing list. */
+function noteAuthorsOf(value: unknown): OAuthNoteAuthor[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry: unknown): entry is OAuthNoteAuthor => {
+    if (typeof entry !== "object" || entry === null) return false;
+    const author = entry as Partial<OAuthNoteAuthor>;
+    return typeof author.clientId === "string" && typeof author.clientName === "string" && countOf(author.notes) > 0;
+  });
+}
+
 /** What the list shows for the server's answer; total over any value, like the consent page's check. */
 function loaded(answer: unknown): Load {
   if (typeof answer === "object" && answer !== null) {
-    const { accountId, grants } = answer as Partial<OAuthGrantList>;
-    if (typeof accountId === "string" && Array.isArray(grants) && grants.every(isGrant)) return { status: "ready", accountId, grants };
+    const { accountId, grants, noteAuthors } = answer as Partial<OAuthGrantList>;
+    if (typeof accountId === "string" && Array.isArray(grants) && grants.every(isGrant)) return { status: "ready", accountId, grants, noteAuthors: noteAuthorsOf(noteAuthors) };
   }
   return { status: "error", message: BAD_ANSWER };
 }
 
 /** A list that is ready names the account it belongs to, as the server answered it (docs/mcp.md 6.3). */
-type Load = { status: "loading" } | { status: "ready"; accountId: string; grants: OAuthGrant[] } | { status: "error"; message: MessageDescriptor };
+type Load =
+  | { status: "loading" }
+  | { status: "ready"; accountId: string; grants: OAuthGrant[]; noteAuthors: OAuthNoteAuthor[] }
+  | { status: "error"; message: MessageDescriptor };
+
+/**
+ * What a confirmation is for, with the account whose list showed it: the
+ * removal is for that account or for none. A grant, and with `removeNotes`
+ * its client's notes too (unticked when the dialog opens); or the notes of a
+ * client that has no grant left.
+ */
+type Removal =
+  | { kind: "grant"; grant: OAuthGrant; accountId: string; removeNotes: boolean }
+  | { kind: "notes"; author: OAuthNoteAuthor; accountId: string };
 
 /** Settings, "Connected apps": the MCP address to give an assistant and the apps that hold access (docs/mcp.md 6.3). */
 export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "params">) {
@@ -108,7 +148,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       if (back !== null) window.history.replaceState(window.history.state, "", back);
     });
   };
-  const ids = { address: useId(), apps: useId() };
+  const ids = { address: useId(), apps: useId(), authors: useId() };
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   /**
@@ -126,8 +166,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   /** The write the button is waiting for (see copy), with the timer that ends the wait; the ref answers a second click in the same tick. */
   const writing = useRef<{ timer: number } | null>(null);
   const [pendingWrite, setPendingWrite] = useState(false);
-  /** The grant the confirmation is for, with the account whose list showed it: the removal is for that account or for none. */
-  const [removing, setRemoving] = useState<{ grant: OAuthGrant; accountId: string } | null>(null);
+  const [removing, setRemoving] = useState<Removal | null>(null);
   /**
    * The account a removal was for when the server refused it because another
    * one is signed in now. The page that asked may be gone by the time it is
@@ -163,9 +202,14 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   useEffect(() => {
     if (changedFrom !== null) changedRef.current?.focus();
   }, [changedFrom]);
+  const doneRef = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<{ text: string }>({ text: "" });
+  // The button that asked goes with its row; the focus goes to what says it was done.
+  useEffect(() => {
+    if (announcement.text) doneRef.current?.focus();
+  }, [announcement]);
 
   // Until the server says otherwise, the address of this page's origin. They
   // differ behind a development proxy or when the public name is another.
@@ -299,19 +343,38 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
 
   const remove = async () => {
     if (!removing || busy) return;
-    const { grant, accountId: owner } = removing;
+    const owner = removing.accountId;
+    const removeNotes = removing.kind === "grant" && removing.removeNotes && notesOf(removing.grant) > 0;
     setBusy(true);
     setRemoveError(null);
     try {
-      // The cookie may be another account's by now: the server removes the grant for `owner` or refuses (docs/mcp.md 6.3).
-      await oauth.deleteGrant(grant.id, owner);
-      setLoad((current) =>
-        current.status === "ready" && current.accountId === owner ? { ...current, grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current,
-      );
-      const name = grant.client.name;
-      setAnnouncement(t`Access removed for ${name}.`);
+      // The cookie may be another account's by now: the server removes for `owner` or refuses (docs/mcp.md 6.3).
+      if (removing.kind === "grant") {
+        const { grant } = removing;
+        await oauth.deleteGrant(grant.id, owner, undefined, removeNotes ? { removeNotesOf: grant.client.id } : {});
+        setLoad((current) =>
+          current.status === "ready" && current.accountId === owner ? { ...current, grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current,
+        );
+        const name = grant.client.name;
+        setAnnouncement({ text: removeNotes ? t`Access removed for ${name}, and its notes deleted.` : t`Access removed for ${name}.` });
+      } else {
+        const { author } = removing;
+        await oauth.deleteNotes(author.clientId, owner);
+        setLoad((current) =>
+          current.status === "ready" && current.accountId === owner
+            ? { ...current, noteAuthors: current.noteAuthors.filter((candidate) => candidate.clientId !== author.clientId) }
+            : current,
+        );
+        const name = author.clientName;
+        setAnnouncement({ text: t`Notes from ${name} deleted.` });
+      }
+      if (removeNotes || removing.kind === "notes") announceNotesRemoved();
       sayChanged(null);
       setRemoving(null);
+      // The server says which notes are left and whose: an app removed
+      // without its notes leaves them apart. The list on screen stays until
+      // the answer.
+      setAttempt((count) => count + 1);
     } catch (error) {
       if (isAccountChanged(error)) {
         // Nothing was removed, and the list on screen is not the signed-in
@@ -319,7 +382,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         // reads the session again when it is another account's (see above).
         // A removal from the new list is confirmed anew.
         setRemoving(null);
-        setAnnouncement("");
+        setAnnouncement({ text: "" });
         sayChanged(owner);
         setLoad({ status: "loading" });
         setAttempt((count) => count + 1);
@@ -329,7 +392,10 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
     }
   };
 
-  const removingName = removing?.grant.client.name ?? "";
+  const removingGrant = removing?.kind === "grant" ? removing : null;
+  const removingAuthor = removing?.kind === "notes" ? removing.author : null;
+  const removingName = removingGrant?.grant.client.name ?? removingAuthor?.clientName ?? "";
+  const removingNotes = removingGrant ? notesOf(removingGrant.grant) : (removingAuthor?.notes ?? 0);
 
   return (
     <>
@@ -408,11 +474,11 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             </AlertTitle>
             {changedFrom !== me.accountId ? (
               <Trans>
-                No access was removed. You are now signed in as <bdi dir="ltr">{me.username}</bdi>, and the list below is only for{" "}
+                Nothing was removed. You are now signed in as <bdi dir="ltr">{me.username}</bdi>, and the list below is only for{" "}
                 <bdi dir="ltr">{me.username}</bdi>.
               </Trans>
             ) : (
-              <Trans>No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again.</Trans>
+              <Trans>Nothing was removed. Another tab changed the account signed in to this browser. Check the list below before you try again.</Trans>
             )}
           </Alert>
         )}
@@ -515,7 +581,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
                     aria-label={t`Remove access for ${name}`}
                     onClick={() => {
                       setRemoveError(null);
-                      setRemoving({ grant, accountId: shown.accountId });
+                      setRemoving({ kind: "grant", grant, accountId: shown.accountId, removeNotes: false });
                     }}
                   >
                     <Trans>Remove access</Trans>
@@ -525,15 +591,58 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             })}
           </Box>
         )}
-        <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 1, minHeight: 20 }}>
-          {announcement}
+        <Typography ref={doneRef} tabIndex={-1} role="status" variant="body2" color="text.secondary" sx={{ mt: 1, minHeight: 20, "&:focus": { outline: "none" } }}>
+          {announcement.text}
         </Typography>
       </Section>
 
+      {shown.status === "ready" && shown.noteAuthors.length > 0 && (
+        <Section
+          title={t`Notes from disconnected apps`}
+          id={ids.authors}
+          description={t`These apps no longer have access, but notes they wrote are still in your AI folder.`}
+        >
+          <Box component="ul" aria-labelledby={ids.authors} sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.25 }}>
+            {shown.noteAuthors.map((author) => {
+              const name = author.clientName;
+              const count = author.notes;
+              return (
+                <Box
+                  component="li"
+                  key={author.clientId}
+                  sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, px: 2, py: 1.5, borderRadius: 3, border: `1px solid ${theme.m3.outlineVariant}` }}
+                >
+                  <Box sx={{ flex: 1, minWidth: 200 }}>
+                    <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                      <bdi>{name}</bdi>
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {plural(count, { one: "# note", other: "# notes" })}
+                    </Typography>
+                  </Box>
+                  <Button
+                    color="error"
+                    variant="outlined"
+                    size="small"
+                    aria-label={t`Delete the notes from ${name}`}
+                    onClick={() => {
+                      setRemoveError(null);
+                      setRemoving({ kind: "notes", author, accountId: shown.accountId });
+                    }}
+                  >
+                    <Trans>Delete notes</Trans>
+                  </Button>
+                </Box>
+              );
+            })}
+          </Box>
+        </Section>
+      )}
+
       <ConfirmDialog
         open={removing !== null}
-        title={t`Remove access for ${removingName}?`}
-        confirmLabel={t`Remove access`}
+        title={removingAuthor ? t`Delete the notes from ${removingName}?` : t`Remove access for ${removingName}?`}
+        confirmLabel={removingAuthor ? t`Delete notes` : t`Remove access`}
         danger
         busy={busy}
         onConfirm={() => void remove()}
@@ -541,7 +650,22 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
           if (!busy) setRemoving(null);
         }}
       >
-        {t`The app stops being able to use your mail at once. To use it again, you connect it again.`}
+        {removingAuthor
+          ? t`All its notes in your AI folder are permanently deleted (${removingNotes} now). Those you also filed in another folder stay there.`
+          : t`The app stops being able to use your mail at once. To use it again, you connect it again.`}
+        {removingGrant && removingNotes > 0 && (
+          <FormControlLabel
+            sx={{ display: "flex", mt: 1.5 }}
+            control={
+              <Checkbox
+                checked={removingGrant.removeNotes}
+                disabled={busy}
+                onChange={(event) => setRemoving((current) => (current?.kind === "grant" ? { ...current, removeNotes: event.target.checked } : current))}
+              />
+            }
+            label={t`Also permanently delete all its notes in your AI folder (${removingNotes} now). Those you also filed in another folder stay there.`}
+          />
+        )}
         {removeError && (
           <Alert severity="error" sx={{ mt: 2, borderRadius: 2 }}>
             {i18n._(removeError)}

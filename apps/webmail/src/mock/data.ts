@@ -42,31 +42,41 @@ const MAILBOXES: [id: string, name: string, role: MailboxRole | null, sortOrder:
   ["Mr4c8t", "Receipts", null, 11],
 ];
 
-export function mailboxes(): Mailbox[] {
-  return MAILBOXES.map(([id, name, role, sortOrder, parentId]) => ({
-    id,
-    name,
-    parentId: parentId ?? null,
-    role,
-    sortOrder,
-    totalEmails: 0,
-    unreadEmails: 0,
-    totalThreads: 0,
-    unreadThreads: 0,
-    myRights: {
-      mayReadItems: true,
-      mayAddItems: true,
-      mayRemoveItems: true,
-      maySetSeen: true,
-      maySetKeywords: true,
-      mayCreateChild: true,
-      // Special folders cannot be renamed, moved or deleted (webmail v2 contract).
-      mayRename: role === null,
-      mayDelete: role === null,
-      maySubmit: true,
-    },
-    isSubscribed: true,
-  }));
+/** The notes folder (docs/virtual-folders.md): "IA" to the server, shown by its own label; only assistants write to it. */
+export const NOTES_MAILBOX_ID = "Mn0t3s";
+const NOTES_MAILBOX: (typeof MAILBOXES)[number] = [NOTES_MAILBOX_ID, "IA", null, 7];
+
+/** `notes: false` leaves the notes folder out, as on a server without the notes capability. */
+export function mailboxes({ notes = true }: { notes?: boolean } = {}): Mailbox[] {
+  return [...MAILBOXES, ...(notes ? [NOTES_MAILBOX] : [])].map(([id, name, role, sortOrder, parentId]) => {
+    const isNotes = id === NOTES_MAILBOX_ID;
+    return {
+      id,
+      name,
+      parentId: parentId ?? null,
+      role,
+      sortOrder,
+      totalEmails: 0,
+      unreadEmails: 0,
+      totalThreads: 0,
+      unreadThreads: 0,
+      myRights: {
+        mayReadItems: true,
+        // Only an assistant puts mail in the notes folder, and it has no subfolders.
+        mayAddItems: !isNotes,
+        mayRemoveItems: true,
+        maySetSeen: true,
+        maySetKeywords: true,
+        mayCreateChild: !isNotes,
+        // Special folders cannot be renamed, moved or deleted (webmail v2 contract); the notes folder can be deleted.
+        mayRename: role === null && !isNotes,
+        mayDelete: role === null,
+        maySubmit: true,
+      },
+      isSubscribed: true,
+      ...(notes ? { isNotes } : {}),
+    };
+  });
 }
 
 const box = (role: MailboxRole | "projects" | "clients" | "receipts") =>

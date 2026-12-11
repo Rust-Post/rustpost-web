@@ -211,7 +211,7 @@ test("when another tab signs in as someone else, removing access removes nothing
   await expect(confirm).toHaveCount(0);
   const warning = dialog.getByRole("alert");
   await expect(warning).toContainText("The signed-in account changed");
-  await expect(warning).toContainText("No access was removed. You are now signed in as work@rustpost.test, and the list below is only for work@rustpost.test.");
+  await expect(warning).toContainText("Nothing was removed. You are now signed in as work@rustpost.test, and the list below is only for work@rustpost.test.");
   await expect(dialog.getByText("No app has access to your mail.")).toBeVisible();
   await expect(dialog.getByText(/Access removed/)).toHaveCount(0);
   await expect(warning).toBeFocused();

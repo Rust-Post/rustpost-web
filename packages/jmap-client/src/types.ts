@@ -42,6 +42,7 @@ import type {
 } from "./contacts.ts";
 import type { SieveMethods } from "./sieve.ts";
 import type { CryptoMethodMap, EmailSecurity } from "./crypto.ts";
+import type { NoteMethodMap } from "./notes.ts";
 
 export type Id = string;
 export type UTCDate = string;
@@ -96,6 +97,11 @@ export interface Mailbox {
   unreadThreads: number;
   myRights: MailboxRights;
   isSubscribed: boolean;
+  /**
+   * The notes folder, where an assistant's notes land (docs/virtual-folders.md
+   * 7). Its `role` is null. Only on servers with the notes capability.
+   */
+  isNotes?: boolean;
 }
 
 export interface EmailAddress {
@@ -309,7 +315,7 @@ export interface SetResponse<T> {
 }
 
 /** Argument and response types per method name. */
-export interface MethodMap extends SieveMethods, CryptoMethodMap {
+export interface MethodMap extends SieveMethods, CryptoMethodMap, NoteMethodMap {
   "Mailbox/get": { args: GetArgs<keyof Mailbox>; response: GetResponse<Mailbox> };
   "Email/query": { args: EmailQueryArgs; response: QueryResponse };
   "Email/get": { args: EmailGetArgs; response: GetResponse<Email> };

@@ -6,9 +6,10 @@ import { createContext, lazy, Suspense, use, useCallback, useMemo, useState, typ
 import { useToast } from "../shell/toasts.tsx";
 import { ConfirmDialog, DialogError, FolderNameDialog } from "./Dialogs.tsx";
 import { folderErrorMessage } from "./errors.ts";
-import { subtreeIds } from "./folders.tsx";
+import { canCreateChild, subtreeIds } from "./folders.tsx";
 import { MoveDialog } from "./MoveDialog.tsx";
-import type { KeywordPatch, MailStore, MoveReceipt } from "./store.ts";
+import { acceptsMessages } from "./notes.ts";
+import { useMailState, type KeywordPatch, type MailStore, type MoveReceipt } from "./store.ts";
 
 const CreateRuleDialog = lazy(() => import("../settings/rules/CreateRuleDialog.tsx").then((module) => ({ default: module.CreateRuleDialog })));
 
@@ -17,6 +18,8 @@ export interface MailActions {
   remove: (ids: Id[]) => void;
   archive: (ids: Id[]) => void;
   moveTo: (ids: Id[], mailboxId: Id) => void;
+  /** Whether these messages may go into a folder (the notes folder takes only notes). */
+  canMoveTo: (ids: Id[], mailbox: Mailbox) => boolean;
   pickMoveTarget: (ids: Id[]) => void;
   junk: (ids: Id[]) => void;
   notJunk: (ids: Id[]) => void;
@@ -45,7 +48,7 @@ export function useMailActions(): MailActions {
 
 type Dialog =
   | { kind: "none" }
-  | { kind: "move"; ids: Id[] }
+  | { kind: "move"; ids: Id[]; from: Id | null }
   | { kind: "destroy"; ids: Id[] }
   | { kind: "newFolder"; parentId: Id | null }
   | { kind: "rename"; mailbox: Mailbox }
@@ -61,7 +64,7 @@ export function MailActionsProvider({
 }: {
   store: MailStore;
   mailboxes: Mailbox[];
-  folderName: (mailbox: Pick<Mailbox, "role" | "name">) => string;
+  folderName: (mailbox: Pick<Mailbox, "role" | "name" | "isNotes">) => string;
   children: ReactNode;
 }) {
   const { t, i18n } = useLingui();
@@ -85,9 +88,10 @@ export function MailActionsProvider({
 
   const actions = useMemo<MailActions>(() => {
     const current = () => store.getState().mailboxes.find((mailbox) => mailbox.id === store.getState().mailboxId);
+    const canMoveTo = (ids: Id[], mailbox: Mailbox) => acceptsMessages(mailbox, store.areNotes(ids));
     const moveTo = (ids: Id[], mailboxId: Id) => {
       const target = store.getState().mailboxes.find((mailbox) => mailbox.id === mailboxId);
-      if (!target || ids.length === 0) return;
+      if (!target || ids.length === 0 || !canMoveTo(ids, target)) return;
       const name = folderName(target);
       void moveWithUndo(ids, mailboxId, (count) =>
         plural(count, { one: `Message moved to ${name}`, other: `# messages moved to ${name}` }),
@@ -113,8 +117,9 @@ export function MailActionsProvider({
         void moveWithUndo(ids, archive.id, (count) => plural(count, { one: "Message archived", other: "# messages archived" }));
       },
       moveTo,
+      canMoveTo,
       pickMoveTarget: (ids) => {
-        if (ids.length > 0) setDialog({ kind: "move", ids });
+        if (ids.length > 0) setDialog({ kind: "move", ids, from: store.getState().mailboxId });
       },
       junk: (ids) => {
         const junk = store.mailboxByRole("junk");
@@ -149,6 +154,8 @@ export function MailActionsProvider({
         const mailbox = store.getState().mailboxes.find((candidate) => candidate.id === id);
         if (!mailbox || mailbox.parentId === parentId) return;
         if (parentId && subtreeIds(store.getState().mailboxes, id).has(parentId)) return;
+        const parent = parentId ? store.getState().mailboxes.find((candidate) => candidate.id === parentId) : null;
+        if (parent && !canCreateChild(parent)) return;
         void store
           .moveMailbox(id, parentId)
           .then((result) => {
@@ -214,6 +221,11 @@ export function MailActionsProvider({
   };
 
   const currentId = store.getState().mailboxId;
+  // Only notes can be moved into the notes folder, and no folder under it: it is not offered otherwise.
+  const notes = useMailState(store, (state) => state.notes);
+  const movingNotes = dialog.kind === "move" && dialog.ids.length > 0 && dialog.ids.every((id) => notes[id] !== undefined);
+  const messageTargets = mailboxes.filter((mailbox) => acceptsMessages(mailbox, movingNotes));
+  const folderTargets = mailboxes.filter((mailbox) => !mailbox.isNotes);
   const parentName = (id: Id | null) => {
     const parent = id ? mailboxes.find((mailbox) => mailbox.id === id) : undefined;
     return parent ? folderName(parent) : null;
@@ -230,20 +242,21 @@ export function MailActionsProvider({
       <MoveDialog
         open={dialog.kind === "move"}
         title={dialog.kind === "move" ? plural(dialog.ids.length, { one: "Move message to", other: "Move # messages to" }) : ""}
-        mailboxes={mailboxes}
+        mailboxes={messageTargets}
         folderName={folderName}
         disabledIds={new Set(currentId ? [currentId] : [])}
         confirmLabel={t`Move`}
         onClose={close}
         onPick={(mailboxId) => {
-          if (dialog.kind === "move" && mailboxId) actions.moveTo(dialog.ids, mailboxId);
+          // Out of the folder the dialog was opened in, or not at all.
+          if (dialog.kind === "move" && mailboxId && dialog.from === store.getState().mailboxId) actions.moveTo(dialog.ids, mailboxId);
           close();
         }}
       />
       <MoveDialog
         open={dialog.kind === "moveFolder"}
         title={dialog.kind === "moveFolder" ? t`Move “${folderName(dialog.mailbox)}” to` : ""}
-        mailboxes={mailboxes}
+        mailboxes={folderTargets}
         folderName={folderName}
         disabledIds={dialog.kind === "moveFolder" ? new Set([...subtreeIds(mailboxes, dialog.mailbox.id), ...(dialog.mailbox.parentId ? [dialog.mailbox.parentId] : [])]) : new Set()}
         allowRoot={dialog.kind === "moveFolder" && dialog.mailbox.parentId !== null}

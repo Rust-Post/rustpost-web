@@ -29,6 +29,12 @@ const SCOPES: Readonly<Record<string, ScopeText>> = {
     description: msg`Send messages from your address, to anyone.`,
     short: msg`Send mail as you`,
   },
+  // docs/virtual-folders.md 6: notes land in the notes folder only, and need no other scope.
+  "folders:write": {
+    label: msg`Write notes for you`,
+    description: msg`Leave briefs, summaries, notes and task lists in your AI folder. On its own, this does not let it read your mail.`,
+    short: msg`Write notes`,
+  },
 };
 
 export function scopeText(scope: string): ScopeText | null {

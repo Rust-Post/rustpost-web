@@ -5,6 +5,7 @@ import { requestErrorMessage } from "../auth/problems.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { ComposeProvider } from "../compose/ComposeProvider.tsx";
 import { onIdentityChanged } from "../shell/identityEvents.ts";
+import { onNotesRemoved } from "../shell/noteEvents.ts";
 import { useToast } from "../shell/toasts.tsx";
 import { MailStore } from "./store.ts";
 
@@ -35,6 +36,7 @@ export function MailProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => new MailStore(jmap, me.accountId));
   useEffect(() => store.setErrorHandler(onError), [store, onError]);
   useEffect(() => onIdentityChanged((identity) => store.applyIdentity(identity)), [store]);
+  useEffect(() => onNotesRemoved(() => store.notesRemoved()), [store]);
   return (
     <MailContext value={store}>
       <ComposeProvider store={store}>{children}</ComposeProvider>

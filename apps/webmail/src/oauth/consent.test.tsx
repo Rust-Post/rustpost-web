@@ -890,7 +890,7 @@ describe("the mock's decision contract", () => {
     expect(second.oauth!.list().accountId).toBe(ACCOUNT_ID);
     elsewhere = true;
     // The list names the account it belongs to, which is the one signed in now (docs/mcp.md 6.3).
-    expect(second.oauth!.list()).toEqual({ accountId: OTHER_ACCOUNT.accountId, grants: [] });
+    expect(second.oauth!.list()).toEqual({ accountId: OTHER_ACCOUNT.accountId, grants: [], noteAuthors: [] });
     // Someone else's grant is left alone.
     expect(second.oauth!.remove(fresh, OTHER_ACCOUNT.accountId)).toBeNull();
     elsewhere = false;

@@ -14,7 +14,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import type { Email, Id, Mailbox } from "@rustpost/jmap-client";
+import type { Email, Id } from "@rustpost/jmap-client";
 import { useEffect, useId, useState } from "react";
 import { useSession } from "../../auth/session.tsx";
 import { MoveDialog } from "../../mail/MoveDialog.tsx";
@@ -247,7 +247,7 @@ export function CreateRuleDialog({ emailId, mailboxId, onClose }: { emailId: Id;
       <MoveDialog
         open={picking}
         title={t`Choose a folder`}
-        mailboxes={mailboxes as Mailbox[]}
+        mailboxes={folders.targets}
         folderName={folders.name}
         disabledIds={new Set()}
         confirmLabel={t`Choose`}

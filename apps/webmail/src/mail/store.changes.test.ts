@@ -174,18 +174,19 @@ describe("a change that fails", () => {
 });
 
 describe("what was read before a change ended", () => {
-  it.each(["a refresh", "the folder opened again"])("does not bring back a message moved out of Deleted: %s", async (reader) => {
+  it.each(["a refresh", "the folder opened again", "a link to another message there"])("does not bring back a message moved out of Deleted: %s", async (reader) => {
     const { client, server } = mockClient();
     const store = new MailStore(client, ACCOUNT_ID);
     await store.start();
     await store.openMailbox(MAILBOX.trash);
-    const id = store.getState().ids[0]!;
+    const [id, other] = store.getState().ids as [string, string];
+    if (reader.startsWith("a link")) await store.openMailbox(MAILBOX.trash, "nothing has this");
     const change = hold(client, "Email/set", "request");
-    const moving = store.move([id], MAILBOX.inbox);
+    const moving = reader.startsWith("a link") ? store.undoMove({ ids: [id], from: MAILBOX.inbox, to: MAILBOX.trash }) : store.move([id], MAILBOX.inbox);
     await change.reached;
     // Read while the server still has it there, answered after the move is over.
     const read = hold(client, "Email/query", "answer");
-    const reading = reader === "a refresh" ? store.refresh() : store.openMailbox(MAILBOX.trash);
+    const reading = reader === "a refresh" ? store.refresh() : reader.startsWith("a link") ? store.reveal(other) : store.openMailbox(MAILBOX.trash);
     await read.reached;
     change.release();
     await moving;
