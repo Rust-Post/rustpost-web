@@ -75,3 +75,11 @@ export function initials(name: string, fallback: string): string {
   const letters = words.length > 1 ? [words[0]![0], words[1]![0]] : [words[0]?.[0], words[0]?.[1]];
   return letters.filter(Boolean).join("").toLocaleUpperCase();
 }
+
+/** Like `formatRelative`, but in days however far: "in 50 days", "3 days ago". */
+export function formatRelativeDays(iso: string, locale: string, now = Date.now()): string {
+  const diff = (Date.parse(iso) - now) / 1000;
+  if (!Number.isFinite(diff)) return iso;
+  if (Math.abs(diff) < 86_400) return formatRelative(iso, locale, now);
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(Math.round(diff / 86_400), "day");
+}

@@ -6,7 +6,8 @@ import type { Answers, SetupState, StorageAnswer, TlsAnswer } from "../setup/api
  * memory. Open `/admin/setup#token=demo-setup-token` in mock mode. A few
  * values fail on purpose so every error shows: a database URL containing
  * `fail`, an S3 bucket named `missing`, a certificate path containing
- * `wrong`, an administrator `taken@…`.
+ * `wrong`, an administrator `taken@…`, a host name containing `nodns`
+ * (ACME: it does not resolve).
  */
 export const MOCK_SETUP_TOKEN = "demo-setup-token";
 
@@ -45,7 +46,7 @@ export class MockSetup {
       tlsCert: "/etc/rustpost/fullchain.pem",
       tlsKey: "/etc/rustpost/privkey.pem",
     },
-    acme: false,
+    acme: true,
     pgPasswordFromEnv: true,
     s3CredentialsFromEnv: false,
     minPasswordLength: 10,
@@ -124,6 +125,14 @@ export class MockSetup {
 
   #tls(hostname: string, tls: TlsAnswer): Response {
     if (tls.mode === "selfSigned") return answer({ selfSigned: true, names: [hostname], coversHostname: true, expiresAt: null });
+    if (tls.mode === "acme") {
+      const errors: FieldError[] = [];
+      if (tls.agreeTerms !== true) errors.push({ field: "tls.agreeTerms", code: "value.required" });
+      if (tls.contact !== null && tls.contact !== undefined && !/^[^@\s]+@[^@\s]+$/.test(tls.contact)) errors.push({ field: "tls.contact", code: "address.invalid" });
+      if (tls.directory !== undefined && !tls.directory.startsWith("https://")) errors.push({ field: "tls.directory", code: "url.invalid" });
+      if (errors.length > 0) return invalid(errors);
+      return answer({ hostnameAddresses: hostname.includes("nodns") ? [] : ["192.0.2.10"] });
+    }
     const errors: FieldError[] = [];
     if (!tls.cert) errors.push({ field: "tls.cert", code: "value.required" });
     if (!tls.key) errors.push({ field: "tls.key", code: "value.required" });

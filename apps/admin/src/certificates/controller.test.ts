@@ -1,0 +1,556 @@
+import { NetworkError, ProblemError } from "@rustpost/jmap-client";
+import { describe, expect, it } from "vitest";
+import type { Preflight, TlsState } from "../api/tls.ts";
+import { orderActive, RequestTimeout, timing, TlsController, type Clock, type ControllerState, type Mutation, type Outcome, type TlsIo } from "./controller.ts";
+
+/**
+ * Model test of the controller's rules (see controller.ts). A fake server,
+ * network and clock, driven by a seeded random number generator, answer in
+ * any order, late or never, lose requests before and after the server acted,
+ * and overlap with every user action. Every rule is checked after every step;
+ * a failure prints the seed and the trace.
+ */
+
+function rng(seed: number) {
+  let state = seed >>> 0 || 1;
+  const next = () => {
+    // xorshift32
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state / 0x1_0000_0000;
+  };
+  return {
+    next,
+    chance: (p: number) => next() < p,
+    int: (n: number) => Math.floor(next() * n),
+    pick: <T,>(items: readonly T[]): T => items[Math.floor(next() * items.length)]!,
+  };
+}
+
+type Kind = "get" | "change" | "check";
+
+interface Flight {
+  id: number;
+  kind: Kind;
+  mutation?: Mutation;
+  names?: string[];
+  signal: AbortSignal;
+  sentAt: number;
+  /** The server read or changed its state (an aborted request may still get there). */
+  acted: boolean;
+  /** What the server will answer once it acted. */
+  outcome: { ok: true; value: TlsState | Preflight } | { ok: false; error: unknown } | null;
+  /** The promise given to the controller settled. */
+  settled: boolean;
+  /** The answer is lost: the promise never settles (unless aborted). */
+  lost: boolean;
+  resolve: (value: TlsState | Preflight) => void;
+  reject: (error: unknown) => void;
+}
+
+interface Timer {
+  id: number;
+  at: number;
+  ms: number;
+  callback: () => void;
+}
+
+/** Lets every settled promise run its callbacks (no timers: the clock is fake). */
+async function flush() {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+}
+
+function tlsAt(version: number, active: boolean): TlsState {
+  return {
+    hostname: "mail.example.org",
+    source: "acme",
+    editable: true,
+    httpChallengeAvailable: false,
+    certificate: null,
+    acme: {
+      directory: "https://acme.test/directory",
+      contact: null,
+      challenge: "tls-alpn-01",
+      keyType: "ecdsa-p256",
+      names: [],
+      eab: false,
+      phase: active ? "ordering" : "idle",
+      renewAt: null,
+      nextAttempt: null,
+      renewRequested: false,
+      lastError: null,
+      // The server's version, so the test can tell answers apart.
+      leftOut: [{ name: `v${version}`, reason: "dns.missing", detail: null, until: null }],
+    },
+    keys: { current: null, next: null },
+    candidates: [],
+  };
+}
+
+const versionOf = (tls: TlsState | null) => (tls ? Number(tls.acme!.leftOut[0]!.name.slice(1)) : -1);
+
+async function runModel(seed: number, steps: number): Promise<void> {
+  const random = rng(seed);
+  const trace: string[] = [];
+  const violations: string[] = [];
+  let now = 0;
+  let timerSeq = 0;
+  let timers: Timer[] = [];
+  const clock: Clock = {
+    setTimeout: (callback, ms) => {
+      const timer = { id: ++timerSeq, at: now + ms, ms, callback };
+      timers.push(timer);
+      return timer.id;
+    },
+    clearTimeout: (handle) => {
+      timers = timers.filter((timer) => timer.id !== handle);
+    },
+  };
+
+  // The server.
+  let version = 0;
+  let active = false;
+  const answers = new Map<object, Flight>();
+  const flights: Flight[] = [];
+  let flightSeq = 0;
+  /** Uploads that got the warning, as delivered to the controller. */
+  const warned = new Set<string>();
+  /** The upload the confirmation must ask about: the last warning, until cancelled or an upload succeeds. */
+  let ask: string | null = null;
+  /** The user confirmed the warning for this payload and it was not sent yet. */
+  let confirmable: string | null = null;
+  let stopped = false;
+  let stoppedState: ControllerState | null = null;
+  let sentAfterStop = false;
+  /** A change failed and the controller must read again (rule 3). */
+  let readOwed = false;
+  let latestCheck: Flight | null = null;
+  /** Bumped when the page closes; a change of an earlier page must end as refused. */
+  let page = 0;
+  const outcomes: { outcome: Outcome; stale: boolean }[] = [];
+  const track = (promise: Promise<Outcome>) => {
+    const sentBy = page;
+    void promise.then((outcome) => outcomes.push({ outcome, stale: page !== sentBy }));
+  };
+
+  const payload = (cert: string, key: string) => `${cert}|${key}`;
+  const inFlight = (kind: Kind) => flights.filter((flight) => flight.kind === kind && !flight.settled && !flight.signal.aborted);
+
+  const send = (kind: Kind, signal: AbortSignal, extra: Partial<Flight>): Promise<TlsState | Preflight> => {
+    if (stopped) sentAfterStop = true;
+    if (kind !== "check" && inFlight("change").length > 0) violations.push(`rule 2: ${kind} sent while a change waits`);
+    if (kind === "get" && inFlight("get").length > 0) violations.push("rule 2: two reads at once");
+    if (kind === "get") readOwed = false;
+    if (kind === "change") {
+      const mutation = extra.mutation!;
+      if (mutation.kind === "upload" && mutation.confirmKeyChange) {
+        const sent = payload(mutation.cert, mutation.key);
+        if (confirmable !== sent || !warned.has(sent)) violations.push(`rule 4: confirmKeyChange sent for ${sent} (confirmed: ${confirmable})`);
+        confirmable = null;
+      }
+    }
+    return new Promise((resolve, reject) => {
+      const flight: Flight = {
+        id: ++flightSeq,
+        kind,
+        signal,
+        sentAt: now,
+        acted: false,
+        outcome: null,
+        settled: false,
+        lost: false,
+        resolve,
+        reject,
+        ...extra,
+      };
+      if (kind === "check") latestCheck = flight;
+      flights.push(flight);
+      trace.push(`t=${now} send #${flight.id} ${kind}${extra.mutation ? ` ${extra.mutation.kind}${"confirmKeyChange" in extra.mutation && extra.mutation.confirmKeyChange ? "!" : ""}` : ""}`);
+      // Like fetch, aborting rejects at once, whether or not the server acted.
+      // Some I/O ignores the signal and may still answer later.
+      const ignoresAbort = random.chance(0.3);
+      signal.addEventListener("abort", () => {
+        if (flight.settled) return;
+        trace.push(`t=${now} abort #${flight.id}${ignoresAbort ? " (ignored)" : ""}`);
+        // The server may have acted: the controller must read again (rule 3).
+        if (kind === "change" && !stopped) readOwed = true;
+        if (ignoresAbort) return;
+        flight.settled = true;
+        reject(new DOMException("The request was aborted", "AbortError"));
+      });
+    });
+  };
+
+  const io: TlsIo = {
+    get: (signal) => send("get", signal, {}) as Promise<TlsState>,
+    mutate: (mutation, signal) => send("change", signal, { mutation }) as Promise<TlsState>,
+    preflight: (names, signal) => send("check", signal, { names }) as Promise<Preflight>,
+  };
+
+  /** The server handles a request (rule: an aborted request may still reach it). */
+  const act = (flight: Flight) => {
+    flight.acted = true;
+    if (random.chance(0.1)) {
+      flight.outcome = { ok: false, error: random.chance(0.5) ? new ProblemError(500, { code: "server.error" }) : new ProblemError(401, { code: "auth.required" }) };
+    } else if (flight.kind === "get") {
+      flight.outcome = { ok: true, value: tlsAt(version, active) };
+    } else if (flight.kind === "check") {
+      flight.outcome = { ok: true, value: { results: [], hostnameAddresses: [`192.0.2.${flight.id % 250}`] } };
+    } else {
+      const mutation = flight.mutation!;
+      if (mutation.kind === "upload" && !mutation.confirmKeyChange && random.chance(0.6)) {
+        flight.outcome = { ok: false, error: new ProblemError(409, { code: "tls.dane_key_change" }) };
+      } else if (random.chance(0.15)) {
+        flight.outcome = { ok: false, error: new ProblemError(409, { code: "tls.key_switch_early" }) };
+      } else {
+        version += 1;
+        active = random.chance(0.5);
+        flight.outcome = { ok: true, value: tlsAt(version, active) };
+      }
+    }
+    if (flight.outcome.ok) answers.set(flight.outcome.value, flight);
+    trace.push(`t=${now} server acts on #${flight.id} -> ${flight.outcome.ok ? `ok v${version}` : (flight.outcome.error as ProblemError).code}`);
+  };
+
+  const deliver = (flight: Flight) => {
+    if (flight.settled) return;
+    flight.settled = true;
+    const outcome = flight.outcome!;
+    trace.push(`t=${now} deliver #${flight.id}`);
+    // The controller no longer listens to an aborted request.
+    const heard = !flight.signal.aborted;
+    if (outcome.ok) {
+      if (heard && flight.mutation?.kind === "upload") ask = null;
+      flight.resolve(outcome.value);
+      return;
+    }
+    const error = outcome.error;
+    if (heard && flight.kind === "change" && error instanceof ProblemError) {
+      if (error.code === "tls.dane_key_change") {
+        const mutation = flight.mutation as Extract<Mutation, { kind: "upload" }>;
+        const sent = payload(mutation.cert, mutation.key);
+        warned.add(sent);
+        ask = sent;
+      } else {
+        readOwed = true;
+      }
+    }
+    flight.reject(error);
+  };
+
+  const failNetwork = (flight: Flight) => {
+    if (flight.settled) return;
+    flight.settled = true;
+    trace.push(`t=${now} network error #${flight.id}${flight.acted ? " (after the server acted)" : ""}`);
+    if (flight.kind === "change" && !flight.signal.aborted) readOwed = true;
+    flight.reject(new NetworkError(new TypeError("Failed to fetch")));
+  };
+
+  const controller = new TlsController(io, clock);
+  const shown = new Set<object>();
+  let lastVersion = -1;
+  controller.start();
+  await flush();
+
+  const uploadPayloads = [
+    ["cert-a", "key-a"],
+    ["cert-b", "key-b"],
+  ] as const;
+
+  const check = (label: string) => {
+    const state = controller.getState();
+    const fail = (message: string) => violations.push(`${label}: ${message}`);
+    if (stopped) {
+      if (state !== stoppedState) fail("rule 5: the state changed after stop");
+      if (sentAfterStop) fail("rule 5: a request was sent after stop");
+      if (timers.length > 0) fail(`rule 5: ${timers.length} timers left after stop`);
+      for (const flight of flights) if (!flight.settled && !flight.signal.aborted) fail(`rule 5: #${flight.id} not cancelled by stop`);
+    } else {
+      // Rule 1: the shown state never goes back, and only answers are shown.
+      const shownVersion = versionOf(state.tls);
+      if (shownVersion < lastVersion) fail(`rule 1: shown v${shownVersion} after v${lastVersion}`);
+      lastVersion = Math.max(lastVersion, shownVersion);
+      if (state.tls && !answers.has(state.tls)) fail("rule 3: shown state is not a server answer");
+      if (state.tls) shown.add(state.tls);
+      // Rule 2: busy only while the change waits, and a change always ends.
+      const changes = inFlight("change");
+      if (changes.length > 1) fail("rule 2: two changes in flight");
+      if (state.busy !== null && changes.length === 0) fail("rule 2: busy without a change in flight");
+      if (state.busy === null && changes.length > 0) fail("rule 2: a change in flight without busy");
+      // Rule 3: after a failed change, the state is read again.
+      if (readOwed) fail("rule 3: a change failed and no read followed");
+      // Rule 4: the confirmation asks about the upload the server warned about last, until cancelled or replaced.
+      const asked = state.keyChange ? payload(state.keyChange.cert, state.keyChange.key) : null;
+      if (asked !== ask) fail(`rule 4: asks to confirm ${asked}, expected ${ask}`);
+      // Rule 5: every request ends by its time limit.
+      for (const flight of flights) {
+        if (!flight.settled && !flight.signal.aborted && now >= flight.sentAt + timing.requestMs) fail(`rule 5: #${flight.id} outlived its time limit`);
+      }
+      // Rule 6: only the latest check is shown.
+      const answer = state.preflight.answer;
+      if (answer && answers.get(answer) !== latestCheck) fail("rule 6: shows the answer of an older check");
+      if (state.preflight.busy && (!latestCheck || latestCheck.settled)) fail("rule 6: check busy without a check in flight");
+      if (inFlight("check").length > 1) fail("rule 6: an older check was not cancelled");
+      // Rule 7: a poll is pending exactly while an order runs and nothing is on its way.
+      const polls = timers.filter((timer) => timer.ms === timing.pollMs).length;
+      const idle = inFlight("get").length === 0 && changes.length === 0;
+      const due = idle && orderActive(state.tls);
+      if (polls > 1) fail("rule 7: more than one poll pending");
+      if (due && polls === 0) fail("rule 7: an order runs and nothing follows it");
+      if (!due && polls > 0) fail("rule 7: polls while it should not");
+    }
+    for (const { outcome, stale } of outcomes.splice(0)) {
+      if (stale && outcome !== "refused") fail(`rule 5: a change of a closed page ended as ${outcome}`);
+    }
+    if (violations.length > 0) {
+      throw new Error(`seed ${seed}: ${violations.join("; ")}\n${trace.slice(-40).join("\n")}`);
+    }
+  };
+
+  check("start");
+  for (let step = 0; step < steps; step += 1) {
+    const roll = random.int(100);
+    const open = flights.filter((flight) => !flight.settled);
+    if (roll < 25 && open.length > 0) {
+      // The network and the server.
+      const flight = random.pick(open);
+      if (!flight.acted && random.chance(0.8)) act(flight);
+      else if (flight.acted && !flight.lost) {
+        const fate = random.int(10);
+        if (fate < 7) deliver(flight);
+        else if (fate < 9) flight.lost = true;
+        else failNetwork(flight);
+      } else if (!flight.acted) failNetwork(flight);
+    } else if (roll < 30) {
+      // An aborted request may still reach the server.
+      const late = flights.find((flight) => flight.settled && !flight.acted);
+      if (late) act(late);
+    } else if (roll < 45) {
+      // Time passes; timers fire in order.
+      now += random.pick([100, 1000, timing.pollMs, timing.requestMs]);
+      for (;;) {
+        const due = timers.filter((timer) => timer.at <= now).sort((a, b) => a.at - b.at)[0];
+        if (!due) break;
+        timers = timers.filter((timer) => timer !== due);
+        trace.push(`t=${now} timer ${due.ms}`);
+        due.callback();
+        await flush();
+      }
+    } else if (roll < 98) {
+      // The user.
+      const action = random.int(11);
+      const state = controller.getState();
+      if (action === 0) {
+        trace.push(`t=${now} user refresh`);
+        controller.refresh();
+      } else if (action === 1) {
+        trace.push(`t=${now} user saves`);
+        track(controller.run({
+          kind: "acme",
+          settings: { directory: "https://acme.test/directory", contact: null, challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: [], agreeTerms: true, eab: null },
+        }));
+      } else if (action === 2) {
+        trace.push(`t=${now} user renews`);
+        track(controller.run({ kind: "renew" }));
+      } else if (action === 3 || action === 4) {
+        const [cert, key] = random.pick(uploadPayloads);
+        trace.push(`t=${now} user uploads ${cert}`);
+        track(controller.run({ kind: "upload", cert, key, confirmKeyChange: false }));
+      } else if (action === 5) {
+        trace.push(`t=${now} user confirms`);
+        if (state.keyChange && state.busy === null) confirmable = payload(state.keyChange.cert, state.keyChange.key);
+        track(controller.confirmKeyChange());
+      } else if (action === 6) {
+        trace.push(`t=${now} user cancels the confirmation`);
+        controller.cancelKeyChange();
+        confirmable = null;
+        if (!stopped) ask = null;
+      } else if (action === 7) {
+        trace.push(`t=${now} user stages/switches/discards a key`);
+        track(controller.run(random.pick<Mutation>([{ kind: "stageKey" }, { kind: "switchKey" }, { kind: "discardKey" }])));
+      } else if (action === 8 || action === 9) {
+        trace.push(`t=${now} user checks DNS`);
+        controller.checkDns([`n${random.int(5)}.example.org`]);
+      } else {
+        trace.push(`t=${now} user dismisses the failure`);
+        controller.dismissFailure();
+      }
+    } else if (!stopped && random.chance(0.3)) {
+      trace.push(`t=${now} page closes`);
+      stopped = true;
+      page += 1;
+      controller.stop();
+      stoppedState = controller.getState();
+    } else if (stopped) {
+      // React's development double mount, or the page opened again.
+      trace.push(`t=${now} page opens again`);
+      stopped = false;
+      sentAfterStop = false;
+      stoppedState = null;
+      controller.start();
+    }
+    await flush();
+    check(`step ${step}`);
+  }
+}
+
+describe("certificates controller, model", () => {
+  const base = Number(process.env.MODEL_SEED ?? 1);
+  const runs = Number(process.env.MODEL_RUNS ?? 1000);
+  it(`keeps every rule over ${runs} seeded runs`, async () => {
+    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 150);
+  }, 120_000);
+});
+
+describe("certificates controller, cases", () => {
+  function setup() {
+    const calls: { kind: string; mutation?: Mutation; signal: AbortSignal; resolve: (value: unknown) => void; reject: (error: unknown) => void }[] = [];
+    const io: TlsIo = {
+      get: (signal) => new Promise((resolve, reject) => calls.push({ kind: "get", signal, resolve: resolve as (value: unknown) => void, reject })),
+      mutate: (mutation, signal) => new Promise((resolve, reject) => calls.push({ kind: "change", mutation, signal, resolve: resolve as (value: unknown) => void, reject })),
+      preflight: (_names, signal) => new Promise((resolve, reject) => calls.push({ kind: "check", signal, resolve: resolve as (value: unknown) => void, reject })),
+    };
+    let timers: { at: number; callback: () => void; id: number }[] = [];
+    let now = 0;
+    let seq = 0;
+    const clock: Clock = {
+      setTimeout: (callback, ms) => {
+        timers.push({ at: now + ms, callback, id: ++seq });
+        return seq;
+      },
+      clearTimeout: (handle) => {
+        timers = timers.filter((timer) => timer.id !== handle);
+      },
+    };
+    const advance = async (ms: number) => {
+      now += ms;
+      for (const timer of timers.filter((entry) => entry.at <= now)) {
+        timers = timers.filter((entry) => entry !== timer);
+        timer.callback();
+      }
+      await flush();
+    };
+    return { calls, controller: new TlsController(io, clock), advance };
+  }
+
+  it("drops a read that was on its way when a change started", async () => {
+    const { calls, controller } = setup();
+    controller.start();
+    const read = calls[0]!;
+    const outcome = controller.run({ kind: "renew" });
+    expect(read.signal.aborted).toBe(true);
+    calls[1]!.resolve(tlsAt(2, false));
+    expect(await outcome).toBe("done");
+    read.resolve(tlsAt(1, false));
+    await flush();
+    expect(versionOf(controller.getState().tls)).toBe(2);
+  });
+
+  it("asks again after a change failed, and keeps what it showed", async () => {
+    const { calls, controller } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    await flush();
+    const outcome = controller.run({ kind: "switchKey" });
+    calls[1]!.reject(new ProblemError(409, { code: "tls.key_switch_early" }));
+    expect(await outcome).toBe("failed");
+    expect(controller.getState().failure?.action).toBe("switchKey");
+    expect(versionOf(controller.getState().tls)).toBe(1);
+    expect(calls[2]?.kind).toBe("get");
+  });
+
+  it("confirms exactly the upload the server warned about", async () => {
+    const { calls, controller } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    const first = controller.run({ kind: "upload", cert: "C", key: "K", confirmKeyChange: false });
+    calls[1]!.reject(new ProblemError(409, { code: "tls.dane_key_change" }));
+    expect(await first).toBe("confirm");
+    expect(controller.getState().keyChange).toEqual({ cert: "C", key: "K" });
+    // No read: the warning is an answer, nothing changed on the server.
+    expect(calls).toHaveLength(2);
+    const second = controller.confirmKeyChange();
+    expect(calls[2]!.mutation).toEqual({ kind: "upload", cert: "C", key: "K", confirmKeyChange: true });
+    calls[2]!.resolve(tlsAt(2, false));
+    expect(await second).toBe("done");
+    expect(controller.getState().keyChange).toBeNull();
+  });
+
+  it("ends a change that never gets an answer at its time limit", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    const outcome = controller.run({ kind: "renew" });
+    await advance(timing.requestMs);
+    expect(await outcome).toBe("failed");
+    expect(controller.getState().failure?.error).toBeInstanceOf(RequestTimeout);
+    expect(controller.getState().busy).toBeNull();
+    expect(calls[1]!.signal.aborted).toBe(true);
+    // The renewal may have started on the server: read again.
+    expect(calls[2]?.kind).toBe("get");
+  });
+
+  it("polls while an order runs and stops when it ends", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, true));
+    await flush();
+    await advance(timing.pollMs);
+    expect(calls[1]?.kind).toBe("get");
+    calls[1]!.resolve(tlsAt(1, false));
+    await flush();
+    await advance(timing.pollMs * 3);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("starts again after a stop, as React's development double mount does", async () => {
+    const { calls, controller } = setup();
+    const stop = controller.start();
+    stop();
+    expect(calls[0]!.signal.aborted).toBe(true);
+    controller.start();
+    expect(calls[1]?.kind).toBe("get");
+    calls[0]!.resolve(tlsAt(1, false));
+    calls[1]!.resolve(tlsAt(2, false));
+    await flush();
+    expect(versionOf(controller.getState().tls)).toBe(2);
+  });
+
+  it("keeps following an order after the DANE warning (found by the model, seed 11)", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, true));
+    await flush();
+    const outcome = controller.run({ kind: "upload", cert: "C", key: "K", confirmKeyChange: false });
+    calls[1]!.reject(new ProblemError(409, { code: "tls.dane_key_change" }));
+    expect(await outcome).toBe("confirm");
+    await advance(timing.pollMs);
+    expect(calls[2]?.kind).toBe("get");
+  });
+
+  it("is not busy after a restart with a change cancelled by the stop (found by the model, seed 4)", async () => {
+    const { calls, controller } = setup();
+    const stop = controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    await flush();
+    void controller.run({ kind: "renew" });
+    stop();
+    controller.start();
+    expect(controller.getState().busy).toBeNull();
+    expect(calls[1]!.signal.aborted).toBe(true);
+  });
+
+  it("shows only the latest DNS check", async () => {
+    const { calls, controller } = setup();
+    controller.checkDns(["a.example.org"]);
+    controller.checkDns(["b.example.org"]);
+    expect(calls[0]!.signal.aborted).toBe(true);
+    calls[1]!.resolve({ results: [{ name: "b.example.org", status: "ok", addresses: [] }], hostnameAddresses: [] });
+    calls[0]!.resolve({ results: [{ name: "a.example.org", status: "ok", addresses: [] }], hostnameAddresses: [] });
+    await flush();
+    expect(controller.getState().preflight.answer?.results[0]?.name).toBe("b.example.org");
+  });
+});

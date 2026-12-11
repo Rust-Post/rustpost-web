@@ -4,7 +4,8 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useNow } from "../components/useNow.ts";
 import { MONO_STACK } from "@rustpost/ui";
 import type { DnsCheck, DnsPurpose, DnsRecordCheck } from "../api/types.ts";
 import { formatDateTime, formatRelative } from "../format.ts";
@@ -43,15 +44,6 @@ const ALERT_SEVERITY: Record<Tone, "success" | "warning" | "error" | "info"> = {
   error: "error",
   neutral: "info",
 };
-
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
 
 /** "Checked 2 minutes ago", kept current while the page stays open. */
 function CheckedAt({ iso }: { iso: string }) {

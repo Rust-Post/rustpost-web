@@ -1,0 +1,367 @@
+import type { FieldError } from "../api/types.ts";
+import {
+  LETS_ENCRYPT,
+  type AcmeStatus,
+  type CandidateNames,
+  type NextTlsKey,
+  type PreflightResult,
+  type ServedCertificate,
+  type TlsState,
+} from "../api/tls.ts";
+import { SERVER_HOSTNAME } from "./data.ts";
+import { TLSA_NEXT, TLSA_SERVED } from "./dns.ts";
+
+/**
+ * The server's certificate (server docs/acme.md, section 11), in memory.
+ * An order moves one phase further with every read, so the console's
+ * polling shows it run. A few inputs fail on purpose so every error shows:
+ * a directory URL containing `unreachable`, an upload whose certificate
+ * contains `expired` or `otherhost`, a key without `SAME` while a TLSA record
+ * is published (the DANE warning), and a fourth order within an hour.
+ */
+
+type Json = Record<string, unknown>;
+
+export type MockTlsAnswer =
+  | { status: number; body: unknown; headers?: Record<string, string> }
+  | { status: number; code: string; detail?: string; errors?: FieldError[]; headers?: Record<string, string> };
+
+const DAY = 86_400_000;
+const ACTIVE = ["ordering", "authorizing", "finalizing", "downloading", "installing"];
+const HOSTNAME_ADDRESSES = ["192.0.2.10", "2001:db8::10"];
+const OTHER_TLSA = `3 1 1 ${"7e".repeat(32)}`;
+
+const iso = (time: number) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+/** What DNS says about an optional name. */
+function lookup(name: string): PreflightResult {
+  const [label = "", ...rest] = name.split(".");
+  const domain = rest.join(".");
+  if (domain === "acme.example" && label !== "autoconfig") return { name, status: "dns.failed", addresses: [] };
+  if (label === "autoconfig") return { name, status: "ok", addresses: HOSTNAME_ADDRESSES };
+  if (label === "autodiscover") return domain === "example.org" ? { name, status: "dns.elsewhere", addresses: ["203.0.113.7"] } : { name, status: "ok", addresses: HOSTNAME_ADDRESSES };
+  if (label === "openpgpkey" && domain === "rustpost.test") return { name, status: "ok", addresses: HOSTNAME_ADDRESSES };
+  return { name, status: "dns.missing", addresses: [] };
+}
+
+export class MockTls {
+  #now: () => number;
+  #domains: () => string[];
+  #generation = 7;
+  #orders: number[] = [];
+  #readsSinceStaged = 0;
+  /** A secure TLSA record is published for the served key (the upload warns). */
+  danePublished = true;
+  hostname = SERVER_HOSTNAME;
+  source: TlsState["source"] = "acme";
+  editable = true;
+  httpChallengeAvailable = false;
+  certificate: ServedCertificate | null;
+  acme: AcmeStatus | null;
+  keys: TlsState["keys"];
+  /** Bodies of the changes sent, for tests. */
+  sent: { method: string; path: string; body: Json }[] = [];
+
+  constructor(now: () => number, domains: () => string[]) {
+    this.#now = now;
+    this.#domains = domains;
+    const time = now();
+    this.certificate = {
+      generation: this.#generation,
+      names: [SERVER_HOSTNAME, "autoconfig.rustpost.test", "autoconfig.example.org"],
+      issuer: "CN=E7, O=Let's Encrypt, C=US",
+      notBefore: iso(time - 40 * DAY),
+      notAfter: iso(time + 50 * DAY),
+      keyType: "ecdsa-p256",
+      tlsa: TLSA_SERVED,
+      selfSigned: false,
+    };
+    this.acme = {
+      directory: LETS_ENCRYPT,
+      contact: "mailto:postmaster@rustpost.test",
+      challenge: "tls-alpn-01",
+      keyType: "ecdsa-p256",
+      names: ["autoconfig.rustpost.test", "autoconfig.example.org", "autodiscover.example.org"],
+      eab: false,
+      phase: "idle",
+      renewAt: iso(time + 20 * DAY),
+      nextAttempt: null,
+      renewRequested: false,
+      lastError: null,
+      leftOut: [{ name: "autodiscover.example.org", reason: "dns.elsewhere", detail: null, until: null }],
+    };
+    this.keys = { current: { keyType: "ecdsa-p256", tlsa: TLSA_SERVED, createdAt: iso(time - 200 * DAY) }, next: null };
+  }
+
+  /** Test helper: the served certificate ends this many days from now. */
+  expireIn(days: number): void {
+    if (this.certificate) this.certificate.notAfter = iso(this.#now() + days * DAY);
+  }
+
+  /** Test helper: the certificate comes from the configuration file, as on a server that uses certbot. */
+  managedByFile(): void {
+    this.source = "files";
+    this.editable = false;
+    this.acme = null;
+    if (this.certificate) Object.assign(this.certificate, { generation: null, issuer: "CN=R11, O=Let's Encrypt, C=US" });
+  }
+
+  /** Test helper: a fresh install that serves a self-signed certificate. */
+  selfSigned(): void {
+    this.source = "selfSigned";
+    this.acme = null;
+    if (this.certificate) {
+      Object.assign(this.certificate, { names: [this.hostname], issuer: `CN=${this.hostname}`, selfSigned: true, notAfter: iso(this.#now() + 300 * DAY) });
+    }
+  }
+
+  candidates(): CandidateNames[] {
+    return this.#domains().map((domain) => ({
+      domain,
+      names: ["autoconfig", "autodiscover", "mta-sts", "openpgpkey"].map((label) => `${label}.${domain}`),
+    }));
+  }
+
+  view(): TlsState {
+    return structuredClone({
+      hostname: this.hostname,
+      source: this.source,
+      editable: this.editable,
+      httpChallengeAvailable: this.httpChallengeAvailable,
+      certificate: this.certificate,
+      acme: this.acme,
+      keys: this.keys,
+      candidates: this.candidates(),
+    });
+  }
+
+  handle(method: string, segments: string[], body: Json): MockTlsAnswer {
+    const route = `${method} /${segments.join("/")}`;
+    if (method !== "GET") this.sent.push({ method, path: route.slice(method.length + 1), body });
+    switch (route) {
+      case "GET /":
+        this.#advance();
+        return { status: 200, body: this.view() };
+      case "POST /preflight":
+        return this.#preflight(body);
+    }
+    if (!this.editable && route !== "POST /preflight") {
+      return { status: 409, code: "tls.managed_by_file", detail: "[tls] names certificate files" };
+    }
+    switch (route) {
+      case "PUT /acme":
+        return this.#setAcme(body);
+      case "POST /acme/renew":
+        return this.#renew();
+      case "PUT /upload":
+        return this.#upload(body);
+      case "POST /key/next":
+        return this.#stage();
+      case "POST /key/switch":
+        return this.#switch();
+      case "DELETE /key/next":
+        this.keys.next = null;
+        return { status: 200, body: this.view() };
+    }
+    return { status: 404, code: "not_found" };
+  }
+
+  /** An order moves on by one phase with every read; a staged key gets seen in DNS. */
+  #advance(): void {
+    const now = this.#now();
+    const next = this.keys.next;
+    if (next && !next.switchAllowedAt) {
+      this.#readsSinceStaged += 1;
+      if (this.#readsSinceStaged >= 2) {
+        next.firstSeenInDns = iso(now);
+        next.switchAllowedAt = iso(now + 60_000);
+      }
+    }
+    const acme = this.acme;
+    if (!acme) return;
+    if (acme.renewRequested && acme.phase === "idle") {
+      acme.renewRequested = false;
+      acme.phase = "ordering";
+      return;
+    }
+    const index = ACTIVE.indexOf(acme.phase);
+    if (index < 0) return;
+    if (index < ACTIVE.length - 1) {
+      acme.phase = ACTIVE[index + 1]!;
+      return;
+    }
+    const results = acme.names.map(lookup);
+    const kept = results.filter((result) => result.status === "ok").map((result) => result.name);
+    acme.leftOut = results
+      .filter((result) => result.status !== "ok")
+      .map((result) => ({ name: result.name, reason: result.status, detail: null, until: null }));
+    this.#generation += 1;
+    const key = this.keys.current;
+    this.certificate = {
+      generation: this.#generation,
+      names: [this.hostname, ...kept],
+      issuer: acme.directory === LETS_ENCRYPT ? "CN=E7, O=Let's Encrypt, C=US" : "CN=(STAGING) Ersatz Edamame E1, O=(STAGING) Let's Encrypt, C=US",
+      notBefore: iso(now),
+      notAfter: iso(now + 90 * DAY),
+      keyType: key?.keyType ?? acme.keyType,
+      tlsa: key?.tlsa ?? TLSA_SERVED,
+      selfSigned: false,
+    };
+    this.source = "acme";
+    acme.phase = "idle";
+    acme.renewAt = iso(now + 60 * DAY);
+    acme.lastError = null;
+  }
+
+  #preflight(body: Json): MockTlsAnswer {
+    if (!Array.isArray(body.names) || body.names.some((name) => typeof name !== "string")) {
+      return { status: 422, code: "request.invalid", errors: [{ field: "names", code: "value.invalid" }] };
+    }
+    return { status: 200, body: { results: (body.names as string[]).map(lookup), hostnameAddresses: HOSTNAME_ADDRESSES } };
+  }
+
+  #setAcme(body: Json): MockTlsAnswer {
+    if (body.agreeTerms !== true) return { status: 422, code: "acme.terms", detail: "the terms of service must be agreed to" };
+    const errors: FieldError[] = [];
+    const directory = typeof body.directory === "string" ? body.directory : "";
+    let url: URL | null = null;
+    try {
+      url = new URL(directory);
+    } catch {
+      url = null;
+    }
+    if (!url || url.protocol !== "https:") errors.push({ field: "directory", code: directory ? "value.invalid" : "value.required" });
+    const contact = body.contact;
+    if (contact !== null && contact !== undefined && (typeof contact !== "string" || !/^[^@\s]+@[^@\s]+$/.test(contact))) {
+      errors.push({ field: "contact", code: "address.invalid" });
+    }
+    if (body.challenge !== "tls-alpn-01" && !(body.challenge === "http-01" && this.httpChallengeAvailable)) {
+      errors.push({ field: "challenge", code: "value.invalid" });
+    }
+    if (body.keyType !== "ecdsa-p256" && body.keyType !== "rsa-2048") errors.push({ field: "keyType", code: "value.invalid" });
+    const offered = new Set(this.candidates().flatMap((candidate) => candidate.names));
+    const names = Array.isArray(body.names) ? (body.names as unknown[]) : null;
+    if (!names || names.some((name) => typeof name !== "string" || !offered.has(name))) errors.push({ field: "names", code: "value.invalid" });
+    const eab = body.eab as { keyId?: unknown; hmacKey?: unknown } | null | undefined;
+    if (eab && (typeof eab.keyId !== "string" || !eab.keyId || typeof eab.hmacKey !== "string" || !eab.hmacKey)) {
+      errors.push({ field: "eab.keyId", code: "value.required" });
+    }
+    if (errors.length > 0) return { status: 422, code: "request.invalid", errors };
+    if (directory.includes("unreachable")) {
+      return { status: 502, code: "acme.unreachable", detail: `error sending request for url (${directory}): connection refused` };
+    }
+    const keyType = body.keyType as "ecdsa-p256" | "rsa-2048";
+    const changedKey = this.acme?.keyType !== undefined && this.acme.keyType !== keyType;
+    this.acme = {
+      directory,
+      contact: typeof contact === "string" ? `mailto:${contact}` : null,
+      challenge: body.challenge as "tls-alpn-01",
+      keyType,
+      names: names as string[],
+      eab: Boolean(eab) || (this.acme?.eab ?? false),
+      phase: "ordering",
+      renewAt: null,
+      nextAttempt: null,
+      renewRequested: false,
+      lastError: null,
+      leftOut: [],
+    };
+    if (this.source !== "acme" || changedKey || !this.keys.current) {
+      this.keys.current = { keyType, tlsa: changedKey ? OTHER_TLSA : (this.keys.current?.tlsa ?? TLSA_SERVED), createdAt: iso(this.#now()) };
+    }
+    this.source = "acme";
+    this.#orders.push(this.#now());
+    return { status: 200, body: this.view() };
+  }
+
+  #renew(): MockTlsAnswer {
+    const acme = this.acme;
+    if (!acme) return { status: 404, code: "not_found" };
+    const now = this.#now();
+    this.#orders = this.#orders.filter((time) => time > now - 3_600_000);
+    if (this.#orders.length >= 3) {
+      const retry = Math.ceil((this.#orders[0]! + 3_600_000 - now) / 1000);
+      acme.nextAttempt = iso(now + retry * 1000);
+      return { status: 429, code: "acme.rate_limited", detail: "at most 3 orders per hour", headers: { "Retry-After": String(retry) } };
+    }
+    this.#orders.push(now);
+    acme.renewRequested = true;
+    return { status: 200, body: this.view() };
+  }
+
+  #upload(body: Json): MockTlsAnswer {
+    const cert = typeof body.cert === "string" ? body.cert : "";
+    const key = typeof body.key === "string" ? body.key : "";
+    if (!cert.includes("-----BEGIN CERTIFICATE-----")) return { status: 422, code: "tls.invalid", detail: "no certificate found in the PEM chain" };
+    if (!/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(key)) return { status: 422, code: "tls.invalid", detail: "no private key found in the PEM key" };
+    if (cert.includes("expired")) return { status: 422, code: "tls.invalid", detail: "the certificate expired on 2026-11-30T00:00:00Z" };
+    if (cert.includes("otherhost")) return { status: 422, code: "tls.invalid", detail: `the certificate does not name ${this.hostname}` };
+    const sameKey = key.includes("SAME");
+    if (!sameKey && this.danePublished && body.confirmKeyChange !== true) {
+      return { status: 409, code: "tls.dane_key_change", detail: "a secure TLSA record names the served key" };
+    }
+    const now = this.#now();
+    const tlsa = sameKey ? (this.keys.current?.tlsa ?? TLSA_SERVED) : OTHER_TLSA;
+    this.#generation += 1;
+    this.certificate = {
+      generation: this.#generation,
+      names: [this.hostname],
+      issuer: "CN=Example Issuing CA, O=Example Trust, C=US",
+      notBefore: iso(now - DAY),
+      notAfter: iso(now + 365 * DAY),
+      keyType: "rsa-2048",
+      tlsa,
+      selfSigned: false,
+    };
+    this.keys.current = { keyType: "rsa-2048", tlsa, createdAt: iso(now) };
+    this.source = "uploaded";
+    this.acme = null;
+    return { status: 200, body: this.view() };
+  }
+
+  #stage(): MockTlsAnswer {
+    if (!this.keys.next) {
+      const next: NextTlsKey = {
+        keyType: this.acme?.keyType ?? "ecdsa-p256",
+        tlsa: TLSA_NEXT,
+        createdAt: iso(this.#now()),
+        firstSeenInDns: null,
+        switchAllowedAt: this.danePublished ? null : iso(this.#now()),
+      };
+      this.keys.next = next;
+      this.#readsSinceStaged = 0;
+    }
+    return { status: 200, body: this.view() };
+  }
+
+  #switch(): MockTlsAnswer {
+    const next = this.keys.next;
+    const allowed = next?.switchAllowedAt ? Date.parse(next.switchAllowedAt) <= this.#now() : false;
+    if (!next || !allowed) return { status: 409, code: "tls.key_switch_early", detail: "the TLSA record of the next key has not been in DNS for its TTL" };
+    this.keys.current = { keyType: next.keyType, tlsa: next.tlsa, createdAt: next.createdAt };
+    this.keys.next = null;
+    if (this.acme) this.acme.renewRequested = true;
+    return { status: 200, body: this.view() };
+  }
+
+  /** Test helper: the staged key's record was found in DNS and its TTL passed. */
+  allowSwitch(): void {
+    const next = this.keys.next;
+    if (!next) return;
+    next.firstSeenInDns = iso(this.#now() - 7_200_000);
+    next.switchAllowedAt = iso(this.#now() - 3_600_000);
+  }
+
+  /** Test helper: the last order failed. */
+  failed(code: string, detail: string | null, names: string[] = []): void {
+    if (!this.acme) return;
+    this.acme.lastError = { at: iso(this.#now() - 600_000), code, detail, names };
+    this.acme.phase = "backoff";
+    this.acme.nextAttempt = iso(this.#now() + 1_800_000);
+  }
+
+  /** Is an order running now? */
+  get ordering(): boolean {
+    return Boolean(this.acme && ACTIVE.includes(this.acme.phase));
+  }
+}

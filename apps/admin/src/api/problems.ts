@@ -36,6 +36,14 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "dkim.not_published": msg`The key's record isn't in DNS yet, so it can't be activated.`,
   "dkim.not_pending": msg`This key isn't pending any more. Reload the page to see its current state.`,
   "dkim.active": msg`This is the key mail is signed with, so it can't be deleted. Activate another key first.`,
+  // The server's certificate (docs/acme.md, section 11).
+  "tls.managed_by_file": msg`The configuration file names the certificate files, so the certificate can't be changed here. To manage it here, replace the cert and key lines of the [tls] section with managed = true and restart the server.`,
+  "tls.invalid": msg`The server refused the certificate.`,
+  "tls.dane_key_change": msg`The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead.`,
+  "tls.key_switch_early": msg`It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed.`,
+  "acme.rate_limited": msg`Too many attempts: the limits of the server and of the authority allow no new order now.`,
+  "acme.terms": msg`Accept the authority's terms of service to go on.`,
+  "acme.unreachable": msg`The server couldn't read the authority's directory. Check the address, and that the server can reach it.`,
 };
 
 /** Text for a field error code, shown under the form field. */
