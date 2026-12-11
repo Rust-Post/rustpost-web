@@ -1181,7 +1181,10 @@ class MailAccount {
 
   #identitySet(args: Json): Json {
     const before = this.#identityState;
-    const response = this.#setResponse("i", { ...args }, new Map(), {
+    // Identities have a state of their own.
+    const { ifInState, ...rest } = args;
+    if (typeof ifInState === "string" && ifInState !== `i${before}`) throw new Error("stateMismatch");
+    const response = this.#setResponse("i", rest, new Map(), {
       update: (id, patch) => {
         const identity = this.identities.find((candidate) => candidate.id === id) ?? fail("notFound");
         const next = { ...identity };

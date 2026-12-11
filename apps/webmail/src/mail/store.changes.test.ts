@@ -140,10 +140,13 @@ describe("a change that fails", () => {
       server.mutateEmails((emails) => emails.map((email) => (email.id === id ? { ...email, keywords: { $flagged: true } } : email)));
       return { get: () => ({ newState: "e", notUpdated: { [id]: { type: "invalidPatch" } } }) } as never;
     };
+    const reads = vi.spyOn(store, "refresh");
     const slow = store.setKeyword([other], "$flagged", true);
     await store.setKeyword([id], "$flagged", true);
     await vi.waitFor(() => expect(store.getState().emails[id]!.keywords.$flagged).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // That read is over, with the other change still under way: there is no other.
+    await reads.mock.results.at(-1)!.value;
+    for (let i = 0; i < 20; i++) await Promise.resolve();
     expect(queries).toBe(1);
     release();
     await slow;
@@ -335,6 +338,30 @@ describe("emptying a folder", () => {
     expect(await emptying).toBe(ids.length - 1);
     expect(server.emails.find((email) => email.id === ids[0])?.mailboxIds).toEqual({ [MAILBOX.inbox]: true });
     expect(server.emails.some((email) => email.mailboxIds[MAILBOX.trash])).toBe(false);
+  });
+});
+
+describe("emptying a folder in several calls", () => {
+  it("says how many went, and that it failed, when a later one does", async () => {
+    const { client, server } = mockClient();
+    const sample = server.emails[0]!;
+    server.mutateEmails((emails) => [
+      ...emails.filter((email) => !email.mailboxIds[MAILBOX.trash]),
+      ...Array.from({ length: 255 }, (_, i) => ({ ...sample, id: `Efill${i}`, threadId: `Tfill${i}`, mailboxIds: { [MAILBOX.trash]: true as const } })),
+    ]);
+    const store = new MailStore(client, ACCOUNT_ID);
+    const errors: unknown[] = [];
+    store.setErrorHandler((error) => errors.push(error));
+    await store.start();
+    const send = client.send.bind(client);
+    let lookups = 0;
+    client.send = (calls, signal) => {
+      if (calls.length === 1 && calls[0]![0] === "Email/get" && ++lookups === 2) return Promise.reject(new Error("no network"));
+      return send(calls, signal);
+    };
+    expect(await store.emptyMailbox(MAILBOX.trash)).toBe(250);
+    expect(errors).toHaveLength(1);
+    expect(server.emails.filter((email) => email.mailboxIds[MAILBOX.trash])).toHaveLength(5);
   });
 });
 
@@ -534,8 +561,8 @@ describe("a long list", () => {
       return send(calls, signal);
     };
     await store.move(["Efill0"], MAILBOX.trash);
-    await vi.waitFor(() => expect(store.getState().ids).toEqual([...before.slice(3), "Efill400", "Efill401"]));
-    expect(limits[0]).toBe(399);
+    await vi.waitFor(() => expect(store.getState().ids).toEqual([...before.slice(3), "Efill400", "Efill401", "Efill402"]));
+    expect(limits[0]).toBe(400);
   });
 
   it("is not read for a list that is older than the one on screen", async () => {

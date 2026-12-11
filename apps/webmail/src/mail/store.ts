@@ -386,7 +386,8 @@ export class MailStore {
     });
     const state = batch.call("Email/get", { accountId: this.accountId, ids: [], properties: ["id"] });
     const result = await batch.send();
-    if (mutations !== this.#mutations) return this.#owe(depth, generation);
+    if (mutations !== this.#mutations || refreshing < this.#shown) return this.#owe(depth, generation);
+    this.#shown = refreshing;
     const mailboxResponse = result.get(mailboxes);
     if (mailboxResponse.state !== this.#mailboxState) {
       this.#mailboxState = mailboxResponse.state;
@@ -406,7 +407,6 @@ export class MailStore {
     if (generation !== this.#generation) return;
     if (mutations !== this.#mutations || refreshing < this.#shown) return this.#owe(depth, generation);
     if (this.#changing > 0) this.#owe(depth, generation);
-    this.#shown = refreshing;
     this.#queryState = queryResponse.queryState;
     this.#emailState = get.state;
     const list = [...(get.list as ListEmail[]), ...rest.emails];
@@ -517,6 +517,8 @@ export class MailStore {
   /** Makes a read due, as deep as any due before it for the same list. */
   #due(depth: number, generation: number): void {
     const owed = this.#owed;
+    // What the open list is due stays due, whatever an older read of another list still asks for.
+    if (owed?.generation === this.#generation && generation !== this.#generation) return;
     this.#owed = owed?.generation === generation ? { depth: Math.max(depth, owed.depth), generation } : { depth, generation };
   }
 
@@ -561,6 +563,7 @@ export class MailStore {
         // One that failed does not stop what became due meanwhile.
         await this.refresh(generation === this.#generation ? depth : 0).catch((error: unknown) => {
           failure = { error };
+          if (this.#owed) this.#due(depth, generation);
         });
         // With a change under way its end reads, or this would go on until then.
       } while (this.#owed && this.#changing === 0);
@@ -820,7 +823,10 @@ export class MailStore {
       for (let i = 0; i < ids.length; i += OBJECTS_LIMIT) destroyed += await this.#destroyIn(mailboxId, ids.slice(i, i + OBJECTS_LIMIT));
     } catch (error) {
       void this.#changeEnds(0).catch(() => {});
-      throw error;
+      if (destroyed === 0) throw error;
+      // Some went: that is said too.
+      this.#onError(error);
+      return destroyed;
     }
     await this.#changeEnds(0).catch(this.report);
     if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
