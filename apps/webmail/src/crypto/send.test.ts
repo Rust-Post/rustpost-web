@@ -199,6 +199,10 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.sent])).toHaveLength(1));
     expect(await sendProtected(store, input({ sent: "Mgone", folders: () => ({ drafts: MAILBOX.drafts, sent: "Mgone" }), notMoved }))).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(notMoved).toHaveBeenCalledTimes(1));
+    // A Sent folder that turns up while it is sent.
+    expect(await sendProtected(store, input({ sent: undefined, folders: () => ({ drafts: MAILBOX.drafts, sent: MAILBOX.sent }), notMoved }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.sent])).toHaveLength(2));
+    expect(notMoved).toHaveBeenCalledTimes(1);
     // Without a Sent folder, after reading the folders again.
     const refreshFolders = vi.fn(async () => {});
     expect(await sendProtected(store, input({ sent: undefined, folders: () => ({ drafts: MAILBOX.drafts, sent: undefined }), notMoved, refreshFolders }))).toMatchObject({ ok: true });

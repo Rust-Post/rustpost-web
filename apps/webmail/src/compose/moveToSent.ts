@@ -10,8 +10,21 @@ export interface SentFolders {
 }
 
 /** What sending changes in the email that was sent. */
+/** Rejects when `signal` is aborted. */
+function given(signal: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    if (signal.aborted) reject(signal.reason as Error);
+    signal.addEventListener("abort", () => reject(signal.reason as Error), { once: true });
+  });
+}
+
 export function sentPatch({ drafts, sent }: SentFolders): Record<string, true | null> {
   return { ...(drafts && sent ? { [`mailboxIds/${drafts}`]: null, [`mailboxIds/${sent}`]: true } : {}), "keywords/$draft": null };
+}
+
+/** Whether a patch of `sentPatch` moves the email to Sent: without a Sent folder it only takes `$draft` away. */
+export function moves(patch: Record<string, true | null>): boolean {
+  return Object.keys(patch).some((key) => key.startsWith("mailboxIds/"));
 }
 
 export function isStateMismatch(error: unknown): boolean {
@@ -27,7 +40,8 @@ export function isStateMismatch(error: unknown): boolean {
 export async function moveToSent(client: JmapClient, accountId: Id, id: Id, folders: () => SentFolders, signal: AbortSignal, refresh?: () => Promise<void>): Promise<void> {
   // Mail can change between the two requests, and the folders too: then it is looked at again.
   for (let tries = 0; tries < TRIES; tries++) {
-    if (tries > 0) await refresh?.();
+    // Within the time of the move: one that does not answer is given up.
+    if (tries > 0 && refresh) await Promise.race([refresh(), given(signal)]);
     const { list, state } = await client.call("Email/get", { accountId, ids: [id], properties: ["id", "mailboxIds"] }, signal);
     if (!list.some((email) => email.mailboxIds[folders().drafts ?? ""])) return;
     const where = folders();

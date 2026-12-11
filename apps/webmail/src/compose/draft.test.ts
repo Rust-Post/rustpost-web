@@ -1514,6 +1514,57 @@ describe("DraftController", () => {
       expect(onNotMoved).toHaveBeenCalledTimes(after ? 0 : 1);
     });
 
+    it("moves a sent message when the Sent folder turns up while it is sent", async () => {
+      const { client, server, clock } = setup();
+      let sent: string | undefined;
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : sent), identities: () => identities(), timers: clock.timers },
+        { to: [recipient({ name: null, email: "ana@example.org" })], subject: "Turns up" },
+      );
+      onSubmit(client, (go) => ((sent = MAILBOX.sent), go()));
+      expect((await controller.send()).ok).toBe(true);
+      await vi.waitFor(() => expect(server.emails.find((email) => email.subject === "Turns up" && !email.mailboxIds[MAILBOX.inbox])!.mailboxIds).toEqual({ [MAILBOX.sent]: true }));
+    });
+
+    it("gives up moving when reading the folders does not answer", async () => {
+      const { controller, client } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Stuck" });
+      await controller.save();
+      const id = controller.getState().draftId!;
+      await client.call("EmailSubmission/set", { accountId: ACCOUNT_ID, create: { s1: { identityId: "I1", emailId: id } } });
+      const moving = moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.drafts, sent: "Mgone" }), AbortSignal.timeout(50), () => new Promise(() => {}));
+      await expect(moving).rejects.toBeTruthy();
+    });
+
+    it("keeps the drafts of a sent message reserved for good when they cannot be removed", async () => {
+      const { controller, client } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "One" });
+      await controller.save();
+      controller.update({ subject: "Two" });
+      const call = client.call.bind(client);
+      const destroys = vi.fn();
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        if (name === "Email/set" && "destroy" in args) {
+          destroys();
+          const ids = (args as { destroy: string[] }).destroy;
+          return { notDestroyed: Object.fromEntries(ids.map((id) => [id, { type: "forbidden" }])) } as never;
+        }
+        return call(name, args, signal);
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      try {
+        expect((await controller.send()).ok).toBe(true);
+        let settled = false;
+        void controller.settled.then(() => (settled = true));
+        // Not tried again either: the server said no.
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(settled).toBe(false);
+        expect(destroys).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("keeps the drafts of a sent message reserved while it moves the message", async () => {
       const { controller, client } = setup();
       controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Moving" });

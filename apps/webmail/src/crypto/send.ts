@@ -8,7 +8,7 @@
 import type { EmailAddress, Id, Identity, KeyCandidate, KeyType } from "@rustpost/jmap-client";
 import { htmlDocument, htmlToText, inlineCids, prepareEmailHtml } from "../compose/html.ts";
 import type { Imported } from "../compose/draft.ts";
-import { isStateMismatch, moveToSent, sentPatch, type SentFolders } from "../compose/moveToSent.ts";
+import { isStateMismatch, moves, moveToSent, sentPatch, type SentFolders } from "../compose/moveToSent.ts";
 import { fromBase64 } from "./mime/bytes.ts";
 import { buildPayload, buildPgpEncrypted, buildPgpSigned, buildSmimeEnveloped, buildSmimeSigned, type BuildAttachment, type MessageFields } from "./mime/build.ts";
 import { CRYPTO_RANDOM, foldBase64Header, newMessageId } from "./mime/headers.ts";
@@ -279,12 +279,14 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     const separate = copies.length > 0;
     if (visible.length > 0 || !separate) create.s1 = { identityId: input.identity.id, emailId: main, ...(separate ? { envelope: { mailFrom, rcptTo: visible } } : {}) };
     copies.forEach((copy, index) => (create[`s${index + 2}`] = { identityId: input.identity.id, emailId: idOf(`b${index + 1}`), envelope: { mailFrom, rcptTo: [{ email: copy.address, parameters: null }] } }));
+    // What the server is asked to do once it sent it: without a Sent folder, no move.
+    const patch = sentPatch(input);
     const batch = store.client.batch();
     const submit = batch.call("EmailSubmission/set", {
       accountId,
       ...(asked === undefined ? {} : { ifInState: asked }),
       create,
-      onSuccessUpdateEmail: create.s1 ? { "#s1": sentPatch(input) } : {},
+      onSuccessUpdateEmail: create.s1 ? { "#s1": patch } : {},
       onSuccessDestroyEmail: copies.map((_, index) => `#s${index + 2}`),
     });
     submitting = { main, submitted: Object.values(create).map(({ emailId, envelope }) => ({ emailId, to: (envelope?.rcptTo ?? visible).map(({ email }) => email) })) };
@@ -300,7 +302,7 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
     // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
     const folders = input.folders ?? (() => input);
-    if (!(main in (followed?.updated ?? {})) || !folders().sent) moveToSent(store.client, accountId, main, folders, AbortSignal.timeout(30_000), input.refreshFolders).catch(() => input.notMoved?.());
+    if (!create.s1 || !(main in (followed?.updated ?? {})) || !moves(patch)) moveToSent(store.client, accountId, main, folders, AbortSignal.timeout(30_000), input.refreshFolders).catch(() => input.notMoved?.());
     // The server removes the copies for Bcc that it sent, if it gets to it.
     tidyUp(store, imported.filter((id) => id !== main && !followed?.destroyed?.includes(id)));
     const failed = [

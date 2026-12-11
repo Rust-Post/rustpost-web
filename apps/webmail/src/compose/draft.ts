@@ -1,7 +1,7 @@
 import { NetworkError, ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
 import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml, shownCids } from "./html.ts";
-import { isStateMismatch, moveToSent, sentPatch, type SentFolders } from "./moveToSent.ts";
+import { isStateMismatch, moves, moveToSent, sentPatch, type SentFolders } from "./moveToSent.ts";
 
 export interface DraftAttachment {
   key: string;
@@ -141,9 +141,9 @@ const DESTROY_TIMEOUT_MS = 30_000;
 const LOOK_TIMEOUT_MS = 10_000;
 /** How often something is tried again because something else changed first. */
 const TRIES = 5;
-/** How often the drafts of a message that went out are removed, a pause longer each time. */
-const CLEANUP_TRIES = 3;
+/** Pauses between tries to remove the drafts of a message that went out: longer each time, up to a limit. */
 const CLEANUP_PAUSE_MS = 2000;
+const CLEANUP_PAUSE_MAX_MS = 60_000;
 /** A send that takes this long counts as one without an answer (rule 6). */
 const SEND_TIMEOUT_MS = 120_000;
 /** A protected message carries its attachments: it is built and uploaded first. */
@@ -687,14 +687,17 @@ export class DraftController {
   #over(emailId: Id): void {
     this.#sent = true;
     this.dispose();
+    // Until they are gone they are not to be opened: they would be sent again.
     const destroying = (async () => {
-      // Tried again a little later: until they are gone they are not to be opened.
       for (let tries = 1; ; tries++) {
         try {
           return await this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== emailId));
-        } catch {
-          if (tries === CLEANUP_TRIES) return;
-          await new Promise((resolve) => setTimeout(resolve, CLEANUP_PAUSE_MS * tries));
+        } catch (error) {
+          this.#env.onSaved?.();
+          // Refused: they stay, and so does the reservation, while the page does.
+          if (!(error instanceof NetworkError || error instanceof TypeError)) return new Promise<never>(() => {});
+          // Without an answer: tried again a little later, as long as the page is open.
+          await new Promise((resolve) => setTimeout(resolve, Math.min(CLEANUP_PAUSE_MS * tries, CLEANUP_PAUSE_MAX_MS)));
         }
       }
     })().then(() => this.#env.onSaved?.());
@@ -747,6 +750,8 @@ export class DraftController {
     const version = this.#version;
     const keys = this.#storable();
     const identity = this.identity()!;
+    // What the server is asked to do once it sent it: without a Sent folder, no move.
+    const patch = sentPatch(this.#folders());
     let id = this.#state.draftId;
     if (!id || this.#state.dirty || id === this.#reopened) {
       let stored: Stored;
@@ -768,14 +773,14 @@ export class DraftController {
       accountId,
       ifInState: asked,
       create: { s1: { identityId: identity.id, emailId: id } },
-      onSuccessUpdateEmail: { "#s1": sentPatch(this.#folders()) },
+      onSuccessUpdateEmail: { "#s1": patch },
     });
     try {
       const result = await within(SEND_TIMEOUT_MS, (signal) => batch.send(signal));
       const submission = result.get(submit);
       if (submission.created?.s1) {
         this.#doubts = this.#doubts.filter(({ main }) => main !== id);
-        if (!(id in (result.implicit(submit, "Email/set")?.updated ?? {})) || !this.#folders().sent) this.#moveToSent(id);
+        if (!(id in (result.implicit(submit, "Email/set")?.updated ?? {})) || !moves(patch)) this.#moveToSent(id);
         return { ok: true, emailId: id };
       }
       const refused = submission.notCreated?.s1 ?? { type: "serverFail" };
