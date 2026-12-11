@@ -64,7 +64,7 @@ export type CloseOutcome =
 export type Notice = { text: string; kind?: SendProblem } | { crypto: CryptoProblem };
 
 export type SendOutcome =
-  | { ok: true; emailId: Id; bccFailed?: string[] }
+  | { ok: true; emailId: Id; /** Recipients it did not go out to. */ failed?: string[] }
   | { ok: false; crypto: CryptoProblem }
   | { ok: false; problem: SendProblem }
   | { ok: false; setError: SetError }
@@ -77,8 +77,9 @@ export interface Timers {
 
 /** Sending and saving signed or encrypted messages (crypto/send.ts, loaded on first use). */
 export interface ProtectedHooks {
-  send(controller: DraftController): Promise<SendOutcome>;
-  save(controller: DraftController): Promise<{ ok: true; draftId: Id } | { ok: false; error: SetError }>;
+  /** Once `signal` is aborted they ask nothing more of the server. */
+  send(controller: DraftController, signal: AbortSignal): Promise<SendOutcome>;
+  save(controller: DraftController, signal: AbortSignal): Promise<{ ok: true; draftId: Id } | { ok: false; error: SetError }>;
 }
 
 export interface DraftEnvironment {
@@ -174,7 +175,9 @@ export function newContentId(): string {
  *    sent message: it is looked up before it is sent again or destroyed. If it
  *    went out and was changed since, the person is told before it goes again.
  * 7. Over is over: after it was sent, discarded or closed, nothing is sent or
- *    saved any more.
+ *    saved any more. The same goes for an attempt that took too long.
+ * 8. What to send or destroy is decided after the last wait, not before: the
+ *    person goes on writing while the controller waits.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -344,27 +347,33 @@ export class DraftController {
 
   /** Destroys the versions that `current` makes unnecessary (rule 5). One that could not be destroyed is tried again after the next save. */
   async #sweep(current: Id): Promise<void> {
-    const held = this.#stored.get(current);
-    const wanted = new Set(this.#parts().map((attachment) => attachment.key));
-    const lacks = (keys: Set<string>) => [...keys].some((key) => wanted.has(key) && !held?.has(key));
-    const outdated = [...this.#stored].flatMap(([id, keys]) => (id === current || lacks(keys) ? [] : [id]));
+    const outdated = () => {
+      const held = this.#stored.get(current);
+      const wanted = new Set(this.#parts().map((attachment) => attachment.key));
+      const lacks = (keys: Set<string>) => [...keys].some((key) => wanted.has(key) && !held?.has(key));
+      return [...this.#stored].flatMap(([id, keys]) => (id === current || lacks(keys) ? [] : [id]));
+    };
     await this.#destroy(outdated).catch(() => {});
   }
 
-  async #destroy(ids: Id[]): Promise<void> {
-    if (this.#doubt && ids.includes(this.#doubt) && (await this.#wentOut())) this.#untold = true;
-    const doomed = ids.filter((id) => this.#stored.has(id));
+  /** Destroys the stored versions that `pick` answers, asked again after a wait (rule 8). Fails when one is left. */
+  async #destroy(pick: () => Id[]): Promise<void> {
+    if (this.#doubt && pick().includes(this.#doubt) && (await this.#wentOut())) this.#untold = true;
+    const doomed = pick();
     if (doomed.length === 0) return;
     const response = await within(DESTROY_TIMEOUT_MS, (signal) => this.#env.client.call("Email/set", { accountId: this.#env.accountId, destroy: doomed }, signal));
     const gone = (id: Id) => response.destroyed?.includes(id) || response.notDestroyed?.[id]?.type === "notFound";
     for (const id of doomed) if (gone(id)) this.#stored.delete(id);
+    if (doomed.some((id) => this.#stored.has(id))) throw new Error("a stored version is left");
   }
 
   /** Whether the version sent without an answer went out; it is no draft then. Fails while that cannot be told. */
   async #wentOut(): Promise<boolean> {
     const id = this.#doubt!;
-    const { list } = await within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("Email/get", { accountId: this.#env.accountId, ids: [id], properties: ["id", "keywords"] }, signal));
-    if (!list.some((email) => !email.keywords.$draft)) return false;
+    const { list } = await within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("Email/get", { accountId: this.#env.accountId, ids: [id], properties: ["id", "keywords", "mailboxIds"] }, signal));
+    // Sending takes `$draft` off and moves it to Sent. Another program can have stored a draft without `$draft`.
+    const drafts = this.#env.mailbox("sent") && this.#env.mailbox("drafts");
+    if (!list.some((email) => !email.keywords.$draft && !(drafts && email.mailboxIds[drafts]))) return false;
     this.#doubt = null;
     this.#stored.delete(id);
     return true;
@@ -453,7 +462,7 @@ export class DraftController {
     const keys = this.#storable();
     this.#set({ saveStatus: "saving" });
     try {
-      const result = this.#state.encrypt ? await within(PROTECTED_TIMEOUT_MS, () => this.#env.protected!.save(this)) : await this.#store();
+      const result = this.#state.encrypt ? await within(PROTECTED_TIMEOUT_MS, (signal) => this.#env.protected!.save(this, signal)) : await this.#store();
       if (!result.ok) {
         this.#set({ saveStatus: "error", saveError: result.error });
         return false;
@@ -514,7 +523,7 @@ export class DraftController {
         if (outcome.ok) {
           this.#sent = true;
           this.dispose();
-          void this.#destroy([...this.#stored.keys()].filter((id) => id !== outcome.emailId))
+          void this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== outcome.emailId))
             .catch(() => {})
             .then(() => this.#env.onSaved?.());
           return outcome;
@@ -532,23 +541,19 @@ export class DraftController {
     this.#cancelTimer();
     this.#set({ sending: true });
     if (this.#saving) await this.#saving.catch(() => {});
-    if (this.#lacking()) await this.#prepare();
-    const problem = this.problem();
-    if (problem) return { ok: false, problem };
     const doubt = this.#doubt;
-    if (doubt) {
-      const unchanged = doubt === this.#state.draftId && !this.#state.dirty;
-      if (await this.#wentOut()) {
-        if (unchanged) return { ok: true, emailId: doubt };
-        this.#untold = true;
-      }
-    }
+    if (doubt && (await this.#wentOut())) this.#untold = true;
+    if (this.#lacking()) await this.#prepare();
+    // From here to the request nothing waits (rule 8).
+    if (this.#disposed) throw new Error("the message is over");
     if (this.#untold) {
       this.#untold = false;
+      if (doubt && doubt === this.#state.draftId && !this.#state.dirty) return { ok: true, emailId: doubt };
       return { ok: false, problem: "alreadySent" };
     }
-    if (this.#disposed) throw new Error("the message is over"); // discarded, maybe while this waited
-    if ((this.#state.sign || this.#state.encrypt) && this.#env.protected) return within(PROTECTED_TIMEOUT_MS, () => this.#env.protected!.send(this));
+    const problem = this.problem();
+    if (problem) return { ok: false, problem };
+    if ((this.#state.sign || this.#state.encrypt) && this.#env.protected) return within(PROTECTED_TIMEOUT_MS, (signal) => this.#env.protected!.send(this, signal));
     const state = this.#state;
     const version = this.#version;
     const keys = this.#storable();
@@ -586,10 +591,14 @@ export class DraftController {
     }
     const submission = result.get(submit);
     if (submission.created?.s1) return { ok: true, emailId: emailId! };
-    // Not sent, but stored.
-    await this.#sweep(emailId!);
+    const refused = submission.notCreated?.s1 ?? { type: "serverFail" };
+    if (current && refused.properties?.includes("emailId")) {
+      // The stored draft is gone, destroyed elsewhere: the message is stored nowhere now.
+      this.#stored.delete(emailId!);
+      this.#set({ draftId: null });
+    } else await this.#sweep(emailId!); // Not sent, but stored.
     this.#env.onSaved?.();
-    return { ok: false, setError: submission.notCreated?.s1 ?? { type: "serverFail" } };
+    return { ok: false, setError: refused };
   }
 
   /** Deletes the saved copy, if there is one, and stops everything. A message that went out meanwhile stays sent. */
@@ -599,7 +608,7 @@ export class DraftController {
     if (this.#saving) await this.#saving.catch(() => {});
     if (this.#sent) return;
     if (this.#stored.size === 0) return;
-    await this.#destroy([...this.#stored.keys()]);
+    await this.#destroy(() => [...this.#stored.keys()]);
     this.#env.onSaved?.();
   }
 
@@ -614,6 +623,11 @@ export class DraftController {
     for (;;) {
       if (this.#sending) {
         if (!(await this.#sending).ok) return { ok: false, problem: null };
+        continue;
+      }
+      // What it stores decides whether an emptied message is worth anything.
+      if (this.#saving) {
+        await this.#saving.catch(() => {});
         continue;
       }
       if (!wanted()) return { ok: false, problem: null };

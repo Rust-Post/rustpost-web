@@ -1,5 +1,5 @@
 import type { Identity } from "@rustpost/jmap-client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { DEMO_KEY_PASSPHRASE } from "../mock/crypto.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
@@ -49,7 +49,7 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(await sendProtected(store, message)).toMatchObject({ ok: false, problem: { kind: "locked" } });
     await store.unlock(DEMO_KEY_PASSPHRASE);
     const sent = await sendProtected(store, message);
-    expect(sent).toMatchObject({ ok: true, bccFailed: [] });
+    expect(sent).toMatchObject({ ok: true, failed: [] });
     const calls = server.requests.flatMap((request) => request.methodCalls);
     const imported = calls.find(([name]) => name === "Email/import")!;
     expect(Object.keys((imported[1] as { emails: object }).emails)).toEqual(["d1", "b1"]);
@@ -83,9 +83,9 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
   it("sends to Bcc recipients only, and keeps the message in Sent", async () => {
     const { server, store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);
-    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, bccFailed: [] });
-    const stored = server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
-    expect(stored.map((email) => [Object.keys(email.mailboxIds), email.keywords.$draft])).toEqual([[[MAILBOX.sent], undefined]]);
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, failed: [] });
+    const stored = () => server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    await vi.waitFor(() => expect(stored().map((email) => [Object.keys(email.mailboxIds), email.keywords.$draft])).toEqual([[[MAILBOX.sent], undefined]]));
   }, 60_000);
 
   it("says so when a message to Bcc recipients only is refused, and leaves nothing behind", async () => {
@@ -94,6 +94,56 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     const before = server.emails.length;
     expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
     expect(server.emails).toHaveLength(before);
+  }, 60_000);
+
+  it("says that a message to a Bcc recipient went out, whatever becomes of its copy in Sent", async () => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const call = store.client.call.bind(store.client);
+    vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => (name === "Email/set" ? new Promise(() => {}) : call(name, args, signal)));
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it.each(["send", "save"] as const)("asks nothing more of the server once it is given up (%s)", async (what) => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const run = what === "send" ? sendProtected : saveEncryptedDraft;
+    const imports = () => server.requests.flatMap((request) => request.methodCalls).filter(([name]) => name === "Email/import").length;
+    const upload = store.client.upload.bind(store.client);
+    const uploads = vi.spyOn(store.client, "upload");
+
+    // Given up while it uploads: the upload can still arrive, the message is not stored.
+    const late = new AbortController();
+    uploads.mockImplementationOnce(async (body, type) => {
+      const answer = await upload(body, type);
+      late.abort();
+      return answer;
+    });
+    await run(store, input({ sign: false }), late.signal).catch(() => {});
+    expect(uploads.mock.calls[0]![2]?.signal).toBe(late.signal);
+    expect(imports()).toBe(0);
+
+    // Given up before that: it does not even upload.
+    uploads.mockClear();
+    await run(store, input({ sign: false }), AbortSignal.abort()).catch(() => {});
+    expect(uploads).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it("says whom it did not go out to when only the copies for Bcc did, and does not call it a failure", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const batch = store.client.batch.bind(store.client);
+    vi.spyOn(store.client, "batch").mockImplementation(() => {
+      const real = batch();
+      const call = real.call.bind(real);
+      // The server takes the copy for Bcc only.
+      real.call = ((name: string, args: { create?: Record<string, object> }) =>
+        call(name as never, (name === "EmailSubmission/set" ? { ...args, create: { ...args.create, s1: { ...args.create!.s1, identityId: "nobody" } } } : args) as never)) as typeof real.call;
+      return real;
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, failed: ["bo@remote.test"] });
+    const stored = () => server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    await vi.waitFor(() => expect(stored().map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.sent]]));
   }, 60_000);
 
   it("stops for recipients without a key and for a changed key", async () => {

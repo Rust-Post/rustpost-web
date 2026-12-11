@@ -733,14 +733,19 @@ export class MailStore {
     this.#set({ messages });
   }
 
+  /** Bumped when the threads are forgotten; an answer to what was asked before is not remembered. */
+  #threadGeneration = 0;
+
   /** Forgets which messages the conversations have, so that they are asked for again. */
   forgetThreads(): void {
+    this.#threadGeneration++;
     this.#set({ threads: {} });
   }
 
   /** Conversation view: the thread's email ids and their full messages, in one request. */
   async loadThread(threadId: Id): Promise<void> {
     if (this.#state.threads[threadId]) return;
+    const generation = this.#threadGeneration;
     const batch = this.client.batch();
     const thread = batch.call("Thread/get", { accountId: this.accountId, ids: [threadId] });
     const get = batch.call("Email/get", {
@@ -756,7 +761,7 @@ export class MailStore {
       const emailIds = result.get(thread).list[0]?.emailIds ?? [];
       const messages = { ...this.#state.messages };
       for (const email of result.get(get).list) messages[email.id] = { status: "ready", email };
-      this.#set({ threads: { ...this.#state.threads, [threadId]: emailIds }, messages });
+      this.#set({ messages, ...(generation === this.#threadGeneration ? { threads: { ...this.#state.threads, [threadId]: emailIds } } : {}) });
     } catch (error) {
       this.#onError(error);
     }
@@ -772,6 +777,7 @@ export class MailStore {
       .call("Identity/get", { accountId: this.accountId, ids: null })
       .then((response) => {
         this.#set({ identities: response.list, identityStatus: "ready" });
+        if (response.list.length === 0) this.#identities = null; // Asked again next time.
       })
       .catch((error: unknown) => {
         this.#identities = null;

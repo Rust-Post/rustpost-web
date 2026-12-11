@@ -46,20 +46,20 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
 export function protectedHooks(client: JmapClient, accountId: Id, mailbox: (role: "drafts" | "sent") => Id | undefined): ProtectedHooks {
   const store = () => getCryptoStore(client, accountId);
   return {
-    send: async (controller) => {
+    send: async (controller, signal) => {
       // Read before the first wait: this is the message the controller just checked.
       const input = inputFor(controller, mailbox);
       const { sendProtected } = await import("../send.ts");
-      const outcome = await sendProtected(store(), input);
-      if (outcome.ok) return { ok: true, emailId: outcome.emailId, bccFailed: outcome.bccFailed };
+      const outcome = await sendProtected(store(), input, signal);
+      if (outcome.ok) return { ok: true, emailId: outcome.emailId, failed: outcome.failed };
       if ("problem" in outcome) return { ok: false, crypto: outcome.problem };
       if ("setError" in outcome) return { ok: false, setError: outcome.setError };
       return { ok: false, error: outcome.error };
     },
-    save: async (controller) => {
+    save: async (controller, signal) => {
       const input = inputFor(controller, mailbox);
       const { saveEncryptedDraft } = await import("../send.ts");
-      const result = await saveEncryptedDraft(store(), input);
+      const result = await saveEncryptedDraft(store(), input, signal);
       if (result.ok) return { ok: true, draftId: result.draftId };
       if ("problem" in result) return { ok: false, error: { type: "crypto.noOwnKey" } };
       return { ok: false, error: result.setError };

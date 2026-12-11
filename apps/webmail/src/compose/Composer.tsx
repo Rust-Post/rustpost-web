@@ -129,7 +129,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     controller.setNotice(null);
     const outcome = await controller.send();
     if (outcome.ok) {
-      if (outcome.bccFailed?.length) toast(t`The message was sent, but not to ${outcome.bccFailed.join(", ")}.`);
+      if (outcome.failed?.length) toast(t`The message was sent, but not to ${outcome.failed.join(", ")}.`);
       onSent();
     } else if ("crypto" in outcome) {
       controller.setNotice({ crypto: outcome.crypto });

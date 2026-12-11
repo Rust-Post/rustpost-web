@@ -11,13 +11,15 @@ it("sends and saves the message as it was when asked, not when the code has load
   const client = {} as JmapClient;
   const hooks = protectedHooks(client, "A1", () => "M1");
   const controller = new DraftController({ client, accountId: "A1", mailbox: () => "M1", identities: () => identities() }, { subject: "Now", encrypt: true });
-  sendProtected.mockResolvedValue({ ok: true, emailId: "E1", bccFailed: [] });
+  sendProtected.mockResolvedValue({ ok: true, emailId: "E1", failed: [] });
   saveEncryptedDraft.mockResolvedValue({ ok: true, draftId: "D1" });
-  const sending = hooks.send(controller);
-  const saving = hooks.save(controller);
+  const { signal } = new AbortController();
+  const sending = hooks.send(controller, signal);
+  const saving = hooks.save(controller, signal);
   controller.update({ subject: "Later" });
   await Promise.all([sending, saving]);
   expect(sendProtected.mock.calls[0]![1]).toMatchObject({ subject: "Now" });
   expect(saveEncryptedDraft.mock.calls[0]![1]).toMatchObject({ subject: "Now" });
+  for (const hook of [sendProtected, saveEncryptedDraft]) expect(hook.mock.calls[0]![2]).toBe(signal);
   controller.dispose();
 });

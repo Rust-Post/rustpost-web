@@ -147,7 +147,7 @@ function fakeClient(world: World, encrypting: () => boolean) {
     upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => (inTheClear("upload"), world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal)),
     call: (name: string, args: Parameters<typeof emailSet>[0] & { ids?: string[] }) => {
       if (name === "Email/get") {
-        const look = (id: string) => (world.drafts.has(id) ? [{ id, keywords: { $draft: true } }] : world.sent.some((message) => message.id === id) ? [{ id, keywords: {} }] : []);
+        const look = (id: string): object[] => (world.drafts.has(id) ? [{ id, keywords: { $draft: true }, mailboxIds: { Mdrafts: true } }] : world.sent.some((message) => message.id === id) ? [{ id, keywords: {}, mailboxIds: { Msent: true } }] : []);
         return world.request("look", () => ({ list: args.ids!.flatMap(look) }));
       }
       if (args.create) inTheClear("draft");
@@ -159,6 +159,7 @@ function fakeClient(world: World, encrypting: () => boolean) {
       return {
         call: (name: string, args: Record<string, unknown>) => ({ index: calls.push([name, args]) - 1 }),
         send: () => {
+          inTheClear("send");
           const expected = world.expected();
           const set = calls.find(([name]) => name === "Email/set");
           const submit = calls.find(([name]) => name === "EmailSubmission/set")![1] as { create: { s1: { emailId: string } } };
@@ -402,6 +403,21 @@ async function run(seed: number, stats: Record<string, number>) {
     person.push(["paste huge image", () => add(true, 60_000_000)]);
     // Undo can put an image back whose attachment is gone.
     person.push(["remove attachment, keep image", () => list().length > 0 && remove(rng.pick(list()), false)]);
+  }
+
+  // Some stories start where it is not known whether the stored draft went out.
+  if (!calm && reopened && seed % 4 === 1) {
+    await settle();
+    send();
+    await drain();
+    const [flight] = world.flights.splice(0);
+    if (flight && rng.chance(0.5)) flight.act();
+    flight?.lose();
+    await drain();
+    for (const look of world.flights.splice(0)) look.lose();
+    await drain();
+    note(`the answer to sending is lost${flight?.acted ? " after it acted" : ""}`);
+    check();
   }
 
   // A discarded message stays on for a few steps: nothing the person still does may send or store it.

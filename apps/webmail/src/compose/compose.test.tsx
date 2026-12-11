@@ -383,6 +383,22 @@ describe("composer", () => {
       expect(server.emails.filter((email) => email.subject?.startsWith("Logo")).map((email) => email.subject)).toEqual(["Logo v2"]);
     });
 
+    it("lists an image of a reopened draft that its body does not show", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true });
+      const first = await openNew(user);
+      await user.type(within(first).getByRole("textbox", { name: "Subject" }), "Hidden");
+      await user.click(within(first).getByRole("button", { name: "Save and close" }));
+      await screen.findByText("Draft saved in Drafts");
+      const draft = server.emails.find((email) => email.subject === "Hidden")!;
+      const sample = server.emails.find((email) => email.subject?.includes("LA-20931"))!.attachments.find((part) => part.cid)!;
+      // It names the image, but not as one.
+      draft.bodyValues[draft.htmlBody[0]!.partId!]!.value = `<html><body><p>See ${sample.cid!.replace(/[<>]/g, "")}</p></body></html>`;
+      draft.attachments = [sample];
+      const root = await reopen(user, /Hidden/);
+      expect(await within(root).findByRole("listitem", { name: new RegExp(sample.name!) })).toBeInTheDocument();
+    });
+
     it("leaves a draft nobody changed alone when messages are signed by default", async () => {
       const user = userEvent.setup();
       const { server } = renderApp({ signedIn: true, server: { crypto: {} } });

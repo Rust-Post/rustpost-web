@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAILBOX } from "../test/mockClient.ts";
+import { ACCOUNT_ID } from "../mock/data.ts";
+import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { renderApp } from "../test/renderApp.tsx";
+import { MailStore } from "./store.ts";
 import { threadRows } from "./threads.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -44,6 +46,28 @@ describe("conversation view", () => {
     // Commands act on every message of the row.
     await user.keyboard("e");
     expect(await screen.findByText("3 messages archived")).toBeInTheDocument();
+  });
+
+  it("does not remember what was asked before the threads were forgotten", async () => {
+    const { client, server } = mockClient();
+    const store = new MailStore(client, ACCOUNT_ID);
+    const threadId = server.emails[0]!.threadId;
+    const loading = store.loadThread(threadId);
+    store.forgetThreads();
+    await loading;
+    expect(store.getState().threads).toEqual({});
+    await store.loadThread(threadId);
+    expect(store.getState().threads[threadId]).toContain(server.emails[0]!.id);
+  });
+
+  it("asks for the addresses to send from again when there were none", async () => {
+    const { client } = mockClient();
+    const call = vi.spyOn(client, "call").mockResolvedValueOnce({ list: [] } as never);
+    const store = new MailStore(client, ACCOUNT_ID);
+    expect(await store.loadIdentities()).toEqual([]);
+    expect((await store.loadIdentities()).length).toBeGreaterThan(0);
+    await store.loadIdentities();
+    expect(call).toHaveBeenCalledTimes(2);
   });
 
   it("can be turned on in settings", async () => {

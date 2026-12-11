@@ -20,6 +20,7 @@ import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
 import { DEFAULT_MAX_UPLOAD, DraftController, newContentId, type DraftAttachment, type DraftFields } from "./draft.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
+import { shownCids } from "./html.ts";
 import { ComposeSessions, type Session } from "./sessions.ts";
 import { initialBody, signatureBlock } from "./signature.ts";
 
@@ -101,7 +102,9 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   const open = useCallback(
     (fields: Partial<DraftFields> & { draftId?: Id | null }, html: string, focus: "to" | "body", original?: Session["original"], pending: Parameters<DraftController["addPending"]>[0] = []) => {
       const controller = new DraftController(environment(), { ...fields, html });
-      if (pending.length > 0) controller.addPending(pending);
+      // An inline image that the body does not show is listed, or nobody would know of it.
+      const shown = shownCids(html);
+      if (pending.length > 0) controller.addPending(pending.map((part) => (part.inline && !shown.has(part.cid ?? "") ? { ...part, inline: false, cid: undefined } : part)));
       void composers.add({ controller, initialHtml: html, focus, original, encryptedOriginal: Boolean(fields.encrypt && original) }, () => toast(t`Draft saved in Drafts`));
     },
     [environment, composers, toast, t],
