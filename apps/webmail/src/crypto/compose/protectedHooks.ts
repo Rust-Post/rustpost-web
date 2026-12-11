@@ -26,6 +26,7 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
     type: state.cryptoType,
     sign: state.sign,
     encrypt: state.encrypt,
+    encryptNow: () => controller.getState().encrypt,
     identity,
     to: state.to,
     cc: state.cc,
@@ -46,15 +47,15 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
 export function protectedHooks(client: JmapClient, accountId: Id, mailbox: (role: "drafts" | "sent") => Id | undefined): ProtectedHooks {
   const store = () => getCryptoStore(client, accountId);
   return {
-    send: async (controller, signal) => {
+    send: async (controller, signal, asked) => {
       // Read before the first wait: this is the message the controller just checked.
       const input = inputFor(controller, mailbox);
       const { sendProtected } = await import("../send.ts");
-      const outcome = await sendProtected(store(), input, signal);
+      const outcome = await sendProtected(store(), input, signal, asked);
       if (outcome.ok) return { ok: true, emailId: outcome.emailId, failed: outcome.failed };
       if ("problem" in outcome) return { ok: false, crypto: outcome.problem };
       if ("setError" in outcome) return { ok: false, setError: outcome.setError };
-      return { ok: false, error: outcome.error };
+      return outcome.imported ? { ok: false, error: outcome.error, imported: outcome.imported } : { ok: false, error: outcome.error };
     },
     save: async (controller, signal) => {
       const input = inputFor(controller, mailbox);

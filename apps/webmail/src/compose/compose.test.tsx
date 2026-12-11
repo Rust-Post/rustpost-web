@@ -55,7 +55,7 @@ describe("composer", () => {
     expect(within(root).getByRole("button", { name: "Lucía Fernández <lucia.fernandez@acme-iberia.es>" })).toBeInTheDocument();
   });
 
-  it("sends to the demo user in one request and the message arrives in the inbox", async () => {
+  it("sends to the demo user and the message arrives in the inbox", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     const root = await openNew(user);
@@ -71,8 +71,8 @@ describe("composer", () => {
 
     const request = server.requests.find((candidate) => candidate.methodCalls.some(([name]) => name === "EmailSubmission/set"))!;
     expect(request.using).toContain("urn:ietf:params:jmap:submission");
-    expect(request.methodCalls.map(([name]) => name)).toEqual(["Email/set", "EmailSubmission/set"]);
-    expect(request.methodCalls[1]![1].onSuccessUpdateEmail).toEqual({
+    expect(request.methodCalls.map(([name]) => name)).toEqual(["EmailSubmission/set"]);
+    expect(request.methodCalls[0]![1].onSuccessUpdateEmail).toEqual({
       "#s1": { [`mailboxIds/${MAILBOX.drafts}`]: null, [`mailboxIds/${MAILBOX.sent}`]: true, "keywords/$draft": null },
     });
     const arrived = await screen.findByRole("option", { name: /Hello from the test/ });
@@ -272,6 +272,11 @@ describe("composer", () => {
       expect(await within(root).findByText("Wait until the attachments finish uploading.")).toBeInTheDocument();
       finish();
       await waitFor(() => expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull());
+      // Another upload, which nobody asked to send yet, does not bring it back.
+      vi.spyOn(JmapClient.prototype, "upload").mockReturnValueOnce(new Promise(() => {}));
+      await user.upload(root.querySelector<HTMLInputElement>("input[type=file]")!, new File(["x"], "b.pdf", { type: "application/pdf" }));
+      await within(root).findByText("b.pdf");
+      expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull();
     });
 
     it("says why a folded composer does not close", async () => {
@@ -514,6 +519,32 @@ describe("composer", () => {
     expect(within(root).getByRole("button", { name: "Send" })).toBeEnabled();
     const original = () => server.emails.find((email) => email.subject === "Revisión del contrato de hosting 2027" && email.mailboxIds[MAILBOX.inbox])!;
     await waitFor(() => expect(original().keywords.$answered).toBe(true));
+  });
+
+  it.each(["Discard draft", "Save and close"])("says that a message went out when that turns up later (%s)", async (button) => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Lost");
+    const answer = fetchMock.getMockImplementation()!;
+    let lost = false;
+    let online = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      const body = String(init?.body ?? "");
+      if (lost && !online && body.includes("EmailSubmission/get")) throw new TypeError("offline");
+      if (!body.includes("EmailSubmission/set")) return answer(input, init);
+      lost = true;
+      await answer(input, init);
+      throw new TypeError("offline");
+    });
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    await within(root).findByText(/may have been sent/);
+    online = true;
+    await user.click(within(root).getByRole("button", { name: button }));
+    if (button === "Discard draft") await user.click(within(await screen.findByRole("dialog", { name: "Discard this draft?" })).getByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("Message sent")).toBeInTheDocument();
+    expect(composer()).toBeNull();
   });
 
   it("does not send what is discarded, nor when Ctrl+Enter is pressed in the question", async () => {

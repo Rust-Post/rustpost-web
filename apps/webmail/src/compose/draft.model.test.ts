@@ -6,7 +6,7 @@
  * The person's message is kept here, apart from the controller's state, so a
  * part the controller forgets is noticed.
  */
-import type { JmapClient } from "@rustpost/jmap-client";
+import { MethodError, type JmapClient } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import { inputFor } from "../crypto/compose/protectedHooks.ts";
 import { identities } from "../mock/data.ts";
@@ -27,6 +27,8 @@ function random(seed: number) {
   };
   return { chance: (p: number) => next() < p, pick: <T>(list: T[]): T => list[Math.floor(next() * list.length)]! };
 }
+
+const mismatch = () => new MethodError("X/set", "c0", { type: "stateMismatch" });
 
 const drain = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -84,20 +86,55 @@ class World {
     this.submissions.push({ id: `S${this.submissions.length}`, emailId });
   }
 
+  /** The state of the record of what was sent, and that of the mail. */
+  get state(): string {
+    return `s${this.submissions.length}`;
+  }
+  #changes = 0;
+  get mailState(): string {
+    return `e${this.#changes}`;
+  }
+
+  newId(): string {
+    return `D${++this.#ids}`;
+  }
+
+  /** What the composer showed when each version was stored. */
+  shown = new Map<string, Content>();
+
+  /** A submission that gets to the server. It sends any email that is there, in Drafts or not. */
+  submit(id: string, ifInState: string, expected: Content): { created: { s1: object } } | { notCreated: { s1: { type: string } } } | Error {
+    if (ifInState !== this.state) return mismatch();
+    const before = this.sent.find((message) => message.id === id);
+    const content = this.drafts.get(id) ?? before?.content;
+    if (!content || this.refuses()) return { notCreated: { s1: { type: "forbiddenToSend" } } };
+    if (before) this.failures.push("the same email was sent twice");
+    this.submitted(id);
+    this.sent.push({ id, content, expected });
+    this.drafts.delete(id); // moved to Sent
+    this.#changes++;
+    return { created: { s1: {} } };
+  }
+
   /** Broken rules seen by the server. */
   failures: string[] = [];
 
   request<T>(label: string, act: () => T, signal?: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
       let value: T;
+      let failure: unknown;
       const flight: Flight = {
         label,
         acted: false,
         act: () => {
           flight.acted = true;
-          value = act();
+          try {
+            value = act();
+          } catch (error) {
+            failure = error;
+          }
         },
-        answer: () => resolve(value),
+        answer: () => (failure ? reject(failure as Error) : resolve(value)),
         lose: () => reject(new TypeError("network")),
       };
       // An aborted request may still reach the server, so it stays on its way.
@@ -107,7 +144,8 @@ class World {
   }
 
   store(content: Content): string {
-    const id = `D${++this.#ids}`;
+    const id = this.newId();
+    this.#changes++;
     this.drafts.set(id, content);
     // What the person took out before the server stored it is not missed.
     for (const part of [...content.files, ...content.images]) if (!this.#takenOut.has(part)) this.owed.add(part);
@@ -132,6 +170,7 @@ class World {
     for (const id of ids) {
       if (this.sent.some((message) => message.id === id)) this.failures.push("the sent message was destroyed");
       this.drafts.delete(id);
+      this.#changes++;
     }
     return ids;
   }
@@ -143,8 +182,10 @@ const stored = (create: Create) => contentOf(create.bodyValues.html.value, creat
 function fakeClient(world: World, encrypting: () => boolean) {
   const emailSet = (args: { create?: { d1: Create }; destroy?: string[] }) => {
     const content = args.create ? stored(args.create.d1) : null;
+    const shown = world.expected();
     return () => {
       const created = content && !world.refuses() ? { d1: { id: world.store(content) } } : undefined;
+      if (created) world.shown.set(created.d1.id, shown);
       // As the real server: a refused create does not keep it from destroying.
       const destroyed = world.destroy(args.destroy ?? []);
       return { created, destroyed, notCreated: content && !created ? { d1: { type: "overQuota" } } : undefined };
@@ -155,43 +196,35 @@ function fakeClient(world: World, encrypting: () => boolean) {
   };
   return {
     upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => (inTheClear("upload"), world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal)),
-    call: (name: string, args: Parameters<typeof emailSet>[0] & { ids?: string[] }) => {
-      if (name === "Email/get") return world.request("find", () => ({ list: args.ids!.filter((id) => world.drafts.has(id)).map((id) => ({ id, mailboxIds: { Mdrafts: true } })) }));
-      if (name === "EmailSubmission/get") return world.request("look", () => ({ list: [...world.submissions] }));
+    call: (name: string, args: Parameters<typeof emailSet>[0] & { ids: string[] | null; ifInState?: string }) => {
+      if (name === "Email/get") return world.request("find", () => ({ state: world.mailState, list: args.ids!.filter((id) => world.drafts.has(id)).map((id) => ({ id, mailboxIds: { Mdrafts: true } })) }));
+      if (name === "EmailSubmission/get") return world.request("look", () => ({ state: world.state, list: args.ids ? [] : [...world.submissions] }));
       if (args.create) inTheClear("draft");
       for (const id of args.destroy ?? []) world.doomed.add(id);
-      return world.request(args.create ? "save" : "destroy", emailSet(args));
+      const act = emailSet(args);
+      return world.request(args.create ? "save" : "destroy", () => {
+        if (args.ifInState !== undefined && args.ifInState !== world.mailState) throw mismatch();
+        return act();
+      });
     },
     batch: () => {
-      const calls: [string, Record<string, unknown>][] = [];
+      let submit: { ifInState: string; create: { s1: { emailId: string } } };
       return {
-        call: (name: string, args: Record<string, unknown>) => ({ index: calls.push([name, args]) - 1 }),
+        call: (_name: string, args: typeof submit) => (submit = args),
         send: () => {
           inTheClear("send");
-          const expected = world.expected();
-          const set = calls.find(([name]) => name === "Email/set");
-          const submit = calls.find(([name]) => name === "EmailSubmission/set")![1] as { create: { s1: { emailId: string } } };
-          const store = set ? emailSet(set[1] as Parameters<typeof emailSet>[0]) : null;
-          const submitted = set ? stored((set[1].create as { d1: Create }).d1) : (world.drafts.get(submit.create.s1.emailId) ?? world.sent.find(({ id }) => id === submit.create.s1.emailId)?.content);
-          // The server would send it again: it is for the controller to know.
-          if (world.sent.some(({ id }) => id === submit.create.s1.emailId)) world.failures.push("the sent message is sent again");
+          const id = submit.create.s1.emailId;
+          const expected = world.shown.get(id)!;
           return world.request("send", () => {
-            const answer = store?.();
-            const id = set ? answer?.created?.d1.id : submit.create.s1.emailId;
-            const submits = id && submitted && (world.drafts.has(id) || world.sent.some((message) => message.id === id)) && !world.refuses();
-            if (submits) {
-              world.submitted(id);
-              world.sent.push({ id, content: submitted, expected });
-              world.drafts.delete(id); // moved to Sent
-            }
-            const results = calls.map(([name]) => (name === "Email/set" ? answer : submits ? { created: { s1: {} } } : { notCreated: { s1: { type: "forbiddenToSend" } } }));
-            const broken = submits && world.breaks();
+            const answer = world.submit(id, submit.ifInState, expected);
+            const broken = "created" in answer && world.breaks();
             return {
-              get: ({ index }: { index: number }) => {
-                if (broken && index === calls.length - 1) throw new Error("serverFail");
-                return results[index];
+              get: () => {
+                if (broken) throw new Error("serverFail");
+                if (answer instanceof Error) throw answer;
+                return answer;
               },
-              implicit: () => (submits ? { updated: { [id]: null } } : undefined),
+              implicit: () => ("created" in answer ? { updated: { [id]: null } } : undefined),
             };
           });
         },
@@ -212,14 +245,19 @@ function fakeProtected(world: World): ProtectedHooks {
         world.refuses() ? { ok: false as const, error: { type: "overQuota" } } : { ok: true as const, draftId: world.store(content) },
       );
     },
-    send: (controller) => {
-      const content = snapshot(controller);
+    send: (controller, _signal, asked) => {
+      // Imported already: what remains is to submit it.
+      const id = world.newId();
+      world.drafts.set(id, snapshot(controller));
       const expected = world.expected();
-      return world.request("encrypted send", () => {
-        if (world.refuses()) return { ok: false as const, setError: { type: "forbiddenToSend" } };
-        world.sent.push({ id: "E1", content, expected });
-        return { ok: true as const, emailId: "E1" };
-      });
+      return world
+        .request("encrypted send", () => {
+          const answer = world.submit(id, asked, expected);
+          if ("created" in answer) return { ok: true as const, emailId: id };
+          world.drafts.delete(id);
+          return answer instanceof Error ? { ok: false as const, error: answer } : { ok: false as const, setError: answer.notCreated.s1 };
+        })
+        .catch((error: unknown) => ({ ok: false as const, error, imported: { main: id, submitted: [{ emailId: id, to: [] }] } }));
     },
   };
 }
@@ -329,9 +367,11 @@ async function run(seed: number, stats: Record<string, number>) {
   const checkClosed = (outcome: CloseOutcome) => {
     if (!outcome.ok) {
       stats.refused = (stats.refused ?? 0) + 1;
+      if ("problem" in outcome && outcome.problem === "alreadySent") told++;
       if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
       return;
     }
+    if (outcome.untold) gone = true;
     if (outcome.sent && !gone) failures.push("closing says the message was sent, sending does not");
     closed = true;
     stats.closed = (stats.closed ?? 0) + 1;
@@ -363,7 +403,7 @@ async function run(seed: number, stats: Record<string, number>) {
       const went = outcome.ok ? world.sent.findLast(({ id }) => id === outcome.emailId) : undefined;
       if (outcome.ok && !discarded && !same(went!.content, content())) failures.push(`the composer closes with ${JSON.stringify(content())}, sent ${JSON.stringify(went!.content)}`);
       // Sent now, as it was shown, or without knowing it before, and not changed since.
-      if (outcome.ok && !under && world.sent.length === before && !same(world.sent.at(-1)?.content ?? { text: "", files: [], images: [] }, shown)) failures.push(`said to be sent: ${JSON.stringify(shown)}, which was not`);
+      if (outcome.ok && !under && !discarded && world.sent.length === before && !same(world.sent.at(-1)?.content ?? { text: "", files: [], images: [] }, shown)) failures.push(`said to be sent: ${JSON.stringify(shown)}, which was not`);
       // What could not be stored is to be saved like any change.
       else if ("setError" in outcome || "error" in outcome) touched = true;
       stats[outcome.ok ? "sent" : "notSent"] = (stats[outcome.ok ? "sent" : "notSent"] ?? 0) + 1;
@@ -377,8 +417,7 @@ async function run(seed: number, stats: Record<string, number>) {
     for (const part of gone || discarded || world.sent.length > 0 ? [] : world.owed) {
       if (![...world.drafts.values()].some((draft) => draft.files.includes(part) || draft.images.includes(part))) failures.push(`no draft holds ${part} any more`);
     }
-    // Where no answer is lost, nobody has a reason to send it twice.
-    if (calm && world.sent.length > 1 + told) failures.push("sent twice");
+    if (world.sent.length > 1 + told) failures.push("sent twice");
     for (const { content: went, expected } of world.sent) {
       if (!same(went, expected)) failures.push(`sent ${JSON.stringify(went)}, shown ${JSON.stringify(expected)}`);
     }
@@ -435,12 +474,13 @@ async function run(seed: number, stats: Record<string, number>) {
     await settle();
     send();
     await drain();
-    // What the server sent of it before.
-    for (const look of world.flights.splice(0, world.flights[0]?.label === "look" ? 1 : 0)) {
-      look.act();
-      look.answer();
+    // Up to the request that sends it.
+    while (world.flights.length > 0 && !world.flights[0]!.label.endsWith("send")) {
+      const [first] = world.flights.splice(0, 1);
+      first!.act();
+      first!.answer();
+      await drain();
     }
-    await drain();
     const [flight] = world.flights.splice(0);
     if (flight && rng.chance(0.5)) flight.act();
     flight?.lose();
@@ -455,8 +495,7 @@ async function run(seed: number, stats: Record<string, number>) {
   // A discarded message stays on for a few steps: nothing the person still does may send or store it.
   let after = 4;
   for (let step = 0; step < STEPS && !closed && !gone && (!discarded || after-- > 0); step++) {
-    // Not between a look and what follows it: nothing the controller can do about that.
-    const overdue = world.late.length > 0 && ![...world.flights, ...world.late].some(({ label }) => label === "destroy" || label === "look") && rng.chance(0.1) ? rng.pick(world.late) : null;
+    const overdue = world.late.length > 0 && rng.chance(0.1) ? rng.pick(world.late) : null;
     if (overdue) {
       world.late.splice(world.late.indexOf(overdue), 1);
       overdue.act();

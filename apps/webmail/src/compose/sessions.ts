@@ -60,9 +60,10 @@ export class ComposeSessions {
       // Asked for again after each wait: composers come, go and unfold meanwhile.
       if (this.#list.length <= MAX_OPEN) return;
       if (!this.#find(key)?.minimized) continue;
-      if (!(await controller.closeWhile(() => Boolean(this.#find(key)?.minimized))).ok) continue;
+      const outcome = await controller.closeWhile(() => Boolean(this.#find(key)?.minimized));
+      if (!outcome.ok) continue;
       this.remove(key);
-      if (controller.getState().draftId) onSaved();
+      if (!outcome.sent && controller.getState().draftId) onSaved();
     }
   }
 

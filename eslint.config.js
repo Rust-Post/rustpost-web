@@ -113,6 +113,7 @@ export default tseslint.config(
       "apps/webmail/src/mail/noteContext.ts",
       "apps/webmail/src/compose/draft.ts",
       "apps/webmail/src/compose/html.ts",
+      "apps/webmail/src/compose/moveToSent.ts",
       "apps/webmail/src/compose/quote.ts",
       "apps/webmail/src/compose/signature.ts",
       "apps/webmail/src/shell/identityEvents.ts",

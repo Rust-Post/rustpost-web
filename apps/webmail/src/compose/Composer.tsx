@@ -115,6 +115,14 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   });
   // What an upload caused is over when the upload is.
   const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" ? controller.unfinished() !== problem.kind : false;
+  useEffect(() => {
+    // For good: the next upload does not bring it back.
+    if (overtaken) controller.setNotice(null);
+  }, [overtaken, controller]);
+
+  const sayFailed = (failed: string[] | undefined) => {
+    if (failed?.length) toast(t`The message was sent, but not to ${failed.join(", ")}.`);
+  };
 
   const send = async (skipSubjectCheck = false) => {
     const check = controller.problem();
@@ -130,17 +138,14 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     controller.setNotice(null);
     const outcome = await controller.send();
     if (outcome.ok) {
-      if (outcome.failed?.length) toast(t`The message was sent, but not to ${outcome.failed.join(", ")}.`);
+      sayFailed(outcome.failed);
       onSent(false);
     } else if ("crypto" in outcome) {
       controller.setNotice({ crypto: outcome.crypto });
     } else if ("problem" in outcome) {
       if (outcome.problem === "alreadySent") onSent(true);
-      if (outcome.failed?.length) toast(t`The message was sent, but not to ${outcome.failed.join(", ")}.`);
+      sayFailed(outcome.failed);
       say(problemText(outcome.problem), outcome.problem);
-    } else if ("notTo" in outcome) {
-      onSent(true);
-      say(t`The message was sent, but not to ${outcome.notTo.join(", ")}.`);
     } else if ("setError" in outcome) {
       say(i18n._(sendErrorMessage(outcome.setError)));
     } else {
@@ -150,13 +155,18 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
 
   const close = async () => {
     const outcome = await controller.close();
+    if ("failed" in outcome) sayFailed(outcome.failed);
     if (outcome.ok) {
+      if (outcome.untold) onSent(false);
       // Sent meanwhile: `send` says so.
-      if (!outcome.sent) onClosed(controller.getState().draftId ? "saved" : "empty");
+      else if (!outcome.sent) onClosed(controller.getState().draftId ? "saved" : "empty");
       return;
     }
     if ("setError" in outcome) say(i18n._(draftErrorMessage(outcome.setError)));
-    else if (outcome.problem) say(problemText(outcome.problem), outcome.problem);
+    else if (outcome.problem) {
+      if (outcome.problem === "alreadySent") onSent(true);
+      say(problemText(outcome.problem), outcome.problem);
+    }
   };
 
   const removeAttachment = (key: string) => {
@@ -170,7 +180,11 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     setConfirm(null);
     const settled = controller.discard();
     settled.then(
-      () => toast(t`Draft discarded`),
+      ({ sent, failed }) => {
+        sayFailed(failed);
+        toast(sent ? t`Message sent` : t`Draft discarded`);
+        if (sent) onSent(true);
+      },
       () => toast(t`The draft could not be deleted.`),
     );
     // At once: what is written from now on would go nowhere.

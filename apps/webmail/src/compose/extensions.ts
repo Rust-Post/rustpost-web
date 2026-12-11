@@ -46,13 +46,26 @@ export const InlineImage = Image.extend({
   parseHTML() {
     return [{ tag: 'img[src^="blob:"][data-cid]' }];
   },
+  onUpdate() {
+    takeOutRemoved(this.editor);
+  },
 }).configure({ inline: true, allowBase64: false });
+
+/** The Content-IDs of the images whose attachments were removed. */
+const removed = new WeakMap<Editor, Set<string>>();
 
 /** Takes the image with this Content-ID out of the body, when its attachment is removed. Undo does not bring it back. */
 export function removeImage(editor: Editor, cid: string): void {
+  removed.set(editor, new Set(removed.get(editor)).add(cid));
+  takeOutRemoved(editor);
+}
+
+function takeOutRemoved(editor: Editor): void {
+  const cids = removed.get(editor);
+  if (!cids) return;
   const found: { pos: number; size: number }[] = [];
   editor.state.doc.descendants((node, pos) => {
-    if (node.type.name === InlineImage.name && node.attrs.cid === cid) found.push({ pos, size: node.nodeSize });
+    if (node.type.name === InlineImage.name && cids.has(node.attrs.cid as string)) found.push({ pos, size: node.nodeSize });
   });
   if (found.length === 0) return;
   const tr = editor.state.tr;

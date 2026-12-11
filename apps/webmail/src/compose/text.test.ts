@@ -168,6 +168,27 @@ describe("images in the editor", () => {
     expect([...shownCids(editor.getHTML())]).toEqual(["b@c"]);
     editor.destroy();
   });
+
+  it("Undo brings back an image deleted from the body, until its attachment is removed", () => {
+    const editor = editorWith(`<p>One ${image("a@c")} two ${image("b@c")}</p>`);
+    editor.commands.selectAll();
+    editor.commands.deleteSelection();
+    expect([...shownCids(editor.getHTML())]).toEqual([]);
+    removeImage(editor, "a@c");
+    editor.commands.undo();
+    expect([...shownCids(editor.getHTML())]).toEqual(["b@c"]);
+    editor.destroy();
+
+    const other = editorWith(`<p>One ${image("a@c")} two ${image("b@c")}</p>`);
+    other.commands.selectAll();
+    other.commands.deleteSelection();
+    removeImage(other, "a@c");
+    removeImage(other, "b@c");
+    other.commands.undo();
+    expect([...shownCids(other.getHTML())]).toEqual([]);
+    expect(other.getText()).toContain("One");
+    other.destroy();
+  });
 });
 
 describe("reply and forward", () => {

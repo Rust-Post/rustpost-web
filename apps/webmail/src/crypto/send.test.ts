@@ -1,4 +1,5 @@
 import type { Identity } from "@rustpost/jmap-client";
+import type { Imported } from "../compose/draft.ts";
 import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { DEMO_KEY_PASSPHRASE } from "../mock/crypto.ts";
@@ -124,19 +125,39 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(second).not.toHaveBeenCalled();
   }, 60_000);
 
-  it("says that it went out when only the copy for Bcc could be stored", async () => {
+  it.each(["d1", "b1"])("sends nothing when one of its emails cannot be stored (%s)", async (key) => {
     const { server, store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);
-    const batch = store.client.batch.bind(store.client);
-    vi.spyOn(store.client, "batch").mockImplementation(() => {
-      const real = batch();
-      const call = real.call.bind(real);
-      real.call = ((name: string, args: { emails?: Record<string, object> }) =>
-        call(name as never, (name === "Email/import" ? { ...args, emails: { ...args.emails, d1: { ...args.emails!.d1, blobId: "gone" } } } : args) as never)) as typeof real.call;
-      return real;
+    const call = store.client.call.bind(store.client);
+    vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => {
+      const { emails } = args as { emails?: Record<string, object> };
+      return call(name, (emails ? { ...args, emails: { ...emails, [key]: { ...emails[key], blobId: "gone" } } } : args) as never, signal);
     });
-    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toEqual({ ok: true, emailId: null, failed: ["bo@remote.test"] });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: false, setError: expect.anything() as unknown });
+    expect(server.submissions).toHaveLength(0);
     await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+  }, 60_000);
+
+  it("is not sent when another message was sent since it was asked", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    expect(await sendProtected(store, input({}), undefined, "old")).toMatchObject({ ok: false, error: { type: "stateMismatch" } });
+    expect(server.submissions).toHaveLength(0);
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+    expect(await sendProtected(store, input({}), undefined, "s0")).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it.each(["Email/import", "EmailSubmission/set"])("says what may have gone out when there is no answer to %s", async (lost) => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const send = store.client.send.bind(store.client);
+    vi.spyOn(store.client, "send").mockImplementation((calls, signal) => (calls.some(([name]) => name === lost || name === "EmailSubmission/get") ? Promise.reject(new TypeError("network")) : send(calls, signal)));
+    const outcome = await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }));
+    expect(outcome.ok).toBe(false);
+    if (lost === "Email/import") return expect(outcome).not.toHaveProperty("imported");
+    const { imported } = outcome as { imported: Imported };
+    expect(imported.submitted.map(({ to }) => to)).toEqual([["bo@remote.test"], ["cy@remote.test"]]);
+    expect(imported.submitted.findIndex(({ emailId }) => emailId === imported.main)).toBe(0);
   }, 60_000);
 
   it("tidies Drafts when the server sent the message and did not", async () => {
@@ -154,37 +175,19 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     await vi.waitFor(() => expect(stored().map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.sent]]));
   }, 60_000);
 
-  it.each([
-    ["all of it went out", ["s1", "s2"], { ok: true, failed: [] }],
-    ["only To went out", ["s1"], { ok: true, failed: ["cy@remote.test"] }],
-    ["only the copy for Bcc went out", ["s2"], { ok: true, failed: ["bo@remote.test"] }],
-    ["nothing went out", [], { ok: false, error: expect.anything() as unknown }],
-  ].flatMap((story) => ["EmailSubmission/set", "Email/import"].map((failing) => [...story, failing] as [string, string[], object, string])))("knows what went out when the server fails: %s", async (_name, went, expected, failing) => {
-    const { store, input } = await setup();
+  it("does not go out in the clear when Encrypt was turned on meanwhile", async () => {
+    const { server, store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);
-    const batch = store.client.batch.bind(store.client);
-    vi.spyOn(store.client, "batch").mockImplementation(() => {
-      const real = batch();
-      const names: string[] = [];
-      const call = real.call.bind(real);
-      real.call = ((name: string, args: { create?: object }) => {
-        names.push(name);
-        if (name !== "EmailSubmission/set") return call(name as never, args as never);
-        return call(name as never, { ...args, create: Object.fromEntries(Object.entries(args.create!).filter(([id]) => went.includes(id))) } as never);
-      }) as typeof real.call;
-      const send = real.send.bind(real);
-      real.send = async (...args) => {
-        const result = await send(...args);
-        const get = result.get.bind(result);
-        result.get = ((handle: { callId: string }) => {
-          if (names[Number(handle.callId.slice(1))] === failing) throw new Error("serverFail");
-          return get(handle as never);
-        }) as typeof result.get;
-        return result;
-      };
-      return real;
-    });
-    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject(expected);
+    const methods = () => server.requests.flatMap((request) => request.methodCalls).map(([name]) => name);
+    expect(await sendProtected(store, input({ encrypt: false, encryptNow: () => true }))).toMatchObject({ ok: false });
+    expect(methods()).not.toContain("Email/import");
+    // Turned on while it was stored.
+    const late = vi.fn(() => methods().includes("Email/import"));
+    expect(await sendProtected(store, input({ encrypt: false, encryptNow: late }))).toMatchObject({ ok: false });
+    expect(methods()).toContain("Email/import");
+    expect(server.submissions).toHaveLength(0);
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-signed" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+    expect(await sendProtected(store, input({ encrypt: false, encryptNow: () => false }))).toMatchObject({ ok: true });
   }, 60_000);
 
   it("gives up tidying after some time, also while it waits for the session", async () => {

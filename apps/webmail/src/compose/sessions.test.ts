@@ -55,6 +55,12 @@ describe("ComposeSessions", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it("says nothing about one that was sent meanwhile", async () => {
+    const { add, onSaved } = setup();
+    for (const controller of [fake(async () => ({ ok: true, sent: true })), fake(), fake(), fake()]) await add(controller);
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it("keeps the one that refuses to close, and closes the next", async () => {
     const { add, shown } = setup();
     const stuck = fake(async () => ({ ok: false, problem: "attachmentFailed" }));

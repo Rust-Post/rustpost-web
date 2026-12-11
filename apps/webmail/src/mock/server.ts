@@ -936,8 +936,8 @@ class MailAccount {
         return [[name, this.#identitySet(args)]];
       case "EmailSubmission/get": {
         const ids = args.ids as string[] | null | undefined;
-        const list = this.submissions.filter((submission) => !ids || ids.includes(submission.id)).map((submission) => this.#pick(submission, args.properties));
-        return [[name, { accountId: this.id, state: `s${state}`, list, notFound: [] }]];
+        const list = this.submissions.filter((submission) => !ids || ids.includes(submission.id)).map((submission) => ({ ...this.#pick(submission, args.properties), id: submission.id }));
+        return [[name, { accountId: this.id, state: `s${this.submissions.length}`, list, notFound: [] }]];
       }
       case "EmailSubmission/set":
         return this.#submissionSet(args, created);
@@ -1356,7 +1356,11 @@ class MailAccount {
 
   #submissionSet(args: Json, created: Map<string, string>): [string, Json][] {
     const succeeded = new Map<string, EmailSubmission>();
-    const response = this.#setResponse("s", { ...args, update: undefined, destroy: undefined }, created, {
+    // Submissions have a state of their own.
+    const { ifInState, ...rest } = args;
+    const oldState = `s${this.submissions.length}`;
+    if (typeof ifInState === "string" && ifInState !== oldState) throw new Error("stateMismatch");
+    const response = this.#setResponse("s", { ...rest, update: undefined, destroy: undefined }, created, {
       create: (creationId, object) => {
         const rawEmailId = String(object.emailId ?? "");
         const emailId = rawEmailId.startsWith("#") ? created.get(rawEmailId.slice(1)) : rawEmailId;
@@ -1394,7 +1398,7 @@ class MailAccount {
         return { id: submission.id, sendAt, undoStatus: "final", threadId: submission.threadId };
       },
     });
-    const responses: [string, Json][] = [["EmailSubmission/set", response]];
+    const responses: [string, Json][] = [["EmailSubmission/set", { ...response, oldState, newState: `s${this.submissions.length}` }]];
     const onUpdate = (args.onSuccessUpdateEmail ?? {}) as Record<string, Json>;
     const onDestroy = (args.onSuccessDestroyEmail ?? []) as string[];
     const target = (key: string) => {
