@@ -2,6 +2,7 @@ import type { Email, EmailAddress, Identity } from "@rustpost/jmap-client";
 import { htmlOf, textOf } from "../mail/body.ts";
 import { escapeHtml, sanitizeEmailHtml } from "../sanitize/sanitizeHtml.ts";
 import { dedupeAddresses } from "./addresses.ts";
+import { newContentId } from "./draft.ts";
 import { textToHtml } from "./html.ts";
 
 /** Reply prefixes in common languages; the one we add is always `Re:` (RFC 5322 §3.6.5). */
@@ -64,25 +65,42 @@ export function replyRecipients(
 }
 
 /**
+ * An inline image carried into a new message: its local preview URL and the
+ * Content-ID it gets there. The received Content-ID is not reused: it comes
+ * from the sender and may not survive the trip back into a header.
+ */
+export interface CarriedImage {
+  url: string;
+  cid: string;
+}
+
+/**
  * The original message as editor HTML, sanitized with the same rules as the
  * reading pane. Remote and unresolved inline images are left out; `inline`
- * maps Content-IDs to local preview URLs for images that are carried along.
+ * maps received Content-IDs (lower case) to the images that are carried along.
  */
-export function quotedBody(email: Email, inline: Map<string, string> = new Map()): string {
+export function quotedBody(email: Email, inline: Map<string, CarriedImage> = new Map()): string {
   const html = htmlOf(email);
   if (html === null) return textToHtml(textOf(email));
   // The sanitizer only lets data: images through, so carried images go in as
-  // markers and get their local preview URL afterwards.
-  const marker = (cid: string) => `${CID_MARKER}${encodeURIComponent(cid.toLowerCase())}`;
-  const sanitized = sanitizeEmailHtml(html, { resolveCid: (cid) => (inline.has(cid.toLowerCase()) ? marker(cid) : undefined) });
+  // markers and get their local preview URL afterwards. A marker holds a
+  // token drawn for this call, so the message cannot forge one.
+  const token = newContentId().split("@")[0];
+  const markers = new Map<string, CarriedImage>();
+  const resolveCid = (cid: string) => {
+    const carried = inline.get(cid.toLowerCase());
+    if (!carried) return undefined;
+    const marker = `${CID_MARKER}${token}-${markers.size}`;
+    markers.set(marker, carried);
+    return marker;
+  };
+  const sanitized = sanitizeEmailHtml(html, { resolveCid });
   const doc = new DOMParser().parseFromString(`<!doctype html><html><body>${sanitized.html}</body></html>`, "text/html");
   for (const image of Array.from(doc.body.querySelectorAll("img"))) {
-    const src = image.getAttribute("src") ?? "";
-    const cid = src.startsWith(CID_MARKER) ? decodeURIComponent(src.slice(CID_MARKER.length)) : null;
-    const url = cid ? inline.get(cid) : undefined;
-    if (cid && url) {
-      image.setAttribute("src", url);
-      image.setAttribute("data-cid", cid);
+    const carried = markers.get(image.getAttribute("src") ?? "");
+    if (carried) {
+      image.setAttribute("src", carried.url);
+      image.setAttribute("data-cid", carried.cid);
     } else {
       image.remove();
     }
