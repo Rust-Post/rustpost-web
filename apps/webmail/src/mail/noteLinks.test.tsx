@@ -185,6 +185,17 @@ describe("following a link", () => {
     await waitFor(() => expect(mailboxesOf(server, HOSTING)).toEqual({ [MAILBOX.receipts]: true }));
   });
 
+  it("gives way to a click that comes with no pointer, as from assistive technology", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const list = await listOf("Inbox");
+    const release = holdLinks(fetchMock);
+    await followCard(user, list);
+    fireEvent.click(screen.getByRole("button", { name: "New message" }));
+    await release();
+    expect(screen.getByRole("treeitem", { name: /^Inbox/ })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("gives way to the menu of a row", async () => {
     const user = userEvent.setup();
     const { server, fetchMock } = renderApp({ signedIn: true });

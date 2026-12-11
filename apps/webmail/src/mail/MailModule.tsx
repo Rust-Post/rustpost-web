@@ -197,6 +197,8 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
       const waiting = new AbortController();
       const options = { capture: true, signal: waiting.signal };
       document.addEventListener("pointerdown", () => store.cancelLink(), options);
+      // Assistive technology may click with no pointer. The click that followed the link is past the capture of `document`.
+      document.addEventListener("click", () => store.cancelLink(), options);
       document.addEventListener("keydown", (event) => !event.repeat && store.cancelLink(), options);
       const opening = () => {
         setSearchText("");
