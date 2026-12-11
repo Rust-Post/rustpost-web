@@ -1,6 +1,7 @@
 import {
   CRYPTO_CAPABILITY,
   MethodError,
+  NOTES_CAPABILITY,
   type Email,
   type EmailProperty,
   type Id,
@@ -8,11 +9,15 @@ import {
   type JmapClient,
   type Mailbox,
   type MailboxRole,
+  type AssistantNote,
+  type NoteKind,
   type PatchObject,
   type Session,
   type SetError,
 } from "@rustpost/jmap-client";
 import { useSyncExternalStore } from "react";
+import { NoteContextController } from "./noteContext.ts";
+import { loadNoteContext, NO_NOTE_CONTEXT } from "./notes.ts";
 
 export const LIST_PROPERTIES = [
   "id",
@@ -62,6 +67,8 @@ const MAILBOX_PROPERTIES: (keyof Mailbox)[] = [
 ];
 
 export const PAGE_SIZE = 100;
+/** The largest page `Note/query` answers. */
+const NOTE_QUERY_LIMIT = 256;
 const FALLBACK_NAME = "attachment";
 const SORT = [{ property: "receivedAt", isAscending: false }];
 
@@ -72,11 +79,15 @@ export interface MailState {
   mailboxes: Mailbox[];
   mailboxId: Id | null;
   search: string;
+  /** In the notes folder, the kind its tab shows; null for all of them. */
+  noteKind: NoteKind | null;
   listStatus: LoadStatus;
   ids: Id[];
   total: number;
   loadingMore: boolean;
   emails: Record<Id, ListEmail>;
+  /** What the server records of the notes in the list, by email id (rows of the notes folder). */
+  notes: Record<Id, AssistantNote>;
   /** The message shown in the reading pane (the focused row). */
   selectedId: Id | null;
   /** All selected rows; one entry for a plain click, several for multi-select. */
@@ -95,11 +106,13 @@ const INITIAL: MailState = {
   mailboxes: [],
   mailboxId: null,
   search: "",
+  noteKind: null,
   listStatus: "loading",
   ids: [],
   total: 0,
   loadingMore: false,
   emails: {},
+  notes: {},
   selectedId: null,
   selection: [],
   anchorId: null,
@@ -144,6 +157,8 @@ export class MailStore {
   #generation = 0;
   /** Bumped by every local change; a refresh that started before one is dropped. */
   #mutations = 0;
+  /** A message opened from a link (reveal): while selected, it stays so though the list does not hold it. */
+  #pinned: Id | null = null;
   #onError: (error: unknown) => void = () => {};
 
   /** `security` exists only on servers with the crypto capability (docs/crypto.md 5.2). */
@@ -159,9 +174,26 @@ export class MailStore {
     return this.#withSecurity(MESSAGE_PROPERTIES);
   }
 
+  /** The notes folder and `Note/*` exist only on servers with the notes capability (virtual-folders.md 7). */
+  get notesSupported(): boolean {
+    return Boolean(this.session?.capabilities[NOTES_CAPABILITY]);
+  }
+
+  #mailboxProperties(): (keyof Mailbox)[] {
+    return this.notesSupported ? [...MAILBOX_PROPERTIES, "isNotes"] : MAILBOX_PROPERTIES;
+  }
+
+  /** The banner, sources and card around the message in the reading pane, one request per message. */
+  readonly noteContext: NoteContextController;
+
   constructor(client: JmapClient, accountId: Id) {
     this.client = client;
     this.accountId = accountId;
+    this.noteContext = new NoteContextController((emailId, signal) => {
+      if (!this.notesSupported) return Promise.resolve(NO_NOTE_CONTEXT);
+      const trash = new Set(this.#state.mailboxes.filter((mailbox) => mailbox.role === "trash").map((mailbox) => mailbox.id));
+      return loadNoteContext(this.client, this.accountId, emailId, trash, signal);
+    });
   }
 
   /** Where background failures (polling, keyword updates) are reported. */
@@ -199,7 +231,7 @@ export class MailStore {
   async #start(): Promise<void> {
     this.session = await this.client.session();
     const batch = this.client.batch();
-    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
+    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
     try {
       const result = await batch.send();
       const response = result.get(mailboxes);
@@ -217,12 +249,22 @@ export class MailStore {
     return this.#state.mailboxes.find((mailbox) => mailbox.role === role);
   }
 
-  async openMailbox(mailboxId: Id, search = ""): Promise<void> {
+  #isNotesFolder(mailboxId: Id | null): boolean {
+    return this.#state.mailboxes.some((mailbox) => mailbox.id === mailboxId && mailbox.isNotes === true);
+  }
+
+  /**
+   * Opens a folder's list. In the notes folder `kind` picks a tab; a search
+   * covers the whole folder, so it shows every kind.
+   */
+  async openMailbox(mailboxId: Id, search = "", kind: NoteKind | null = null): Promise<void> {
     const generation = ++this.#generation;
-    const sameList = mailboxId === this.#state.mailboxId && search === this.#state.search;
+    const noteKind = kind && !search && this.#isNotesFolder(mailboxId) ? kind : null;
+    const sameList = mailboxId === this.#state.mailboxId && search === this.#state.search && noteKind === this.#state.noteKind;
     this.#set({
       mailboxId,
       search,
+      noteKind,
       listStatus: sameList && this.#state.ids.length > 0 ? "ready" : "loading",
       ids: sameList ? this.#state.ids : [],
       selectedId: sameList ? this.#state.selectedId : null,
@@ -237,9 +279,34 @@ export class MailStore {
     }
   }
 
+  /** Searches the open folder; clearing the search goes back to the tab that was open. */
   setSearch(text: string): Promise<void> {
     if (!this.#state.mailboxId) return Promise.resolve();
-    return this.openMailbox(this.#state.mailboxId, text.trim());
+    return this.openMailbox(this.#state.mailboxId, text.trim(), this.#state.noteKind);
+  }
+
+  /** The tab of the notes folder: one kind of note, or all of them. */
+  setNoteKind(kind: NoteKind | null): Promise<void> {
+    const { mailboxId } = this.#state;
+    if (!mailboxId || !this.#isNotesFolder(mailboxId)) return Promise.resolve();
+    return this.openMailbox(mailboxId, "", kind);
+  }
+
+  /**
+   * Opens a message a link names (a note's source, the note on a card): its
+   * folder, with the message selected even when the first page of the list
+   * does not hold it. A folder or message the user picks meanwhile wins.
+   */
+  async reveal(id: Id, mailboxId: Id): Promise<void> {
+    const { mailboxId: open, search, noteKind } = this.#state;
+    if (open !== mailboxId || search || noteKind) {
+      const opening = this.openMailbox(mailboxId);
+      const generation = this.#generation;
+      await opening;
+      if (generation !== this.#generation || this.#state.selectedId !== null) return;
+    }
+    this.select(id);
+    this.#pinned = id;
   }
 
   async loadMore(): Promise<void> {
@@ -261,12 +328,35 @@ export class MailStore {
     return { inMailbox: mailboxId ?? "", ...(search ? { text: search } : {}) };
   }
 
+  /**
+   * The list's query in `batch`: `Note/query` for a tab of the notes folder,
+   * `Email/query` otherwise, with `Note/get` of its ids in the notes folder
+   * (the rows' kinds and authors). Both answer the same `QueryResponse`.
+   */
+  #query(batch: ReturnType<JmapClient["batch"]>, position: number, limit: number) {
+    const { noteKind, mailboxId } = this.#state;
+    const query = noteKind
+      ? batch.call("Note/query", { accountId: this.accountId, filter: { kind: noteKind, inNotesFolder: true }, position, limit: Math.min(limit, NOTE_QUERY_LIMIT) })
+      : batch.call("Email/query", { accountId: this.accountId, filter: this.#filter(), sort: SORT, position, limit, calculateTotal: true });
+    const withNotes = noteKind !== null || (this.notesSupported && this.#isNotesFolder(mailboxId));
+    return { query, withNotes };
+  }
+
+  /** Notes merged into the state's, for the rows that are notes. */
+  #mergeNotes(list: AssistantNote[] | undefined): Record<Id, AssistantNote> {
+    if (!list || list.length === 0) return this.#state.notes;
+    const notes = { ...this.#state.notes };
+    for (const note of list) notes[note.id] = note;
+    return notes;
+  }
+
   /** Keeps the selection to rows that are still in the list. */
   #selectionFor(ids: Id[]): Pick<MailState, "selectedId" | "selection" | "anchorId"> {
     const present = new Set(ids);
     const { selectedId, selection, anchorId } = this.#state;
+    const pinned = selectedId !== null && selectedId === this.#pinned;
     return {
-      selectedId: selectedId && present.has(selectedId) ? selectedId : null,
+      selectedId: selectedId && (present.has(selectedId) || pinned) ? selectedId : null,
       selection: selection.filter((id) => present.has(id)),
       anchorId: anchorId && present.has(anchorId) ? anchorId : null,
     };
@@ -274,23 +364,18 @@ export class MailStore {
 
   async #loadList(generation: number, position: number, limit: number, append: boolean) {
     const batch = this.client.batch();
-    const query = batch.call("Email/query", {
-      accountId: this.accountId,
-      filter: this.#filter(),
-      sort: SORT,
-      position,
-      limit,
-      calculateTotal: true,
-    });
+    const { query, withNotes } = this.#query(batch, position, limit);
     const get = batch.call("Email/get", {
       accountId: this.accountId,
       "#ids": query.ref("/ids"),
       properties: this.#listProperties(),
     });
+    const notes = withNotes ? batch.call("Note/get", { accountId: this.accountId, "#ids": query.ref("/ids") }) : null;
     const result = await batch.send();
     if (generation !== this.#generation) return;
     const queryResponse = result.get(query);
     const getResponse = result.get(get);
+    const noteResponse = notes ? result.get(notes) : null;
     if (append && queryResponse.queryState !== this.#queryState) {
       // The list changed underneath; start over rather than mix two versions.
       await this.#loadList(generation, 0, position + limit, false);
@@ -306,6 +391,7 @@ export class MailStore {
       ids,
       total: queryResponse.total ?? ids.length,
       emails,
+      notes: this.#mergeNotes(noteResponse?.list),
       ...this.#selectionFor(ids),
     });
   }
@@ -320,15 +406,8 @@ export class MailStore {
     const generation = this.#generation;
     const mutations = this.#mutations;
     const batch = this.client.batch();
-    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
-    const query = batch.call("Email/query", {
-      accountId: this.accountId,
-      filter: this.#filter(),
-      sort: SORT,
-      position: 0,
-      limit: Math.max(PAGE_SIZE, this.#state.ids.length),
-      calculateTotal: true,
-    });
+    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
+    const { query, withNotes } = this.#query(batch, 0, Math.max(PAGE_SIZE, this.#state.ids.length));
     const state = batch.call("Email/get", { accountId: this.accountId, ids: [], properties: ["id"] });
     const result = await batch.send();
     if (mutations !== this.#mutations) return;
@@ -342,12 +421,13 @@ export class MailStore {
     const emailState = result.get(state).state;
     if (queryResponse.queryState === this.#queryState && emailState === this.#emailState) return;
 
-    const get = await this.client.call("Email/get", {
-      accountId: this.accountId,
-      ids: queryResponse.ids,
-      properties: this.#listProperties(),
-    });
+    const fetch = this.client.batch();
+    const getCall = fetch.call("Email/get", { accountId: this.accountId, ids: queryResponse.ids, properties: this.#listProperties() });
+    const notesCall = withNotes ? fetch.call("Note/get", { accountId: this.accountId, ids: queryResponse.ids }) : null;
+    const fetched = await fetch.send();
     if (generation !== this.#generation || mutations !== this.#mutations) return;
+    const get = fetched.get(getCall);
+    const notes = notesCall ? fetched.get(notesCall).list : undefined;
     this.#queryState = queryResponse.queryState;
     this.#emailState = get.state;
     const emails = { ...this.#state.emails };
@@ -364,6 +444,7 @@ export class MailStore {
       total: queryResponse.total ?? ids.length,
       emails,
       messages,
+      notes: this.#mergeNotes(notes),
       ...this.#selectionFor(ids),
     });
   }
@@ -662,7 +743,7 @@ export class MailStore {
   }
 
   async reloadMailboxes(): Promise<void> {
-    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
+    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
     this.#mailboxState = response.state;
     this.#set({ mailboxes: response.list });
   }

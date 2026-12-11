@@ -63,12 +63,27 @@ export interface OAuthGrant {
   createdAt: number;
   /** Null when the app has never used its access. */
   lastUsedAt: number | null;
+  /** How many notes of the app's client are in the notes folder (virtual-folders.md 7). Absent on older servers. */
+  notes?: number;
+}
+
+/**
+ * A client that still has notes in the notes folder but no grant on the
+ * account (its access was removed without its notes, or ended): its notes
+ * can be deleted on their own (virtual-folders.md 7).
+ */
+export interface OAuthNoteAuthor {
+  clientId: string;
+  clientName: string;
+  notes: number;
 }
 
 /** The answer of the grant list: the grants, newest first, and the account they belong to. */
 export interface OAuthGrantList {
   accountId: string;
   grants: OAuthGrant[];
+  /** Absent on servers without notes. */
+  noteAuthors?: OAuthNoteAuthor[];
 }
 
 /**
@@ -132,8 +147,21 @@ export class OAuthApi {
    * as `listGrants` answered it): the server refuses with 409
    * `oauth.account_changed`, and removes nothing, when the cookie is another
    * account's now. As with `authorizeDecide`, only the server can check that.
+   * `removeNotes` also takes every note of the app's client out of the notes
+   * folder; a note the user also filed elsewhere stays there (virtual-folders.md
+   * 2, rules 5 and 6). A grant already gone removes nothing, notes included.
    */
-  deleteGrant(id: string, accountId: string, signal?: AbortSignal): Promise<void> {
-    return this.#http.delete(`/api/oauth/grants/${encodeURIComponent(id)}?accountId=${encodeURIComponent(accountId)}`, signal);
+  deleteGrant(id: string, accountId: string, signal?: AbortSignal, options: { removeNotes?: boolean } = {}): Promise<void> {
+    const notes = options.removeNotes ? "&removeNotes=true" : "";
+    return this.#http.delete(`/api/oauth/grants/${encodeURIComponent(id)}?accountId=${encodeURIComponent(accountId)}${notes}`, signal);
+  }
+
+  /**
+   * Takes the notes of a client without a grant (`noteAuthors`) out of the
+   * notes folder, with the same rules and the same `accountId` check as
+   * `deleteGrant`.
+   */
+  deleteNotes(clientId: string, accountId: string, signal?: AbortSignal): Promise<void> {
+    return this.#http.delete(`/api/oauth/notes?accountId=${encodeURIComponent(accountId)}&clientId=${encodeURIComponent(clientId)}`, signal);
   }
 }

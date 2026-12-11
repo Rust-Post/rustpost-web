@@ -30,6 +30,9 @@ import { Attachments } from "./Attachments.tsx";
 import { hasInvitation, InvitationBanner } from "./InvitationBanner.tsx";
 import { displayName, fullDate, listDate } from "./format.ts";
 import { MessageBody } from "./MessageBody.tsx";
+import { AboutNoteCard, NoteBanner, type OpenLinked } from "./NoteParts.tsx";
+import { useNoteContext } from "./noteContext.ts";
+import { noteTitle } from "./notes.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";
 import { useMailState, type MailStore } from "./store.ts";
 
@@ -102,7 +105,8 @@ export function BulkPane({ count, onClear }: { count: number; onClear: () => voi
   );
 }
 
-function ReplyButtons({ email, role }: { email: Email; role: MailboxRole | null }) {
+/** `note`: an assistant's note, whose sender takes no replies (it is `.invalid`); it can still be forwarded. */
+function ReplyButtons({ email, role, note = false }: { email: Email; role: MailboxRole | null; note?: boolean }) {
   const { t } = useLingui();
   const theme = useTheme();
   const compose = useCompose();
@@ -116,16 +120,20 @@ function ReplyButtons({ email, role }: { email: Email; role: MailboxRole | null 
   }
   return (
     <Box sx={{ display: "flex", gap: 0.25 }}>
-      <Tooltip title={t`Reply`}>
-        <IconButton size="small" aria-label={t`Reply`} onClick={() => compose.reply(email.id, false)}>
-          <ReplyOutlinedIcon fontSize="small" sx={mirror} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip title={t`Reply all`}>
-        <IconButton size="small" aria-label={t`Reply all`} onClick={() => compose.reply(email.id, true)}>
-          <ReplyAllOutlinedIcon fontSize="small" sx={mirror} />
-        </IconButton>
-      </Tooltip>
+      {!note && (
+        <>
+          <Tooltip title={t`Reply`}>
+            <IconButton size="small" aria-label={t`Reply`} onClick={() => compose.reply(email.id, false)}>
+              <ReplyOutlinedIcon fontSize="small" sx={mirror} />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t`Reply all`}>
+            <IconButton size="small" aria-label={t`Reply all`} onClick={() => compose.reply(email.id, true)}>
+              <ReplyAllOutlinedIcon fontSize="small" sx={mirror} />
+            </IconButton>
+          </Tooltip>
+        </>
+      )}
       <Tooltip title={t`Forward`}>
         <IconButton size="small" aria-label={t`Forward`} onClick={() => compose.forward(email.id)}>
           <ShortcutOutlinedIcon fontSize="small" sx={mirror} />
@@ -136,7 +144,21 @@ function ReplyButtons({ email, role }: { email: Email; role: MailboxRole | null 
 }
 
 /** Sender, recipients, date, attachments and body of one message. */
-function MessageView({ store, email, role, collapsible, defaultOpen = true }: { store: MailStore; email: Email; role: MailboxRole | null; collapsible?: boolean; defaultOpen?: boolean }) {
+function MessageView({
+  store,
+  email,
+  role,
+  collapsible,
+  defaultOpen = true,
+  note = false,
+}: {
+  store: MailStore;
+  email: Email;
+  role: MailboxRole | null;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  note?: boolean;
+}) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const c = useTheme().m3;
@@ -203,7 +225,7 @@ function MessageView({ store, email, role, collapsible, defaultOpen = true }: { 
             <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", sm: "block" }, textAlign: "end", maxWidth: 220 }}>
               {date}
             </Typography>
-            <ReplyButtons email={email} role={role} />
+            <ReplyButtons email={email} role={role} note={note} />
           </Box>
         </Box>
         {attachments.length > 0 && (
@@ -241,7 +263,7 @@ function LoadingMessage() {
   );
 }
 
-export function ReadingPane({ store, id, conversation = false }: { store: MailStore; id: string; conversation?: boolean }) {
+export function ReadingPane({ store, id, conversation = false, onOpenLinked }: { store: MailStore; id: string; conversation?: boolean; onOpenLinked?: OpenLinked }) {
   const { t } = useLingui();
   const theme = useTheme();
   const c = theme.m3;
@@ -260,6 +282,10 @@ export function ReadingPane({ store, id, conversation = false }: { store: MailSt
     if (conversation && threadId) void store.loadThread(threadId);
   }, [store, conversation, threadId]);
 
+  // The note banner or the card of a note about this message: one request, which the message does not wait for.
+  const context = useNoteContext(store.noteContext, id);
+  const listNote = useMailState(store, (state) => state.notes[id]);
+
   const email = entry?.email;
   const decryptedSubject = useDecryptedSubject(id);
   if (!email) {
@@ -276,19 +302,21 @@ export function ReadingPane({ store, id, conversation = false }: { store: MailSt
   }
 
   const keywords = listEmail?.keywords ?? email.keywords;
+  const note = context?.note ?? listNote ?? null;
+  const subject = decryptedSubject?.trim() || (note ? noteTitle(email.subject, note.kind) : email.subject?.trim()) || t`(no subject)`;
   // Conversation view only changes anything for threads with several messages.
   const thread = conversation && threadIds && threadIds.length > 1 ? threadIds.map((emailId) => messages[emailId]?.email).filter((item): item is Email => Boolean(item)) : null;
 
   return (
     <Box
       component="article"
-      aria-label={decryptedSubject ?? email.subject ?? t`(no subject)`}
+      aria-label={subject}
       sx={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}
     >
       <Box sx={{ px: { xs: 2, md: 3 }, pt: 2.5, flexShrink: 0 }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
           <Typography variant="h3" component="h2" dir="auto" sx={{ flex: 1, overflowWrap: "anywhere", textAlign: "start" }}>
-            {decryptedSubject?.trim() || email.subject?.trim() || t`(no subject)`}
+            {subject}
           </Typography>
           {thread && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, flexShrink: 0 }}>
@@ -302,12 +330,14 @@ export function ReadingPane({ store, id, conversation = false }: { store: MailSt
           )}
         </Box>
       </Box>
+      {note && <NoteBanner note={note} sources={context?.note ? context.sources : []} onOpenLinked={onOpenLinked} />}
+      {context?.about && <AboutNoteCard note={context.about.note} email={context.about.email} onOpenLinked={onOpenLinked} />}
       {thread ? (
         thread.map((item, index) => (
-          <MessageView key={item.id} store={store} email={item} role={role} collapsible defaultOpen={item.id === id || index === thread.length - 1} />
+          <MessageView key={item.id} store={store} email={item} role={role} collapsible defaultOpen={item.id === id || index === thread.length - 1} note={item.id === id && note !== null} />
         ))
       ) : (
-        <MessageView store={store} email={email} role={role} />
+        <MessageView store={store} email={email} role={role} note={note !== null} />
       )}
     </Box>
   );

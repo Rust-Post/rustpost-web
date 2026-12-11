@@ -56,6 +56,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
   const { locale } = useLocale();
   const listId = useId();
   const emails = useMailState(store, (state) => state.emails);
+  const notes = useMailState(store, (state) => state.notes);
   const status = useMailState(store, (state) => state.listStatus);
   const selectedId = useMailState(store, (state) => state.selectedId);
   const selection = useMailState(store, (state) => state.selection);
@@ -235,6 +236,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
             <Box sx={{ pb: "2px" }} onDoubleClick={() => onOpen(id)}>
               <MessageRow
                 email={email}
+                note={mailbox?.isNotes ? notes[id] : undefined}
                 optionId={`${listId}-${index}`}
                 index={index}
                 count={rows.grouped ? ids.length : total}

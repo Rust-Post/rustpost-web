@@ -14,6 +14,7 @@ import { CONTACTS, MockContacts, RUSTPOST_CONTACTS } from "./contacts.ts";
 import { CRYPTO, MockCrypto, cryptoSampleEmails, type MockCryptoOptions } from "./crypto.ts";
 import { emailFromRaw, removeTopBcc } from "./cryptoDetect.ts";
 import { DEMO_PASSWORD, DEMO_USERNAME, OTHER_ACCOUNT } from "./credentials.ts";
+import { buildNotes, type MockNote } from "./notesData.ts";
 import { MockOAuth, type MockOAuthOptions } from "./oauth.ts";
 import { listIdOf, MockSieve, RUSTPOST_SIEVE, SIEVE, VACATION, type MockSieveOptions } from "./sieve.ts";
 import {
@@ -59,6 +60,11 @@ export interface MockServerOptions {
   /** AI access (docs/mcp.md 6); false leaves `mcp` out of `Me` and the endpoints unanswered. */
   oauth?: false | Pick<MockOAuthOptions, "noGrants">;
   /**
+   * The notes folder and `Note/*` (docs/virtual-folders.md 7); false is a
+   * server without them: no capability, no folder, no `isNotes`.
+   */
+  notes?: false;
+  /**
    * True while another tab has replaced this browser's sign-in with
    * OTHER_ACCOUNT: the session cookie is shared, so `Me`, the JMAP session,
    * the mail methods, uploads, downloads and the consent decision then answer
@@ -83,6 +89,10 @@ const USERNAME = DEMO_USERNAME;
 const PASSWORD = DEMO_PASSWORD;
 const SIGNED_IN_KEY = "rustpost.mock.signedIn";
 const SUBMISSION = "urn:ietf:params:jmap:submission";
+export const NOTES = "https://rustpost.org/ns/jmap/notes";
+const NOTE_KINDS = ["brief", "summary", "note", "tasks"];
+/** Largest page of `Note/query`. */
+const MAX_NOTE_QUERY = 256;
 export const MAX_UPLOAD_BYTES = 50_000_000;
 const MAX_RECIPIENTS = 100;
 const MAX_KEYWORDS = 30;
@@ -228,11 +238,14 @@ export class MockServer {
       sessionAccounts: () => this.calendar.sharers().map((user) => user.accountId),
     });
     const inbox = buildMailboxes().find((mailbox) => mailbox.role === "inbox")!.id;
+    const samples = buildEmails(now);
+    const notes = options.notes === false ? null : buildNotes(now, samples);
     this.#demo = new MailAccount(
       ACCOUNT_ID,
       {
-        emails: [...buildEmails(now), ...this.calendar.emails(), ...(this.crypto && options.crypto && options.crypto.samples ? cryptoSampleEmails(now, inbox) : [])],
+        emails: [...samples, ...(notes?.emails ?? []), ...this.calendar.emails(), ...(this.crypto && options.crypto && options.crypto.samples ? cryptoSampleEmails(now, inbox) : [])],
         identities: buildIdentities(),
+        notes: notes?.notes ?? null,
       },
       this.#host(this.crypto, (recipients) => this.contacts.recordSent(recipients)),
     );
@@ -252,6 +265,10 @@ export class MockServer {
             origin: () => (typeof window !== "undefined" && window.location.origin.startsWith("http") ? window.location.origin : "https://mail.example.test"),
             accountId: () => this.#me().accountId,
             storage: options.storage,
+            notes: options.notes === false ? undefined : {
+              authors: () => this.#account().noteAuthors(),
+              remove: (clientId) => this.#account().removeNotesOf(clientId),
+            },
           });
     this.#signedIn = options.storage?.getItem(SIGNED_IN_KEY) === "1";
   }
@@ -329,6 +346,7 @@ export class MockServer {
       {
         emails: buildEmails(this.#startedAt),
         identities: [{ ...buildIdentities()[0]!, name: OTHER_ACCOUNT.displayName, email: OTHER_ACCOUNT.username, textSignature: "", htmlSignature: "" }],
+        notes: null,
       },
       this.#host(null, () => undefined),
     );
@@ -412,8 +430,12 @@ export class MockServer {
     if (this.oauth) {
       const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(result.status ?? 400, ...result.problem) : json(result.body, result.status));
       const grant = /^\/api\/oauth\/grants\/([^/]+)$/.exec(pathname);
+      if (method === "DELETE" && pathname === "/api/oauth/notes") {
+        const refused = this.oauth.removeNotes(searchParams.get("clientId"), searchParams.get("accountId"));
+        return refused ? problem(refused.status ?? 400, ...refused.problem) : new Response(null, { status: 204 });
+      }
       if (grant && method === "DELETE") {
-        const refused = this.oauth.remove(decodeURIComponent(grant[1] ?? ""), searchParams.get("accountId"));
+        const refused = this.oauth.remove(decodeURIComponent(grant[1] ?? ""), searchParams.get("accountId"), searchParams.get("removeNotes") === "true");
         return refused ? problem(refused.status ?? 400, ...refused.problem) : new Response(null, { status: 204 });
       }
       switch (`${method} ${pathname}`) {
@@ -540,6 +562,7 @@ export class MockServer {
         "urn:ietf:params:jmap:core": { maxSizeUpload: MAX_UPLOAD_BYTES, maxCallsInRequest: 16, maxObjectsInGet: 256 },
         "urn:ietf:params:jmap:mail": { mayCreateTopLevelMailbox: true },
         [SUBMISSION]: submission,
+        ...(account.notesEnabled ? { [NOTES]: {} } : {}),
         ...(demo
           ? {
               [CALENDARS]: {},
@@ -559,6 +582,7 @@ export class MockServer {
           isReadOnly: false,
           accountCapabilities: {
             [SUBMISSION]: submission,
+            ...(account.notesEnabled ? { [NOTES]: { kinds: NOTE_KINDS } } : {}),
             ...(demo ? { ...this.calendar.ownCapabilities(), ...this.contacts.ownCapabilities(), ...this.sieve.ownCapabilities(), ...(this.crypto ? { [CRYPTO]: this.crypto.accountCapability() } : {}) } : {}),
           },
         },
@@ -568,6 +592,7 @@ export class MockServer {
         "urn:ietf:params:jmap:core": own,
         "urn:ietf:params:jmap:mail": own,
         [SUBMISSION]: own,
+        ...(account.notesEnabled ? { [NOTES]: own } : {}),
         ...(demo
           ? {
               [CALENDARS]: own,
@@ -712,16 +737,120 @@ class MailAccount {
   identities: Identity[];
   submissions: EmailSubmission[] = [];
   readonly blobs = new Map<string, StoredBlob>();
+  /** The `note` records by email id, or null on an account without notes. */
+  readonly notes: Map<string, MockNote> | null;
   #state = 1;
   #identityState = 1;
   #host: MailHost;
 
-  constructor(id: string, seed: { emails: Email[]; identities: Identity[] }, host: MailHost) {
+  constructor(id: string, seed: { emails: Email[]; identities: Identity[]; notes: MockNote[] | null }, host: MailHost) {
     this.id = id;
-    this.mailboxes = buildMailboxes();
+    this.mailboxes = buildMailboxes({ notes: seed.notes !== null });
     this.emails = seed.emails;
     this.identities = seed.identities;
+    this.notes = seed.notes === null ? null : new Map(seed.notes.map((note) => [note.emailId, note]));
     this.#host = host;
+  }
+
+  get notesEnabled(): boolean {
+    return this.notes !== null;
+  }
+
+  /** The notes folder, while it exists (the user may delete it). */
+  #notesFolder(): Mailbox | undefined {
+    return this.mailboxes.find((mailbox) => mailbox.isNotes === true);
+  }
+
+  /** The notes whose message still exists, with it. */
+  #liveNotes(): { note: MockNote; email: Email }[] {
+    if (!this.notes) return [];
+    const byId = new Map(this.emails.map((email) => [email.id, email]));
+    return [...this.notes.values()].flatMap((note) => {
+      const email = byId.get(note.emailId);
+      return email ? [{ note, email }] : [];
+    });
+  }
+
+  #noteObject(note: MockNote, email: Email): Json {
+    const exists = new Set(this.emails.map((candidate) => candidate.id));
+    const folder = this.#notesFolder();
+    return {
+      id: note.emailId,
+      kind: note.kind,
+      key: note.key,
+      clientId: note.clientId,
+      clientName: note.clientName,
+      createdAt: note.createdAt,
+      about: note.about.filter((id) => exists.has(id)),
+      sources: note.sources.filter((id) => exists.has(id)),
+      inNotesFolder: Boolean(folder && email.mailboxIds[folder.id]),
+    };
+  }
+
+  /** The clients with notes in the notes folder, with how many (the `notes` of grants and the `noteAuthors`, mcp.md 6.3). */
+  noteAuthors(): { clientId: string; clientName: string; notes: number }[] {
+    const folder = this.#notesFolder();
+    if (!folder) return [];
+    const authors = new Map<string, { clientId: string; clientName: string; notes: number }>();
+    for (const { note, email } of this.#liveNotes()) {
+      if (!email.mailboxIds[folder.id]) continue;
+      const author = authors.get(note.clientId) ?? { clientId: note.clientId, clientName: note.clientName, notes: 0 };
+      author.notes++;
+      authors.set(note.clientId, author);
+    }
+    return [...authors.values()];
+  }
+
+  /**
+   * Takes a client's notes out of the notes folder: a note only there is
+   * destroyed, one the user also filed elsewhere stays there (virtual-folders.md 2, rule 6).
+   */
+  removeNotesOf(clientId: string): void {
+    const folder = this.#notesFolder();
+    if (!folder) return;
+    const leaving = new Set(this.#liveNotes().filter(({ note, email }) => note.clientId === clientId && email.mailboxIds[folder.id]).map(({ email }) => email.id));
+    if (leaving.size === 0) return;
+    this.emails = this.emails.flatMap((email) => {
+      if (!leaving.has(email.id)) return [email];
+      const mailboxIds = { ...email.mailboxIds };
+      delete mailboxIds[folder.id];
+      return Object.keys(mailboxIds).length > 0 ? [{ ...email, mailboxIds }] : [];
+    });
+    this.#state++;
+  }
+
+  #noteQuery(args: Json, state: string): Json {
+    if (args.sort !== undefined && args.sort !== null) throw new Error("unsupportedSort");
+    const filter = (args.filter ?? {}) as Json;
+    if (typeof filter !== "object" || Array.isArray(filter)) throw new Error("invalidArguments");
+    for (const [name, value] of Object.entries(filter)) {
+      const ok =
+        (name === "kind" && typeof value === "string" && NOTE_KINDS.includes(value)) ||
+        (name === "about" && typeof value === "string") ||
+        (name === "clientId" && typeof value === "string") ||
+        (name === "inNotesFolder" && typeof value === "boolean");
+      if (!ok) throw new Error("unsupportedFilter");
+    }
+    const folder = this.#notesFolder();
+    const matches = this.#liveNotes()
+      .filter(({ note, email }) => {
+        if (filter.kind !== undefined && note.kind !== filter.kind) return false;
+        if (filter.about !== undefined && !note.about.includes(filter.about as string)) return false;
+        if (filter.clientId !== undefined && note.clientId !== filter.clientId) return false;
+        if (filter.inNotesFolder !== undefined && Boolean(folder && email.mailboxIds[folder.id]) !== filter.inNotesFolder) return false;
+        return true;
+      })
+      .sort((a, b) => b.note.createdAt.localeCompare(a.note.createdAt) || b.note.emailId.localeCompare(a.note.emailId));
+    const position = Math.max(0, Number(args.position ?? 0));
+    const limit = Math.min(MAX_NOTE_QUERY, Number(args.limit ?? MAX_NOTE_QUERY));
+    return {
+      accountId: this.id,
+      queryState: `e${state}`,
+      canCalculateChanges: false,
+      position,
+      ids: matches.slice(position, position + limit).map(({ note }) => note.emailId),
+      total: matches.length,
+    };
   }
 
   /** A change made from outside a method call: the states move on. */
@@ -810,6 +939,24 @@ class MailAccount {
       }
       case "EmailSubmission/set":
         return this.#submissionSet(args, created);
+      case "Note/get": {
+        if (!this.notes) throw new Error("accountNotSupportedByMethod");
+        if (!using.has(NOTES)) throw new Error("unknownMethod");
+        if (!Array.isArray(args.ids)) throw new Error("invalidArguments");
+        const live = new Map(this.#liveNotes().map((entry) => [entry.note.emailId, entry]));
+        const list: Json[] = [];
+        const notFound: string[] = [];
+        for (const id of args.ids as string[]) {
+          const entry = live.get(id);
+          if (entry) list.push(this.#pick(this.#noteObject(entry.note, entry.email), args.properties));
+          else notFound.push(id);
+        }
+        return [[name, { accountId: this.id, state: `e${state}`, list, notFound }]];
+      }
+      case "Note/query":
+        if (!this.notes) throw new Error("accountNotSupportedByMethod");
+        if (!using.has(NOTES)) throw new Error("unknownMethod");
+        return [[name, this.#noteQuery(args, state)]];
       case "Mailbox/changes":
       case "Email/changes":
       case "Email/queryChanges":
@@ -931,6 +1078,7 @@ class MailAccount {
     if (typeof parentId !== "string" || !this.mailboxes.some((mailbox) => mailbox.id === parentId)) {
       fail("invalidProperties", ["parentId"], "No such parent");
     }
+    if (this.#mailbox(parentId as string).isNotes) fail("invalidProperties", ["parentId"], "The notes folder has no subfolders");
     // A mailbox cannot move inside itself or one of its descendants.
     for (let cursor: string | null = parentId as string; cursor; cursor = this.#mailbox(cursor).parentId) {
       if (cursor === selfId) fail("invalidProperties", ["parentId"], "That would make a loop");
@@ -950,7 +1098,7 @@ class MailAccount {
         const parentId = this.#checkParent(rawParent, null);
         const name = this.#checkName(object.name, parentId, null);
         const id = this.#host.nextId("M");
-        const template = buildMailboxes().find((mailbox) => mailbox.role === null)!;
+        const template = buildMailboxes().find((mailbox) => mailbox.role === null && !mailbox.isNotes)!;
         this.mailboxes.push({
           ...template,
           id,
@@ -968,6 +1116,7 @@ class MailAccount {
         for (const [property, value] of Object.entries(patch)) {
           if (property === "name" || property === "parentId") {
             if (mailbox.role) fail("forbidden", undefined, "Special folders cannot be renamed or moved");
+            if (mailbox.isNotes) fail("forbidden", undefined, "The notes folder cannot be renamed or moved");
           } else if (property !== "isSubscribed") {
             fail("invalidProperties", [property]);
           }
@@ -1001,10 +1150,13 @@ class MailAccount {
     return this.emails.find((email) => email.id === id) ?? fail("notFound");
   }
 
-  #checkMailboxIds(mailboxIds: Record<string, unknown>): Record<string, true> {
+  /** `emailId`: the email changed, if it exists; only a note may be in the notes folder (it may go back there, as an undo does). */
+  #checkMailboxIds(mailboxIds: Record<string, unknown>, emailId: string | null = null): Record<string, true> {
     const ids = Object.entries(mailboxIds).filter(([, value]) => value === true).map(([id]) => id);
     if (ids.length === 0) fail("invalidProperties", ["mailboxIds"], "An email must stay in at least one mailbox");
     if (ids.some((id) => !this.mailboxes.some((mailbox) => mailbox.id === id))) fail("invalidProperties", ["mailboxIds"], "No such mailbox");
+    const notes = this.#notesFolder();
+    if (notes && ids.includes(notes.id) && !(emailId && this.notes?.has(emailId))) fail("invalidProperties", ["mailboxIds"], "the notes folder takes only notes an assistant writes");
     return Object.fromEntries(ids.map((id) => [id, true as const]));
   }
 
@@ -1129,7 +1281,7 @@ class MailAccount {
         fail("invalidProperties", [path], "Only mailboxIds and keywords can change");
       }
     }
-    const next = { ...email, mailboxIds: this.#checkMailboxIds(mailboxIds), keywords: this.#checkKeywords(keywords) };
+    const next = { ...email, mailboxIds: this.#checkMailboxIds(mailboxIds, email.id), keywords: this.#checkKeywords(keywords) };
     this.emails = this.emails.map((candidate) => (candidate.id === id ? next : candidate));
   }
 

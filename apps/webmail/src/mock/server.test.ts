@@ -274,6 +274,7 @@ const PROBES: [capability: string, method: string, args: Record<string, unknown>
   ["urn:ietf:params:jmap:vacationresponse", "VacationResponse/get", { ids: null }],
   ["https://rustpost.org/ns/jmap/sieve", "SieveRun/get", { ids: [] }],
   ["https://rustpost.org/ns/jmap/crypto", "CryptoKey/get", { ids: null }],
+  ["https://rustpost.org/ns/jmap/notes", "Note/query", {}],
 ];
 
 /** Sends every probe under `accountId` in one request and returns, per capability, the account the answer names or the error's type. */
@@ -348,7 +349,9 @@ describe("mock server: the account another tab signed in as", () => {
 
     // The other account signs in: it has the mail it started with, and none of that.
     elsewhere = true;
-    expect(await names(other)).toEqual(before);
+    // The other account has no notes folder: notes are the demo user's.
+    const theirFolders = before.filter((name) => name !== "IA");
+    expect(await names(other)).toEqual(theirFolders);
     // The sample messages, without the invitations the demo user's calendar adds, and with the one the demo user deleted.
     const theirs = buildEmails().filter((email) => email.mailboxIds[MAILBOX.inbox]).length;
     expect(theirs).toBeLessThan(total);
@@ -365,7 +368,7 @@ describe("mock server: the account another tab signed in as", () => {
     expect((await server.handle(`/jmap/download/${other}/${theirUpload.blobId}/x`))?.status).toBe(200);
     expect((await server.handle(`/jmap/download/${accountId}/${theirUpload.blobId}/x`))?.status).toBe(404);
     // The test's own view follows the session too.
-    expect(server.mailboxes.map((mailbox) => mailbox.name)).toEqual(before);
+    expect(server.mailboxes.map((mailbox) => mailbox.name)).toEqual(theirFolders);
 
     // It changes its own mail: a folder, and a message sent to itself and to the demo user.
     await client.call("Mailbox/set", { accountId: other, create: { k1: { name: "Trabajo", parentId: null } } });

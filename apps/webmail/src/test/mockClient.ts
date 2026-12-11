@@ -29,4 +29,5 @@ export const MAILBOX = {
   projects: "Mp0r7y",
   clients: "Mc1l3n",
   receipts: "Mr4c8t",
+  notes: "Mn0t3s",
 } as const;

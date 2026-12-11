@@ -457,7 +457,7 @@ export function RuleEditor({ open, initial, isNew, mailboxes, ownAddresses, redi
       <MoveDialog
         open={pickingAction !== undefined}
         title={t`Choose a folder`}
-        mailboxes={mailboxes as Mailbox[]}
+        mailboxes={folders.targets}
         folderName={folders.name}
         disabledIds={new Set()}
         confirmLabel={t`Choose`}

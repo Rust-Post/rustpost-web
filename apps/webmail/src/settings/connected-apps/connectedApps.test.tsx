@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OTHER_ACCOUNT } from "../../mock/credentials.ts";
 import { ACCOUNT_ID } from "../../mock/data.ts";
+import { MAILBOX } from "../../test/mockClient.ts";
 import type { MockServerOptions } from "../../mock/server.ts";
 import { renderApp } from "../../test/renderApp.tsx";
 import { settingsLinkFromHash } from "../link.ts";
@@ -424,14 +425,14 @@ describe("connected apps", () => {
 
     expect(claude).toHaveTextContent("Claude");
     const may = (item: HTMLElement, app: string) => within(within(item).getByRole("list", { name: `What ${app} may do` })).getAllByRole("listitem").map((scope) => scope.textContent);
-    expect(may(claude!, "Claude")).toEqual(["Read mail", "Organize mail and save drafts"]);
+    expect(may(claude!, "Claude")).toEqual(["Read mail", "Organize mail and save drafts", "Write notes"]);
     expect(claude).toHaveTextContent(`Connected ${day(first!.createdAt)} · Last used ${moment(first!.lastUsedAt!)}`);
     // The host that publishes the app stays recognisable if the app renames itself.
     expect(claude).toHaveTextContent("Claudefrom claude.ai");
     expect(within(claude!).queryByText("Unverified name")).not.toBeInTheDocument();
 
     expect(helper).toHaveTextContent("Inbox Helper");
-    expect(may(helper!, "Inbox Helper")).toEqual(["Read mail", "Organize mail and save drafts", "Send mail as you"]);
+    expect(may(helper!, "Inbox Helper")).toEqual(["Read mail", "Organize mail and save drafts", "Send mail as you", "Write notes"]);
     expect(helper).toHaveTextContent(`Connected ${day(second!.createdAt)} · Never used`);
     expect(within(helper!).getByText("Unverified name")).toBeInTheDocument();
     expect(helper).not.toHaveTextContent(/from /);
@@ -461,6 +462,100 @@ describe("connected apps", () => {
     // The removal names the account whose list showed the app (docs/mcp.md 6.3).
     expect(String(url)).toBe(`/api/oauth/grants/G2?accountId=${ACCOUNT_ID}`);
     expect(new Headers(init?.headers).get("X-RustPost-Request")).toBe("1");
+  });
+
+  it("offers to delete the notes an app wrote, unticked, and deletes them only when ticked", async () => {
+    const { user, dialog, server, fetchMock } = await openConnectedApps();
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([url]) => String(url));
+    const lists = () => fetchMock.mock.calls.filter(([input, init]) => (init?.method ?? "GET") === "GET" && String(input) === "/api/oauth/grants").length;
+    const notesBy = (name: string) => server.emails.filter((email) => email.from?.[0]?.email === "assistant@rustpost.invalid" && email.from[0].name === name);
+    const inNotesFolder = (name: string) => notesBy(name).filter((email) => email.mailboxIds[MAILBOX.notes]);
+    expect(inNotesFolder("Inbox Helper")).toHaveLength(2);
+    // The user filed one of Claude's notes elsewhere too: it leaves the notes folder with the others, and stays where the user put it.
+    const kept = notesBy("Claude")[0]!.id;
+    server.mutateEmails((emails) => emails.map((email) => (email.id === kept ? { ...email, mailboxIds: { ...email.mailboxIds, [MAILBOX.archive]: true } } : email)));
+
+    // Without ticking: the app goes, its notes stay, and the page lists them apart once the server says so.
+    await user.click(within(list).getByRole("button", { name: "Remove access for Inbox Helper" }));
+    let confirm = await screen.findByRole("dialog", { name: "Remove access for Inbox Helper?" });
+    expect(within(confirm).getByRole("checkbox", { name: "Also delete the 2 notes it wrote" })).not.toBeChecked();
+    const before = lists();
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    await waitFor(() => expect(list.children).toHaveLength(1));
+    expect(deletes()).toEqual([`/api/oauth/grants/G2?accountId=${ACCOUNT_ID}`]);
+    expect(inNotesFolder("Inbox Helper")).toHaveLength(2);
+    expect(within(dialog).getByText("Access removed for Inbox Helper.")).toBeInTheDocument();
+    await waitFor(() => expect(lists()).toBe(before + 1));
+    const authors = await within(dialog).findByRole("list", { name: "Notes from disconnected apps" });
+    expect(within(authors).getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Inbox Helper2 notes")]);
+
+    // Ticked: the app goes with every note of its client in the notes folder.
+    await user.click(await within(list).findByRole("button", { name: "Remove access for Claude" }));
+    confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    await user.click(within(confirm).getByRole("checkbox", { name: "Also delete the 6 notes it wrote" }));
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
+    expect(deletes()[1]).toBe(`/api/oauth/grants/G1?accountId=${ACCOUNT_ID}&removeNotes=true`);
+    expect(inNotesFolder("Claude")).toHaveLength(0);
+    expect(notesBy("Claude").map((email) => [email.id, email.mailboxIds])).toEqual([[kept, { [MAILBOX.archive]: true }]]);
+    expect(within(dialog).getByText("Access removed for Claude, and its notes deleted.")).toBeInTheDocument();
+
+    // The notes of the app removed without them, on their own.
+    await user.click(await within(authors).findByRole("button", { name: "Delete the notes from Inbox Helper" }));
+    confirm = await screen.findByRole("dialog", { name: "Delete the notes from Inbox Helper?" });
+    expect(confirm).toHaveTextContent("The 2 notes it wrote are deleted from your AI folder.");
+    await user.click(within(confirm).getByRole("button", { name: "Delete notes" }));
+    await waitFor(() => expect(within(dialog).queryByRole("list", { name: "Notes from disconnected apps" })).not.toBeInTheDocument());
+    expect(deletes()[2]).toBe(`/api/oauth/notes?accountId=${ACCOUNT_ID}&clientId=mock-registered-client`);
+    expect(inNotesFolder("Inbox Helper")).toHaveLength(0);
+    expect(within(dialog).getByText("Notes from Inbox Helper deleted.")).toBeInTheDocument();
+  });
+
+  it("lists the notes apart when the app was already gone, as the server answers after the removal", async () => {
+    const { user, dialog, server } = await openConnectedApps();
+    const list = await within(dialog).findByRole("list", { name: "Apps with access to your mail" });
+    // Another tab removed Claude's access, without its notes, after this list was read.
+    expect(server.oauth!.remove("G1", ACCOUNT_ID)).toBeNull();
+    await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    await user.click(within(confirm).getByRole("checkbox", { name: "Also delete the 6 notes it wrote" }));
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    // A grant already gone removes nothing: the notes are still there, and the page says whose they are.
+    const authors = await within(dialog).findByRole("list", { name: "Notes from disconnected apps" });
+    expect(within(authors).getByRole("listitem")).toHaveTextContent("Claude6 notes");
+  });
+
+  it("refuses to delete notes for another account than the one the list was for", async () => {
+    let elsewhere = false;
+    const { user, dialog, server, fetchMock } = await openConnectedApps({ signedInElsewhere: () => elsewhere });
+    expect(server.oauth!.remove("G2", ACCOUNT_ID)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Connected apps" }));
+    const authors = await within(dialog).findByRole("list", { name: "Notes from disconnected apps" });
+    elsewhere = true;
+    await user.click(within(authors).getByRole("button", { name: "Delete the notes from Inbox Helper" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete the notes from Inbox Helper?" })).getByRole("button", { name: "Delete notes" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) => init?.method === "DELETE" && String(input).startsWith("/api/oauth/notes"))).toBe(true));
+    elsewhere = false;
+    expect(server.emails.filter((email) => email.from?.[0]?.name === "Inbox Helper" && email.mailboxIds[MAILBOX.notes])).toHaveLength(2);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["leaves the count out (an older server)", {}],
+    ["counts none", { notes: 0 }],
+    ["sends a count that is not one", { notes: "many" }],
+  ])("offers no notes to delete when the server %s", async (_case, notes) => {
+    const view = await openSettings();
+    const real = view.fetchMock.getMockImplementation()!;
+    const grant = { id: "G9", client: { id: "c", name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null, ...notes };
+    view.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/api/oauth/grants") ? new Response(JSON.stringify({ accountId: ACCOUNT_ID, grants: [grant] }), { headers: { "Content-Type": "application/json" } }) : real(input, init),
+    );
+    await view.user.click(await within(view.dialog).findByRole("button", { name: "Connected apps" }));
+    const list = await within(view.dialog).findByRole("list", { name: "Apps with access to your mail" });
+    await view.user.click(within(list).getByRole("button", { name: "Remove access for App" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for App?" });
+    expect(within(confirm).queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("keeps the app listed and says so when removing fails", async () => {

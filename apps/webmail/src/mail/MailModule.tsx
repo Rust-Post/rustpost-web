@@ -8,11 +8,13 @@ import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import Fab from "@mui/material/Fab";
 import IconButton from "@mui/material/IconButton";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { startPolling, type Mailbox } from "@rustpost/jmap-client";
+import { NOTE_KINDS, startPolling, type Id, type Mailbox, type NoteKind } from "@rustpost/jmap-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { jmap } from "../api.ts";
 import { requestErrorMessage } from "../auth/problems.ts";
@@ -29,8 +31,10 @@ import { useToast } from "../shell/toasts.tsx";
 import { MailActionsProvider, useMailActions } from "./actions.tsx";
 import { CommandBar } from "./CommandBar.tsx";
 import { FolderPane } from "./FolderPane.tsx";
-import { ROLE_LABELS, sortMailboxes } from "./folders.tsx";
+import { folderLabel, sortMailboxes } from "./folders.tsx";
 import { MessageList, type MessageListHandle } from "./MessageList.tsx";
+import { NOTE_TAB_LABELS } from "./noteLabels.ts";
+import { folderFor } from "./notes.ts";
 import { BulkPane, EmptyReadingPane, ReadingPane } from "./ReadingPane.tsx";
 import { shortcutFor } from "./shortcuts.ts";
 import { MailStore, useMailState } from "./store.ts";
@@ -55,15 +59,14 @@ export default function MailModule() {
   useEffect(() => store.setErrorHandler(onError), [store, onError]);
   const rawMailboxes = useMailState(store, (state) => state.mailboxes);
   const mailboxes = useMemo(() => sortMailboxes(rawMailboxes, locale), [rawMailboxes, locale]);
-  const folderName = useCallback(
-    (mailbox: Pick<Mailbox, "role" | "name">) => (mailbox.role ? i18n._(ROLE_LABELS[mailbox.role]) : mailbox.name),
-    [i18n],
-  );
+  const folderName = useCallback((mailbox: Pick<Mailbox, "role" | "name" | "isNotes">) => folderLabel(i18n, mailbox), [i18n]);
 
   useEffect(() => {
     store.start().catch(store.report);
     return startPolling({ refresh: () => store.refresh(), onError: store.report });
   }, [store]);
+  // The request for the note banner or card of the message shown ends with the view.
+  useEffect(() => () => store.noteContext.dispose(), [store]);
   useEffect(() => onIdentityChanged((identity) => store.applyIdentity(identity)), [store]);
 
   return (
@@ -75,8 +78,8 @@ export default function MailModule() {
   );
 }
 
-function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxes: Mailbox[]; folderName: (mailbox: Pick<Mailbox, "role" | "name">) => string }) {
-  const { t } = useLingui();
+function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxes: Mailbox[]; folderName: (mailbox: Pick<Mailbox, "role" | "name" | "isNotes">) => string }) {
+  const { t, i18n } = useLingui();
   const theme = useTheme();
   const c = theme.m3;
   const narrow = useMediaQuery(theme.breakpoints.down("md"));
@@ -92,6 +95,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   const selection = useMailState(store, (state) => state.selection);
   const ids = useMailState(store, (state) => state.ids);
   const emails = useMailState(store, (state) => state.emails);
+  const noteKind = useMailState(store, (state) => state.noteKind);
 
   // Whether the selected message is open on its own, where there is no reading
   // pane: "open", or "left" when nothing is selected any more (its last
@@ -181,6 +185,32 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
       if (narrow && !checkboxMode) open(id);
     },
     [store, narrow, open, checkboxMode],
+  );
+
+  /** A link to a message (a note's source, the note on a card): its folder opens with it selected and shown. */
+  const openLinked = useCallback(
+    (id: Id, mailboxIds: Record<Id, true>) => {
+      const state = store.getState();
+      const folder = folderFor(mailboxIds, state.mailboxes, state.mailboxId);
+      if (!folder) return;
+      if (folder !== state.mailboxId) setSearchText("");
+      setCheckboxMode(false);
+      void store.reveal(id, folder).then(() => {
+        if (store.getState().selectedId !== id) return;
+        setOpenId(id);
+        setNarrowView("message");
+      });
+    },
+    [store, setSearchText],
+  );
+
+  const chooseNoteKind = useCallback(
+    (kind: NoteKind | null) => {
+      setSearchText("");
+      setCheckboxMode(false);
+      void store.setNoteKind(kind);
+    },
+    [store, setSearchText],
   );
 
   const closeMessage = useCallback(() => {
@@ -350,6 +380,22 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
       </Tooltip>
     </Box>
   );
+  // The notes folder shows its notes by kind; a search covers the whole folder, so the tabs give way to it.
+  const noteTabs = current?.isNotes && !searchText && (
+    <Tabs
+      value={noteKind ?? "all"}
+      onChange={(_event, value: NoteKind | "all") => chooseNoteKind(value === "all" ? null : value)}
+      variant="scrollable"
+      scrollButtons={false}
+      aria-label={t`Kinds of note`}
+      sx={{ px: 1.5, minHeight: 40, flexShrink: 0, "& .MuiTab-root": { minHeight: 40, minWidth: 0, px: 1.5, textTransform: "none" } }}
+    >
+      <Tab value="all" label={t({ message: "All", context: "note tab" })} />
+      {NOTE_KINDS.map((kind) => (
+        <Tab key={kind} value={kind} label={i18n._(NOTE_TAB_LABELS[kind])} />
+      ))}
+    </Tabs>
+  );
 
   const surface = {
     backgroundColor: c.surface,
@@ -379,6 +425,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
             {(multiple || checkboxMode) && commandBar}
             <OutOfOfficeBar />
             {listHeader}
+            {noteTabs}
             {list}
             <Fab
               color="primary"
@@ -395,7 +442,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         {view === "message" && openId && (
           <>
             {commandBar}
-            <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} />
+            <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} onOpenLinked={openLinked} />
           </>
         )}
       </Box>
@@ -417,7 +464,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         {commandBar}
         <Box sx={{ height: "1px", backgroundColor: c.outlineVariant, flexShrink: 0 }} />
         {fullView && openId ? (
-          <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} />
+          <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} onOpenLinked={openLinked} />
         ) : (
           <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: bottom ? "column" : "row" }}>
             <Box
@@ -435,6 +482,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
             >
               <OutOfOfficeBar />
               {listHeader}
+              {noteTabs}
               {list}
             </Box>
             {paneVisible && (
@@ -452,7 +500,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
                   {multiple ? (
                     <BulkPane count={targets.length} onClear={() => store.clearSelection()} />
                   ) : selectedId ? (
-                    <ReadingPane key={selectedId} store={store} id={selectedId} conversation={settings.conversationView} />
+                    <ReadingPane key={selectedId} store={store} id={selectedId} conversation={settings.conversationView} onOpenLinked={openLinked} />
                   ) : (
                     <EmptyReadingPane />
                   )}

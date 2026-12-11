@@ -42,7 +42,7 @@ const CLIENTS: MockClient[] = [
   },
 ];
 
-const SCOPES = ["mail:read", "mail:write", "mail:send"];
+const SCOPES = ["mail:read", "mail:write", "mail:send", "folders:write"];
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const DAY = 86_400;
 
@@ -60,6 +60,17 @@ export interface MockOAuthOptions {
    * mailbox load a new document, which builds a new mock.
    */
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
+  /**
+   * The notes each client wrote for the signed-in account
+   * (docs/virtual-folders.md 7): how many are still in the notes folder, and
+   * their removal with the app.
+   */
+  notes?: {
+    /** The clients with notes in the notes folder, with how many. */
+    authors: () => { clientId: string; clientName: string; notes: number }[];
+    /** Takes a client's notes out of the notes folder. */
+    remove: (clientId: string) => void;
+  };
 }
 
 const GRANTS_KEY = "rustpost.mock.oauthGrants";
@@ -143,8 +154,8 @@ export class MockOAuth {
     this.#grants = options.noGrants
       ? []
       : [
-          { id: "G1", accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_CLAUDE, client: { name: "Claude", uri: "https://claude.ai", kind: "metadata" }, scopes: ["mail:read", "mail:write"], createdAt: now - 12 * DAY, lastUsedAt: now - 3600 },
-          { id: "G2", accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_REGISTERED, client: { name: "Inbox Helper", uri: "http://inbox-helper.example", kind: "registered" }, scopes: ["mail:read", "mail:write", "mail:send"], createdAt: now - 40 * DAY, lastUsedAt: null },
+          { id: "G1", accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_CLAUDE, client: { name: "Claude", uri: "https://claude.ai", kind: "metadata" }, scopes: ["mail:read", "mail:write", "folders:write"], createdAt: now - 12 * DAY, lastUsedAt: now - 3600 },
+          { id: "G2", accountId: ACCOUNT_ID, clientId: MOCK_OAUTH_REGISTERED, client: { name: "Inbox Helper", uri: "http://inbox-helper.example", kind: "registered" }, scopes: ["mail:read", "mail:write", "mail:send", "folders:write"], createdAt: now - 40 * DAY, lastUsedAt: null },
         ];
   }
 
@@ -257,28 +268,47 @@ export class MockOAuth {
   }
 
   /** `GET /api/oauth/grants`: the signed-in account's own, with that account (mcp.md 6.3). */
-  list(): { accountId: string; grants: Json[] } {
+  list(): { accountId: string; grants: Json[]; noteAuthors?: Json[] } {
     const accountId = this.#options.accountId();
-    const grants = this.#grants.filter((grant) => grant.accountId === accountId).map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
+    const own = this.#grants.filter((grant) => grant.accountId === accountId);
+    const authors = this.#options.notes?.authors();
+    const grants = own.map(({ id, clientId, client, scopes, createdAt, lastUsedAt }) => ({
       id,
       client: { id: clientId, name: client.name, ...(client.uri ? { uri: client.uri } : {}), kind: client.kind },
       scopes,
       createdAt,
       lastUsedAt,
+      ...(authors ? { notes: authors.find((author) => author.clientId === clientId)?.notes ?? 0 } : {}),
     }));
-    return { accountId, grants };
+    if (!authors) return { accountId, grants };
+    // Clients with notes and no grant left on this account (virtual-folders.md 7).
+    const noteAuthors = authors.filter((author) => !own.some((grant) => grant.clientId === author.clientId));
+    return { accountId, grants, noteAuthors };
   }
 
   /**
    * `DELETE /api/oauth/grants/{id}?accountId=`: `shown` is the account whose
    * list the page showed, which must be the one signed in now, or nothing is
    * removed. Then also fine when the grant was already gone or is someone
-   * else's, which is left alone.
+   * else's, which is left alone. `removeNotes` also removes the notes its
+   * client wrote that are only in the notes folder (virtual-folders.md 2,
+   * rules 5 and 6).
    */
-  remove(id: string, shown: string | null): Problem | null {
+  /** `DELETE /api/oauth/notes?accountId=&clientId=`: a client's notes, with the account check of `remove`. */
+  removeNotes(clientId: string | null, shown: string | null): Problem | null {
+    if (shown === null || shown === "" || clientId === null || clientId === "") return { problem: ["request.invalid", "Expected accountId and clientId, query parameters"] };
+    if (shown !== this.#options.accountId()) return ACCOUNT_CHANGED;
+    this.#options.notes?.remove(clientId);
+    return null;
+  }
+
+  remove(id: string, shown: string | null, removeNotes = false): Problem | null {
     if (shown === null || shown === "") return { problem: ["request.invalid", "Expected accountId, a query parameter"] };
     const accountId = this.#options.accountId();
     if (shown !== accountId) return ACCOUNT_CHANGED;
+    // A grant already gone removes nothing, its notes included: the list then shows them apart.
+    const grant = this.#grants.find((candidate) => candidate.id === id && candidate.accountId === accountId);
+    if (grant && removeNotes) this.#options.notes?.remove(grant.clientId);
     this.#grants = this.#grants.filter((grant) => grant.id !== id || grant.accountId !== accountId);
     this.#save();
     return null;
