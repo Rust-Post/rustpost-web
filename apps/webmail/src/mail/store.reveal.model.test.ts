@@ -36,6 +36,7 @@ interface Mail {
   id: Id;
   mailboxIds: Record<Id, true>;
   at: number;
+  flagged: boolean;
 }
 type Pick =
   | { kind: "folder"; id: Id }
@@ -77,6 +78,7 @@ class World {
   following: Extract<Pick, { kind: "link" }> | null = null;
   #seq = 0;
   #version = 0;
+  #refreshes = 0;
   mail: Mail[] = [];
   /** Errors reported to the user. */
   reported = 0;
@@ -86,7 +88,7 @@ class World {
 
   constructor(seed: number) {
     this.next = random(seed);
-    for (let i = 0; i < 9; i++) this.mail.push({ id: `${FOLDERS[i % 3]}${i}`, mailboxIds: { [FOLDERS[i % 3]!]: true }, at: i });
+    for (let i = 0; i < 9; i++) this.mail.push({ id: `${FOLDERS[i % 3]}${i}`, mailboxIds: { [FOLDERS[i % 3]!]: true }, at: i, flagged: false });
     const send = (calls: Call[], signal?: AbortSignal) =>
       new Promise<unknown[]>((resolve, reject) => {
         const request: Request = { seq: ++this.#seq, calls, signal, answers: this.answer(calls), settled: false, resolve, reject };
@@ -145,9 +147,10 @@ class World {
       } else if (name === "Email/query" || name === "Note/query") {
         const filter = args.filter as { inMailbox?: Id };
         const all = this.in(filter.inMailbox ?? "N");
-        answers.push({ queryState: state, ids: all.slice(0, PAGE).map((mail) => mail.id), total: all.length } as never);
+        // It tells of the list, not of flags, nor of messages elsewhere.
+        answers.push({ queryState: all.map((mail) => mail.id).join(), ids: all.slice(0, PAGE).map((mail) => mail.id), total: all.length } as never);
       } else {
-        const list = this.mail.filter((mail) => ids.includes(mail.id)).map((mail) => ({ id: mail.id, threadId: mail.id, mailboxIds: { ...mail.mailboxIds }, keywords: {}, receivedAt: String(mail.at) }));
+        const list = this.mail.filter((mail) => ids.includes(mail.id)).map((mail) => ({ id: mail.id, threadId: mail.id, mailboxIds: { ...mail.mailboxIds }, keywords: mail.flagged ? { $flagged: true } : {}, receivedAt: String(mail.at) }));
         answers.push({ state, list: name === "Note/get" ? [] : list } as never);
       }
     }
@@ -158,7 +161,13 @@ class World {
   changeMail() {
     if (this.mail.length === 0) return;
     this.#version++;
-    const mail = this.choose(this.mail);
+    // Often the one a link opened.
+    const mail = (this.next() < 0.4 && this.mail.find((other) => other.id === this.linked)) || this.choose(this.mail);
+    if (this.next() < 0.3) {
+      mail.flagged = !mail.flagged;
+      this.log(`flagged ${mail.id}: ${mail.flagged}`);
+      return;
+    }
     if (this.last.kind === "link" && this.last.id === mail.id) this.last.left = true;
     if (this.next() < 0.3) {
       this.mail = this.mail.filter((other) => other !== mail);
@@ -168,6 +177,34 @@ class World {
       mail.mailboxIds = { [to]: true };
       this.log(`moved ${mail.id} to ${to}`);
     }
+  }
+
+  /**
+   * Asks for what changed. With nothing else going on when it ends, and
+   * nothing changed while it ran, the message a link opened is let go if it
+   * left (rule 2), and what is on screen is what the server has.
+   */
+  refresh() {
+    const ours = ++this.#refreshes;
+    const version = this.#version;
+    const { last } = this;
+    const outcome = last.kind === "link" ? last.outcome : null;
+    this.store.refresh().then(
+      () => {
+        const { selectedId, mailboxId, ids, emails } = this.store.getState();
+        const pending = this.requests.some((request) => !request.settled && !request.signal);
+        const undisturbed = !pending && ours === this.#refreshes && version === this.#version && last === this.last && outcome === (last.kind === "link" ? last.outcome : null);
+        if (!undisturbed) return;
+        saw("a refresh with nothing else going on");
+        for (const id of new Set([...ids, ...(selectedId ? [selectedId] : [])])) {
+          const mail = this.mail.find((other) => other.id === id);
+          if (id === this.linked) saw("a linked message still selected after a refresh");
+          if (!mail?.mailboxIds[mailboxId!]) this.fail(`rule 2: ${id} is on screen after a refresh, though it left ${mailboxId}`);
+          else if (Boolean(emails[id]?.keywords.$flagged) !== mail.flagged) this.fail(`${id} shows ${mail.flagged ? "not " : ""}flagged after a refresh`);
+        }
+      },
+      () => this.log("refresh failed"),
+    );
   }
 
   picked(pick: Pick) {
@@ -258,9 +295,11 @@ async function deliver() {
 async function step(world: World) {
   const { store } = world;
   const pending = world.requests.filter((request) => !request.settled);
-  const roll = world.next();
-  if (roll < 0.06) {
-    const folder = world.choose(FOLDERS);
+  // With a linked message open the user mostly lets it be, or there would be little to see of it.
+  const roll = world.linked !== null && world.next() < 0.8 ? world.choose([0, 0.45, 0.45, 0.505, 0.55, 0.9, 0.9, 0.9, 0.9, 0.9]) : world.next();
+  if (roll < 0.08) {
+    const open = store.getState().mailboxId;
+    const folder = open && world.next() < 0.5 ? open : world.choose(FOLDERS);
     void store.openMailbox(folder);
     // The folder already open keeps its selection.
     const { selectedId } = store.getState();
@@ -309,7 +348,10 @@ async function step(world: World) {
   } else if (roll < 0.42) {
     world.follow(world.next() < 0.1 ? "nowhere" : world.mail.length > 0 ? world.choose(world.mail).id : "nowhere");
   } else if (roll < 0.5) {
-    store.refresh().catch(() => world.log("refresh failed"));
+    world.refresh();
+  } else if (roll < 0.51) {
+    void store.loadMore();
+    world.log("read further");
   } else if (roll < 0.56) {
     world.changeMail();
   } else if (roll < 0.575 && world.last.kind === "link" && world.last.outcome === null) {
@@ -371,7 +413,7 @@ describe("following a link, model", () => {
 
   it("keeps every rule whatever the order of answers, errors, picks and changes", async () => {
     const one = process.env.MODEL_SEED;
-    const seeds = one ? [Number(one)] : Array.from({ length: Number(process.env.MODEL_RUNS ?? 400) }, (_, i) => i + 1);
+    const seeds = one ? [Number(one)] : Array.from({ length: Number(process.env.MODEL_RUNS ?? 2000) }, (_, i) => i + 1);
     for (const seed of seeds) await run(seed, 150);
     if (one) return;
     const cases = [
@@ -383,6 +425,8 @@ describe("following a link, model", () => {
       "a link that failed",
       "a link cancelled",
       "a linked message that left",
+      "a linked message still selected after a refresh",
+      "a refresh with nothing else going on",
       "a time limit",
       "a link whose message moved meanwhile",
       "an answer after an abort",

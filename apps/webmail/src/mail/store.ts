@@ -209,6 +209,12 @@ export class MailStore {
   #listeners = new Set<() => void>();
   #mailboxState: string | null = null;
   #queryState: string | null = null;
+  /**
+   * The server's Email state that everything on screen was read at: the rows,
+   * and a message a link opened past them. A refresh reads nothing while the
+   * server still has it, so it is null when something was read at another
+   * state, or not read: the next refresh then reads it all.
+   */
   #emailState: string | null = null;
   /** Bumped when the list's folder or search changes; stale answers are dropped. */
   #generation = 0;
@@ -633,7 +639,9 @@ export class MailStore {
       : await this.#readRest(generation, list, page.ids, Math.min(limit, page.total));
     if (generation !== this.#generation) return;
     this.#queryState = page.queryState;
-    this.#emailState = page.emailState;
+    // Not read: the pages before this one, and a message a link opened, which may be past them.
+    const unread = append || this.#pinned !== null;
+    this.#emailState = !unread || page.emailState === this.#emailState ? page.emailState : null;
     const emails = { ...this.#state.emails };
     for (const email of [...page.emails, ...rest.emails]) emails[email.id] = email;
     const { ids } = rest;
@@ -695,7 +703,8 @@ export class MailStore {
     // The message a link opened, gone from the folder: it goes as a row would.
     if (pinned && this.#pinned === pinned && !rows.find((email) => email.id === pinned)?.mailboxIds?.[mailboxId]) this.#pinned = null;
     this.#queryState = queryResponse.queryState;
-    this.#emailState = get.state;
+    // A link may have opened a message since the rows were asked for.
+    this.#emailState = this.#pinned === null || rows.some((email) => email.id === this.#pinned) ? get.state : null;
     const emails = { ...this.#state.emails };
     for (const email of rows) emails[email.id] = email;
     // Full messages whose keywords or folders changed elsewhere follow along.
@@ -869,11 +878,11 @@ export class MailStore {
 
   /**
    * Sends `Email/set` updates and reports refused ones. Returns the ids the
-   * server accepted. Throws on transport or method errors.
+   * server accepted. Throws on transport or method errors. The state in the
+   * answer is not recorded: what others changed just before was not read.
    */
   async #updateEmails(patches: Record<Id, PatchObject>): Promise<Id[]> {
     const response = await this.client.call("Email/set", { accountId: this.accountId, update: patches });
-    this.#emailState = response.newState;
     const refused = Object.entries(response.notUpdated ?? {});
     if (refused.length > 0) {
       const [id, setError] = refused[0]!;

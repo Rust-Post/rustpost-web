@@ -35,7 +35,22 @@ async function started() {
     };
     return () => void (server.handle = real);
   };
-  return { store, server, errors, onceAfter, answering };
+  /** Holds the answer to the `nth` request from now: `reached` is kept when it is on its way, with what lets it arrive. */
+  const holding = (nth = 1) => {
+    const send = client.send.bind(client);
+    let left = nth;
+    let reach: (arrive: () => void) => void;
+    const reached = new Promise<() => void>((resolve) => void (reach = resolve));
+    client.send = async (calls, signal) => {
+      const answer = await send(calls, signal);
+      if (--left !== 0) return answer;
+      client.send = send;
+      await new Promise<void>((arrive) => reach(arrive));
+      return answer;
+    };
+    return { reached };
+  };
+  return { store, server, client, errors, onceAfter, answering, holding };
 }
 
 type Server = Awaited<ReturnType<typeof started>>["server"];
@@ -271,6 +286,120 @@ describe("opening a linked message", () => {
     move(server, deep, folder === MAILBOX.trash ? MAILBOX.archive : MAILBOX.trash);
     await store.refresh();
     expect(store.getState().selectedId).toBeNull();
+  });
+
+  it.each(["opened again", "read further", "changed elsewhere in it"])("is let go once it leaves the folder while that is %s", async (how) => {
+    const { store, server, answering } = await started();
+    const linked = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    await store.reveal(linked);
+    // A server whose list states do not tell of it.
+    const undo = how === "opened again" ? () => {} : answering("Email/query", (answer) => ({ ...answer, queryState: "q" }));
+    await store.refresh();
+    expect(store.getState().ids).toHaveLength(100);
+    // A message that stays in the folder stays selected, also when it is not listed.
+    if (how === "opened again") {
+      await store.openMailbox(MAILBOX.archive);
+      await store.refresh();
+      expect(store.getState()).toMatchObject({ selectedId: linked, selection: [linked] });
+    }
+    server.mutateEmails((emails) => emails.filter((email) => email.id !== linked));
+    if (how === "opened again") await store.openMailbox(MAILBOX.archive);
+    else if (how === "read further") await store.loadMore();
+    else await store.setKeyword([store.getState().ids[0]!], "$flagged", true);
+    await store.refresh();
+    expect(store.getState()).toMatchObject({ selectedId: null, selection: [] });
+    undo();
+  });
+
+  it.each(["read further", "changed elsewhere in it"])("shows what another session changed in a listed row while its folder was %s", async (how) => {
+    const { store, server, answering } = await started();
+    fill(server, MAILBOX.archive);
+    // A server whose list states do not tell of flags.
+    const undo = answering("Email/query", (answer) => ({ ...answer, queryState: "q" }));
+    await store.openMailbox(MAILBOX.archive);
+    const [row, other] = store.getState().ids as [string, string];
+    server.mutateEmails((emails) => emails.map((email) => (email.id === row ? { ...email, keywords: { $flagged: true } } : email)));
+    if (how === "read further") await store.loadMore();
+    else await store.setKeyword([other], "$flagged", true);
+    await store.refresh();
+    expect(store.getState().emails[row]!.keywords).toEqual({ $flagged: true });
+    undo();
+  });
+
+  it.each(["read further", "opened again"])("shows what changed in a listed row though an older answer, for its folder %s, came after", async (how) => {
+    const { store, server, answering, holding } = await started();
+    const linked = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    const undo = answering("Email/query", (answer) => ({ ...answer, queryState: "q" }));
+    await store.reveal(linked);
+    await store.refresh();
+    const row = how === "read further" ? `E${MAILBOX.archive}110` : store.getState().ids[0]!;
+    const release = holding();
+    const late = how === "read further" ? store.loadMore() : store.openMailbox(MAILBOX.archive);
+    const answered = await release.reached;
+    server.mutateEmails((emails) => emails.map((email) => (email.id === row ? { ...email, keywords: { $flagged: true } } : email)));
+    await store.refresh();
+    answered();
+    await late;
+    expect(store.getState().emails[row]!.keywords).toEqual({});
+    await store.refresh();
+    expect(store.getState().emails[row]!.keywords).toEqual({ $flagged: true });
+    undo();
+  });
+
+  it("is let go when it left while a refresh that did not know of it was under way", async () => {
+    const { store, server, holding } = await started();
+    const linked = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    await store.openMailbox(MAILBOX.archive);
+    // The link's answer is from before the message went, the refresh from after.
+    const link = holding();
+    const revealing = store.reveal(linked);
+    const openLink = await link.reached;
+    server.mutateEmails((emails) => emails.filter((email) => email.id !== linked));
+    const poll = holding(2);
+    const refreshing = store.refresh();
+    const endPoll = await poll.reached;
+    openLink();
+    expect(await revealing).toBe("opened");
+    endPoll();
+    await refreshing;
+    await store.refresh();
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it("is read again only when something changed", async () => {
+    const { store, server, client } = await started();
+    const linked = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    await store.reveal(linked);
+    const send = vi.spyOn(client, "send");
+    /** How many requests a refresh sends: one to ask, one more to read. */
+    const requests = async () => {
+      send.mockClear();
+      await store.refresh();
+      return send.mock.calls.length;
+    };
+    expect(await requests()).toBe(1);
+    server.mutateEmails((emails) => emails.map((email) => (email.id === linked ? { ...email, keywords: { $flagged: true } } : email)));
+    expect(await requests()).toBe(2);
+    expect(await requests()).toBe(1);
+    await store.openMailbox(MAILBOX.archive);
+    expect(await requests()).toBe(1);
+    expect(store.getState().ids).not.toContain(linked);
+    await store.loadMore();
+    expect(store.getState().ids).toContain(linked);
+    expect(await requests()).toBe(1);
+    // None is pinned.
+    store.select(store.getState().ids[0]!);
+    server.mutateEmails((emails) => emails.map((email) => (email.id === linked ? { ...email, keywords: {} } : email)));
+    expect(await requests()).toBe(2);
+    expect(await requests()).toBe(1);
+    expect(store.getState().emails[linked]!.keywords).toEqual({});
+    server.mutateEmails((emails) => emails.map((email) => (email.id === linked ? { ...email, keywords: { $flagged: true } } : email)));
+    await store.openMailbox(MAILBOX.archive);
+    expect(await requests()).toBe(1);
   });
 
   it("opens it where it is now, and nothing when it is gone", async () => {
