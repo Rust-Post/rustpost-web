@@ -1,6 +1,7 @@
-import type { MessageDescriptor } from "@lingui/core";
+import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import DraftsOutlinedIcon from "@mui/icons-material/DraftsOutlined";
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
@@ -9,6 +10,7 @@ import ReportGmailerrorredOutlinedIcon from "@mui/icons-material/ReportGmailerro
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
 import type { Id, Mailbox, MailboxRole } from "@rustpost/jmap-client";
+import { NOTES_FOLDER_LABEL } from "./noteLabels.ts";
 
 /** Special folders first, in the order people look for them. */
 const ROLE_ORDER: MailboxRole[] = ["inbox", "drafts", "sent", "archive", "junk", "trash"];
@@ -31,14 +33,23 @@ const ROLE_ICONS: Record<MailboxRole, SvgIconComponent> = {
   trash: DeleteOutlineIcon,
 };
 
-export function folderIcon(mailbox: Pick<Mailbox, "role">): SvgIconComponent {
+export function folderIcon(mailbox: Pick<Mailbox, "role" | "isNotes">): SvgIconComponent {
+  if (mailbox.isNotes) return AutoAwesomeOutlinedIcon;
   return mailbox.role ? ROLE_ICONS[mailbox.role] : FolderOutlinedIcon;
 }
 
+/** What a folder is called on screen: special folders and the notes folder by their translated label, others by name. */
+export function folderLabel(i18n: I18n, mailbox: Pick<Mailbox, "role" | "name" | "isNotes">): string {
+  if (mailbox.isNotes) return i18n._(NOTES_FOLDER_LABEL);
+  return mailbox.role ? i18n._(ROLE_LABELS[mailbox.role]) : mailbox.name;
+}
+
 function compareMailboxes(collator: Intl.Collator) {
+  // Special folders, then the notes folder, then the user's.
   const rank = (mailbox: Mailbox) => {
+    if (mailbox.isNotes) return ROLE_ORDER.length;
     const index = mailbox.role ? ROLE_ORDER.indexOf(mailbox.role) : -1;
-    return index === -1 ? ROLE_ORDER.length : index;
+    return index === -1 ? ROLE_ORDER.length + 1 : index;
   };
   return (a: Mailbox, b: Mailbox) => rank(a) - rank(b) || a.sortOrder - b.sortOrder || collator.compare(a.name, b.name);
 }
@@ -121,4 +132,4 @@ export function folderPath(mailboxes: Mailbox[], id: Id, name: (mailbox: Mailbox
   return path;
 }
 
-export { canDelete, canRename, folderNameProblem } from "./folderRules.ts";
+export { canCreateChild, canDelete, canRename, folderNameProblem } from "./folderRules.ts";

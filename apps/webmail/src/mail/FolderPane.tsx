@@ -22,16 +22,26 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { Id, Mailbox } from "@rustpost/jmap-client";
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useSession } from "../auth/session.tsx";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { updateSettings, useSettings } from "../settings/store.ts";
 import { useMailActions } from "./actions.tsx";
 import { draggedEmails, draggedMailbox, endDrag, startMailboxDrag } from "./dnd.ts";
-import { canDelete, canRename, folderBadge, folderIcon, folderTree, subtreeIds, visibleFolders, type FolderNode } from "./folders.tsx";
+import { canCreateChild, canDelete, canRename, folderBadge, folderIcon, folderTree, subtreeIds, visibleFolders, type FolderNode } from "./folders.tsx";
 import { formatCount } from "./format.ts";
 import { SHORTCUT_KEYS } from "./shortcuts.ts";
 import type { LoadStatus } from "./store.ts";
+
+interface MenuEntry {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  disabled: boolean;
+  divider?: boolean;
+  hint?: string;
+}
 
 interface MenuState {
   mailbox: Mailbox;
@@ -135,16 +145,16 @@ export function FolderPane({
     if (next >= 0) items[next]?.focus();
   };
 
-  // Dropping messages moves them; dropping a folder nests it.
+  // Dropping messages moves them; dropping a folder nests it. The notes folder takes only notes.
   const dropAllowed = (event: DragEvent, target: Mailbox | null): boolean => {
     const emails = draggedEmails(event);
-    if (emails) return target !== null && target.id !== selectedId;
+    if (emails) return target !== null && target.id !== selectedId && actions.canMoveTo(emails, target);
     const folder = draggedMailbox(event);
     if (folder === null) return false;
     const moving = byId.get(folder);
     if (!moving) return false;
     if (!target) return moving.parentId !== null;
-    return target.id !== moving.parentId && !subtreeIds(mailboxes, folder).has(target.id);
+    return canCreateChild(target) && target.id !== moving.parentId && !subtreeIds(mailboxes, folder).has(target.id);
   };
 
   const onDragOver = (event: DragEvent, target: Mailbox | null) => {
@@ -255,12 +265,18 @@ export function FolderPane({
 
   const menuMailbox = menu?.mailbox;
   const closeMenu = () => setMenu(null);
-  const menuItems = menuMailbox
+  // The notes folder has no subfolders and keeps its place and name: those entries are left out, not disabled.
+  const structural: MenuEntry[] = menuMailbox && !menuMailbox.isNotes
     ? [
-        { key: "new", label: t`New subfolder`, icon: <CreateNewFolderOutlinedIcon fontSize="small" />, onClick: () => actions.newFolder(menuMailbox.id), disabled: !menuMailbox.myRights.mayCreateChild },
+        { key: "new", label: t`New subfolder`, icon: <CreateNewFolderOutlinedIcon fontSize="small" />, onClick: () => actions.newFolder(menuMailbox.id), disabled: !canCreateChild(menuMailbox) },
         { key: "rename", label: t`Rename`, icon: <DriveFileRenameOutlineIcon fontSize="small" />, onClick: () => actions.renameFolder(menuMailbox), disabled: !canRename(menuMailbox), hint: SHORTCUT_KEYS.rename },
         { key: "move", label: t`Move…`, icon: <DriveFileMoveOutlinedIcon fontSize="small" />, onClick: () => actions.pickFolderParent(menuMailbox), disabled: !canRename(menuMailbox) },
-        { key: "read", label: t`Mark all as read`, icon: <DoneAllIcon fontSize="small" />, onClick: () => actions.markAllRead(menuMailbox), disabled: menuMailbox.unreadEmails === 0, divider: true },
+      ]
+    : [];
+  const menuItems: MenuEntry[] = menuMailbox
+    ? [
+        ...structural,
+        { key: "read", label: t`Mark all as read`, icon: <DoneAllIcon fontSize="small" />, onClick: () => actions.markAllRead(menuMailbox), disabled: menuMailbox.unreadEmails === 0, divider: structural.length > 0 },
         ...(menuMailbox.role === "trash" || menuMailbox.role === "junk"
           ? [{ key: "empty", label: t`Empty folder`, icon: <DeleteForeverOutlinedIcon fontSize="small" />, onClick: () => actions.emptyFolder(menuMailbox), disabled: menuMailbox.totalEmails === 0 }]
           : []),

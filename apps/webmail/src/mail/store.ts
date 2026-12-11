@@ -1,6 +1,8 @@
 import {
   CRYPTO_CAPABILITY,
   MethodError,
+  NetworkError,
+  NOTES_CAPABILITY,
   type Email,
   type EmailProperty,
   type Id,
@@ -8,11 +10,15 @@ import {
   type JmapClient,
   type Mailbox,
   type MailboxRole,
+  type AssistantNote,
+  type NoteKind,
   type PatchObject,
   type Session,
   type SetError,
 } from "@rustpost/jmap-client";
 import { useSyncExternalStore } from "react";
+import { NoteContextController } from "./noteContext.ts";
+import { folderFor, fromAssistant, isNote, loadNoteContext, NO_NOTE_CONTEXT } from "./notes.ts";
 
 export const LIST_PROPERTIES = [
   "id",
@@ -66,6 +72,10 @@ export const PAGE_SIZE = 100;
 const OBJECTS_LIMIT = 250;
 /** How often a deletion checks again, when mail keeps changing between the check and the deletion. */
 const DESTROY_TRIES = 5;
+/** The most `Note/query` may be asked for. */
+const NOTE_QUERY_LIMIT = 256;
+/** How long a link waits for its message. */
+export const LINK_TIMEOUT_MS = 15_000;
 const FALLBACK_NAME = "attachment";
 const SORT = [{ property: "receivedAt", isAscending: false }];
 
@@ -76,11 +86,15 @@ export interface MailState {
   mailboxes: Mailbox[];
   mailboxId: Id | null;
   search: string;
+  /** In the notes folder, the kind its tab shows; null for all of them. */
+  noteKind: NoteKind | null;
   listStatus: LoadStatus;
   ids: Id[];
   total: number;
   loadingMore: boolean;
   emails: Record<Id, ListEmail>;
+  /** What the server records of the notes seen so far (in the notes folder, the trash, or opened), by email id. */
+  notes: Record<Id, AssistantNote>;
   /** The message shown in the reading pane (the focused row). */
   selectedId: Id | null;
   /** All selected rows; one entry for a plain click, several for multi-select. */
@@ -99,11 +113,13 @@ const INITIAL: MailState = {
   mailboxes: [],
   mailboxId: null,
   search: "",
+  noteKind: null,
   listStatus: "loading",
   ids: [],
   total: 0,
   loadingMore: false,
   emails: {},
+  notes: {},
   selectedId: null,
   selection: [],
   anchorId: null,
@@ -112,6 +128,43 @@ const INITIAL: MailState = {
   identityStatus: "loading",
   threads: {},
 };
+
+/**
+ * What became of a link to a message (`MailStore.reveal`): it opened; the
+ * message is in no folder any more; it could not be asked for, which was
+ * reported; or the user picked something else meanwhile.
+ */
+export type Revealed = "opened" | "gone" | "failed" | "superseded";
+
+/** Which list: a folder's, all of it, what a search finds in it, or (the notes folder) the notes of one kind. */
+interface ListKey {
+  mailboxId: Id;
+  search: string;
+  noteKind: NoteKind | null;
+}
+
+/** Some rows of a list, read in one request. */
+interface Page {
+  ids: Id[];
+  total: number;
+  queryState: string;
+  emailState: string;
+  emails: ListEmail[];
+  /** What says which rows are notes, where that is asked for. */
+  notes: AssistantNote[];
+  /** The message asked for besides. */
+  also: ListEmail | undefined;
+}
+
+/** What a link opens (`MailStore.reveal`). */
+interface Linked {
+  email: ListEmail;
+  folder: Id;
+  page: Page | null;
+  /** The local changes, and the Email state, as of which it was read. */
+  mutations: number;
+  asOf: string;
+}
 
 /** A refused set operation, with the server's SetError. */
 export type SetResult = { ok: true; id: Id } | { ok: false; error: SetError };
@@ -135,6 +188,19 @@ export class SetErrorFailure extends Error {
   }
 }
 
+/**
+ * The notes of an answer. What says which messages are notes is extra: a
+ * failed answer (`answer` throws) leaves them plain messages, and a note this
+ * page cannot read is left out.
+ */
+function knownNotes(answer: () => AssistantNote[]): AssistantNote[] {
+  try {
+    return answer().filter(isNote);
+  } catch {
+    return [];
+  }
+}
+
 export class MailStore {
   readonly client: JmapClient;
   readonly accountId: Id;
@@ -143,6 +209,12 @@ export class MailStore {
   #listeners = new Set<() => void>();
   #mailboxState: string | null = null;
   #queryState: string | null = null;
+  /**
+   * The server's Email state that everything on screen was read at: the rows,
+   * and a message a link opened past them. A refresh reads nothing while the
+   * server still has it, so it is null when something was read at another
+   * state, or not read: the next refresh then reads it all.
+   */
   #emailState: string | null = null;
   /** Bumped when the list's folder or search changes; stale answers are dropped. */
   #generation = 0;
@@ -160,6 +232,12 @@ export class MailStore {
   #shown = 0;
   /** The reads that were due, while they run. */
   #reading: Promise<void> | null = null;
+  /** Bumped by every pick of the user: a folder, a tab, a search, a message, a link (reveal, rule 1). */
+  #picks = 0;
+  /** The request of the link followed last, while it waits. */
+  #linking: AbortController | null = null;
+  /** The message a link opened, while it is selected and in the open folder (reveal, rule 2). */
+  #pinned: Id | null = null;
   #onError: (error: unknown) => void = () => {};
 
   /** `security` exists only on servers with the crypto capability (docs/crypto.md 5.2). */
@@ -175,9 +253,33 @@ export class MailStore {
     return this.#withSecurity(MESSAGE_PROPERTIES);
   }
 
+  /** The notes folder and `Note/*` exist only on servers with the notes capability (virtual-folders.md 7). */
+  get notesSupported(): boolean {
+    return Boolean(this.session?.capabilities[NOTES_CAPABILITY]);
+  }
+
+  #mailboxProperties(): (keyof Mailbox)[] {
+    return this.notesSupported ? [...MAILBOX_PROPERTIES, "isNotes"] : MAILBOX_PROPERTIES;
+  }
+
+  /** The banner, sources and card around the message in the reading pane, one request per message. */
+  readonly noteContext: NoteContextController;
+
   constructor(client: JmapClient, accountId: Id) {
     this.client = client;
     this.accountId = accountId;
+    this.noteContext = new NoteContextController((emailId, signal) => {
+      if (!this.notesSupported) return Promise.resolve(NO_NOTE_CONTEXT);
+      const trash = new Set(this.#state.mailboxes.filter((mailbox) => mailbox.role === "trash").map((mailbox) => mailbox.id));
+      return loadNoteContext(this.client, this.accountId, emailId, trash, signal);
+    });
+    // A note opened in any folder is known as one from then on (replies, moves).
+    this.noteContext.subscribe(() => {
+      const opened = this.noteContext.getState();
+      if (opened.status !== "ready") return;
+      const known = [opened.context.note, opened.context.about?.note].filter((note) => note != null && this.#state.notes[note.id] !== note) as AssistantNote[];
+      if (known.length > 0) this.#set({ notes: this.#mergeNotes(known) });
+    });
   }
 
   /** Where background failures (polling, keyword updates) are reported. */
@@ -198,6 +300,7 @@ export class MailStore {
 
   #set(patch: Partial<MailState>) {
     this.#state = { ...this.#state, ...patch };
+    if (this.#state.selectedId !== this.#pinned) this.#pinned = null;
     for (const listener of this.#listeners) listener();
   }
 
@@ -215,7 +318,7 @@ export class MailStore {
   async #start(): Promise<void> {
     this.session = await this.client.session();
     const batch = this.client.batch();
-    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
+    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
     try {
       const result = await batch.send();
       const response = result.get(mailboxes);
@@ -233,14 +336,62 @@ export class MailStore {
     return this.#state.mailboxes.find((mailbox) => mailbox.role === role);
   }
 
-  async openMailbox(mailboxId: Id, search = ""): Promise<void> {
+  #isNotesFolder(mailboxId: Id | null): boolean {
+    return this.#state.mailboxes.some((mailbox) => mailbox.id === mailboxId && mailbox.isNotes === true);
+  }
+
+  /** Whether a folder's list asks which of its messages are notes: in the notes folder for its rows, in the trash to put them back. */
+  #listsNotes(mailboxId: Id): boolean {
+    const folder = this.#state.mailboxes.find((mailbox) => mailbox.id === mailboxId);
+    return this.notesSupported && (folder?.isNotes === true || folder?.role === "trash");
+  }
+
+  /** Whether every one of these messages is known to be a note. */
+  areNotes(ids: readonly Id[]): boolean {
+    return ids.length > 0 && ids.every((id) => this.#state.notes[id] !== undefined);
+  }
+
+  /** Whether a message is an assistant's, which takes no replies, as far as this page knows. */
+  fromAssistant(id: Id): boolean {
+    return this.#state.notes[id] !== undefined || fromAssistant(this.#state.emails[id]);
+  }
+
+  /** Notes were deleted elsewhere (settings). */
+  notesRemoved(): void {
+    this.noteContext.reload();
+    // What was read before is from before they were.
+    this.#mutations++;
+    this.#owe(0, this.#generation);
+  }
+
+  /** The user picked something: a link followed before gives way to it. */
+  #pick(): number {
+    this.#linking?.abort();
+    this.#linking = null;
+    return ++this.#picks;
+  }
+
+  /**
+   * Opens a folder's list. In the notes folder `kind` picks a tab; a search
+   * covers the whole folder, so it shows every kind.
+   */
+  openMailbox(mailboxId: Id, search = "", kind: NoteKind | null = null): Promise<void> {
+    this.#pick();
+    return this.#open(mailboxId, search, kind);
+  }
+
+  async #open(mailboxId: Id, search = "", kind: NoteKind | null = null): Promise<void> {
     const generation = ++this.#generation;
-    const sameList = mailboxId === this.#state.mailboxId && search === this.#state.search;
+    const noteKind = kind && !search && this.#isNotesFolder(mailboxId) ? kind : null;
+    const sameList = mailboxId === this.#state.mailboxId && search === this.#state.search && noteKind === this.#state.noteKind;
     this.#set({
       mailboxId,
       search,
+      noteKind,
       listStatus: sameList && this.#state.ids.length > 0 ? "ready" : "loading",
       ids: sameList ? this.#state.ids : [],
+      // The page being fetched, if any, was for the list before.
+      loadingMore: false,
       selectedId: sameList ? this.#state.selectedId : null,
       selection: sameList ? this.#state.selection : [],
       anchorId: sameList ? this.#state.anchorId : null,
@@ -253,9 +404,131 @@ export class MailStore {
     }
   }
 
+  /**
+   * Searches the open folder; clearing the search shows all of it. The search
+   * already shown asks nothing: the box is read again whenever the view is
+   * drawn anew, which is no pick of the user's.
+   */
   setSearch(text: string): Promise<void> {
-    if (!this.#state.mailboxId) return Promise.resolve();
-    return this.openMailbox(this.#state.mailboxId, text.trim());
+    const { mailboxId, search } = this.#state;
+    const next = text.trim();
+    if (!mailboxId || next === search) return Promise.resolve();
+    return this.openMailbox(mailboxId, next);
+  }
+
+  /** The tab of the notes folder: one kind of note, or all of them. */
+  setNoteKind(kind: NoteKind | null): Promise<void> {
+    const { mailboxId } = this.#state;
+    if (!mailboxId || !this.#isNotesFolder(mailboxId)) return Promise.resolve();
+    return this.openMailbox(mailboxId, "", kind);
+  }
+
+  /**
+   * Opens a message a link names (a note's source, the note on a card): its
+   * folder, with the message selected. Rules, checked by
+   * store.reveal.model.test.ts:
+   *
+   * 1. What the user did last wins. A folder, tab, search, message or link
+   *    picked after this link, or `cancelLink`, makes it open nothing,
+   *    whatever answers later, and ends its request.
+   * 2. A message it opened is selected, in a folder that holds it, and known
+   *    (`emails`), so commands act on it, listed or not. It stays selected
+   *    through refreshes until something else is selected or it leaves the
+   *    folder.
+   * 3. Nothing changes until it opens, all at once. A message that is gone,
+   *    or that could not be had within LINK_TIMEOUT_MS, opens nothing.
+   *
+   * `opening` is called when it is about to open something.
+   */
+  async reveal(id: Id, opening?: () => void): Promise<Revealed> {
+    const pick = this.#pick();
+    const linking = new AbortController();
+    this.#linking = linking;
+    // Settles when the link gives way or its time is up, whatever the requests do.
+    const ended = new Promise<never>((_resolve, reject) => {
+      linking.signal.addEventListener("abort", () => reject(new NetworkError("a link that ended")));
+    });
+    const timer = setTimeout(() => linking.abort(), LINK_TIMEOUT_MS);
+    try {
+      let found: Linked | null;
+      do {
+        found = await Promise.race([this.#find(id, linking.signal), ended]);
+        if (pick !== this.#picks) return "superseded";
+        if (!found) return "gone";
+        // Found in the open list, which is another one by now: a folder that was deleted or emptied, say.
+      } while (!found.page && !this.#isOpen(found.folder));
+      opening?.();
+      this.#show(id, found);
+      return "opened";
+    } catch (error) {
+      if (pick !== this.#picks) return "superseded";
+      this.#onError(error);
+      return "failed";
+    } finally {
+      clearTimeout(timer);
+      if (this.#linking === linking) this.#linking = null;
+    }
+  }
+
+  /** Whether a folder's whole list is the open one, and read. */
+  #isOpen(folder: Id): boolean {
+    const { mailboxId, search, noteKind, listStatus } = this.#state;
+    return mailboxId === folder && !search && !noteKind && listStatus === "ready";
+  }
+
+  /**
+   * A linked message, the folder to open it in and that folder's first page
+   * (none when it is the open list), all read together. Null when it is gone.
+   */
+  async #find(id: Id, signal: AbortSignal): Promise<Linked | null> {
+    const mutations = this.#mutations;
+    const listed = this.#emailState;
+    const response = await this.client.call("Email/get", { accountId: this.accountId, ids: [id], properties: this.#listProperties() }, signal);
+    // The list was read meanwhile: it may know better.
+    if (listed !== this.#emailState && response.state !== this.#emailState && !signal.aborted) return this.#find(id, signal);
+    let email = response.list[0] as ListEmail | undefined;
+    // Where it is now, which need not be where it was when the link was made, nor where it was an answer ago.
+    // A link that ended asks nothing more.
+    for (let tries = 0; email && tries < 3 && !signal.aborted; tries++) {
+      const folder = folderFor(email.mailboxIds, this.#state.mailboxes, this.#state.mailboxId);
+      if (!folder) return null;
+      if (tries === 0 && this.#isOpen(folder)) return { email, folder, page: null, mutations, asOf: response.state };
+      const page = await this.#readPage({ mailboxId: folder, search: "", noteKind: null }, 0, PAGE_SIZE, { also: id, signal });
+      email = page.also;
+      if (email?.mailboxIds[folder]) return { email, folder, page, mutations, asOf: page.emailState };
+    }
+    // It is somewhere, but moved at every look.
+    if (email) throw new NetworkError("a message that keeps moving");
+    return null;
+  }
+
+  /** Opens a linked message, at once (reveal, rule 3). */
+  #show(id: Id, { email, folder, page, mutations, asOf }: Linked) {
+    const { ids, emails } = this.#state;
+    // The open list's row is at least as new as what the link asked for.
+    const known = !page && ids.includes(id) && emails[id] ? emails[id] : email;
+    if (page) {
+      this.#generation++;
+      this.#queryState = page.queryState;
+      this.#emailState = page.emailState;
+    }
+    this.#set({
+      ...(page
+        ? { mailboxId: folder, search: "", noteKind: null, listStatus: "ready" as const, ids: page.ids, total: page.total, loadingMore: false, notes: this.#mergeNotes(page.notes) }
+        : {}),
+      emails: { ...emails, ...Object.fromEntries((page?.emails ?? []).map((row) => [row.id, row])), [id]: known },
+      selectedId: id,
+      selection: [id],
+      anchorId: id,
+    });
+    this.#pinned = id;
+    // Mail changed while it was read: the message may have left the folder, which a refresh tells.
+    if (asOf !== this.#emailState || mutations !== this.#mutations || this.#changing > 0) this.#owe(0, this.#generation);
+  }
+
+  /** The user did something else: a link still on its way opens nothing (reveal, rule 1). */
+  cancelLink(): void {
+    this.#pick();
   }
 
   async loadMore(): Promise<void> {
@@ -272,90 +545,112 @@ export class MailStore {
     }
   }
 
-  #filter() {
-    const { mailboxId, search } = this.#state;
-    return { inMailbox: mailboxId ?? "", ...(search ? { text: search } : {}) };
+  /** The open list. */
+  #list(): ListKey {
+    const { mailboxId, search, noteKind } = this.#state;
+    return { mailboxId: mailboxId ?? "", search, noteKind };
+  }
+
+  /**
+   * A list's query in `batch`: `Note/query` for a tab of the notes folder,
+   * `Email/query` otherwise. Both answer the same `QueryResponse`.
+   */
+  #query(batch: ReturnType<JmapClient["batch"]>, list: ListKey, position: number, limit: number) {
+    const { mailboxId, search, noteKind } = list;
+    if (noteKind) return batch.call("Note/query", { accountId: this.accountId, filter: { kind: noteKind, inNotesFolder: true }, position, limit: Math.min(limit, NOTE_QUERY_LIMIT) });
+    const filter = { inMailbox: mailboxId, ...(search ? { text: search } : {}) };
+    return batch.call("Email/query", { accountId: this.accountId, filter, sort: SORT, position, limit, calculateTotal: true });
+  }
+
+  /** Rows of a list, with the notes among them where the list asks for that, and one message more if `also` names it. */
+  async #readPage(list: ListKey, position: number, limit: number, { also, signal }: { also?: Id; signal?: AbortSignal } = {}): Promise<Page> {
+    const batch = this.client.batch();
+    const properties = this.#listProperties();
+    const query = this.#query(batch, list, position, limit);
+    const get = batch.call("Email/get", { accountId: this.accountId, "#ids": query.ref("/ids"), properties });
+    const notes = this.#listsNotes(list.mailboxId) ? batch.call("Note/get", { accountId: this.accountId, "#ids": query.ref("/ids") }) : null;
+    const one = also ? batch.call("Email/get", { accountId: this.accountId, ids: [also], properties }) : null;
+    const result = await batch.send(signal);
+    const { ids, queryState, total } = result.get(query);
+    const { list: emails, state } = result.get(get);
+    return {
+      ids,
+      total: total ?? ids.length,
+      queryState,
+      emailState: state,
+      emails: emails as ListEmail[],
+      notes: notes ? knownNotes(() => result.get(notes).list) : [],
+      also: one ? (result.get(one).list[0] as ListEmail | undefined) : undefined,
+    };
+  }
+
+  /**
+   * A list up to `depth` rows, of which `ids` were read: a query answers only
+   * so many (256). One pass, whatever changes meanwhile, or a list of mail
+   * that keeps changing would be read without end: rows that moved may then
+   * be missing, for the next refresh to find.
+   */
+  async #readRest(generation: number, list: ListKey, ids: Id[], depth: number): Promise<Pick<Page, "ids" | "emails" | "notes">> {
+    const all = new Set(ids);
+    const emails: ListEmail[] = [];
+    const notes: AssistantNote[] = [];
+    for (let position = ids.length; position < depth && generation === this.#generation; ) {
+      const page = await this.#readPage(list, position, depth - position);
+      if (page.ids.length === 0) break;
+      position += page.ids.length;
+      for (const id of page.ids) all.add(id);
+      emails.push(...page.emails);
+      notes.push(...page.notes);
+    }
+    return { ids: [...all], emails, notes };
+  }
+
+  /** Notes merged into the state's. */
+  #mergeNotes(list: AssistantNote[]): Record<Id, AssistantNote> {
+    if (list.length === 0) return this.#state.notes;
+    const notes = { ...this.#state.notes };
+    for (const note of list) notes[note.id] = note;
+    return notes;
   }
 
   /** Keeps the selection to rows that are still in the list. */
   #selectionFor(ids: Id[]): Pick<MailState, "selectedId" | "selection" | "anchorId"> {
     const present = new Set(ids);
     const { selectedId, selection, anchorId } = this.#state;
+    const pinned = selectedId !== null && selectedId === this.#pinned;
     return {
-      selectedId: selectedId && present.has(selectedId) ? selectedId : null,
-      selection: selection.filter((id) => present.has(id)),
+      selectedId: selectedId && (present.has(selectedId) || pinned) ? selectedId : null,
+      selection: selection.filter((id) => present.has(id) || (pinned && id === selectedId)),
       anchorId: anchorId && present.has(anchorId) ? anchorId : null,
     };
   }
 
-  /**
-   * The open list up to `depth` rows, of which `ids` were read: a query answers
-   * only so many (256). One pass, whatever changes meanwhile, or a list of
-   * mail that keeps changing would be read without end: rows that moved may
-   * then be missing, for the next refresh to find.
-   */
-  async #readRest(generation: number, ids: Id[], depth: number): Promise<{ ids: Id[]; emails: ListEmail[] }> {
-    const all = new Set(ids);
-    const emails: ListEmail[] = [];
-    for (let position = ids.length; position < depth && generation === this.#generation; ) {
-      const batch = this.client.batch();
-      const query = batch.call("Email/query", {
-        accountId: this.accountId,
-        filter: this.#filter(),
-        sort: SORT,
-        position,
-        limit: depth - position,
-        calculateTotal: true,
-      });
-      const get = batch.call("Email/get", { accountId: this.accountId, "#ids": query.ref("/ids"), properties: this.#listProperties() });
-      const result = await batch.send();
-      const page = result.get(query);
-      if (page.ids.length === 0) break;
-      position += page.ids.length;
-      for (const id of page.ids) all.add(id);
-      emails.push(...(result.get(get).list as ListEmail[]));
-    }
-    return { ids: [...all], emails };
-  }
-
   async #loadList(generation: number, position: number, limit: number, append: boolean): Promise<void> {
     const mutations = this.#mutations;
-    const batch = this.client.batch();
-    const query = batch.call("Email/query", {
-      accountId: this.accountId,
-      filter: this.#filter(),
-      sort: SORT,
-      position,
-      limit,
-      calculateTotal: true,
-    });
-    const get = batch.call("Email/get", {
-      accountId: this.accountId,
-      "#ids": query.ref("/ids"),
-      properties: this.#listProperties(),
-    });
-    const result = await batch.send();
+    const list = this.#list();
+    const page = await this.#readPage(list, position, limit);
     if (generation !== this.#generation) return;
-    const queryResponse = result.get(query);
-    const getResponse = result.get(get);
-    if (append && (queryResponse.queryState !== this.#queryState || this.#state.ids.length !== position)) {
+    if (append && (page.queryState !== this.#queryState || this.#state.ids.length !== position)) {
       // The list changed underneath; start over rather than mix two versions.
       return this.#loadList(generation, 0, position + limit, false);
     }
     const rest = append
-      ? { ids: [...new Set([...this.#state.ids, ...queryResponse.ids])], emails: [] }
-      : await this.#readRest(generation, queryResponse.ids, Math.min(limit, queryResponse.total ?? 0));
+      ? { ids: [...new Set([...this.#state.ids, ...page.ids])], emails: [], notes: [] }
+      : await this.#readRest(generation, list, page.ids, Math.min(limit, page.total));
     if (generation !== this.#generation) return;
-    this.#queryState = queryResponse.queryState;
-    this.#emailState = getResponse.state;
+    this.#queryState = page.queryState;
+    // Not read: the pages before this one, and a message a link opened, which may be past them.
+    const unread = append || this.#pinned !== null;
+    this.#emailState = !unread || page.emailState === this.#emailState ? page.emailState : null;
     const emails = { ...this.#state.emails };
-    for (const email of [...(getResponse.list as ListEmail[]), ...rest.emails]) emails[email.id] = email;
+    for (const email of [...page.emails, ...rest.emails]) emails[email.id] = email;
     const { ids } = rest;
     this.#set({
       listStatus: "ready",
       ids,
-      total: queryResponse.total ?? ids.length,
+      total: page.total,
       emails,
+      notes: this.#mergeNotes([...page.notes, ...rest.notes]),
       ...this.#selectionFor(ids),
     });
     // Shown all the same, as there is nothing else to show; but it is read again.
@@ -372,18 +667,12 @@ export class MailStore {
     if (!mailboxId) return;
     const refreshing = ++this.#refreshes;
     const wanted = Math.max(PAGE_SIZE, this.#state.ids.length, depth);
+    const list = this.#list();
     const generation = this.#generation;
     const mutations = this.#mutations;
     const batch = this.client.batch();
-    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
-    const query = batch.call("Email/query", {
-      accountId: this.accountId,
-      filter: this.#filter(),
-      sort: SORT,
-      position: 0,
-      limit: wanted,
-      calculateTotal: true,
-    });
+    const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
+    const query = this.#query(batch, list, 0, wanted);
     const state = batch.call("Email/get", { accountId: this.accountId, ids: [], properties: ["id"] });
     const result = await batch.send();
     if (mutations !== this.#mutations || refreshing < this.#shown) return this.#owe(depth, generation);
@@ -396,34 +685,43 @@ export class MailStore {
     if (generation !== this.#generation) return;
     const queryResponse = result.get(query);
     const emailState = result.get(state).state;
-    if (queryResponse.queryState === this.#queryState && emailState === this.#emailState) return;
+    const failed = this.#state.listStatus === "error";
+    if (!failed && queryResponse.queryState === this.#queryState && emailState === this.#emailState) return;
 
-    const get = await this.client.call("Email/get", {
-      accountId: this.accountId,
-      ids: queryResponse.ids,
-      properties: this.#listProperties(),
-    });
-    const rest = await this.#readRest(generation, queryResponse.ids, Math.min(wanted, queryResponse.total ?? 0));
+    const fetch = this.client.batch();
+    const pinned = this.#pinned;
+    const asked = pinned && !queryResponse.ids.includes(pinned) ? [...queryResponse.ids, pinned] : queryResponse.ids;
+    const getCall = fetch.call("Email/get", { accountId: this.accountId, ids: asked, properties: this.#listProperties() });
+    const notesCall = this.#listsNotes(mailboxId) ? fetch.call("Note/get", { accountId: this.accountId, ids: queryResponse.ids }) : null;
+    const fetched = await fetch.send();
+    const get = fetched.get(getCall);
+    const rest = await this.#readRest(generation, list, queryResponse.ids, Math.min(wanted, queryResponse.total ?? 0));
     if (generation !== this.#generation) return;
     if (mutations !== this.#mutations || refreshing < this.#shown) return this.#owe(depth, generation);
     if (this.#changing > 0) this.#owe(depth, generation);
+    const rows = [...(get.list as ListEmail[]), ...rest.emails];
+    // The message a link opened, gone from the folder: it goes as a row would.
+    if (pinned && this.#pinned === pinned && !rows.find((email) => email.id === pinned)?.mailboxIds?.[mailboxId]) this.#pinned = null;
     this.#queryState = queryResponse.queryState;
-    this.#emailState = get.state;
-    const list = [...(get.list as ListEmail[]), ...rest.emails];
+    // A link may have opened a message since the rows were asked for.
+    this.#emailState = this.#pinned === null || rows.some((email) => email.id === this.#pinned) ? get.state : null;
     const emails = { ...this.#state.emails };
-    for (const email of list) emails[email.id] = email;
+    for (const email of rows) emails[email.id] = email;
     // Full messages whose keywords or folders changed elsewhere follow along.
     const messages = { ...this.#state.messages };
-    for (const email of list) {
+    for (const email of rows) {
       const full = messages[email.id]?.email;
       if (full) messages[email.id] = { status: "ready", email: { ...full, keywords: email.keywords, mailboxIds: email.mailboxIds } };
     }
-    const ids = rest.ids;
+    const { ids } = rest;
     this.#set({
+      // A list that had failed is back.
+      ...(failed ? { listStatus: "ready" as const } : {}),
       ids,
       total: queryResponse.total ?? ids.length,
       emails,
       messages,
+      notes: this.#mergeNotes([...(notesCall ? knownNotes(() => fetched.get(notesCall).list) : []), ...rest.notes]),
       ...this.#selectionFor(ids),
     });
   }
@@ -432,6 +730,7 @@ export class MailStore {
 
   /** A plain click: this row only. */
   select(id: Id | null): void {
+    this.#pick();
     const { selectedId, selection } = this.#state;
     if (id === selectedId && selection.length === (id ? 1 : 0)) return;
     this.#set({ selectedId: id, selection: id ? [id] : [], anchorId: id });
@@ -439,6 +738,7 @@ export class MailStore {
 
   /** Ctrl/Cmd-click or a row checkbox: add or remove one row. */
   toggleSelected(id: Id): void {
+    this.#pick();
     const { selection, selectedId } = this.#state;
     // A single focused row counts as selected, so the first toggle keeps it.
     const current = selection.length === 0 && selectedId ? [selectedId] : selection;
@@ -462,11 +762,13 @@ export class MailStore {
       this.select(id);
       return;
     }
+    this.#pick();
     const [start, end] = from <= to ? [from, to] : [to, from];
     this.#set({ selection: ids.slice(start, end + 1), selectedId: id, anchorId: anchor });
   }
 
   selectAll(): void {
+    this.#pick();
     const { ids } = this.#state;
     this.#set({ selection: [...ids], anchorId: ids[0] ?? null });
   }
@@ -503,7 +805,7 @@ export class MailStore {
   //    a list can be wrong, and this cannot be undone.
 
   /** Puts back what a failed change took out of the list, where the list is still as the change left it (rules 1 and 2). */
-  #takeBack(before: MailState, after: MailState) {
+  #takeBack(before: MailState, after: MailState, pinned: Id | null) {
     const now = this.#state;
     const sameList = now.ids === after.ids;
     const sameSelection = sameList && now.selectedId === after.selectedId && now.selection === after.selection;
@@ -512,6 +814,7 @@ export class MailStore {
       ...(now.mailboxes === after.mailboxes ? { mailboxes: before.mailboxes } : {}),
       ...(sameSelection ? { selectedId: before.selectedId, selection: before.selection, anchorId: before.anchorId } : {}),
     });
+    if (sameSelection) this.#pinned = pinned;
   }
 
   /** Makes a read due, as deep as any due before it for the same list. */
@@ -575,11 +878,11 @@ export class MailStore {
 
   /**
    * Sends `Email/set` updates and reports refused ones. Returns the ids the
-   * server accepted. Throws on transport or method errors.
+   * server accepted. Throws on transport or method errors. The state in the
+   * answer is not recorded: what others changed just before was not read.
    */
   async #updateEmails(patches: Record<Id, PatchObject>): Promise<Id[]> {
     const response = await this.client.call("Email/set", { accountId: this.accountId, update: patches });
-    this.#emailState = response.newState;
     const refused = Object.entries(response.notUpdated ?? {});
     if (refused.length > 0) {
       const [id, setError] = refused[0]!;
@@ -650,11 +953,16 @@ export class MailStore {
     }
   }
 
-  /** The row to select after `removed` leave the list: the next one, else the previous. */
+  /**
+   * The row to select after `removed` leave the list: the next one, else the
+   * previous. None after a message that was not in the list (a link opened
+   * it): no row is next to it, and opening one would mark it read.
+   */
   #nextAfter(removed: Set<Id>): Id | null {
     const { ids, selectedId } = this.#state;
     if (!selectedId || !removed.has(selectedId)) return selectedId;
     const index = ids.indexOf(selectedId);
+    if (index === -1) return null;
     for (let i = index + 1; i < ids.length; i++) if (!removed.has(ids[i]!)) return ids[i]!;
     for (let i = index - 1; i >= 0; i--) if (!removed.has(ids[i]!)) return ids[i]!;
     return null;
@@ -711,6 +1019,7 @@ export class MailStore {
     this.#changeStarts();
     const generation = this.#generation;
     const before = this.#state;
+    const pinned = this.#pinned;
     if (from !== to) this.#removeLocally(moving, to);
     const after = this.#state;
     const patch = (): PatchObject => ({
@@ -722,7 +1031,7 @@ export class MailStore {
       void this.#changeEnds(before.ids.length, generation).catch(this.report);
       return accepted.length > 0 ? { ids: accepted, from, to } : null;
     } catch (error) {
-      this.#takeBack(before, after);
+      this.#takeBack(before, after, pinned);
       this.#onError(error);
       // Said already; the poller asks again.
       void this.#changeEnds(before.ids.length, generation).catch(() => {});
@@ -769,6 +1078,7 @@ export class MailStore {
     this.#changeStarts();
     const generation = this.#generation;
     const before = this.#state;
+    const pinned = this.#pinned;
     this.#removeLocally(asked, null);
     const after = this.#state;
     let destroyed = 0;
@@ -776,7 +1086,7 @@ export class MailStore {
       for (let i = 0; i < asked.length; i += OBJECTS_LIMIT) destroyed += await this.#destroyIn(folder, asked.slice(i, i + OBJECTS_LIMIT));
       void this.#changeEnds(before.ids.length, generation).catch(this.report);
     } catch (error) {
-      if (destroyed === 0) this.#takeBack(before, after);
+      if (destroyed === 0) this.#takeBack(before, after, pinned);
       this.#onError(error);
       void this.#changeEnds(before.ids.length, generation).catch(() => {});
     }
@@ -829,7 +1139,8 @@ export class MailStore {
       return destroyed;
     }
     await this.#changeEnds(0).catch(this.report);
-    if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
+    // No pick of the user's: that was a request ago.
+    if (this.#state.mailboxId === mailboxId) await this.#open(mailboxId);
     return destroyed;
   }
 
@@ -855,7 +1166,7 @@ export class MailStore {
   }
 
   async reloadMailboxes(): Promise<void> {
-    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
+    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
     this.#mailboxState = response.state;
     this.#set({ mailboxes: response.list });
   }
@@ -876,7 +1187,7 @@ export class MailStore {
     const result = await this.#mailboxSet({ destroy: [id], onDestroyRemoveEmails: removeEmails });
     if (result.ok && this.#state.mailboxId === id) {
       const inbox = this.mailboxByRole("inbox");
-      if (inbox) await this.openMailbox(inbox.id);
+      if (inbox) await this.#open(inbox.id);
     }
     return result;
   }

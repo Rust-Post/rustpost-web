@@ -1,4 +1,5 @@
 import {
+  NOTES_CAPABILITY,
   accountCapability,
   MethodError,
   RUSTPOST_SIEVE_CAPABILITY,
@@ -207,7 +208,10 @@ export class ScriptsStore {
     try {
       const batch = this.client.batch();
       const scripts = batch.call("SieveScript/get", { accountId: this.accountId, ids: null, properties: SCRIPT_PROPERTIES });
-      const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: MAILBOX_PROPERTIES });
+      const session = this.#session ?? (await this.client.session());
+      // The notes folder says what it is only on servers with notes (virtual-folders.md 7).
+      const properties: (keyof Mailbox)[] = session.capabilities[NOTES_CAPABILITY] ? [...MAILBOX_PROPERTIES, "isNotes"] : MAILBOX_PROPERTIES;
+      const mailboxes = batch.call("Mailbox/get", { accountId: this.accountId, ids: null, properties });
       const identities = batch.call("Identity/get", { accountId: this.accountId, ids: null, properties: ["id", "email"] });
       const result = await batch.send();
       const scriptList = result.get(scripts);

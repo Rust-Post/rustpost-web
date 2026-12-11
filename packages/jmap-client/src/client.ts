@@ -9,6 +9,7 @@ import { CRYPTO_CAPABILITY } from "./crypto.ts";
 import { MethodError } from "./errors.ts";
 import { RUSTPOST_SIEVE_CAPABILITY, SIEVE_CAPABILITY, SIEVE_SCRIPT_EXTRA_PROPERTIES, VACATION_CAPABILITY } from "./sieve.ts";
 import { Http, type HttpOptions } from "./http.ts";
+import { NOTES_CAPABILITY } from "./notes.ts";
 import {
   CORE_CAPABILITY,
   MAIL_CAPABILITY,
@@ -102,6 +103,7 @@ export class BatchResult {
  * with `SieveScript/validate` (for its warnings) and with `VacationResponse/*`
  * (for `replyIntervalDays`). The crypto capability goes along with the
  * crypto methods and with `Email/get` asking for `security` (crypto.md 5.1).
+ * The notes capability goes along with `Note/*` (virtual-folders.md 7).
  */
 export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   const using = [CORE_CAPABILITY, MAIL_CAPABILITY];
@@ -114,6 +116,7 @@ export function capabilitiesFor(methodCalls: Invocation[]): string[] {
   if (calls("Recipient/", "ContactGroup/", "ContactIndex/", "ContactKey/", "ContactCard/import")) using.push(RUSTPOST_CONTACTS_CAPABILITY);
   if (calls("SieveScript/")) using.push(SIEVE_CAPABILITY);
   if (calls("VacationResponse/")) using.push(VACATION_CAPABILITY);
+  if (calls("Note/")) using.push(NOTES_CAPABILITY);
   const extras = methodCalls.some(([name, args]) => {
     if (name === "SieveScript/get") {
       const properties = args.properties;

@@ -7,6 +7,7 @@ import {
   JmapClient,
   MethodError,
   NetworkError,
+  NOTES_CAPABILITY,
   OAuthApi,
   isOAuthRedirect,
   PRINCIPALS_CAPABILITY,
@@ -325,6 +326,27 @@ describe("OAuthApi", () => {
     expect(init?.credentials).toBe("same-origin");
   });
 
+  it("asks to remove the app's notes too only when told to", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
+    const api = new OAuthApi({ fetch });
+    await api.deleteGrant("g1", "A1");
+    await api.deleteGrant("g1", "A1", undefined, {});
+    await api.deleteGrant("g1", "A1", undefined, { removeNotesOf: "https://app.example/c.json?a=1&b" });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/oauth/grants/g1?accountId=A1",
+      "/api/oauth/grants/g1?accountId=A1",
+      "/api/oauth/grants/g1?accountId=A1&removeNotes=true&clientId=https%3A%2F%2Fapp.example%2Fc.json%3Fa%3D1%26b",
+    ]);
+  });
+
+  it("deletes the notes of a client without a grant, for the account the list was shown for", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
+    await new OAuthApi({ fetch }).deleteNotes("https://app.example/c.json", "A 1");
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("/api/oauth/notes?accountId=A%201&clientId=https%3A%2F%2Fapp.example%2Fc.json");
+    expect(init?.method).toBe("DELETE");
+  });
+
   it("reports a removal for an account that is no longer signed in", async () => {
     const fetch = vi.fn(async () => json({ status: 409, code: "oauth.account_changed" }, 409));
     await expect(new OAuthApi({ fetch }).deleteGrant("g1", "A1")).rejects.toMatchObject({ status: 409, code: "oauth.account_changed" });
@@ -553,5 +575,15 @@ describe("crypto requests", () => {
     expect(capabilitiesFor([call("Email/get", { properties: ["id", "subject"] })])).toEqual(base);
     // Email/import needs only mail; with a submission in the same request, submission too.
     expect(capabilitiesFor([call("Email/import"), call("EmailSubmission/set")])).toEqual([...base, "urn:ietf:params:jmap:submission"]);
+  });
+});
+
+describe("note requests", () => {
+  it("adds the notes capability for Note/get and Note/query only", () => {
+    const base = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
+    const call = (name: string): [string, Record<string, unknown>, string] => [name, {}, "c0"];
+    expect(capabilitiesFor([call("Note/query"), call("Email/get")])).toEqual([...base, NOTES_CAPABILITY]);
+    expect(capabilitiesFor([call("Note/get")])).toEqual([...base, NOTES_CAPABILITY]);
+    expect(capabilitiesFor([call("Mailbox/get"), call("Email/query")])).toEqual(base);
   });
 });

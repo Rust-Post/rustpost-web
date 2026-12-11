@@ -56,6 +56,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
   const { locale } = useLocale();
   const listId = useId();
   const emails = useMailState(store, (state) => state.emails);
+  const notes = useMailState(store, (state) => state.notes);
   const status = useMailState(store, (state) => state.listStatus);
   const selectedId = useMailState(store, (state) => state.selectedId);
   const selection = useMailState(store, (state) => state.selection);
@@ -64,7 +65,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
   const total = useMailState(store, (state) => state.total);
   const virtuoso = useRef<VirtuosoHandle>(null);
   const listbox = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [menu, setMenu] = useState<(MenuPosition & { ids: string[] }) | null>(null);
   const compact = theme.density === "compact";
   const ids = rows.ids;
   const selectedIndex = selectedId ? ids.indexOf(selectedId) : -1;
@@ -77,8 +78,8 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
     const row = listbox.current?.querySelector<HTMLElement>(`[data-email-id="${CSS.escape(id)}"]`);
     const rect = row?.getBoundingClientRect() ?? listbox.current?.getBoundingClientRect();
     if (!rect) return;
-    setMenu({ top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
-  }, [store, theme.direction]);
+    setMenu({ ids: rows.expand(store.targets()), top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
+  }, [store, theme.direction, rows]);
 
   useImperativeHandle(ref, () => ({ focus: () => listbox.current?.focus(), openMenu: openMenuAtSelection }), [openMenuAtSelection]);
 
@@ -155,9 +156,9 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
     (id: string, event: MouseEvent) => {
       event.preventDefault();
       if (!store.getState().selection.includes(id)) store.select(id);
-      setMenu({ top: event.clientY, left: event.clientX });
+      setMenu({ ids: rows.expand(store.targets()), top: event.clientY, left: event.clientX });
     },
-    [store],
+    [store, rows],
   );
 
   const onDragStart = useCallback(
@@ -235,6 +236,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
             <Box sx={{ pb: "2px" }} onDoubleClick={() => onOpen(id)}>
               <MessageRow
                 email={email}
+                note={mailbox?.isNotes ? notes[id] : undefined}
                 optionId={`${listId}-${index}`}
                 index={index}
                 count={rows.grouped ? ids.length : total}
@@ -270,7 +272,6 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
         store={store}
         position={menu}
         mailbox={mailbox}
-        expand={rows.expand}
         onClose={() => {
           setMenu(null);
           listbox.current?.focus({ preventScroll: true });

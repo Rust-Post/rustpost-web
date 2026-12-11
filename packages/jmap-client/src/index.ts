@@ -3,6 +3,7 @@ export * from "./calendar.ts";
 export * from "./contacts.ts";
 export * from "./sieve.ts";
 export * from "./crypto.ts";
+export * from "./notes.ts";
 export * from "./errors.ts";
 export { Http, CSRF_HEADER, type FetchLike, type HttpOptions, type UploadOptions } from "./http.ts";
 export {
@@ -30,6 +31,7 @@ export {
   type OAuthGrant,
   type OAuthGrantClient,
   type OAuthGrantList,
+  type OAuthNoteAuthor,
   type OAuthRedirect,
   type OAuthRequest,
 } from "./oauth.ts";

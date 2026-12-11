@@ -109,6 +109,8 @@ export default tseslint.config(
       "apps/webmail/src/compose/addresses.ts",
       "apps/webmail/src/compose/extensions.ts",
       "apps/webmail/src/mail/folderRules.ts",
+      "apps/webmail/src/mail/notes.ts",
+      "apps/webmail/src/mail/noteContext.ts",
       "apps/webmail/src/compose/draft.ts",
       "apps/webmail/src/compose/html.ts",
       "apps/webmail/src/compose/quote.ts",
