@@ -96,7 +96,7 @@ function CertificateExpiry() {
   return (
     <Alert
       severity={level === "warning" ? "warning" : "error"}
-      role="alert"
+      role={level === "warning" ? "status" : "alert"}
       sx={{ mb: 3 }}
       action={
         <Button color="inherit" size="small" {...link({ page: "certificates" })}>

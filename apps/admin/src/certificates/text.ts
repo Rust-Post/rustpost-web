@@ -91,10 +91,12 @@ export function problemDetail(error: unknown): string | null {
   return text.length > 0 ? [...new Set(text)].join(": ") : null;
 }
 
-/** Translated text for a failed certificate request. */
-export function tlsProblem(error: unknown, i18n: I18n, intl: string): string {
+/** Translated text for a failed certificate request; `change` for one that changes something. */
+export function tlsProblem(error: unknown, i18n: I18n, intl: string, change = true): string {
   if (error instanceof RequestTimeout) {
-    return i18n._(msg`The server took too long to answer. It may still have done it: the page now shows the latest state.`);
+    return change
+      ? i18n._(msg`The server took too long to answer. It may still have done it: the page now shows the latest state.`)
+      : i18n._(msg`The server took too long to answer. Try again in a moment.`);
   }
   const text = i18n._(problemMessage(error));
   const at = retryAt(error);

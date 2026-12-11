@@ -34,7 +34,7 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
   const { current, next } = tls.keys;
   const failure = state.failure && KEY_ACTIONS.includes(state.failure.action) ? state.failure : null;
   const busy = (action: ActionKind) => state.busy === action;
-  const spinner = (action: ActionKind) => (busy(action) ? <CircularProgress size={16} color="inherit" /> : null);
+  const spinner = (action: ActionKind) => (busy(action) ? <CircularProgress size={16} color="inherit" aria-hidden /> : null);
   const keyType = (value: string) => (KEY_TYPES[value] ? i18n._(KEY_TYPES[value]!) : value);
   const recordName = tlsaName(tls.hostname);
   const currentType = current ? keyType(current.keyType) : "";
@@ -57,21 +57,24 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
     }
   };
 
+  // The dialog closes once the key is gone, also when its answer was lost.
+  if (discarding && !next) setDiscarding(false);
+
   let wait: ReactNode;
-  let allowed = false;
+  // The server sets the time only once the switch is allowed (docs/acme.md,
+  // section 11), so the client's clock doesn't decide.
+  const allowed = Boolean(next?.switchAllowedAt);
   if (next) {
-    const at = next.switchAllowedAt ? Date.parse(next.switchAllowedAt) : null;
-    allowed = at !== null && at <= now;
     const seen = next.firstSeenInDns ? formatDateTime(next.firstSeenInDns, intl) : "";
-    const when = next.switchAllowedAt ? `${formatDateTime(next.switchAllowedAt, intl)} (${formatRelativeDays(next.switchAllowedAt, intl, now)})` : "";
+    const since = next.firstSeenInDns ? formatRelativeDays(next.firstSeenInDns, intl, now) : "";
     if (allowed) {
       wait = next.firstSeenInDns ? (
         <Trans>The record was found in DNS on {seen} and has been there long enough. You can switch now.</Trans>
       ) : (
         <Trans>No TLSA record is published for this server, so there is nothing to wait for. You can switch now.</Trans>
       );
-    } else if (at !== null) {
-      wait = <Trans>The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed.</Trans>;
+    } else if (next.firstSeenInDns) {
+      wait = <Trans>The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then.</Trans>;
     } else {
       wait = (
         <Trans>

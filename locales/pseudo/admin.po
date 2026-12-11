@@ -640,8 +640,8 @@ msgid "Automatic certificate settings"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "Automatic certificate status"
-msgstr ""
+#~ msgid "Automatic certificate status"
+#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now."
@@ -4264,12 +4264,16 @@ msgid "The record holds a different key from the one this server signs with, so 
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
+msgstr ""
+
+#: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The record was found in DNS on {seen} and has been there long enough. You can switch now."
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
-msgstr ""
+#~ msgid "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
+#~ msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
@@ -4434,6 +4438,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/text.ts
 msgid "The server took too long to answer. It may still have done it: the page now shows the latest state."
+msgstr ""
+
+#: apps/admin/src/certificates/text.ts
+msgid "The server took too long to answer. Try again in a moment."
 msgstr ""
 
 #: apps/admin/src/domains/AddDomainDialog.tsx

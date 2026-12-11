@@ -171,11 +171,10 @@ export class MockTls {
     const now = this.#now();
     const next = this.keys.next;
     if (next && !next.switchAllowedAt) {
+      // Found in DNS at the second read; its TTL has passed at the fourth.
       this.#readsSinceStaged += 1;
-      if (this.#readsSinceStaged >= 2) {
-        next.firstSeenInDns = iso(now);
-        next.switchAllowedAt = iso(now + 60_000);
-      }
+      if (this.#readsSinceStaged === 2) next.firstSeenInDns = iso(now);
+      if (this.#readsSinceStaged >= 4) next.switchAllowedAt = iso(now);
     }
     const acme = this.acme;
     if (!acme) return;

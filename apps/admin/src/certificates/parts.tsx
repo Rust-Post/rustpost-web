@@ -9,11 +9,10 @@ import { useLocale } from "../i18n/i18n.tsx";
 import { problemDetail, tlsProblem } from "./text.ts";
 
 /** A list of labelled values. */
-export function Facts({ children, label }: { children: ReactNode; label?: string }) {
+export function Facts({ children }: { children: ReactNode }) {
   return (
     <Box
       component="dl"
-      aria-label={label}
       sx={{ m: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(140px, max-content) minmax(0, 1fr)" }, columnGap: 3, rowGap: { xs: 0.5, sm: 1.25 } }}
     >
       {children}
@@ -65,13 +64,13 @@ export function RecordValue({ name, value, copyName, copyValue }: { name: string
 }
 
 /** A failed request: what it means, and the server's own words when it gave any. */
-export function FailureAlert({ error, onClose, sx }: { error: unknown; onClose?: () => void; sx?: object }) {
+export function FailureAlert({ error, onClose, change = true, sx }: { error: unknown; onClose?: () => void; change?: boolean; sx?: object }) {
   const { t, i18n } = useLingui();
   const { intl } = useLocale();
   const detail = problemDetail(error);
   return (
     <Alert severity="error" role="alert" onClose={onClose} slotProps={{ closeButton: { "aria-label": t`Dismiss` } }} sx={sx}>
-      {tlsProblem(error, i18n, intl)}
+      {tlsProblem(error, i18n, intl, change)}
       {detail && (
         <Box component="pre" dir="ltr" sx={{ mt: 1, mb: 0, fontFamily: MONO_STACK, fontSize: 12, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
           {detail}

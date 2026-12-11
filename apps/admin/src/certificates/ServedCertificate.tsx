@@ -61,7 +61,7 @@ export function ServedCertificate({ tls }: { tls: TlsState }) {
               )}
             </Alert>
           )}
-          <Facts label={t`Served certificate`}>
+          <Facts>
             <Fact label={<Trans>Names</Trans>}>
               <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
                 {certificate.names.map((name) => (

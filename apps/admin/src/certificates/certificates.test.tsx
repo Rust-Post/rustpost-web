@@ -304,6 +304,76 @@ describe("certificates page", () => {
     expect(server.tls.keys.next).toBeNull();
   });
 
+  it("doesn't send a ticked name the page no longer offers (found in review)", async () => {
+    const { user, fetchMock } = await open((server) => server.tls.acme!.names.push("autoconfig.gone.example"));
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
+    expect((lastBody(fetchMock, "PUT", "/api/admin/tls/acme") as { names: string[] }).names).not.toContain("autoconfig.gone.example");
+  });
+
+  it("closes the discard dialog when the key is gone although the answer was lost (found in review)", async () => {
+    let lose = false;
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!lose || !url.endsWith("/api/admin/tls/key/next") || init.method !== "DELETE") return null;
+      server.tls.handle("DELETE", ["key", "next"], {});
+      return problem(504, "server.error");
+    });
+    const rotation = region("Key rotation");
+    await user.click(within(rotation).getByRole("button", { name: "Make a new key" }));
+    await user.click(await within(rotation).findByRole("button", { name: "Discard the new key" }));
+    lose = true;
+    const dialog = await screen.findByRole("dialog", { name: "Discard the new key?" });
+    await user.click(within(dialog).getByRole("button", { name: "Discard key" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await within(rotation).findByRole("button", { name: "Make a new key" })).toBeInTheDocument();
+    expect(within(rotation).getByRole("alert")).toHaveTextContent("The server had a problem.");
+  });
+
+  it("stops asking to confirm when the confirmed upload's answer was lost (found in review)", async () => {
+    let lose = false;
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!lose || !url.endsWith("/api/admin/tls/upload")) return null;
+      server.tls.handle("PUT", ["upload"], JSON.parse(String(init.body)) as Record<string, unknown>);
+      return problem(504, "server.error");
+    });
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await user.type(within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
+    await user.type(within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
+    await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
+    lose = true;
+    await user.click(within(dialog).getByRole("button", { name: "Use the new key anyway" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(form).getByRole("alert")).toHaveTextContent("The server had a problem.");
+    expect(await within(region("Served certificate")).findByText("Uploaded in the console")).toBeInTheDocument();
+  });
+
+  it("shows a failure at the top when the state read after it hides its section (found in review)", async () => {
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+      server.tls.managedByFile();
+      return problem(409, "tls.managed_by_file");
+    });
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Automatic certificate (ACME)" })).not.toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent("The configuration file names the certificate files");
+  });
+
+  it("clears the server's field errors once the field is edited (found in review)", async () => {
+    const { user } = await open(undefined, (url, init) =>
+      url.endsWith("/api/admin/tls/acme") && init.method === "PUT"
+        ? problem(422, "request.invalid", { errors: [{ field: "contact", code: "address.invalid" }] })
+        : null,
+    );
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByText("Enter a valid address, such as name@example.org.")).toBeInTheDocument();
+    await user.type(within(form).getByLabelText("Contact address (optional)"), "x");
+    expect(within(form).queryByText("Enter a valid address, such as name@example.org.")).not.toBeInTheDocument();
+  });
+
   it("keeps what it showed when a refresh fails, and says so", async () => {
     let down = false;
     const { user } = await open(undefined, (url) => (down && url === "/api/admin/tls" ? problem(503, "server.error") : null));
@@ -342,23 +412,22 @@ describe("certificate expiry on the overview", () => {
     const { requests } = await overview(21.5);
     await waitFor(() => expect(requests()).toContain("GET /api/admin/tls"));
     await screen.findByText("Version");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/The server's certificate/)).not.toBeInTheDocument();
   });
 
   it("warns from 21 days before the end, with a link to the page", async () => {
     await overview(21);
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveClass("MuiAlert-colorWarning");
-    expect(alert).toHaveTextContent("The server's certificate expires in 21 days, on Jan 1, 2027.");
+    const alert = await screen.findByText(/The server's certificate expires in 21 days, on Jan 1, 2027\./);
+    expect(alert.closest(".MuiAlert-root")).toHaveClass("MuiAlert-colorWarning");
+    expect(alert.closest(".MuiAlert-root")).toHaveAttribute("role", "status");
     expect(alert).toHaveTextContent("Automatic renewal should have replaced it by now: see what went wrong.");
-    expect(within(alert).getByRole("link", { name: "Open Certificates" })).toHaveAttribute("href", "/certificates");
+    expect(within(alert.closest<HTMLElement>(".MuiAlert-root")!).getByRole("link", { name: "Open Certificates" })).toHaveAttribute("href", "/certificates");
   });
 
   it("still only warns with 8 days left", async () => {
     await overview(8);
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveClass("MuiAlert-colorWarning");
-    expect(alert).toHaveTextContent("expires in 8 days");
+    const alert = await screen.findByText(/expires in 8 days/);
+    expect(alert.closest(".MuiAlert-root")).toHaveClass("MuiAlert-colorWarning");
   });
 
   it("shows an error from 7 days before the end", async () => {
@@ -379,6 +448,6 @@ describe("certificate expiry on the overview", () => {
     const { requests } = await overview(3, DOMAIN_ADMIN);
     await screen.findByText("Version");
     expect(requests().some((request) => request.includes("/api/admin/tls"))).toBe(false);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/The server's certificate/)).not.toBeInTheDocument();
   });
 });

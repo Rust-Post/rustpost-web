@@ -19,10 +19,12 @@ import type { AcmeSettings, Preflight, TlsState } from "../api/tls.ts";
  * 3. A failure is not a fact about the state. A failed request never changes
  *    the certificate state shown; it is reported for its own action only.
  *    After a failed change the state is read again, because the server may
- *    have acted before the answer was lost or refused as out of date.
+ *    have acted before the answer was lost or refused as out of date. The
+ *    DANE warning is the exception: it is an answer, and nothing changed.
  * 4. `confirmKeyChange: true` is sent only after the administrator confirmed
  *    the warning, and only with the exact certificate and key that got the
- *    `tls.dane_key_change` answer.
+ *    `tls.dane_key_change` answer. The confirmation is asked for until it is
+ *    cancelled or the next upload ends, whatever its answer.
  * 5. Every request ends: each has a time limit, and `stop()` cancels every
  *    pending request and timer. After `stop()` nothing changes and nothing
  *    is sent until `start()`.
@@ -111,8 +113,9 @@ export function orderActive(tls: TlsState | null): boolean {
 interface Pending {
   controller: AbortController;
   timer: unknown;
-  /** Rejects when the time limit passes, whether or not the I/O honours the abort. */
+  /** Rejects when the time limit passes or the request is cancelled, whether or not the I/O honours the abort. */
   expired: Promise<never>;
+  cancel: () => void;
 }
 
 export class TlsController {
@@ -157,9 +160,8 @@ export class TlsController {
   };
 
   stop = (): void => {
-    if (this.#stopped) return;
     // Nothing is on its way any more, should the page start again.
-    this.#set({ busy: null, loading: false, preflight: { ...this.#state.preflight, busy: false } });
+    this.#set({ busy: null, preflight: { ...this.#state.preflight, busy: false } });
     this.#stopped = true;
     for (const pending of [this.#read, this.#change, this.#check]) if (pending) this.#end(pending, true);
     this.#read = this.#change = this.#check = null;
@@ -176,14 +178,14 @@ export class TlsController {
     this.#set({ loading: true });
     this.#limit(pending, this.#io.get(pending.controller.signal)).then(
       (tls) => {
-        // A change aborts and forgets the read on its way (rule 1).
-        if (this.#read !== pending) return;
+        // A cancelled read ends in the failure branch (see #limit): this one is current.
         this.#read = null;
         this.#end(pending);
         this.#set({ tls, loading: false, loadError: null });
         this.#schedulePoll();
       },
       (failure: unknown) => {
+        // A change cancels and forgets the read on its way (rule 1).
         if (this.#read !== pending) return;
         this.#read = null;
         this.#end(pending);
@@ -207,8 +209,6 @@ export class TlsController {
     this.#set({ busy: mutation.kind, failure: null, loading: false });
     return this.#limit(pending, this.#io.mutate(mutation, pending.controller.signal)).then(
       (tls): Outcome => {
-        // Stopped since (and maybe started again): not this page's change any more.
-        if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
@@ -217,6 +217,7 @@ export class TlsController {
         return "done";
       },
       (failure: unknown): Outcome => {
+        // Stopped since (and maybe started again): not this page's change any more.
         if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
@@ -226,7 +227,9 @@ export class TlsController {
           this.#schedulePoll();
           return "confirm";
         }
-        this.#set({ busy: null, failure: { action: mutation.kind, error: failure } });
+        // Whatever became of an upload, a pending confirmation no longer holds (rule 4).
+        const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
+        this.#set({ busy: null, failure: { action: mutation.kind, error: failure }, keyChange });
         // The server may have acted, or the page is out of date (rule 3).
         this.refresh();
         return "failed";
@@ -246,7 +249,6 @@ export class TlsController {
   };
 
   dismissFailure = (): void => {
-    if (this.#stopped) return;
     this.#set({ failure: null });
   };
 
@@ -259,7 +261,6 @@ export class TlsController {
     this.#set({ preflight: { names, answer: null, busy: true, error: null } });
     this.#limit(pending, this.#io.preflight(names, pending.controller.signal)).then(
       (answer) => {
-        if (this.#check !== pending) return;
         this.#check = null;
         this.#end(pending);
         this.#set({ preflight: { names, answer, busy: false, error: null } });
@@ -275,7 +276,7 @@ export class TlsController {
 
   #begin(): Pending {
     const controller = new AbortController();
-    let expire: (error: RequestTimeout) => void = () => {};
+    let expire: (error: Error) => void = () => {};
     const expired = new Promise<never>((_resolve, reject) => {
       expire = reject;
     });
@@ -283,17 +284,24 @@ export class TlsController {
       expire(new RequestTimeout());
       controller.abort();
     }, timing.requestMs);
-    return { controller, timer, expired };
+    const cancel = () => expire(new DOMException("The request was cancelled", "AbortError"));
+    return { controller, timer, expired, cancel };
   }
 
-  /** The request's answer, or its time limit (rule 5). */
+  /**
+   * The request's answer, or its time limit (rule 5). A cancelled request
+   * always ends in the failure branch, even when the I/O answers anyway, so
+   * only a request still current ever reaches the success branch.
+   */
   #limit<T>(pending: Pending, request: Promise<T>): Promise<T> {
     return Promise.race([request, pending.expired]);
   }
 
   #end(pending: Pending, abort = false): void {
     this.#clock.clearTimeout(pending.timer);
-    if (abort) pending.controller.abort();
+    if (!abort) return;
+    pending.cancel();
+    pending.controller.abort();
   }
 
   #clearPoll(): void {

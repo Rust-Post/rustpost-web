@@ -90,7 +90,8 @@ function initialForm(tls: TlsState): AcmeForm {
     authority,
     url: authority === "custom" ? (acme?.directory ?? "") : "",
     contact: (acme?.contact ?? "").replace(/^mailto:/i, ""),
-    names: acme?.names ?? [],
+    // Only names the page offers: a name of a deleted domain can't be unticked.
+    names: (acme?.names ?? []).filter((name) => tls.candidates.some((candidate) => candidate.names.includes(name))),
     touched: Boolean(acme),
     challenge: acme?.challenge === "http-01" && tls.httpChallengeAvailable ? "http-01" : "tls-alpn-01",
     keyType: acme?.keyType === "rsa-2048" ? "rsa-2048" : "ecdsa-p256",
@@ -173,7 +174,7 @@ function AcmeStatusView({ tls, state, controller }: SectionProps) {
 
   return (
     <Box sx={{ mb: 3 }}>
-      <Facts label={t`Automatic certificate status`}>
+      <Facts>
         <Fact label={<Trans>Now</Trans>}>
           <Box component="span" role="status" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
             {running && <CircularProgress size={14} aria-hidden />}
@@ -237,7 +238,7 @@ function AcmeStatusView({ tls, state, controller }: SectionProps) {
       <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mt: 2 }}>
         <Button
           variant="outlined"
-          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <AutorenewIcon />}
+          startIcon={busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : <AutorenewIcon />}
           disabled={state.busy !== null || acme.renewRequested || running}
           onClick={() => void renew()}
         >
@@ -280,6 +281,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const update = (patch: Partial<AcmeForm>) => {
     setForm((now) => ({ ...now, ...patch }));
     setErrors({});
+    // The server's verdict was about the values before this edit.
+    if (failure) controller.dismissFailure();
   };
   const toggle = (name: string, on: boolean) =>
     update({ names: on ? [...form.names.filter((other) => other !== name), name] : form.names.filter((other) => other !== name), touched: true });
@@ -443,7 +446,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         ))}
         {fieldError("names") && <FormHelperText>{fieldError("names")}</FormHelperText>}
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mt: 1.5 }}>
-          <Button variant="outlined" onClick={check} disabled={preflight.busy} startIcon={preflight.busy ? <CircularProgress size={16} color="inherit" /> : null}>
+          <Button variant="outlined" onClick={check} disabled={preflight.busy} startIcon={preflight.busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : null}>
             <Trans>Check DNS</Trans>
           </Button>
           {preflight.answer && (
@@ -459,7 +462,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             </Typography>
           )}
         </Box>
-        {preflight.error ? <FailureAlert error={preflight.error} sx={{ mt: 1.5 }} /> : null}
+        {preflight.error ? <FailureAlert error={preflight.error} change={false} sx={{ mt: 1.5 }} /> : null}
       </FormControl>
 
       <FormControl component="fieldset" sx={{ display: "block", mb: 3 }}>
@@ -514,7 +517,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         type="submit"
         variant="contained"
         disabled={state.busy !== null}
-        startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
+        startIcon={saving ? <CircularProgress size={16} color="inherit" aria-hidden /> : null}
       >
         {tls.source === "acme" ? <Trans>Save settings</Trans> : <Trans>Use automatic certificates</Trans>}
       </Button>

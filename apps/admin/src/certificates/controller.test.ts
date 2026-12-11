@@ -1,7 +1,7 @@
 import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { Preflight, TlsState } from "../api/tls.ts";
-import { orderActive, RequestTimeout, timing, TlsController, type Clock, type ControllerState, type Mutation, type Outcome, type TlsIo } from "./controller.ts";
+import { RequestTimeout, timing, TlsController, type Clock, type ControllerState, type Mutation, type Outcome, type TlsIo } from "./controller.ts";
 
 /**
  * Model test of the controller's rules (see controller.ts). A fake server,
@@ -63,7 +63,10 @@ async function flush() {
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
 }
 
-function tlsAt(version: number, active: boolean): TlsState {
+type Status = { phase: string; renewRequested: boolean };
+
+function tlsAt(version: number, active: boolean | Status): TlsState {
+  const status: Status = typeof active === "boolean" ? { phase: active ? "ordering" : "idle", renewRequested: false } : active;
   return {
     hostname: "mail.example.org",
     source: "acme",
@@ -77,10 +80,10 @@ function tlsAt(version: number, active: boolean): TlsState {
       keyType: "ecdsa-p256",
       names: [],
       eab: false,
-      phase: active ? "ordering" : "idle",
+      phase: status.phase,
       renewAt: null,
       nextAttempt: null,
-      renewRequested: false,
+      renewRequested: status.renewRequested,
       lastError: null,
       // The server's version, so the test can tell answers apart.
       leftOut: [{ name: `v${version}`, reason: "dns.missing", detail: null, until: null }],
@@ -88,6 +91,12 @@ function tlsAt(version: number, active: boolean): TlsState {
     keys: { current: null, next: null },
     candidates: [],
   };
+}
+
+/** The model's own reading of rule 7: an order runs, or a renewal was asked for. */
+function runs(tls: TlsState | null): boolean {
+  const acme = tls?.acme;
+  return Boolean(acme && (["ordering", "authorizing", "finalizing", "downloading", "installing"].includes(acme.phase) || acme.renewRequested));
 }
 
 const versionOf = (tls: TlsState | null) => (tls ? Number(tls.acme!.leftOut[0]!.name.slice(1)) : -1);
@@ -112,7 +121,12 @@ async function runModel(seed: number, steps: number): Promise<void> {
 
   // The server.
   let version = 0;
-  let active = false;
+  let status: Status = { phase: "idle", renewRequested: false };
+  const PHASES = ["idle", "idle", "backoff", "ordering", "authorizing", "finalizing", "downloading", "installing"];
+  /** The controller should show a load error: its last read (or nothing since) failed. */
+  let loadErrorExpected = false;
+  /** Timers of the time limit are firing. */
+  let timingOut = false;
   const answers = new Map<object, Flight>();
   const flights: Flight[] = [];
   let flightSeq = 0;
@@ -131,9 +145,14 @@ async function runModel(seed: number, steps: number): Promise<void> {
   /** Bumped when the page closes; a change of an earlier page must end as refused. */
   let page = 0;
   const outcomes: { outcome: Outcome; stale: boolean }[] = [];
+  const tracked: { sentBy: number; settled: boolean }[] = [];
   const track = (promise: Promise<Outcome>) => {
-    const sentBy = page;
-    void promise.then((outcome) => outcomes.push({ outcome, stale: page !== sentBy }));
+    const entry = { sentBy: page, settled: false };
+    tracked.push(entry);
+    void promise.then((outcome) => {
+      entry.settled = true;
+      outcomes.push({ outcome, stale: page !== entry.sentBy });
+    });
   };
 
   const payload = (cert: string, key: string) => `${cert}|${key}`;
@@ -176,7 +195,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
         if (flight.settled) return;
         trace.push(`t=${now} abort #${flight.id}${ignoresAbort ? " (ignored)" : ""}`);
         // The server may have acted: the controller must read again (rule 3).
-        if (kind === "change" && !stopped) readOwed = true;
+        if (kind === "change" && !stopped) {
+          readOwed = true;
+          if (extra.mutation?.kind === "upload") ask = null;
+        }
+        if (kind === "get" && timingOut) loadErrorExpected = true;
         if (ignoresAbort) return;
         flight.settled = true;
         reject(new DOMException("The request was aborted", "AbortError"));
@@ -196,7 +219,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (random.chance(0.1)) {
       flight.outcome = { ok: false, error: random.chance(0.5) ? new ProblemError(500, { code: "server.error" }) : new ProblemError(401, { code: "auth.required" }) };
     } else if (flight.kind === "get") {
-      flight.outcome = { ok: true, value: tlsAt(version, active) };
+      flight.outcome = { ok: true, value: tlsAt(version, status) };
     } else if (flight.kind === "check") {
       flight.outcome = { ok: true, value: { results: [], hostnameAddresses: [`192.0.2.${flight.id % 250}`] } };
     } else {
@@ -207,8 +230,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
         flight.outcome = { ok: false, error: new ProblemError(409, { code: "tls.key_switch_early" }) };
       } else {
         version += 1;
-        active = random.chance(0.5);
-        flight.outcome = { ok: true, value: tlsAt(version, active) };
+        status = { phase: random.pick(PHASES), renewRequested: random.chance(0.2) };
+        flight.outcome = { ok: true, value: tlsAt(version, status) };
       }
     }
     if (flight.outcome.ok) answers.set(flight.outcome.value, flight);
@@ -224,10 +247,12 @@ async function runModel(seed: number, steps: number): Promise<void> {
     const heard = !flight.signal.aborted;
     if (outcome.ok) {
       if (heard && flight.mutation?.kind === "upload") ask = null;
+      if (heard && flight.kind !== "check") loadErrorExpected = false;
       flight.resolve(outcome.value);
       return;
     }
     const error = outcome.error;
+    if (heard && flight.kind === "get") loadErrorExpected = true;
     if (heard && flight.kind === "change" && error instanceof ProblemError) {
       if (error.code === "tls.dane_key_change") {
         const mutation = flight.mutation as Extract<Mutation, { kind: "upload" }>;
@@ -236,6 +261,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         ask = sent;
       } else {
         readOwed = true;
+        if (flight.mutation?.kind === "upload") ask = null;
       }
     }
     flight.reject(error);
@@ -245,7 +271,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (flight.settled) return;
     flight.settled = true;
     trace.push(`t=${now} network error #${flight.id}${flight.acted ? " (after the server acted)" : ""}`);
-    if (flight.kind === "change" && !flight.signal.aborted) readOwed = true;
+    if (!flight.signal.aborted) {
+      if (flight.kind === "change") readOwed = true;
+      if (flight.mutation?.kind === "upload") ask = null;
+      if (flight.kind === "get") loadErrorExpected = true;
+    }
     flight.reject(new NetworkError(new TypeError("Failed to fetch")));
   };
 
@@ -280,6 +310,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (changes.length > 1) fail("rule 2: two changes in flight");
       if (state.busy !== null && changes.length === 0) fail("rule 2: busy without a change in flight");
       if (state.busy === null && changes.length > 0) fail("rule 2: a change in flight without busy");
+      if (state.busy !== null && state.failure !== null) fail("rule 3: an old failure stays while another change runs");
+      // The read shown as running is the one in flight, and its failure is shown until a later answer.
+      if (state.loading !== inFlight("get").length > 0) fail(`loading is ${state.loading} with ${inFlight("get").length} reads in flight`);
+      if (Boolean(state.loadError) !== loadErrorExpected) fail(`load error shown: ${Boolean(state.loadError)}, expected ${loadErrorExpected}`);
       // Rule 3: after a failed change, the state is read again.
       if (readOwed) fail("rule 3: a change failed and no read followed");
       // Rule 4: the confirmation asks about the upload the server warned about last, until cancelled or replaced.
@@ -297,7 +331,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       // Rule 7: a poll is pending exactly while an order runs and nothing is on its way.
       const polls = timers.filter((timer) => timer.ms === timing.pollMs).length;
       const idle = inFlight("get").length === 0 && changes.length === 0;
-      const due = idle && orderActive(state.tls);
+      const due = idle && runs(state.tls);
       if (polls > 1) fail("rule 7: more than one poll pending");
       if (due && polls === 0) fail("rule 7: an order runs and nothing follows it");
       if (!due && polls > 0) fail("rule 7: polls while it should not");
@@ -305,6 +339,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     for (const { outcome, stale } of outcomes.splice(0)) {
       if (stale && outcome !== "refused") fail(`rule 5: a change of a closed page ended as ${outcome}`);
     }
+    if (tracked.some((entry) => entry.sentBy !== page && !entry.settled)) fail("rule 5: a change of a closed page never ended");
     if (violations.length > 0) {
       throw new Error(`seed ${seed}: ${violations.join("; ")}\n${trace.slice(-40).join("\n")}`);
     }
@@ -336,7 +371,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
         if (!due) break;
         timers = timers.filter((timer) => timer !== due);
         trace.push(`t=${now} timer ${due.ms}`);
+        timingOut = due.ms === timing.requestMs;
         due.callback();
+        timingOut = false;
         await flush();
       }
     } else if (roll < 98) {
@@ -541,6 +578,31 @@ describe("certificates controller, cases", () => {
     controller.start();
     expect(controller.getState().busy).toBeNull();
     expect(calls[1]!.signal.aborted).toBe(true);
+  });
+
+  it("ends a change at stop even when the I/O ignores the abort (found in review)", async () => {
+    const { controller } = setup();
+    controller.start();
+    const outcome = controller.run({ kind: "renew" });
+    controller.stop();
+    // The fake I/O never settles; the stop alone must end the change.
+    expect(await outcome).toBe("refused");
+  });
+
+  it("stops asking to confirm once the confirmed upload failed (found in review)", async () => {
+    const { calls, controller } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    const first = controller.run({ kind: "upload", cert: "C", key: "K", confirmKeyChange: false });
+    calls[1]!.reject(new ProblemError(409, { code: "tls.dane_key_change" }));
+    expect(await first).toBe("confirm");
+    const second = controller.confirmKeyChange();
+    // The server installed it, but the answer was lost.
+    calls[2]!.reject(new ProblemError(504, { code: "server.error" }));
+    expect(await second).toBe("failed");
+    expect(controller.getState().keyChange).toBeNull();
+    expect(controller.getState().failure?.action).toBe("upload");
+    expect(calls[3]?.kind).toBe("get");
   });
 
   it("shows only the latest DNS check", async () => {

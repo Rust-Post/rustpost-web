@@ -155,7 +155,7 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
             type="submit"
             variant="contained"
             disabled={state.busy !== null}
-            startIcon={uploading && !confirming ? <CircularProgress size={16} color="inherit" /> : null}
+            startIcon={uploading && !confirming ? <CircularProgress size={16} color="inherit" aria-hidden /> : null}
           >
             <Trans>Upload certificate</Trans>
           </Button>

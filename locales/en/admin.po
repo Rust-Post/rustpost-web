@@ -639,8 +639,8 @@ msgid "Automatic certificate settings"
 msgstr "Automatic certificate settings"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "Automatic certificate status"
-msgstr "Automatic certificate status"
+#~ msgid "Automatic certificate status"
+#~ msgstr "Automatic certificate status"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now."
@@ -4263,12 +4263,16 @@ msgid "The record holds a different key from the one this server signs with, so 
 msgstr "The record holds a different key from the one this server signs with, so receivers reject the signatures. Replace its value with the one shown here."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
+msgstr "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The record was found in DNS on {seen} and has been there long enough. You can switch now."
 msgstr "The record was found in DNS on {seen} and has been there long enough. You can switch now."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
-msgstr "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
+#~ msgid "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
+#~ msgstr "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
@@ -4434,6 +4438,10 @@ msgstr "The server stops asking this blocklist at once. You can add it again lat
 #: apps/admin/src/certificates/text.ts
 msgid "The server took too long to answer. It may still have done it: the page now shows the latest state."
 msgstr "The server took too long to answer. It may still have done it: the page now shows the latest state."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The server took too long to answer. Try again in a moment."
+msgstr "The server took too long to answer. Try again in a moment."
 
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "The server will accept mail for this domain. Then publish the DNS records it shows you."

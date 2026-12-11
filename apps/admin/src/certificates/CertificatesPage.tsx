@@ -7,15 +7,16 @@ import Skeleton from "@mui/material/Skeleton";
 import { PageHeader } from "@rustpost/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ProblemError } from "@rustpost/jmap-client";
-import { tlsApi } from "../api/tls.ts";
+import { tlsApi, type TlsState } from "../api/tls.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { Surface } from "../components/Surface.tsx";
 import { useLocale } from "../i18n/i18n.tsx";
 import { NotFoundPage } from "../shell/SimplePages.tsx";
 import { AcmeSection } from "./AcmeSection.tsx";
-import { TlsController, type Mutation, type TlsIo } from "./controller.ts";
+import { TlsController, type ControllerState, type Mutation, type TlsIo } from "./controller.ts";
 import { KeyRotation } from "./KeyRotation.tsx";
 import { ServedCertificate } from "./ServedCertificate.tsx";
+import { FailureAlert } from "./parts.tsx";
 import { noteFailure, tlsProblem } from "./text.ts";
 import { UploadSection } from "./UploadSection.tsx";
 
@@ -64,6 +65,21 @@ function useTlsController() {
   return { controller, state };
 }
 
+const keysShown = (tls: TlsState) => tls.source === "acme" || Boolean(tls.keys.next);
+
+/**
+ * A failed change whose section the state read after it hides (the file took
+ * over, the key or the ACME settings went away): shown at the top instead.
+ */
+function hiddenFailure(tls: TlsState, state: ControllerState): boolean {
+  const action = state.failure?.action;
+  if (!action) return false;
+  if (!tls.editable) return true;
+  if (action === "renew") return !tls.acme;
+  if (action === "stageKey" || action === "switchKey" || action === "discardKey") return !keysShown(tls);
+  return false;
+}
+
 /**
  * The server's TLS certificate (server docs/acme.md, section 11): what is
  * served, automatic certificates from an ACME authority, an upload, and the
@@ -107,9 +123,10 @@ function Certificates() {
           }
         >
           {tls ? <Trans>Couldn't get the latest state. The page shows what was known before.</Trans> : null}{" "}
-          {tlsProblem(state.loadError, i18n, intl)}
+          {tlsProblem(state.loadError, i18n, intl, false)}
         </Alert>
       ) : null}
+      {tls && hiddenFailure(tls, state) ? <FailureAlert error={state.failure!.error} onClose={controller.dismissFailure} sx={{ mb: 2 }} /> : null}
       {!tls ? (
         state.loadError ? null : (
           <Surface title={t`Served certificate`} padded>
@@ -127,7 +144,7 @@ function Certificates() {
             <>
               <AcmeSection tls={tls} state={state} controller={controller} />
               <UploadSection tls={tls} state={state} controller={controller} />
-              {(tls.source === "acme" || tls.keys.next) && <KeyRotation tls={tls} state={state} controller={controller} />}
+              {keysShown(tls) && <KeyRotation tls={tls} state={state} controller={controller} />}
             </>
           )}
         </>
