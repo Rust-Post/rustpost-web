@@ -142,7 +142,10 @@ export class MailStore {
   #emailState: string | null = null;
   /** Bumped when the list's folder or search changes; stale answers are dropped. */
   #generation = 0;
-  /** Bumped by every local change; a refresh that started before one is dropped. */
+  /**
+   * Bumped when a local change starts and when it ends: the answer to a read
+   * that started before either may be from before the change, and is dropped.
+   */
   #mutations = 0;
   #onError: (error: unknown) => void = () => {};
 
@@ -272,7 +275,36 @@ export class MailStore {
     };
   }
 
-  async #loadList(generation: number, position: number, limit: number, append: boolean) {
+  /**
+   * The open list up to `depth` rows, of which `ids` were read: a query answers
+   * only so many (256). Null if the list changed meanwhile.
+   */
+  async #readRest(ids: Id[], queryState: string, depth: number): Promise<{ ids: Id[]; emails: ListEmail[] } | null> {
+    const all = [...ids];
+    const emails: ListEmail[] = [];
+    while (all.length < depth) {
+      const batch = this.client.batch();
+      const query = batch.call("Email/query", {
+        accountId: this.accountId,
+        filter: this.#filter(),
+        sort: SORT,
+        position: all.length,
+        limit: depth - all.length,
+        calculateTotal: true,
+      });
+      const get = batch.call("Email/get", { accountId: this.accountId, "#ids": query.ref("/ids"), properties: this.#listProperties() });
+      const result = await batch.send();
+      const page = result.get(query);
+      if (page.queryState !== queryState) return null;
+      if (page.ids.length === 0) break;
+      all.push(...page.ids);
+      emails.push(...(result.get(get).list as ListEmail[]));
+    }
+    return { ids: all, emails };
+  }
+
+  async #loadList(generation: number, position: number, limit: number, append: boolean): Promise<void> {
+    const mutations = this.#mutations;
     const batch = this.client.batch();
     const query = batch.call("Email/query", {
       accountId: this.accountId,
@@ -291,16 +323,17 @@ export class MailStore {
     if (generation !== this.#generation) return;
     const queryResponse = result.get(query);
     const getResponse = result.get(get);
-    if (append && queryResponse.queryState !== this.#queryState) {
-      // The list changed underneath; start over rather than mix two versions.
-      await this.#loadList(generation, 0, position + limit, false);
-      return;
-    }
+    // The list changed underneath: start over rather than mix two versions.
+    const startOver = () => this.#loadList(generation, 0, position + limit, false);
+    if (append && queryResponse.queryState !== this.#queryState) return startOver();
+    const rest = append ? { ids: [...this.#state.ids, ...queryResponse.ids], emails: [] } : await this.#readRest(queryResponse.ids, queryResponse.queryState, Math.min(limit, queryResponse.total ?? 0));
+    if (generation !== this.#generation) return;
+    if (!rest || mutations !== this.#mutations) return startOver();
     this.#queryState = queryResponse.queryState;
     this.#emailState = getResponse.state;
     const emails = { ...this.#state.emails };
-    for (const email of getResponse.list) emails[email.id] = email as ListEmail;
-    const ids = append ? [...this.#state.ids, ...queryResponse.ids] : queryResponse.ids;
+    for (const email of [...(getResponse.list as ListEmail[]), ...rest.emails]) emails[email.id] = email;
+    const { ids } = rest;
     this.#set({
       listStatus: "ready",
       ids,
@@ -312,11 +345,13 @@ export class MailStore {
 
   /**
    * Polling step: asks for mailboxes, the current query and the Email state in
-   * one request, and only fetches or redraws what changed.
+   * one request, and only fetches or redraws what changed. It reads at least
+   * `depth` rows, and all those on screen.
    */
-  async refresh(): Promise<void> {
+  async refresh(depth = 0): Promise<void> {
     const { mailboxId } = this.#state;
     if (!mailboxId) return;
+    const wanted = Math.max(PAGE_SIZE, this.#state.ids.length, depth);
     const generation = this.#generation;
     const mutations = this.#mutations;
     const batch = this.client.batch();
@@ -326,7 +361,7 @@ export class MailStore {
       filter: this.#filter(),
       sort: SORT,
       position: 0,
-      limit: Math.max(PAGE_SIZE, this.#state.ids.length),
+      limit: wanted,
       calculateTotal: true,
     });
     const state = batch.call("Email/get", { accountId: this.accountId, ids: [], properties: ["id"] });
@@ -347,18 +382,21 @@ export class MailStore {
       ids: queryResponse.ids,
       properties: this.#listProperties(),
     });
+    const rest = await this.#readRest(queryResponse.ids, queryResponse.queryState, Math.min(wanted, queryResponse.total ?? 0));
     if (generation !== this.#generation || mutations !== this.#mutations) return;
+    if (!rest) return this.refresh(depth);
     this.#queryState = queryResponse.queryState;
     this.#emailState = get.state;
+    const list = [...(get.list as ListEmail[]), ...rest.emails];
     const emails = { ...this.#state.emails };
-    for (const email of get.list) emails[email.id] = email as ListEmail;
+    for (const email of list) emails[email.id] = email;
     // Full messages whose keywords or folders changed elsewhere follow along.
     const messages = { ...this.#state.messages };
-    for (const email of get.list) {
+    for (const email of list) {
       const full = messages[email.id]?.email;
       if (full) messages[email.id] = { status: "ready", email: { ...full, keywords: email.keywords, mailboxIds: email.mailboxIds } };
     }
-    const ids = queryResponse.ids;
+    const ids = rest.ids;
     this.#set({
       ids,
       total: queryResponse.total ?? ids.length,
@@ -433,7 +471,12 @@ export class MailStore {
   // 2. What the user selected since then stays selected.
   // 3. After a change, whatever became of it, the next refresh reads the list
   //    again, even when the server's states say that nothing changed: the
-  //    rows on screen may not be the server's.
+  //    rows on screen may not be the server's. It reads as many rows as
+  //    there were before the change.
+  // 4. What was read before a change ended does not replace what is on screen.
+  // 5. Deleting for good deletes only what the server says, asked then, is
+  //    in the folder it is deleted from: a list can be wrong, and this
+  //    cannot be undone.
 
   /** Puts back what a failed change took out of the list, where the list is still as the change left it (rules 1 and 2). */
   #takeBack(before: MailState, after: MailState) {
@@ -448,10 +491,16 @@ export class MailStore {
   }
 
   /** Reads the list and the folders from the server, whatever their states say (rule 3). */
-  #resync(): Promise<void> {
+  #resync(depth = 0): Promise<void> {
     this.#queryState = null;
     this.#mailboxState = null;
-    return this.refresh();
+    return this.refresh(depth);
+  }
+
+  /** A change ended: the server made it, refused it or was never asked (rules 3 and 4). */
+  #settled(depth = 0): Promise<void> {
+    this.#mutations++;
+    return this.#resync(depth);
   }
 
   /**
@@ -525,6 +574,8 @@ export class MailStore {
     } catch (error) {
       revert(changed);
       this.#onError(error);
+    } finally {
+      this.#mutations++;
     }
   }
 
@@ -596,13 +647,13 @@ export class MailStore {
     });
     try {
       const accepted = await this.#updateEmails(Object.fromEntries(moving.map((id) => [id, patch()])));
-      void this.#resync().catch(this.report);
+      void this.#settled(before.ids.length).catch(this.report);
       return accepted.length > 0 ? { ids: accepted, from, to } : null;
     } catch (error) {
       this.#takeBack(before, after);
       this.#onError(error);
       // Said already; the poller asks again.
-      void this.#resync().catch(() => {});
+      void this.#settled(before.ids.length).catch(() => {});
       return null;
     }
   }
@@ -635,27 +686,41 @@ export class MailStore {
     } catch (error) {
       this.#onError(error);
     }
-    await this.#resync().catch(this.report);
+    await this.#settled().catch(this.report);
   }
 
   /** Deletes emails for good (`Email/set destroy`). Only used in the trash, after confirmation. */
   async destroy(ids: Id[]): Promise<number> {
-    const destroying = ids.filter((id) => this.#state.emails[id]);
-    if (destroying.length === 0) return 0;
+    const folder = this.#state.mailboxId;
+    const asked = ids.filter((id) => this.#state.emails[id]);
+    if (!folder || asked.length === 0) return 0;
+    let destroying: Id[];
+    try {
+      // Rule 5.
+      const response = await this.client.call("Email/get", { accountId: this.accountId, ids: asked, properties: ["id", "mailboxIds"] });
+      destroying = response.list.filter((email) => email.mailboxIds[folder]).map((email) => email.id);
+    } catch (error) {
+      this.#onError(error);
+      return 0;
+    }
+    if (destroying.length === 0) {
+      void this.#resync().catch(this.report);
+      return 0;
+    }
     this.#mutations++;
     const before = this.#state;
-    this.#removeLocally(destroying, null);
+    if (before.mailboxId === folder) this.#removeLocally(destroying, null);
     const after = this.#state;
     try {
       const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: destroying });
       const refused = Object.entries(response.notDestroyed ?? {});
       if (refused.length > 0) this.#onError(new MethodError("Email/set", refused[0]![0], { ...refused[0]![1] }));
-      void this.#resync().catch(this.report);
+      void this.#settled(before.ids.length).catch(this.report);
       return response.destroyed?.length ?? 0;
     } catch (error) {
       this.#takeBack(before, after);
       this.#onError(error);
-      void this.#resync().catch(() => {});
+      void this.#settled(before.ids.length).catch(() => {});
       return 0;
     }
   }
@@ -677,8 +742,12 @@ export class MailStore {
     const ids = await this.allIdsIn(mailboxId);
     if (ids.length === 0) return 0;
     this.#mutations++;
-    const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
-    await this.#resync().catch(this.report);
+    let response;
+    try {
+      response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
+    } finally {
+      await this.#settled().catch(this.report);
+    }
     if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
     return response.destroyed?.length ?? 0;
   }
@@ -687,7 +756,7 @@ export class MailStore {
 
   async #mailboxSet(args: { create?: Record<string, unknown>; update?: Record<Id, PatchObject>; destroy?: Id[]; onDestroyRemoveEmails?: boolean }): Promise<SetResult> {
     this.#mutations++;
-    const response = await this.client.call("Mailbox/set", { accountId: this.accountId, ...args });
+    const response = await this.client.call("Mailbox/set", { accountId: this.accountId, ...args }).finally(() => void this.#mutations++);
     const error =
       Object.values(response.notCreated ?? {})[0] ?? Object.values(response.notUpdated ?? {})[0] ?? Object.values(response.notDestroyed ?? {})[0];
     await this.reloadMailboxes();
