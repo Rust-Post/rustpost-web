@@ -1,6 +1,6 @@
 import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
-import { htmlDocument, htmlToText, isBlankHtml, prepareEmailHtml } from "./html.ts";
+import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml } from "./html.ts";
 
 export interface DraftAttachment {
   key: string;
@@ -240,9 +240,9 @@ export class DraftController {
     const state = this.#state;
     const identity = this.identity();
     const drafts = this.#env.mailbox("drafts");
-    const { html, cids } = prepareEmailHtml(state.html);
-    const attachments = state.attachments
-      .filter((attachment) => attachment.status === "ready" && attachment.blobId)
+    const ready = state.attachments.filter((attachment) => attachment.status === "ready" && attachment.blobId);
+    const { html, cids } = prepareEmailHtml(state.html, inlineCids(ready));
+    const attachments = ready
       .filter((attachment) => !attachment.inline || (attachment.cid && cids.has(attachment.cid)))
       .map((attachment) => ({
         blobId: attachment.blobId,

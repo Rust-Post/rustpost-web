@@ -2,7 +2,7 @@ import type { Email } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import { AddressBook, parseAddresses, SeenAddressSource } from "./addresses.ts";
 import { normalizeLink } from "./extensions.ts";
-import { cleanPastedHtml, htmlToText, prepareEmailHtml } from "./html.ts";
+import { cleanPastedHtml, htmlToText, inlineCids, prepareEmailHtml } from "./html.ts";
 import { forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { signatureHtml } from "./signature.ts";
 
@@ -68,9 +68,20 @@ describe("plain-text alternative", () => {
   });
 
   it("points inline images at their parts and drops local-only previews", () => {
-    const { html, cids } = prepareEmailHtml('<p><img src="blob:x/1" data-cid="a1@rustpost"><img src="blob:x/2"></p>');
+    const { html, cids } = prepareEmailHtml('<p><img src="blob:x/1" data-cid="a1@rustpost"><img src="blob:x/2"></p>', ["a1@rustpost", "unused@rustpost"]);
     expect(html).toBe('<p><img src="cid:a1@rustpost"></p>');
     expect([...cids]).toEqual(["a1@rustpost"]);
+  });
+
+  it("lists the Content-IDs of inline parts only", () => {
+    expect(inlineCids([{ inline: false, cid: "a@c" }, { inline: true, cid: "b@c" }, { inline: true }])).toEqual(["b@c"]);
+  });
+
+  it("drops inline images whose part is not going out", () => {
+    const html = '<p><img src="blob:x/1" data-cid="a1@rustpost"><img src="https://x.example/a.png" data-cid="a2@rustpost"></p>';
+    expect(prepareEmailHtml(html, [])).toEqual({ html: "<p></p>", cids: new Set() });
+    expect(prepareEmailHtml(html, ["A1@rustpost"])).toEqual({ html: "<p></p>", cids: new Set() });
+    expect(prepareEmailHtml('<p><img src="https://x.example/a.png" data-cid=""><img src=" CID:a1@rustpost"></p>', ["a1@rustpost"])).toEqual({ html: "<p></p>", cids: new Set() });
   });
 
   it("drops inline images whose Content-ID could not travel in a header", () => {
@@ -78,10 +89,9 @@ describe("plain-text alternative", () => {
       const image = document.createElement("img");
       image.setAttribute("src", "blob:x/1");
       image.setAttribute("data-cid", cid);
-      expect(prepareEmailHtml(`<p>${image.outerHTML}</p>`), JSON.stringify(cid)).toEqual({ html: "<p></p>", cids: new Set() });
+      expect(prepareEmailHtml(`<p>${image.outerHTML}</p>`, [cid]), JSON.stringify(cid)).toEqual({ html: "<p></p>", cids: new Set() });
     }
-    expect(prepareEmailHtml('<p><img src="https://x.example/a.png" data-cid="a<b@c"></p>')).toEqual({ html: "<p></p>", cids: new Set() });
-    expect(prepareEmailHtml(`<p><img src="blob:x/1" data-cid="o'k@c"></p>`)).toEqual({ html: `<p><img src="cid:o'k@c"></p>`, cids: new Set(["o'k@c"]) });
+    expect(prepareEmailHtml(`<p><img src="blob:x/1" data-cid="o'k@c"></p>`, ["o'k@c"])).toEqual({ html: `<p><img src="cid:o'k@c"></p>`, cids: new Set(["o'k@c"]) });
   });
 
   it("normalizes links and refuses dangerous schemes", () => {
@@ -190,7 +200,7 @@ describe("reply and forward", () => {
     for (const received of ["Image001.PNG@01DA", "a\u0085b@c"]) {
       const email: Email = { ...original, bodyValues: { ...original.bodyValues, "2": { value: `<p><img src="cid:${received}"></p>`, isEncodingProblem: false, isTruncated: false } } };
       const quote = quotedBody(email, new Map([[received.toLowerCase(), { url: "blob:local/1", cid: "n1@rustpost" }]]));
-      expect(prepareEmailHtml(quote)).toEqual({ html: '<p><img src="cid:n1@rustpost"></p>', cids: new Set(["n1@rustpost"]) });
+      expect(prepareEmailHtml(quote, ["n1@rustpost"])).toEqual({ html: '<p><img src="cid:n1@rustpost"></p>', cids: new Set(["n1@rustpost"]) });
     }
   });
 

@@ -203,28 +203,38 @@ export function cleanPastedHtml(html: string): string {
   return cleaned.replace(/(&nbsp;| )/g, " ");
 }
 
-/**
- * Characters a Content-ID never holds: the header wraps it in `<…>`, and it
- * has no double quotes, spaces or controls. `data-cid` can come from a received
- * message (a quoted or forwarded inline image), so it is checked here.
- */
+/** The Content-IDs of the inline parts among `attachments`. */
+export function inlineCids(attachments: { inline?: boolean; cid?: string }[]): string[] {
+  return attachments.flatMap((attachment) => (attachment.inline && attachment.cid ? [attachment.cid] : []));
+}
+
+/** Characters a Content-ID never holds: the header wraps it in `<…>`, and it has no double quotes, spaces or controls. */
 const NOT_IN_CONTENT_ID = /[<>"\s\x00-\x1f\x7f-\x9f]/;
 
 /**
  * The HTML that leaves: inline images point at their parts by Content-ID
- * (`cid:`), and editor-only attributes are gone. Images that are only local
- * previews without a part, or whose Content-ID is malformed, are dropped.
+ * (`cid:`), and editor-only attributes are gone. `parts` are the Content-IDs
+ * of the inline parts that go out with the HTML; `cids` are the ones it uses.
+ *
+ * 1. Every `cid:` in the result is an id from `parts`. `data-cid` is editor
+ *    markup and only selects the part.
+ * 2. An image without a part (a local preview, a failed upload, a `cid:`
+ *    that did not come from here) is dropped.
+ * 3. A malformed Content-ID is never written, even when a part has it.
  */
-export function prepareEmailHtml(html: string): { html: string; cids: Set<string> } {
+export function prepareEmailHtml(html: string, parts: Iterable<string>): { html: string; cids: Set<string> } {
+  const known = new Map<string, string>();
+  for (const cid of parts) if (!NOT_IN_CONTENT_ID.test(cid)) known.set(cid, cid);
   const doc = parse(html);
   const cids = new Set<string>();
   for (const image of Array.from(doc.body.querySelectorAll("img"))) {
-    const cid = image.getAttribute("data-cid");
-    if (cid && !NOT_IN_CONTENT_ID.test(cid)) {
+    const selector = image.getAttribute("data-cid");
+    const cid = selector === null ? undefined : known.get(selector);
+    if (cid) {
       image.setAttribute("src", `cid:${cid}`);
       image.removeAttribute("data-cid");
       cids.add(cid);
-    } else if (cid || /^blob:/i.test(image.getAttribute("src") ?? "")) {
+    } else if (selector !== null || /^\s*(blob|cid):/i.test(image.getAttribute("src") ?? "")) {
       image.remove();
     }
   }
