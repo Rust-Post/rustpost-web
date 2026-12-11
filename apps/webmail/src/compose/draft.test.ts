@@ -642,6 +642,128 @@ describe("DraftController", () => {
       expect(inSent()).toBe(1);
     });
 
+    it.each([
+      ["a stored one", { saved: true }],
+      ["one that is stored with it", {}],
+    ])("keeps what is changed meanwhile as a message of its own: %s", async (_name, options) => {
+      const { controller, outcome, go, inDrafts, inSent, server } = await sending(options);
+      controller.update({ html: "<p>One more thing</p>" });
+      const closing = controller.close();
+      go();
+      expect(await outcome).toMatchObject({ ok: false, problem: "alreadySent" });
+      expect(await closing).toEqual({ ok: false, problem: null });
+      expect(controller.getState()).toMatchObject({ sending: false, dirty: true, html: "<p>One more thing</p>" });
+      expect(inSent()).toBe(1);
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(inSent()).toBe(1);
+      await vi.waitFor(() => expect(inDrafts()).toBe(1));
+      const draft = server.emails.find((email) => email.id === controller.getState().draftId)!;
+      expect(draft.mailboxIds).toEqual({ [MAILBOX.drafts]: true });
+    });
+
+    it.each<[string, (controller: DraftController) => void]>([
+      ["the subject", (controller) => controller.update({ subject: "Trip, later" })],
+      ["the recipients", (controller) => controller.update({ cc: [recipient({ name: null, email: "eva@example.org" })] })],
+      ["the address it is sent from", (controller) => controller.update({ identityId: "I2" })],
+      ["a file", (controller) => void controller.addFiles([{ blob: new Blob(["x"]), name: "a.pdf", type: "application/pdf" }])],
+    ])("stays open when %s changed meanwhile, and the list catches up", async (_name, change) => {
+      const { controller, outcome, go, savedCount } = await sending({ saved: true });
+      change(controller);
+      const before = savedCount();
+      go();
+      expect(await outcome).toMatchObject({ ok: false, problem: "alreadySent" });
+      expect(savedCount()).toBe(before + 1);
+    });
+
+    it("sends what was changed meanwhile when it is sent again", async () => {
+      const { controller, outcome, go, inSent, inDrafts } = await sending({ saved: true });
+      controller.update({ html: "<p>One more thing</p>" });
+      go();
+      await outcome;
+      expect((await controller.send()).ok).toBe(true);
+      expect(inSent()).toBe(2);
+      await vi.waitFor(() => expect(inDrafts()).toBe(0));
+    });
+
+    it("keeps nothing when what was changed meanwhile was changed back, or is discarded", async () => {
+      for (const then of ["back", "discard"]) {
+        const { controller, outcome, go, inDrafts } = await sending({ saved: true });
+        const { html } = controller.getState();
+        controller.update({ html: "<p>One more thing</p>" });
+        if (then === "back") controller.update({ html });
+        else void controller.discard();
+        go();
+        expect((await outcome).ok, then).toBe(true);
+        await vi.waitFor(() => expect(inDrafts(), then).toBe(0));
+      }
+    });
+
+    it("is over with a protected message that went out to some, when the server has a copy", async () => {
+      const { client, clock } = setup();
+      const send = vi.fn(async () => ({ ok: true as const, emailId: "E9", failed: ["bo@remote.test"] }));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { send, save: vi.fn() } },
+        { to: [recipient({ name: null, email: "bo@remote.test" })], subject: "Door code", encrypt: true },
+      );
+      expect(await controller.send()).toEqual({ ok: true, emailId: "E9", failed: ["bo@remote.test"] });
+    });
+
+    it("keeps a protected message that went out to some, when there is no other copy", async () => {
+      const { client, clock } = setup();
+      const send = vi.fn(async () => ({ ok: true as const, emailId: null, failed: ["bo@remote.test"] }));
+      const save = vi.fn(async () => ({ ok: true as const, draftId: "E10" }));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { send, save } },
+        { to: [recipient({ name: null, email: "bo@remote.test" })], subject: "Door code", encrypt: true },
+      );
+      expect(await controller.send()).toEqual({ ok: false, notTo: ["bo@remote.test"] });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(controller.getState()).toMatchObject({ subject: "Door code", draftId: "E10" });
+    });
+
+    it("says only once that it went out", async () => {
+      const { controller, client } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "One" });
+      await controller.save();
+      const batch = client.batch.bind(client);
+      const submits = vi.spyOn(client, "batch");
+      const sending = (then: () => Promise<void> | void, arrives: boolean) =>
+        submits.mockImplementationOnce(() => {
+          const real = batch();
+          const send = real.send.bind(real);
+          real.send = async (...args) => {
+            await then();
+            if (!arrives) throw new TypeError("network");
+            return send(...args);
+          };
+          return real;
+        });
+      sending(() => {}, false);
+      expect((await controller.send()).ok).toBe(false);
+      submits.mockImplementationOnce(batch); // the look
+      sending(() => controller.update({ subject: "Two" }), true);
+      expect(await controller.send()).toMatchObject({ ok: false, problem: "alreadySent" });
+      expect((await controller.send()).ok).toBe(true);
+    });
+
+    it("keeps what is changed while a protected message is sent", async () => {
+      const { client, clock } = setup();
+      const gate = deferred<void>();
+      const send = vi.fn(async () => (await gate.promise, { ok: true as const, emailId: "E9", failed: ["bo@remote.test"] }));
+      const save = vi.fn(async () => ({ ok: true as const, draftId: "E10" }));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { send, save } },
+        { to: [recipient({ name: null, email: "bo@remote.test" })], subject: "Door code", encrypt: true },
+      );
+      const outcome = controller.send();
+      await vi.waitFor(() => expect(send).toHaveBeenCalled());
+      controller.update({ subject: "Door code, new" });
+      gate.resolve();
+      expect(await outcome).toEqual({ ok: false, problem: "alreadySent", failed: ["bo@remote.test"] });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(controller.getState()).toMatchObject({ subject: "Door code, new", draftId: "E10", dirty: false });
+    });
+
     it("closes once it is sent", async () => {
       const { controller, outcome, go, inDrafts } = await sending({ saved: true });
       let closed = false;
@@ -998,6 +1120,35 @@ describe("DraftController", () => {
         expect((await again.send()).ok).toBe(true);
       }
       expect(server.requests.flatMap((request) => request.methodCalls).some(([name]) => name === "EmailSubmission/get")).toBe(false);
+    });
+
+    it("asks nothing before it sends a reopened draft that is to be signed or encrypted", async () => {
+      const { client, clock } = setup();
+      const send = vi.fn(async () => ({ ok: true as const, emailId: "E9" }));
+      const call = vi.spyOn(client, "call").mockRejectedValue(new TypeError("offline"));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { send, save: vi.fn() } },
+        { draftId: "E1", to: [recipient({ name: null, email: "ana@example.org" })], encrypt: true },
+      );
+      expect((await controller.send()).ok).toBe(true);
+      expect(call.mock.calls.filter(([name]) => name === "EmailSubmission/get")).toHaveLength(0);
+    });
+
+    it.each(["put elsewhere", "left alone"])("looks again when mail changes before it moves what went out (the message is %s)", async (what) => {
+      const { controller, client, server, online, draftId } = await lost({ arrived: true, look: "fails" });
+      const set = (change: Record<string, unknown>) => call("Email/set", { accountId: ACCOUNT_ID, update: { [draftId]: change } });
+      const call = client.call.bind(client);
+      await set({ mailboxIds: { [MAILBOX.drafts]: true } });
+      let reads = 0;
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        const answer = await call(name, args, signal);
+        if (name === "Email/get" && ++reads === 1) await set(what === "left alone" ? { "keywords/$flagged": true } : { mailboxIds: { [MAILBOX.trash]: true } });
+        return answer;
+      });
+      online();
+      await controller.discard();
+      await vi.waitFor(() => expect(reads).toBe(2));
+      await vi.waitFor(() => expect(server.emails.find((email) => email.id === draftId)!.mailboxIds).toEqual({ [what === "left alone" ? MAILBOX.sent : MAILBOX.trash]: true }));
     });
 
     it("leaves what went out where the person put it", async () => {

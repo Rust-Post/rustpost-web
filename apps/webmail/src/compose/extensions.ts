@@ -1,4 +1,4 @@
-import { mergeAttributes, Node as TiptapNode, type Editor, type Extensions } from "@tiptap/core";
+import { Extension, mergeAttributes, Node as TiptapNode, type Editor, type Extensions } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
@@ -60,6 +60,13 @@ export function removeImage(editor: Editor, cid: string): void {
   editor.view.dispatch(tr.setMeta("addToHistory", false));
 }
 
+/** Ctrl+Enter sends the message (Composer.tsx): the editor would put a line break into it first. */
+const SendShortcut = Extension.create({
+  name: "sendShortcut",
+  priority: 1000,
+  addKeyboardShortcuts: () => ({ "Ctrl-Enter": () => true, "Meta-Enter": () => true }),
+});
+
 /** The editor's features: TipTap's MIT core only (no Pro extensions). */
 export function editorExtensions(placeholder: string): Extensions {
   return [
@@ -76,6 +83,7 @@ export function editorExtensions(placeholder: string): Extensions {
         isAllowedUri: (url, context) => /^(https?:|mailto:)/i.test(url) && context.defaultValidate(url),
       },
     }),
+    SendShortcut,
     InlineImage,
     Signature,
     Placeholder.configure({ placeholder }),

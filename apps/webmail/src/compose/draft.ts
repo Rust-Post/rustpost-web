@@ -1,4 +1,4 @@
-import { NetworkError, ProblemError, type EmailAddress, type EmailSubmission, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
+import { MethodError, NetworkError, ProblemError, type EmailAddress, type EmailSubmission, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
 import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml, shownCids } from "./html.ts";
 
@@ -66,7 +66,8 @@ export type Notice = { text: string; kind?: SendProblem } | { crypto: CryptoProb
 export type SendOutcome =
   | { ok: true; /** Null when it is not known. */ emailId: Id | null; /** Recipients it did not go out to. */ failed?: string[] }
   | { ok: false; crypto: CryptoProblem }
-  | { ok: false; problem: SendProblem }
+  | { ok: false; problem: SendProblem; /** Recipients that the message sent before the changes did not go out to. */ failed?: string[] }
+  | { ok: false; /** It went out, but not to these, and the server has no copy of it: the composer does. */ notTo: string[] }
   | { ok: false; setError: SetError }
   | { ok: false; error: unknown };
 
@@ -100,7 +101,7 @@ export interface DraftEnvironment {
   onSaved?: () => void;
   protected?: ProtectedHooks;
   /** The bytes of an uploaded attachment (signing downloads what it signs). */
-  download?: (blobId: Id, name: string, type: string) => Promise<Blob>;
+  download?: (blobId: Id, name: string, type: string, signal?: AbortSignal) => Promise<Blob>;
   /** Encrypted drafts are saved less often (section 2.4). */
   encryptedAutosaveMs?: number;
 }
@@ -113,6 +114,8 @@ export const ENCRYPTED_AUTOSAVE_MS = 30_000;
 const SAVE_TIMEOUT_MS = 60_000;
 const DESTROY_TIMEOUT_MS = 30_000;
 const LOOK_TIMEOUT_MS = 10_000;
+/** How often moving a sent message is tried while other mail changes. */
+const MOVE_TRIES = 5;
 /** A send that takes this long counts as one without an answer (rule 6). */
 const SEND_TIMEOUT_MS = 120_000;
 /** A protected message carries its attachments: it is built and uploaded first. */
@@ -175,7 +178,8 @@ export function newContentId(): string {
  *    sent message: it is looked up before it is sent again or destroyed. If it
  *    went out and was changed since, the person is told before it goes again.
  *    Only the server's record of what it sent tells, and only of this time: a
- *    reopened draft can have been sent before.
+ *    reopened draft can have been sent before. What was changed while the
+ *    message was on its way stays, as a message of its own.
  * 7. Over is over: after it was sent, discarded or closed, nothing is sent or
  *    saved any more. The same goes for an attempt that took too long.
  * 8. What to send or destroy is decided after the last wait, not before: the
@@ -191,6 +195,8 @@ export class DraftController {
   #saving: Promise<boolean> | null = null;
   #sending: Promise<SendOutcome> | null = null;
   #sent = false;
+  /** What the last send was to send, once there was one. */
+  #going: string | null = null;
   /** The versions that were sent without an answer (rule 6). */
   readonly #doubts = new Set<Id>();
   /** The reopened draft, until it is known what the server had sent before, and the submissions of that. */
@@ -308,10 +314,10 @@ export class DraftController {
   }
 
   /** Bytes of an attachment for a protected message: kept here, or downloaded. */
-  async attachmentBytes(attachment: DraftAttachment): Promise<Uint8Array> {
+  async attachmentBytes(attachment: DraftAttachment, signal?: AbortSignal): Promise<Uint8Array> {
     if (attachment.local) return new Uint8Array(await attachment.local.arrayBuffer());
     if (!attachment.blobId || !this.#env.download) throw new Error("attachment not available");
-    return new Uint8Array(await (await this.#env.download(attachment.blobId, attachment.name, attachment.type)).arrayBuffer());
+    return new Uint8Array(await (await this.#env.download(attachment.blobId, attachment.name, attachment.type, signal)).arrayBuffer());
   }
 
   /** Whether the person chose what to sign or encrypt; the defaults do not apply then. */
@@ -405,8 +411,17 @@ export class DraftController {
   #moveToSent(id: Id): void {
     const { client, accountId, mailbox } = this.#env;
     within(DESTROY_TIMEOUT_MS, async (signal) => {
-      const { list } = await client.call("Email/get", { accountId, ids: [id], properties: ["id", "mailboxIds"] }, signal);
-      if (list.some((email) => email.mailboxIds[mailbox("drafts") ?? ""])) await client.call("Email/set", { accountId, update: { [id]: this.#sentPatch() } }, signal);
+      // Mail can change between the two: then it is looked at again.
+      for (let tries = 0; tries < MOVE_TRIES; tries++) {
+        const { list, state } = await client.call("Email/get", { accountId, ids: [id], properties: ["id", "mailboxIds"] }, signal);
+        if (!list.some((email) => email.mailboxIds[mailbox("drafts") ?? ""])) return;
+        try {
+          await client.call("Email/set", { accountId, ifInState: state, update: { [id]: this.#sentPatch() } }, signal);
+          return;
+        } catch (error) {
+          if (!(error instanceof MethodError && error.type === "stateMismatch")) throw error;
+        }
+      }
     })
       .catch(() => {})
       .then(() => this.#env.onSaved?.());
@@ -427,6 +442,18 @@ export class DraftController {
     this.#untold = null;
     if (!id) return null;
     return id === this.#state.draftId && !this.#state.dirty ? { ok: true, emailId: id } : { ok: false, problem: "alreadySent" };
+  }
+
+  /** How the message is sent when it is to be signed or encrypted. */
+  #protected(): ProtectedHooks | null {
+    return this.#state.sign || this.#state.encrypt ? (this.#env.protected ?? null) : null;
+  }
+
+  /** What the person wrote, to tell whether it changed. */
+  #content(): string {
+    const { identityId, subject, html } = this.#state;
+    const { to, cc, bcc } = this.emailObject();
+    return JSON.stringify([identityId, to, cc, bcc, subject, html, this.#parts().map((attachment) => attachment.key)]);
   }
 
   /** What a message cannot be stored or sent without. */
@@ -570,6 +597,19 @@ export class DraftController {
       .catch((error: unknown): SendOutcome => ({ ok: false, error }))
       .then((outcome) => {
         this.#sending = null;
+        const changed = this.#going !== null && this.#content() !== this.#going;
+        const notTo = outcome.ok && !outcome.emailId && outcome.failed?.length ? outcome.failed : null;
+        if (outcome.ok && !this.#disposed && (changed || notTo)) {
+          // The message is sent, and what the composer holds is not, or is nowhere else.
+          if (outcome.emailId) {
+            this.#stored.delete(outcome.emailId);
+            this.#doubts.delete(outcome.emailId);
+          }
+          this.#set({ sending: false, draftId: null, saveStatus: "idle", savedAt: null });
+          this.update({});
+          this.#env.onSaved?.();
+          return notTo && !changed ? { ok: false, notTo } : { ok: false, problem: "alreadySent", failed: outcome.failed };
+        }
         if (outcome.ok) {
           this.#sent = true;
           this.dispose();
@@ -594,23 +634,26 @@ export class DraftController {
     if (this.#lacking()) await this.#prepare();
     const earlier = this.#doubts.size > 0 || this.#untold ? await this.#earlierSend() : null;
     if (earlier) return earlier;
-    if (this.#reopened && this.#reopened === this.#state.draftId && !this.#state.dirty) {
+    // A protected message is stored anew.
+    if (this.#reopened && this.#reopened === this.#state.draftId && !this.#state.dirty && !this.#protected()) {
       const before = await this.#submissions().catch(() => null);
-      // Nothing was sent: not the error of a request that may have arrived.
-      if (!before) return { ok: false, setError: { type: "serverFail" } };
-      for (const { id } of before) this.#sentBefore.add(id);
-      this.#reopened = null;
+      for (const { id } of before ?? []) this.#sentBefore.add(id);
+      if (before) this.#reopened = null;
     }
     // From here to the request nothing waits (rule 8).
     if (this.#disposed) throw new Error("the message is over");
     const problem = this.problem();
     if (problem) return { ok: false, problem };
-    if ((this.#state.sign || this.#state.encrypt) && this.#env.protected) return within(PROTECTED_TIMEOUT_MS, (signal) => this.#env.protected!.send(this, signal));
+    this.#going = this.#content();
+    const hooks = this.#protected();
+    if (hooks) return within(PROTECTED_TIMEOUT_MS, (signal) => hooks.send(this, signal));
     const state = this.#state;
     const version = this.#version;
     const keys = this.#storable();
     const identity = this.identity()!;
     const current = Boolean(state.draftId) && !state.dirty;
+    // Not known whether it was sent before. Nothing is sent now: that is not the error of a request that may have arrived.
+    if (current && state.draftId === this.#reopened) return { ok: false, setError: { type: "serverFail" } };
     const batch = this.#env.client.batch();
     const store = current ? null : batch.call("Email/set", { accountId: this.#env.accountId, create: { d1: this.emailObject() } });
     const submit = batch.call("EmailSubmission/set", {

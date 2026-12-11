@@ -112,6 +112,33 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(await sendProtected(store, input({}))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
   }, 60_000);
 
+  it.each(["send", "save"] as const)("reads no more attachments once it is given up (%s)", async (what) => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const late = new AbortController();
+    const first = vi.fn(async () => (late.abort(), new Uint8Array([1])));
+    const second = vi.fn(async () => new Uint8Array([2]));
+    const attachments = [first, second].map((bytes, index) => ({ name: `${index}.pdf`, type: "application/pdf", size: 1, inline: false, bytes }));
+    await (what === "send" ? sendProtected : saveEncryptedDraft)(store, input({ attachments }), late.signal).catch(() => {});
+    expect(first).toHaveBeenCalledWith(late.signal);
+    expect(second).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it("says that it went out when only the copy for Bcc could be stored", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const batch = store.client.batch.bind(store.client);
+    vi.spyOn(store.client, "batch").mockImplementation(() => {
+      const real = batch();
+      const call = real.call.bind(real);
+      real.call = ((name: string, args: { emails?: Record<string, object> }) =>
+        call(name as never, (name === "Email/import" ? { ...args, emails: { ...args.emails, d1: { ...args.emails!.d1, blobId: "gone" } } } : args) as never)) as typeof real.call;
+      return real;
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toEqual({ ok: true, emailId: null, failed: ["bo@remote.test"] });
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+  }, 60_000);
+
   it("tidies Drafts when the server sent the message and did not", async () => {
     const { server, store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);

@@ -461,6 +461,61 @@ describe("composer", () => {
     expect(screen.queryByText("Draft saved in Drafts")).toBeNull();
   });
 
+  it("does not write into the message when Ctrl+Enter sends it, however long it is held", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Held");
+    const body = within(root).getByRole("textbox", { name: "Message body" });
+    await user.click(body);
+    const editor = editorOf(root);
+    const html = editor.getHTML();
+    for (const repeat of [false, true, true]) fireEvent.keyDown(body, { key: "Enter", code: "Enter", keyCode: 13, ctrlKey: true, repeat });
+    expect(editor.getHTML()).toBe(html);
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(server.emails.filter((email) => email.subject === "Held" && email.mailboxIds[MAILBOX.sent])).toHaveLength(1);
+  });
+
+  it("does not send again while Ctrl+Enter is held after it could not", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true, server: { canSend: false } });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Held");
+    const subject = within(root).getByRole("textbox", { name: "Subject" });
+    fireEvent.keyDown(subject, { key: "Enter", ctrlKey: true });
+    await within(root).findByText(/not allowed to send mail/);
+    fireEvent.keyDown(subject, { key: "Enter", ctrlKey: true, repeat: true });
+    expect(within(root).getByText(/not allowed to send mail/)).toBeInTheDocument();
+    expect(jmapCalls(server).filter(([name]) => name === "EmailSubmission/set")).toHaveLength(1);
+  });
+
+  it("stays open with what is written while the reply is sent, and marks the message it answers", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("option", { name: /Revisión del contrato/ }));
+    await screen.findByRole("heading", { name: "Revisión del contrato de hosting 2027" });
+    await user.keyboard("r");
+    await waitFor(() => expect(composer()).toBeTruthy());
+    const root = composer();
+    const answer = fetchMock.getMockImplementation()!;
+    const gate = deferred<void>();
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(init?.body ?? "").includes("EmailSubmission/set")) await gate.promise;
+      return answer(input, init);
+    });
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), " and more");
+    gate.resolve();
+    expect(await within(root).findByText(/was already sent, without your last changes/)).toBeInTheDocument();
+    expect(within(root).getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Revisión del contrato de hosting 2027 and more");
+    expect(within(root).getByRole("button", { name: "Send" })).toBeEnabled();
+    const original = () => server.emails.find((email) => email.subject === "Revisión del contrato de hosting 2027" && email.mailboxIds[MAILBOX.inbox])!;
+    await waitFor(() => expect(original().keywords.$answered).toBe(true));
+  });
+
   it("does not send what is discarded, nor when Ctrl+Enter is pressed in the question", async () => {
     const user = userEvent.setup();
     const { server, fetchMock } = renderApp({ signedIn: true });

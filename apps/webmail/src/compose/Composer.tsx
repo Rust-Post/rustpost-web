@@ -49,7 +49,8 @@ export interface ComposerProps {
   onToggleMaximized: () => void;
   /** `settled`: when a discarded draft is gone, or could not be destroyed. */
   onClosed: (outcome: "saved" | "discarded" | "empty", settled?: Promise<unknown>) => void;
-  onSent: () => void;
+  /** `stays`: the composer stays open, with something that is not sent. */
+  onSent: (stays: boolean) => void;
   /** Replying to or forwarding an encrypted message (Encrypt starts on, crypto.md 7.2). */
   repliesToEncrypted?: boolean;
 }
@@ -130,11 +131,16 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     const outcome = await controller.send();
     if (outcome.ok) {
       if (outcome.failed?.length) toast(t`The message was sent, but not to ${outcome.failed.join(", ")}.`);
-      onSent();
+      onSent(false);
     } else if ("crypto" in outcome) {
       controller.setNotice({ crypto: outcome.crypto });
     } else if ("problem" in outcome) {
+      if (outcome.problem === "alreadySent") onSent(true);
+      if (outcome.failed?.length) toast(t`The message was sent, but not to ${outcome.failed.join(", ")}.`);
       say(problemText(outcome.problem), outcome.problem);
+    } else if ("notTo" in outcome) {
+      onSent(true);
+      say(t`The message was sent, but not to ${outcome.notTo.join(", ")}.`);
     } else if ("setError" in outcome) {
       say(i18n._(sendErrorMessage(outcome.setError)));
     } else {
@@ -189,7 +195,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     if (security.onKeyDown(event)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
-      void send();
+      if (!event.repeat) void send();
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
       void controller.save();

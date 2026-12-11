@@ -172,11 +172,13 @@ function fakeClient(world: World, encrypting: () => boolean) {
           const set = calls.find(([name]) => name === "Email/set");
           const submit = calls.find(([name]) => name === "EmailSubmission/set")![1] as { create: { s1: { emailId: string } } };
           const store = set ? emailSet(set[1] as Parameters<typeof emailSet>[0]) : null;
-          const submitted = set ? stored((set[1].create as { d1: Create }).d1) : world.drafts.get(submit.create.s1.emailId);
+          const submitted = set ? stored((set[1].create as { d1: Create }).d1) : (world.drafts.get(submit.create.s1.emailId) ?? world.sent.find(({ id }) => id === submit.create.s1.emailId)?.content);
+          // The server would send it again: it is for the controller to know.
+          if (world.sent.some(({ id }) => id === submit.create.s1.emailId)) world.failures.push("the sent message is sent again");
           return world.request("send", () => {
             const answer = store?.();
             const id = set ? answer?.created?.d1.id : submit.create.s1.emailId;
-            const submits = id && submitted && world.drafts.has(id) && !world.refuses();
+            const submits = id && submitted && (world.drafts.has(id) || world.sent.some((message) => message.id === id)) && !world.refuses();
             if (submits) {
               world.submitted(id);
               world.sent.push({ id, content: submitted, expected });
@@ -278,6 +280,7 @@ async function run(seed: number, stats: Record<string, number>) {
   let closed = false;
   let discarded = false;
   let sentBefore = 0;
+  let told = 0; // how often the person heard that it went out without the last changes
   const failures: string[] = [];
   const note = (line: string) => world.trace.push(line);
   /** Where a version is: in Drafts, or in Sent when the answer to sending it was lost. */
@@ -356,6 +359,9 @@ async function run(seed: number, stats: Record<string, number>) {
     const under = controller.getState().sending; // a send before this one is on its way
     void controller.send().then((outcome) => {
       if (outcome.ok) gone = true;
+      if ("problem" in outcome && outcome.problem === "alreadySent") told++;
+      const went = outcome.ok ? world.sent.findLast(({ id }) => id === outcome.emailId) : undefined;
+      if (outcome.ok && !discarded && !same(went!.content, content())) failures.push(`the composer closes with ${JSON.stringify(content())}, sent ${JSON.stringify(went!.content)}`);
       // Sent now, as it was shown, or without knowing it before, and not changed since.
       if (outcome.ok && !under && world.sent.length === before && !same(world.sent.at(-1)?.content ?? { text: "", files: [], images: [] }, shown)) failures.push(`said to be sent: ${JSON.stringify(shown)}, which was not`);
       // What could not be stored is to be saved like any change.
@@ -372,7 +378,7 @@ async function run(seed: number, stats: Record<string, number>) {
       if (![...world.drafts.values()].some((draft) => draft.files.includes(part) || draft.images.includes(part))) failures.push(`no draft holds ${part} any more`);
     }
     // Where no answer is lost, nobody has a reason to send it twice.
-    if (calm && world.sent.length > 1) failures.push("sent twice");
+    if (calm && world.sent.length > 1 + told) failures.push("sent twice");
     for (const { content: went, expected } of world.sent) {
       if (!same(went, expected)) failures.push(`sent ${JSON.stringify(went)}, shown ${JSON.stringify(expected)}`);
     }
@@ -449,8 +455,8 @@ async function run(seed: number, stats: Record<string, number>) {
   // A discarded message stays on for a few steps: nothing the person still does may send or store it.
   let after = 4;
   for (let step = 0; step < STEPS && !closed && !gone && (!discarded || after-- > 0); step++) {
-    // Not between the look and the destruction that follows it: nothing the controller can do about that.
-    const overdue = world.late.length > 0 && ![...world.flights, ...world.late].some(({ label }) => label === "destroy") && rng.chance(0.1) ? rng.pick(world.late) : null;
+    // Not between a look and what follows it: nothing the controller can do about that.
+    const overdue = world.late.length > 0 && ![...world.flights, ...world.late].some(({ label }) => label === "destroy" || label === "look") && rng.chance(0.1) ? rng.pick(world.late) : null;
     if (overdue) {
       world.late.splice(world.late.indexOf(overdue), 1);
       overdue.act();

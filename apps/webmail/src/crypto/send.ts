@@ -21,7 +21,7 @@ export interface ProtectedAttachment {
   size: number;
   inline: boolean;
   cid?: string;
-  bytes: () => Promise<Uint8Array>;
+  bytes: (signal?: AbortSignal) => Promise<Uint8Array>;
 }
 
 export interface ProtectedInput {
@@ -60,12 +60,13 @@ export type ProtectedSendOutcome =
 
 const plain = (addresses: EmailAddress[]) => addresses.map(({ name, email }) => ({ name: name || null, email }));
 
-async function bodyOf(input: ProtectedInput): Promise<{ text: string; html: string; attachments: BuildAttachment[] }> {
+async function bodyOf(input: ProtectedInput, signal: AbortSignal | undefined): Promise<{ text: string; html: string; attachments: BuildAttachment[] }> {
   const { html, cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
   const attachments: BuildAttachment[] = [];
   for (const attachment of input.attachments) {
     if (attachment.inline && !(attachment.cid && cids.has(attachment.cid))) continue;
-    attachments.push({ name: attachment.name, type: attachment.type, data: await attachment.bytes(), inline: attachment.inline, cid: attachment.cid });
+    stopIfGivenUp(signal);
+    attachments.push({ name: attachment.name, type: attachment.type, data: await attachment.bytes(signal), inline: attachment.inline, cid: attachment.cid });
   }
   return { text: htmlToText(html), html: htmlDocument(html), attachments };
 }
@@ -138,11 +139,11 @@ interface Built {
   bccCopies: { address: string; bytes: Uint8Array }[];
 }
 
-async function build(store: CryptoStore, input: ProtectedInput, keys: { own: { fingerprint: string; publicKey: string }; recipients: Map<string, KeyCandidate> }): Promise<Built> {
+async function build(store: CryptoStore, input: ProtectedInput, keys: { own: { fingerprint: string; publicKey: string }; recipients: Map<string, KeyCandidate> }, signal: AbortSignal | undefined): Promise<Built> {
   const now = input.now ?? Date.now();
   const date = new Date(now);
   const fields = fieldsOf(input, newMessageId(input.identity.email, now, CRYPTO_RANDOM), date);
-  const body = await bodyOf(input);
+  const body = await bodyOf(input, signal);
   const from = input.identity.email.toLowerCase();
   if (input.type === "openpgp") {
     const autocrypt = await autocryptField(store, from, keys.own.publicKey);
@@ -228,7 +229,7 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
   }
 
   try {
-    const built = await build(store, input, { own: { fingerprint: own.fingerprint, publicKey: own.publicKey }, recipients });
+    const built = await build(store, input, { own: { fingerprint: own.fingerprint, publicKey: own.publicKey }, recipients }, signal);
     const mainBlob = await upload(store, built.main, signal);
     const copies = await Promise.all(built.bccCopies.map(async (copy) => ({ address: copy.address, blobId: await upload(store, copy.bytes, signal) })));
     const accountId = store.accountId;
@@ -283,17 +284,17 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
       }
     })();
     const [first] = Object.keys(create);
-    if (!main || !wentOut(submission)) {
+    if (!wentOut(submission)) {
       // The message did not go out: remove what was stored, keep the composer open (section 5.6).
       if (createdIds.length > 0) tidyUp(store, { destroy: createdIds });
       return { ok: false, setError: importResponse.notCreated?.d1 ?? submission.notCreated?.[first!] ?? { type: "serverFail" } };
     }
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
     // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
-    if (!(main.id in (result.implicit(submitted, "Email/set")?.updated ?? {}))) tidyUp(store, { update: { [main.id]: sentPatch } });
+    if (main && !(main.id in (result.implicit(submitted, "Email/set")?.updated ?? {}))) tidyUp(store, { update: { [main.id]: sentPatch } });
     // The server removes the copies for Bcc that it sent, if it gets to it.
     const removed = result.implicit(submitted, "Email/set")?.destroyed ?? [];
-    const leftovers = createdIds.filter((id) => id !== main.id && !removed.includes(id));
+    const leftovers = createdIds.filter((id) => id !== main?.id && !removed.includes(id));
     if (leftovers.length > 0) tidyUp(store, { destroy: leftovers });
     // Pin looked-up keys (section 7.5); local users' keys are never pinned.
     for (const [address, candidate] of recipients) {
@@ -301,7 +302,7 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
         void store.savePeer({ type: input.type, email: address, publicKey: candidate.publicKey, chain: candidate.chain, source: "lookup" }).catch(() => {});
       }
     }
-    return { ok: true, emailId: main.id, failed: failed(submission) };
+    return { ok: true, emailId: main?.id ?? null, failed: failed(submission) };
   } catch (error) {
     return { ok: false, error };
   }
@@ -318,7 +319,7 @@ export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInp
   if (!own) return { ok: false, problem: { kind: "noOwnKey", type: input.type } };
   const now = input.now ?? Date.now();
   const fields = fieldsOf(input, newMessageId(input.identity.email, now, CRYPTO_RANDOM), new Date(now));
-  const body = await bodyOf(input);
+  const body = await bodyOf(input, signal);
   const marker = `X-RustPost-Draft: v=1; sign=${input.sign ? 1 : 0}; encrypt=1; type=${input.type}`;
   const payload = buildPayload(fields, body, { hp: "cipher", outerSubject: "[...]", extra: [marker] });
   let bytes: Uint8Array;

@@ -2,7 +2,7 @@ import type { JmapClient } from "@rustpost/jmap-client";
 import { expect, it, vi } from "vitest";
 import { DraftController } from "../../compose/draft.ts";
 import { identities } from "../../mock/data.ts";
-import { protectedHooks } from "./protectedHooks.ts";
+import { inputFor, protectedHooks } from "./protectedHooks.ts";
 
 const { sendProtected, saveEncryptedDraft } = vi.hoisted(() => ({ sendProtected: vi.fn(), saveEncryptedDraft: vi.fn() }));
 vi.mock("../send.ts", () => ({ sendProtected, saveEncryptedDraft }));
@@ -22,4 +22,16 @@ it("sends and saves the message as it was when asked, not when the code has load
   expect(saveEncryptedDraft.mock.calls[0]![1]).toMatchObject({ subject: "Now" });
   for (const hook of [sendProtected, saveEncryptedDraft]) expect(hook.mock.calls[0]![2]).toBe(signal);
   controller.dispose();
+});
+
+it("gives up the download of an attachment with the attempt that asked for it", async () => {
+  const client = {} as JmapClient;
+  const download = vi.fn(async () => new Blob(["x"]));
+  const controller = new DraftController(
+    { client, accountId: "A1", mailbox: () => "M1", identities: () => identities(), download },
+    { attachments: [{ key: "k", name: "a.pdf", type: "application/pdf", size: 1, status: "ready", loaded: 1, blobId: "B1", inline: false }] },
+  );
+  const { signal } = new AbortController();
+  expect(await inputFor(controller, () => "M1").attachments[0]!.bytes(signal)).toHaveLength(1);
+  expect(download).toHaveBeenCalledWith("B1", "a.pdf", "application/pdf", signal);
 });

@@ -94,7 +94,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
       onSaved: () => store.touched(),
       protected: protectedHooks(store.client, store.accountId, (role) => store.mailboxByRole(role)?.id),
-      download: async (blobId: Id, name: string, type: string) => fetchPart(store, { partId: null, blobId, size: 0, name, type, charset: null, disposition: null, cid: null }),
+      download: async (blobId: Id, name: string, type: string, signal?: AbortSignal) => fetchPart(store, { partId: null, blobId, size: 0, name, type, charset: null, disposition: null, cid: null }, signal),
     }),
     [store],
   );
@@ -277,9 +277,11 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         composers.remove(session.key, settled);
         if (outcome === "saved") toast(t`Draft saved in Drafts`);
       }}
-      onSent={() => {
-        composers.remove(session.key);
-        toast(t`Message sent`);
+      onSent={(stays) => {
+        if (!stays) {
+          composers.remove(session.key);
+          toast(t`Message sent`);
+        }
         if (session.original) void store.markOriginal(session.original.id, session.original.keyword);
         store.touched();
         // The server sends through a queue: mail to oneself (or a colleague's
