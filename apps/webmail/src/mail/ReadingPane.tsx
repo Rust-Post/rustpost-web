@@ -16,7 +16,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { Email, EmailAddress, EmailBodyPart, MailboxRole } from "@rustpost/jmap-client";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useCompose } from "../compose/context.ts";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { Mark } from "../brand/Mark.tsx";
@@ -263,7 +263,22 @@ function LoadingMessage() {
   );
 }
 
-export function ReadingPane({ store, id, conversation = false, onOpenLinked }: { store: MailStore; id: string; conversation?: boolean; onOpenLinked?: OpenLinked }) {
+export function ReadingPane({
+  store,
+  id,
+  conversation = false,
+  onOpenLinked,
+  focusId = null,
+  onFocused,
+}: {
+  store: MailStore;
+  id: string;
+  conversation?: boolean;
+  onOpenLinked?: OpenLinked;
+  /** The message a link opened: the pane takes the focus, which the link had, once it shows it. */
+  focusId?: string | null;
+  onFocused?: () => void;
+}) {
   const { t } = useLingui();
   const theme = useTheme();
   const c = theme.m3;
@@ -287,6 +302,13 @@ export function ReadingPane({ store, id, conversation = false, onOpenLinked }: {
   const listNote = useMailState(store, (state) => state.notes[id]);
 
   const email = entry?.email;
+  const article = useRef<HTMLElement>(null);
+  const takesFocus = focusId === id && Boolean(email);
+  useEffect(() => {
+    if (!takesFocus) return;
+    article.current?.focus({ preventScroll: true });
+    onFocused?.();
+  }, [takesFocus, onFocused]);
   const decryptedSubject = useDecryptedSubject(id);
   if (!email) {
     if (entry?.status === "error") {
@@ -310,8 +332,10 @@ export function ReadingPane({ store, id, conversation = false, onOpenLinked }: {
   return (
     <Box
       component="article"
+      ref={article}
+      tabIndex={-1}
       aria-label={subject}
-      sx={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}
+      sx={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column", overflowY: "auto", "&:focus": { outline: "none" } }}
     >
       <Box sx={{ px: { xs: 2, md: 3 }, pt: 2.5, flexShrink: 0 }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>

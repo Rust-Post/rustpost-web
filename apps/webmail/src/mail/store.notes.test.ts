@@ -8,11 +8,54 @@ import { MailStore } from "./store.ts";
 async function started() {
   const { client, server } = mockClient();
   const store = new MailStore(client, ACCOUNT_ID);
+  const errors: unknown[] = [];
+  store.setErrorHandler((error) => errors.push(error));
   await store.start();
-  return { store, server };
+  /** Runs `change` once, after the next request that calls `method`, before its answer arrives. */
+  const onceAfter = (method: string, change: () => void) => {
+    const send = client.send.bind(client);
+    client.send = async (calls, signal) => {
+      const answer = await send(calls, signal);
+      if (calls.some(([name]) => name === method)) {
+        client.send = send;
+        change();
+      }
+      return answer;
+    };
+  };
+  /** Changes the answers to `method` until undone; null makes it fail. */
+  const answering = (method: string, change: ((answer: Record<string, unknown>) => Record<string, unknown>) | null) => {
+    const real = server.handle.bind(server);
+    server.handle = async (url: string, init?: RequestInit) => {
+      const response = await real(url, init);
+      if (!response || !url.startsWith("/jmap/api")) return response;
+      const body = (await response.json()) as { methodResponses: [string, Record<string, unknown>, string][] };
+      const methodResponses = body.methodResponses.map(([name, answer, id]) => (name !== method ? [name, answer, id] : change ? [name, change(answer), id] : ["error", { type: "serverFail" }, id]));
+      return new Response(JSON.stringify({ ...body, methodResponses }), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    return () => void (server.handle = real);
+  };
+  return { store, server, errors, onceAfter, answering };
 }
 
-const idOf = (server: Awaited<ReturnType<typeof started>>["server"], subject: string) => server.emails.find((email) => email.subject === subject)!.id;
+type Server = Awaited<ReturnType<typeof started>>["server"];
+const idOf = (server: Server, subject: string) => server.emails.find((email) => email.subject === subject)!.id;
+const move = (server: Server, id: string, mailboxId: string) => server.mutateEmails((emails) => emails.map((email) => (email.id === id ? { ...email, mailboxIds: { [mailboxId]: true } } : email)));
+
+/** Fills a folder with 120 newer messages, so what it holds is past the first page. */
+function fill(server: Server, mailboxId: string) {
+  const sample = server.emails[0]!;
+  const filler = Array.from({ length: 120 }, (_, i) => ({
+    ...sample,
+    id: `Efill${i}`,
+    threadId: `Tfill${i}`,
+    subject: `Filler ${i}`,
+    mailboxIds: { [mailboxId]: true as const },
+    keywords: {},
+    receivedAt: new Date(Date.now() - i * 1000).toISOString(),
+  }));
+  server.mutateEmails((emails) => [...emails, ...filler]);
+}
 
 describe("mail store and notes", () => {
   it("knows the notes of the notes folder's rows, and keeps a tab only there", async () => {
@@ -23,47 +66,173 @@ describe("mail store and notes", () => {
     expect(ids.every((id) => notes[id]?.clientName)).toBe(true);
     await store.setNoteKind("tasks");
     expect(store.getState()).toMatchObject({ noteKind: "tasks", total: 2 });
-    // A search covers the whole folder; clearing it goes back to the tab.
+    // A search covers the whole folder, and so does the list when it is cleared.
     await store.setSearch("offsite");
     expect(store.getState()).toMatchObject({ noteKind: null, search: "offsite" });
     expect(store.getState().ids).toHaveLength(2);
+    await store.setSearch("");
+    expect(store.getState()).toMatchObject({ noteKind: null, search: "", total: 8 });
     await store.openMailbox(MAILBOX.inbox, "", "tasks");
     expect(store.getState().noteKind).toBeNull();
     await store.setNoteKind("brief");
     expect(store.getState().noteKind).toBeNull();
   });
 
-  it("opens a linked message in its folder, selected even past the first page, and keeps it through a refresh", async () => {
-    const { store, server } = await started();
-    const old = idOf(server, "Factura octubre");
-    await store.reveal(old, MAILBOX.archive);
-    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: old });
-    // Not in the list the store holds (as when it is past the first page): it stays selected all the same.
-    const deep = idOf(server, "Welcome aboard");
-    await store.reveal(deep, MAILBOX.archive);
-    expect(store.getState().ids).not.toContain(deep);
-    server.mutateEmails((emails) => emails.map((email) => (email.id === old ? { ...email, keywords: { ...email.keywords, $flagged: true } } : email)));
+  it("lists the folder when what says which messages are notes fails, or names a kind this page does not know", async () => {
+    const { store, answering, errors } = await started();
+    const undo = answering("Note/get", null);
+    await store.openMailbox(MAILBOX.notes);
+    expect(store.getState()).toMatchObject({ listStatus: "ready", notes: {} });
+    expect(store.getState().ids).toHaveLength(8);
     await store.refresh();
-    expect(store.getState().selectedId).toBe(deep);
-    // Picking another message ends that.
-    const other = store.getState().ids.find((id) => id !== deep)!;
-    store.select(other);
-    expect(store.getState().selectedId).toBe(other);
+    expect(errors).toEqual([]);
+    undo();
+    answering("Note/get", (answer) => ({ ...answer, list: (answer.list as { kind: string }[]).map((note) => (note.kind === "brief" ? { ...note, kind: "agenda" } : note)) }));
+    await store.openMailbox(MAILBOX.notes);
+    expect(store.getState().ids).toHaveLength(8);
+    expect(Object.values(store.getState().notes)).toHaveLength(6);
+    expect(Object.values(store.getState().notes).some((note) => (note.kind as string) === "agenda")).toBe(false);
   });
 
-  it("gives way to a folder or message the user picks while the linked one's folder loads", async () => {
+  it("knows a note in the trash, or once opened, as one", async () => {
+    const { store, server } = await started();
+    const [trashed, filed] = [idOf(server, "[Summary] Week 49 in your inbox"), idOf(server, "[Summary] Your day")];
+    move(server, trashed, MAILBOX.trash);
+    move(server, filed, MAILBOX.archive);
+    await store.openMailbox(MAILBOX.trash);
+    expect(store.areNotes([trashed])).toBe(true);
+    expect(store.areNotes(store.getState().ids)).toBe(false);
+    expect(store.areNotes([])).toBe(false);
+    await store.openMailbox(MAILBOX.archive);
+    expect(store.areNotes([filed])).toBe(false);
+    const ready = new Promise<void>((resolve) => store.noteContext.subscribe(() => store.noteContext.getState().status === "ready" && resolve()));
+    store.noteContext.open(filed);
+    await ready;
+    expect(store.areNotes([filed])).toBe(true);
+  });
+
+  it("shows a list again that failed, at the next refresh, though nothing changed", async () => {
+    const { store, answering, errors } = await started();
+    await store.openMailbox(MAILBOX.notes);
+    let undo = answering("Email/query", null);
+    await store.openMailbox(MAILBOX.archive);
+    expect(store.getState().listStatus).toBe("error");
+    undo();
+    await store.refresh();
+    expect(store.getState().listStatus).toBe("ready");
+    expect(store.getState().ids.length).toBeGreaterThan(0);
+
+    await store.openMailbox(MAILBOX.notes);
+    undo = answering("Note/query", null);
+    await store.setNoteKind("tasks");
+    expect(store.getState().listStatus).toBe("error");
+    expect(errors).toHaveLength(2);
+    undo();
+    await store.refresh();
+    expect(store.getState()).toMatchObject({ listStatus: "ready", noteKind: "tasks", total: 2 });
+    expect(store.getState().ids).toHaveLength(2);
+  });
+
+  it("loads the next page of a folder opened while a page of another was loading", async () => {
+    const { store, server } = await started();
+    fill(server, MAILBOX.archive);
+    await store.openMailbox(MAILBOX.archive);
+    const loading = store.loadMore();
+    const opening = store.openMailbox(MAILBOX.inbox);
+    await Promise.all([loading, opening]);
+    expect(store.getState().loadingMore).toBe(false);
+  });
+});
+
+describe("opening a linked message", () => {
+  it("opens it in its folder, selected and known though past the first page, and keeps it through a refresh", async () => {
+    const { store, server } = await started();
+    const old = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    expect(await store.reveal(old)).toBe("opened");
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: old, selection: [old] });
+    expect(store.getState().ids).not.toContain(old);
+    server.mutateEmails((emails) => emails.map((email) => (email.id === old ? { ...email, keywords: { $flagged: true } } : email)));
+    await store.refresh();
+    expect(store.getState()).toMatchObject({ selectedId: old, selection: [old] });
+    expect(store.getState().emails[old]!.keywords).toEqual({ $flagged: true });
+  });
+
+  it("lets commands act on it, and opens no other message when it goes", async () => {
+    const { store, server } = await started();
+    const old = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    await store.reveal(old);
+    await store.setKeyword([old], "$flagged", true);
+    expect(server.emails.find((email) => email.id === old)!.keywords.$flagged).toBe(true);
+    expect(await store.move([old], MAILBOX.trash)).toMatchObject({ ids: [old] });
+    expect(server.emails.find((email) => email.id === old)!.mailboxIds).toEqual({ [MAILBOX.trash]: true });
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it("is let go once another is selected, or it leaves the folder", async () => {
     const { store, server } = await started();
     const linked = idOf(server, "Factura octubre");
-    const revealing = store.reveal(linked, MAILBOX.archive);
+    await store.reveal(linked);
+    store.select(store.getState().ids.find((id) => id !== linked)!);
+    store.select(linked);
+    move(server, linked, MAILBOX.trash);
+    await store.refresh();
+    expect(store.getState().selectedId).toBeNull();
+
+    // Past the first page, and moved by another session.
+    const deep = idOf(server, "Confirmación de reserva VMD-48213 · Valencia");
+    const folder = Object.keys(server.emails.find((email) => email.id === deep)!.mailboxIds)[0]!;
+    fill(server, folder);
+    await store.reveal(deep);
+    expect(store.getState().selectedId).toBe(deep);
+    move(server, deep, folder === MAILBOX.trash ? MAILBOX.archive : MAILBOX.trash);
+    await store.refresh();
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it("opens it where it is now, and nothing when it is gone", async () => {
+    const { store, server } = await started();
+    const linked = idOf(server, "Factura octubre");
+    move(server, linked, MAILBOX.projects);
+    expect(await store.reveal(linked)).toBe("opened");
+    expect(store.getState().mailboxId).toBe(MAILBOX.projects);
+    server.mutateEmails((emails) => emails.filter((email) => email.id !== linked));
+    expect(await store.reveal(linked)).toBe("gone");
+    expect(store.getState().mailboxId).toBe(MAILBOX.projects);
+  });
+
+  it("gives way to a folder or message the user picks meanwhile, and not to the search box emptied by following it", async () => {
+    const { store, server } = await started();
+    const linked = idOf(server, "Factura octubre");
+    const revealing = store.reveal(linked);
     const opening = store.openMailbox(MAILBOX.projects);
-    await Promise.all([revealing, opening]);
+    expect(await revealing).toBe("superseded");
+    await opening;
     expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.projects, selectedId: null });
 
-    // The user clicks another message of that folder before it has loaded.
-    const picked = idOf(server, "Onboarding checklist");
-    const again = store.reveal(linked, MAILBOX.archive);
+    const picked = store.getState().ids[0]!;
+    const again = store.reveal(linked);
     store.select(picked);
-    await again;
-    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: picked });
+    expect(await again).toBe("superseded");
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.projects, selectedId: picked });
+    const third = store.reveal(linked);
+    store.selectAll();
+    expect(await third).toBe("superseded");
+
+    await store.setSearch("hosting");
+    const fourth = store.reveal(linked);
+    await store.setSearch("");
+    expect(await fourth).toBe("opened");
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: linked, search: "" });
+  });
+
+  it("keeps the list's row when it is newer than what the link asked for", async () => {
+    const { store, server, onceAfter } = await started();
+    const linked = idOf(server, "Factura octubre");
+    onceAfter("Email/get", () => server.mutateEmails((emails) => emails.map((email) => (email.id === linked ? { ...email, keywords: { $flagged: true } } : email))));
+    await store.reveal(linked);
+    expect(store.getState().ids).toContain(linked);
+    expect(store.getState().emails[linked]!.keywords).toEqual({ $flagged: true });
   });
 });

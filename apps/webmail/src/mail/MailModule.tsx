@@ -15,7 +15,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { NOTE_KINDS, startPolling, type Id, type Mailbox, type NoteKind } from "@rustpost/jmap-client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { jmap } from "../api.ts";
 import { requestErrorMessage } from "../auth/problems.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
@@ -34,7 +34,6 @@ import { FolderPane } from "./FolderPane.tsx";
 import { folderLabel, sortMailboxes } from "./folders.tsx";
 import { MessageList, type MessageListHandle } from "./MessageList.tsx";
 import { NOTE_TAB_LABELS } from "./noteLabels.ts";
-import { folderFor } from "./notes.ts";
 import { BulkPane, EmptyReadingPane, ReadingPane } from "./ReadingPane.tsx";
 import { shortcutFor } from "./shortcuts.ts";
 import { MailStore, useMailState } from "./store.ts";
@@ -65,8 +64,6 @@ export default function MailModule() {
     store.start().catch(store.report);
     return startPolling({ refresh: () => store.refresh(), onError: store.report });
   }, [store]);
-  // The request for the note banner or card of the message shown ends with the view.
-  useEffect(() => () => store.noteContext.dispose(), [store]);
   useEffect(() => onIdentityChanged((identity) => store.applyIdentity(identity)), [store]);
 
   return (
@@ -87,6 +84,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   const settings = useSettings();
   const actions = useMailActions();
   const compose = useCompose();
+  const toast = useToast();
   const { searchText, setSearchText, setSearchPlaceholder, composeIntent, takeComposeIntent } = useShell();
 
   const mailboxStatus = useMailState(store, (state) => state.mailboxStatus);
@@ -187,21 +185,24 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     [store, narrow, open, checkboxMode],
   );
 
+  // The message a link opened, until the pane that shows it has taken the focus.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const focused = useCallback(() => setFocusId(null), []);
+
   /** A link to a message (a note's source, the note on a card): its folder opens with it selected and shown. */
   const openLinked = useCallback(
-    (id: Id, mailboxIds: Record<Id, true>) => {
-      const state = store.getState();
-      const folder = folderFor(mailboxIds, state.mailboxes, state.mailboxId);
-      if (!folder) return;
-      if (folder !== state.mailboxId) setSearchText("");
+    (id: Id) => {
+      setSearchText("");
       setCheckboxMode(false);
-      void store.reveal(id, folder).then(() => {
-        if (store.getState().selectedId !== id) return;
-        setOpenId(id);
+      void store.reveal(id).then((outcome) => {
+        if (outcome === "gone") toast(t`This message no longer exists.`);
+        if (outcome !== "opened") return;
+        setOpened(true);
         setNarrowView("message");
+        setFocusId(id);
       });
     },
-    [store, setSearchText],
+    [store, setSearchText, toast, t],
   );
 
   const chooseNoteKind = useCallback(
@@ -276,7 +277,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
           break;
         case "reply":
         case "replyAll":
-          if (single && !multiple && current?.role !== "drafts") run(() => compose.reply(single, action === "replyAll"));
+          if (single && !multiple && current?.role !== "drafts" && !store.areNotes([single])) run(() => compose.reply(single, action === "replyAll"));
           break;
         case "forward":
           if (single && !multiple && current?.role !== "drafts") run(() => compose.forward(single));
@@ -317,18 +318,28 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     />
   );
 
+  // The list is the panel of the notes folder's tabs, when they show.
+  const panelId = useId();
+  const showTabs = Boolean(current?.isNotes) && !searchText;
+  const tabProps = (value: NoteKind | "all") => ({ id: `${panelId}-${value}`, "aria-controls": panelId });
   const list = (
-    <MessageList
-      ref={listRef}
-      store={store}
-      mailbox={current}
-      label={t`Messages in ${currentName}`}
-      rows={rows}
-      checkboxes={checkboxMode}
-      onOpen={open}
-      onSelect={select}
-      onToggleFlag={toggleFlag}
-    />
+    <Box
+      id={panelId}
+      {...(showTabs ? { role: "tabpanel", "aria-labelledby": `${panelId}-${noteKind ?? "all"}` } : {})}
+      sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
+    >
+      <MessageList
+        ref={listRef}
+        store={store}
+        mailbox={current}
+        label={t`Messages in ${currentName}`}
+        rows={rows}
+        checkboxes={checkboxMode}
+        onOpen={open}
+        onSelect={select}
+        onToggleFlag={toggleFlag}
+      />
+    </Box>
   );
 
   const commandBar = (
@@ -381,18 +392,18 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     </Box>
   );
   // The notes folder shows its notes by kind; a search covers the whole folder, so the tabs give way to it.
-  const noteTabs = current?.isNotes && !searchText && (
+  const noteTabs = showTabs && (
     <Tabs
       value={noteKind ?? "all"}
       onChange={(_event, value: NoteKind | "all") => chooseNoteKind(value === "all" ? null : value)}
       variant="scrollable"
-      scrollButtons={false}
+      allowScrollButtonsMobile
       aria-label={t`Kinds of note`}
       sx={{ px: 1.5, minHeight: 40, flexShrink: 0, "& .MuiTab-root": { minHeight: 40, minWidth: 0, px: 1.5, textTransform: "none" } }}
     >
-      <Tab value="all" label={t({ message: "All", context: "note tab" })} />
+      <Tab value="all" {...tabProps("all")} label={t({ message: "All", context: "note tab" })} />
       {NOTE_KINDS.map((kind) => (
-        <Tab key={kind} value={kind} label={i18n._(NOTE_TAB_LABELS[kind])} />
+        <Tab key={kind} value={kind} {...tabProps(kind)} label={i18n._(NOTE_TAB_LABELS[kind])} />
       ))}
     </Tabs>
   );
@@ -442,7 +453,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         {view === "message" && openId && (
           <>
             {commandBar}
-            <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} onOpenLinked={openLinked} />
+            <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} onOpenLinked={openLinked} focusId={focusId} onFocused={focused} />
           </>
         )}
       </Box>
@@ -464,7 +475,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         {commandBar}
         <Box sx={{ height: "1px", backgroundColor: c.outlineVariant, flexShrink: 0 }} />
         {fullView && openId ? (
-          <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} onOpenLinked={openLinked} />
+          <ReadingPane key={openId} store={store} id={openId} conversation={settings.conversationView} onOpenLinked={openLinked} focusId={focusId} onFocused={focused} />
         ) : (
           <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: bottom ? "column" : "row" }}>
             <Box
@@ -500,7 +511,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
                   {multiple ? (
                     <BulkPane count={targets.length} onClear={() => store.clearSelection()} />
                   ) : selectedId ? (
-                    <ReadingPane key={selectedId} store={store} id={selectedId} conversation={settings.conversationView} onOpenLinked={openLinked} />
+                    <ReadingPane key={selectedId} store={store} id={selectedId} conversation={settings.conversationView} onOpenLinked={openLinked} focusId={focusId} onFocused={focused} />
                   ) : (
                     <EmptyReadingPane />
                   )}

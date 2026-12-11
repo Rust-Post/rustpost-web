@@ -14,10 +14,10 @@ import { useId, useState } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { listDate } from "./format.ts";
 import { NOTE_KIND_LABELS } from "./noteLabels.ts";
-import { noteTitle, type LinkedEmail } from "./notes.ts";
+import { notePreview, noteTitle, type LinkedEmail } from "./notes.ts";
 
 /** Opens a message a note links to, in its folder. */
-export type OpenLinked = (id: Id, mailboxIds: Record<Id, true>) => void;
+export type OpenLinked = (id: Id) => void;
 
 /** The kind of a note, as a small chip (rows, banner, card). */
 export function NoteKindChip({ kind }: { kind: NoteKind }) {
@@ -81,7 +81,7 @@ export function NoteBanner({ note, sources, onOpenLinked }: { note: AssistantNot
               const subject = source.subject?.trim() || t`(no subject)`;
               return (
                 <Box component="li" key={source.id} sx={{ display: "flex", gap: 1, alignItems: "baseline", minWidth: 0 }}>
-                  <Link component="button" type="button" variant="body2" dir="auto" onClick={() => onOpenLinked?.(source.id, source.mailboxIds)} sx={{ textAlign: "start", overflowWrap: "anywhere" }}>
+                  <Link component="button" type="button" variant="body2" dir="auto" onClick={() => onOpenLinked?.(source.id)} sx={{ textAlign: "start", overflowWrap: "anywhere" }}>
                     {subject}
                   </Link>
                   <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
@@ -127,11 +127,11 @@ export function AboutNoteCard({ note, email, onOpenLinked }: { note: AssistantNo
             dir="auto"
             sx={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}
           >
-            {email.preview}
+            {notePreview(email.preview)}
           </Typography>
         )}
         <Box>
-          <Link component="button" type="button" variant="body2" onClick={() => onOpenLinked?.(email.id, email.mailboxIds)} sx={{ fontWeight: 600 }}>
+          <Link component="button" type="button" variant="body2" onClick={() => onOpenLinked?.(email.id)} sx={{ fontWeight: 600 }}>
             <Trans>Open note</Trans>
           </Link>
         </Box>

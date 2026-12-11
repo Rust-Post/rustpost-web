@@ -65,6 +65,24 @@ describe("note context", () => {
     expect(requests.map((request) => request.emailId)).toEqual(["A", "B", "A"]);
   });
 
+  it("asks again for a message closed and opened again, and ignores the close of one left before", async () => {
+    const { controller, requests } = harness();
+    const first = renderHook(() => useNoteContext(controller, "A"));
+    first.unmount();
+    expect(controller.getState()).toEqual({ emailId: null, status: "idle" });
+    expect(requests[0]!.signal.aborted).toBe(true);
+    const second = renderHook(() => useNoteContext(controller, "A"));
+    expect(requests.map((request) => request.emailId)).toEqual(["A", "A"]);
+    act(() => requests[0]!.resolve(contextFor("other")));
+    await settle();
+    expect(second.result.current).toBeNull();
+    act(() => requests[1]!.resolve(contextFor("A")));
+    await settle();
+    expect(second.result.current).toEqual(contextFor("A"));
+    controller.close("B");
+    expect(controller.getState().emailId).toBe("A");
+  });
+
   it("gives up after the time limit, aborts the request and ignores its late answer", async () => {
     const { controller, requests, advance } = harness();
     controller.open("A");

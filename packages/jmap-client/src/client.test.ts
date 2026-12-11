@@ -330,12 +330,12 @@ describe("OAuthApi", () => {
     const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
     const api = new OAuthApi({ fetch });
     await api.deleteGrant("g1", "A1");
-    await api.deleteGrant("g1", "A1", undefined, { removeNotes: false });
-    await api.deleteGrant("g1", "A1", undefined, { removeNotes: true });
+    await api.deleteGrant("g1", "A1", undefined, {});
+    await api.deleteGrant("g1", "A1", undefined, { removeNotesOf: "https://app.example/c.json?a=1&b" });
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       "/api/oauth/grants/g1?accountId=A1",
       "/api/oauth/grants/g1?accountId=A1",
-      "/api/oauth/grants/g1?accountId=A1&removeNotes=true",
+      "/api/oauth/grants/g1?accountId=A1&removeNotes=true&clientId=https%3A%2F%2Fapp.example%2Fc.json%3Fa%3D1%26b",
     ]);
   });
 

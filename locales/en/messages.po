@@ -112,11 +112,6 @@ msgstr "{0, plural, one {# message} other {# messages}}"
 msgid "{0, plural, one {# minute after the start} other {# minutes after the start}}"
 msgstr "{0, plural, one {# minute after the start} other {# minutes after the start}}"
 
-#. placeholder {0}: author.notes
-#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-#~ msgid "{0, plural, one {# note} other {# notes}}"
-#~ msgstr "{0, plural, one {# note} other {# notes}}"
-
 #. placeholder {0}: busyNow.length
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{0, plural, one {# of {total} attendees is busy at this time} other {# of {total} attendees are busy at this time}}"
@@ -465,12 +460,12 @@ msgid "{processed} of {total} checked, {matched} matched"
 msgstr "{processed} of {total} checked, {matched} matched"
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "{removingNotes, plural, one {Also delete the note it wrote} other {Also delete the # notes it wrote}}"
-msgstr "{removingNotes, plural, one {Also delete the note it wrote} other {Also delete the # notes it wrote}}"
+msgid "{removingNotes, plural, one {Also permanently delete the note it wrote} other {Also permanently delete the # notes it wrote}}"
+msgstr "{removingNotes, plural, one {Also permanently delete the note it wrote} other {Also permanently delete the # notes it wrote}}"
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "{removingNotes, plural, one {The note it wrote is deleted from your AI folder. If you also filed it in another folder, it stays there.} other {The # notes it wrote are deleted from your AI folder. Those you also filed in another folder stay there.}}"
-msgstr "{removingNotes, plural, one {The note it wrote is deleted from your AI folder. If you also filed it in another folder, it stays there.} other {The # notes it wrote are deleted from your AI folder. Those you also filed in another folder stay there.}}"
+msgid "{removingNotes, plural, one {The note it wrote is permanently deleted from your AI folder. If you also filed it in another folder, it stays there.} other {The # notes it wrote are permanently deleted from your AI folder. Those you also filed in another folder stay there.}}"
+msgstr "{removingNotes, plural, one {The note it wrote is permanently deleted from your AI folder. If you also filed it in another folder, it stays there.} other {The # notes it wrote are permanently deleted from your AI folder. Those you also filed in another folder stay there.}}"
 
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/people/PeopleCommandBar.tsx
@@ -3748,16 +3743,6 @@ msgid "No — compare the fingerprint with the sender"
 msgstr "No — compare the fingerprint with the sender"
 
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
-msgstr "No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
-
-#. placeholder {0}: me.username
-#. placeholder {1}: me.username
-#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "No access was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
-msgstr "No access was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
-
-#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "No app has access to your mail."
 msgstr "No app has access to your mail."
 
@@ -3933,6 +3918,16 @@ msgstr "Nothing matches “{search}” in {selectionName}."
 #: apps/webmail/src/calendar/AgendaView.tsx
 msgid "Nothing planned"
 msgstr "Nothing planned"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Nothing was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
+msgstr "Nothing was removed. Another tab changed the account signed in to this browser. Check the list below before you try again."
+
+#. placeholder {0}: me.username
+#. placeholder {1}: me.username
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Nothing was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
+msgstr "Nothing was removed. You are now signed in as <0>{0}</0>, and the list below is only for <1>{1}</1>."
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Nothing was shared with the app. You can close this page."
@@ -6213,6 +6208,10 @@ msgstr "This message is encrypted"
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This message is in Junk; move it to respond."
 msgstr "This message is in Junk; move it to respond."
+
+#: apps/webmail/src/mail/MailModule.tsx
+msgid "This message no longer exists."
+msgstr "This message no longer exists."
 
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx
 msgid "This message was encrypted for keys you don't have here"

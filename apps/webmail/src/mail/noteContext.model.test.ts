@@ -168,6 +168,16 @@ class World {
     if (asked !== (asks ? 1 : 0)) this.fail(`rule 2, open ${emailId} made ${asked} requests`);
   }
 
+  /** A pane went away: the one that shows the open message, or one left before. */
+  close(emailId: Id) {
+    const before = this.requests.length;
+    if (emailId === this.opened) this.opened = null;
+    else saw("a close that comes late");
+    this.log(`close ${emailId}`);
+    this.controller.close(emailId);
+    if (this.requests.length !== before) this.fail(`rule 2, close ${emailId} made a request`);
+  }
+
   advance(ms: number) {
     this.now += ms;
     this.log(`clock +${ms} = ${this.now}`);
@@ -192,7 +202,8 @@ async function step(world: World): Promise<void> {
   const pending = world.requests.filter((request) => request.outcome === "pending");
   const roll = world.next();
   if (roll < 0.3 || pending.length === 0) {
-    world.open(world.pick(MESSAGES));
+    if (world.next() < 0.2) world.close(world.pick(["A", "B", "C"]));
+    else world.open(world.pick(MESSAGES));
   } else if (roll < 0.55) {
     const request = world.pick(pending);
     request.outcome = "resolved";
@@ -243,6 +254,7 @@ describe("note context model", () => {
     const cases = [
       "the same message opened again",
       "a fetch that throws",
+      "a close that comes late",
       "an answer for an earlier request",
       "an answer after an abort",
       "an error for an earlier request",

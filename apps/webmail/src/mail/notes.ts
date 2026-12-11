@@ -25,9 +25,24 @@ export function isNotesFolder(mailbox: Pick<Mailbox, "isNotes"> | undefined | nu
   return mailbox?.isNotes === true;
 }
 
-/** Whether messages may be moved or dropped into a folder: never into the notes folder, which takes only notes. */
-export function acceptsMessages(mailbox: Pick<Mailbox, "isNotes" | "myRights">): boolean {
-  return !isNotesFolder(mailbox) && mailbox.myRights.mayAddItems !== false;
+/**
+ * Whether messages may be moved or dropped into a folder. The notes folder
+ * takes only notes, which may come back to it (an undo, a restore from the
+ * trash), although its rights say that nothing can be added
+ * (virtual-folders.md 2, rule 1).
+ */
+export function acceptsMessages(mailbox: Pick<Mailbox, "isNotes" | "myRights">, allNotes: boolean): boolean {
+  return isNotesFolder(mailbox) ? allNotes : mailbox.myRights.mayAddItems !== false;
+}
+
+/** A note's preview, which the server takes from its Markdown, without the marks. */
+export function notePreview(preview: string): string {
+  return preview
+    .replace(/\*\*|__|`+/g, "")
+    .replace(/(^|\s)(?:#{1,6}|[-*] \[[ xX]\])(?=\s)/g, "$1")
+    .replace(/^\s*[-*]\s/, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** The folder to open a linked message in: the one open now if it holds it, the notes folder for a note, else a folder that is not the trash. */
@@ -61,8 +76,8 @@ const LINKED_PROPERTIES = ["id", "subject", "receivedAt", "mailboxIds", "preview
 const isString = (value: unknown): value is string => typeof value === "string";
 const isIdList = (value: unknown): value is Id[] => Array.isArray(value) && value.every(isString);
 
-/** Whether an answer is a note this page can show; anything else is left out, not trusted. */
-function isNote(value: unknown): value is AssistantNote {
+/** Whether an answer is a note this page can show (a kind it knows); anything else is left out, not trusted. */
+export function isNote(value: unknown): value is AssistantNote {
   if (typeof value !== "object" || value === null) return false;
   const note = value as Partial<AssistantNote>;
   return isString(note.id) && isNoteKind(note.kind) && isString(note.clientName) && isString(note.createdAt) && isIdList(note.about) && isIdList(note.sources);

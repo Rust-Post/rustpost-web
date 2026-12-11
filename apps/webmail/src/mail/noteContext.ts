@@ -14,14 +14,15 @@ import type { NoteContext } from "./notes.ts";
  *    in it is the answer to the request made for that message after that
  *    `open`: never an answer for another message, nor for an earlier opening
  *    of this one.
- * 2. Opening the message already named asks nothing; naming another one asks
- *    once. So one request per opened message.
+ * 2. Opening the message already open asks nothing; opening another one, or
+ *    the same one after it was closed, asks once. So one request per opening.
  * 3. At most one request is in flight: naming another message, or none,
  *    aborts the one before.
  * 4. Every request ends within `timeoutMs`. After that the request is aborted
  *    and the state says "failed"; an answer that still comes is ignored.
- * 5. An error, a time-out or an abort shows nothing: "failed" carries no
- *    context, and the pane shows no card and no banner for it.
+ * 5. An error, a time-out or an abort shows nothing of its own: "failed"
+ *    carries no context. The pane may still show what it knows otherwise (the
+ *    banner of a note the list already knows).
  */
 export type NoteContextState =
   | { emailId: null; status: "idle" }
@@ -112,21 +113,23 @@ export class NoteContextController {
     this.#set(state);
   }
 
-  /** Stops asking (the mail view went away). */
-  dispose(): void {
-    this.#stop();
-    this.#set({ emailId: null, status: "idle" });
+  /** The pane that showed `emailId` went away: nothing is open, unless another message was opened since. */
+  close(emailId: Id): void {
+    if (this.#state.emailId === emailId) this.open(null);
   }
 }
 
 /**
  * The context of message `id` for a component that shows it: opened when the
- * component shows it, and null until the answer for `id` is in. The
+ * component shows it, closed when it goes, and null until the answer for `id` is in. The
  * controller may still hold the message shown before, on the render before
  * the effect opens this one: that is not shown either (rule 1).
  */
 export function useNoteContext(controller: NoteContextController, id: Id): NoteContext | null {
-  useEffect(() => controller.open(id), [controller, id]);
+  useEffect(() => {
+    controller.open(id);
+    return () => controller.close(id);
+  }, [controller, id]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   return state.emailId === id && state.status === "ready" ? state.context : null;
 }

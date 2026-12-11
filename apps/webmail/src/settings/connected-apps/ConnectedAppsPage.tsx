@@ -81,7 +81,8 @@ function countOf(notes: unknown): number {
   return typeof notes === "number" && Number.isSafeInteger(notes) && notes > 0 ? notes : 0;
 }
 
-const notesOf = (grant: OAuthGrant): number => countOf(grant.notes);
+/** None for an app that cannot be named to the server: its notes are removed by its id. */
+const notesOf = (grant: OAuthGrant): number => (typeof grant.client.id === "string" && grant.client.id !== "" ? countOf(grant.notes) : 0);
 
 /** The clients with notes and no grant; entries the page cannot read are left out, like a missing list. */
 function noteAuthorsOf(value: unknown): OAuthNoteAuthor[] {
@@ -197,9 +198,14 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   useEffect(() => {
     if (changedFrom !== null) changedRef.current?.focus();
   }, [changedFrom]);
+  const doneRef = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // The button that asked goes with its row; the focus goes to what says it was done.
+  useEffect(() => {
+    if (announcement) doneRef.current?.focus();
+  }, [announcement]);
 
   // Until the server says otherwise, the address of this page's origin. They
   // differ behind a development proxy or when the public name is another.
@@ -341,7 +347,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       // The cookie may be another account's by now: the server removes for `owner` or refuses (docs/mcp.md 6.3).
       if (removing.kind === "grant") {
         const { grant } = removing;
-        await oauth.deleteGrant(grant.id, owner, undefined, { removeNotes });
+        await oauth.deleteGrant(grant.id, owner, undefined, removeNotes ? { removeNotesOf: grant.client.id } : {});
         setLoad((current) =>
           current.status === "ready" && current.accountId === owner ? { ...current, grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current,
         );
@@ -361,8 +367,8 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       sayChanged(null);
       setRemoving(null);
       // The server says which notes are left and whose: an app removed
-      // without its notes leaves them apart, and a grant that was already
-      // gone removed nothing. The list on screen stays until the answer.
+      // without its notes leaves them apart. The list on screen stays until
+      // the answer.
       setAttempt((count) => count + 1);
     } catch (error) {
       if (isAccountChanged(error)) {
@@ -462,11 +468,11 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             </AlertTitle>
             {changedFrom !== me.accountId ? (
               <Trans>
-                No access was removed. You are now signed in as <bdi dir="ltr">{me.username}</bdi>, and the list below is only for{" "}
+                Nothing was removed. You are now signed in as <bdi dir="ltr">{me.username}</bdi>, and the list below is only for{" "}
                 <bdi dir="ltr">{me.username}</bdi>.
               </Trans>
             ) : (
-              <Trans>No access was removed. Another tab changed the account signed in to this browser. Check the list below before you try again.</Trans>
+              <Trans>Nothing was removed. Another tab changed the account signed in to this browser. Check the list below before you try again.</Trans>
             )}
           </Alert>
         )}
@@ -579,7 +585,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             })}
           </Box>
         )}
-        <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 1, minHeight: 20 }}>
+        <Typography ref={doneRef} tabIndex={-1} role="status" variant="body2" color="text.secondary" sx={{ mt: 1, minHeight: 20, "&:focus": { outline: "none" } }}>
           {announcement}
         </Typography>
       </Section>
@@ -640,8 +646,8 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
       >
         {removingAuthor
           ? plural(removingNotes, {
-              one: "The note it wrote is deleted from your AI folder. If you also filed it in another folder, it stays there.",
-              other: "The # notes it wrote are deleted from your AI folder. Those you also filed in another folder stay there.",
+              one: "The note it wrote is permanently deleted from your AI folder. If you also filed it in another folder, it stays there.",
+              other: "The # notes it wrote are permanently deleted from your AI folder. Those you also filed in another folder stay there.",
             })
           : t`The app stops being able to use your mail at once. To use it again, you connect it again.`}
         {removingGrant && removingNotes > 0 && (
@@ -654,7 +660,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
                 onChange={(event) => setRemoving((current) => (current?.kind === "grant" ? { ...current, removeNotes: event.target.checked } : current))}
               />
             }
-            label={plural(removingNotes, { one: "Also delete the note it wrote", other: "Also delete the # notes it wrote" })}
+            label={plural(removingNotes, { one: "Also permanently delete the note it wrote", other: "Also permanently delete the # notes it wrote" })}
           />
         )}
         {removeError && (

@@ -17,7 +17,7 @@ import { useDecryptedSubject } from "../crypto/reading/useDecrypted.ts";
 import { displayName, listDate } from "./format.ts";
 import { NoteKindChip } from "./NoteParts.tsx";
 import { NOTE_KIND_LABELS } from "./noteLabels.ts";
-import { noteTitle } from "./notes.ts";
+import { notePreview, noteTitle } from "./notes.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";
 import type { ListEmail } from "./store.ts";
 
@@ -84,6 +84,7 @@ export const MessageRow = memo(function MessageRow({
   const decrypted = useDecryptedSubject(email.id);
   const placeholder = encrypted && !decrypted && (isObscuredSubject(email.subject) || !email.subject?.trim());
   const subject = decrypted?.trim() || (placeholder ? t`Encrypted message` : (note ? noteTitle(email.subject, note.kind) : email.subject?.trim()) || t`(no subject)`);
+  const preview = note ? notePreview(email.preview) : email.preview;
   const date = listDate(email.receivedAt, locale);
   const label = [
     unread ? t`Unread` : null,
@@ -214,16 +215,16 @@ export const MessageRow = memo(function MessageRow({
             </Box>
           )}
           {subject}
-          {compact && email.preview && (
+          {compact && preview && (
             <Box component="span" sx={{ color: selected ? "inherit" : c.onSurfaceVariant, fontWeight: 400, opacity: selected ? 0.8 : 1 }}>
               {"  ·  "}
-              {email.preview}
+              {preview}
             </Box>
           )}
         </Typography>
         {!compact && (
           <Typography noWrap component="span" dir="auto" sx={{ fontSize: 13, color: selected ? "inherit" : c.onSurfaceVariant, opacity: selected ? 0.8 : 1, textAlign: "start" }}>
-            {email.preview}
+            {preview}
           </Typography>
         )}
       </Box>

@@ -286,14 +286,6 @@ export class MockOAuth {
     return { accountId, grants, noteAuthors };
   }
 
-  /**
-   * `DELETE /api/oauth/grants/{id}?accountId=`: `shown` is the account whose
-   * list the page showed, which must be the one signed in now, or nothing is
-   * removed. Then also fine when the grant was already gone or is someone
-   * else's, which is left alone. `removeNotes` also removes the notes its
-   * client wrote that are only in the notes folder (virtual-folders.md 2,
-   * rules 5 and 6).
-   */
   /** `DELETE /api/oauth/notes?accountId=&clientId=`: a client's notes, with the account check of `remove`. */
   removeNotes(clientId: string | null, shown: string | null): Problem | null {
     if (shown === null || shown === "" || clientId === null || clientId === "") return { problem: ["request.invalid", "Expected accountId and clientId, query parameters"] };
@@ -302,13 +294,23 @@ export class MockOAuth {
     return null;
   }
 
-  remove(id: string, shown: string | null, removeNotes = false): Problem | null {
+  /**
+   * `DELETE /api/oauth/grants/{id}?accountId=`: `shown` is the account whose
+   * list the page showed, which must be the one signed in now, or nothing is
+   * removed. Then also fine when the grant was already gone or is someone
+   * else's, which is left alone. `removeNotes=true` also takes the notes of
+   * `clientId` out of the notes folder, whether the grant was there or not
+   * (virtual-folders.md 2, rules 5 and 6).
+   */
+  remove(id: string, shown: string | null, removeNotes: string | null = null, clientId: string | null = null): Problem | null {
     if (shown === null || shown === "") return { problem: ["request.invalid", "Expected accountId, a query parameter"] };
     const accountId = this.#options.accountId();
     if (shown !== accountId) return ACCOUNT_CHANGED;
-    // A grant already gone removes nothing, its notes included: the list then shows them apart.
-    const grant = this.#grants.find((candidate) => candidate.id === id && candidate.accountId === accountId);
-    if (grant && removeNotes) this.#options.notes?.remove(grant.clientId);
+    if (removeNotes !== null && removeNotes !== "true" && removeNotes !== "false") return { problem: ["request.invalid", "removeNotes is true or false"] };
+    if (removeNotes === "true") {
+      if (clientId === null || clientId === "") return { problem: ["request.invalid", "Expected clientId, a query parameter"] };
+      this.#options.notes?.remove(clientId);
+    }
     this.#grants = this.#grants.filter((grant) => grant.id !== id || grant.accountId !== accountId);
     this.#save();
     return null;

@@ -29,7 +29,6 @@ import { updateSettings, useSettings } from "../settings/store.ts";
 import { useMailActions } from "./actions.tsx";
 import { draggedEmails, draggedMailbox, endDrag, startMailboxDrag } from "./dnd.ts";
 import { canCreateChild, canDelete, canRename, folderBadge, folderIcon, folderTree, subtreeIds, visibleFolders, type FolderNode } from "./folders.tsx";
-import { acceptsMessages } from "./notes.ts";
 import { formatCount } from "./format.ts";
 import { SHORTCUT_KEYS } from "./shortcuts.ts";
 import type { LoadStatus } from "./store.ts";
@@ -146,10 +145,10 @@ export function FolderPane({
     if (next >= 0) items[next]?.focus();
   };
 
-  // Dropping messages moves them; dropping a folder nests it. The notes folder takes neither.
+  // Dropping messages moves them; dropping a folder nests it. The notes folder takes only notes.
   const dropAllowed = (event: DragEvent, target: Mailbox | null): boolean => {
     const emails = draggedEmails(event);
-    if (emails) return target !== null && target.id !== selectedId && acceptsMessages(target);
+    if (emails) return target !== null && target.id !== selectedId && actions.canMoveTo(emails, target);
     const folder = draggedMailbox(event);
     if (folder === null) return false;
     const moving = byId.get(folder);

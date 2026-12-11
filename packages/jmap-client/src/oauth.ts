@@ -147,12 +147,12 @@ export class OAuthApi {
    * as `listGrants` answered it): the server refuses with 409
    * `oauth.account_changed`, and removes nothing, when the cookie is another
    * account's now. As with `authorizeDecide`, only the server can check that.
-   * `removeNotes` also takes every note of the app's client out of the notes
-   * folder; a note the user also filed elsewhere stays there (virtual-folders.md
-   * 2, rules 5 and 6). A grant already gone removes nothing, notes included.
+   * `removeNotesOf`, the grant's client, also takes every note of that client
+   * out of the notes folder, even when the grant was already gone; a note the
+   * user also filed elsewhere stays there (virtual-folders.md 2, rules 5 and 6).
    */
-  deleteGrant(id: string, accountId: string, signal?: AbortSignal, options: { removeNotes?: boolean } = {}): Promise<void> {
-    const notes = options.removeNotes ? "&removeNotes=true" : "";
+  deleteGrant(id: string, accountId: string, signal?: AbortSignal, options: { removeNotesOf?: string } = {}): Promise<void> {
+    const notes = options.removeNotesOf === undefined ? "" : `&removeNotes=true&clientId=${encodeURIComponent(options.removeNotesOf)}`;
     return this.#http.delete(`/api/oauth/grants/${encodeURIComponent(id)}?accountId=${encodeURIComponent(accountId)}${notes}`, signal);
   }
 

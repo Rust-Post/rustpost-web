@@ -27,7 +27,7 @@ import { useCompose } from "../compose/context.ts";
 import { useJmapSession } from "../settings/session.ts";
 import { useMailActions } from "./actions.tsx";
 import { SHORTCUT_KEYS } from "./shortcuts.ts";
-import type { MailStore } from "./store.ts";
+import { useMailState, type MailStore } from "./store.ts";
 
 export interface MenuPosition {
   top: number;
@@ -63,6 +63,8 @@ export function useMessageCommands(
   const emails = store.getState().emails;
   const role = mailbox?.role ?? null;
   const single = ids.length === 1 ? ids[0]! : null;
+  // An assistant's note takes no replies: its sender is nobody's address.
+  const note = useMailState(store, (state) => single !== null && state.notes[single] !== undefined);
   const anyUnread = ids.some((id) => !emails[id]?.keywords.$seen);
   const anyUnflagged = ids.some((id) => !emails[id]?.keywords.$flagged);
 
@@ -88,8 +90,12 @@ export function useMessageCommands(
     : role === "drafts"
       ? [{ key: "edit", label: t`Edit draft`, icon: <EditOutlinedIcon />, onClick: () => compose.editDraft(single) }]
       : [
-          { key: "reply", label: t`Reply`, icon: <ReplyOutlinedIcon sx={mirror} />, shortcut: SHORTCUT_KEYS.reply, onClick: () => compose.reply(single, false) },
-          { key: "replyAll", label: t`Reply all`, icon: <ReplyAllOutlinedIcon sx={mirror} />, shortcut: SHORTCUT_KEYS.replyAll, onClick: () => compose.reply(single, true) },
+          ...(note
+            ? []
+            : [
+                { key: "reply", label: t`Reply`, icon: <ReplyOutlinedIcon sx={mirror} />, shortcut: SHORTCUT_KEYS.reply, onClick: () => compose.reply(single, false) },
+                { key: "replyAll", label: t`Reply all`, icon: <ReplyAllOutlinedIcon sx={mirror} />, shortcut: SHORTCUT_KEYS.replyAll, onClick: () => compose.reply(single, true) },
+              ]),
           { key: "forward", label: t`Forward`, icon: <ShortcutOutlinedIcon sx={mirror} />, shortcut: SHORTCUT_KEYS.forward, onClick: () => compose.forward(single) },
         ];
 

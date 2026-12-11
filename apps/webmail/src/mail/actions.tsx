@@ -18,6 +18,8 @@ export interface MailActions {
   remove: (ids: Id[]) => void;
   archive: (ids: Id[]) => void;
   moveTo: (ids: Id[], mailboxId: Id) => void;
+  /** Whether these messages may go into a folder (the notes folder takes only notes). */
+  canMoveTo: (ids: Id[], mailbox: Mailbox) => boolean;
   pickMoveTarget: (ids: Id[]) => void;
   junk: (ids: Id[]) => void;
   notJunk: (ids: Id[]) => void;
@@ -86,9 +88,10 @@ export function MailActionsProvider({
 
   const actions = useMemo<MailActions>(() => {
     const current = () => store.getState().mailboxes.find((mailbox) => mailbox.id === store.getState().mailboxId);
+    const canMoveTo = (ids: Id[], mailbox: Mailbox) => acceptsMessages(mailbox, store.areNotes(ids));
     const moveTo = (ids: Id[], mailboxId: Id) => {
       const target = store.getState().mailboxes.find((mailbox) => mailbox.id === mailboxId);
-      if (!target || ids.length === 0 || !acceptsMessages(target)) return;
+      if (!target || ids.length === 0 || !canMoveTo(ids, target)) return;
       const name = folderName(target);
       void moveWithUndo(ids, mailboxId, (count) =>
         plural(count, { one: `Message moved to ${name}`, other: `# messages moved to ${name}` }),
@@ -114,6 +117,7 @@ export function MailActionsProvider({
         void moveWithUndo(ids, archive.id, (count) => plural(count, { one: "Message archived", other: "# messages archived" }));
       },
       moveTo,
+      canMoveTo,
       pickMoveTarget: (ids) => {
         if (ids.length > 0) setDialog({ kind: "move", ids });
       },
@@ -217,8 +221,9 @@ export function MailActionsProvider({
   };
 
   const currentId = store.getState().mailboxId;
-  // Messages cannot be moved into the notes folder, nor folders under it: it is not offered.
-  const messageTargets = mailboxes.filter(acceptsMessages);
+  // Only notes can be moved into the notes folder, and no folder under it: it is not offered otherwise.
+  const movingNotes = dialog.kind === "move" && store.areNotes(dialog.ids);
+  const messageTargets = mailboxes.filter((mailbox) => acceptsMessages(mailbox, movingNotes));
   const folderTargets = mailboxes.filter((mailbox) => !mailbox.isNotes);
   const parentName = (id: Id | null) => {
     const parent = id ? mailboxes.find((mailbox) => mailbox.id === id) : undefined;

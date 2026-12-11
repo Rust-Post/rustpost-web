@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAILBOX } from "../test/mockClient.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
-import { folderFor, noteTitle } from "./notes.ts";
+import { folderFor, notePreview, noteTitle } from "./notes.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -50,6 +50,11 @@ describe("note helpers", () => {
     expect(noteTitle("[Summary] Contract review", "brief")).toBe("[Summary] Contract review");
     expect(noteTitle("Contract review", "tasks")).toBe("Contract review");
     expect(noteTitle(null, "note")).toBe("");
+  });
+
+  it("shows a preview without its Markdown marks", () => {
+    expect(notePreview("- **What:** the `2027` contract. - [ ] Ask Lucía ## Later")).toBe("What: the 2027 contract. Ask Lucía Later");
+    expect(notePreview("snake_case, 3 * 4 and 5 - 4 stay")).toBe("snake_case, 3 * 4 and 5 - 4 stay");
   });
 
   it("opens a linked message in the folder open now, the notes folder, then any but the trash", () => {
@@ -137,7 +142,7 @@ describe("the notes folder", () => {
     };
     const victim = server.emails.find((email) => email.mailboxIds[MAILBOX.inbox])!;
     expect(await call("Email/set", { update: { [victim.id]: { [`mailboxIds/${MAILBOX.notes}`]: true } } })).toMatchObject({ notUpdated: { [victim.id]: { type: "invalidProperties", properties: ["mailboxIds"] } } });
-    expect(await call("Mailbox/set", { create: { k: { name: "Sub", parentId: MAILBOX.notes } } })).toMatchObject({ notCreated: { k: { type: "invalidProperties" } } });
+    expect(await call("Mailbox/set", { create: { k: { name: "Sub", parentId: MAILBOX.notes } } })).toMatchObject({ notCreated: { k: { type: "forbidden" } } });
     expect(await call("Mailbox/set", { update: { [MAILBOX.notes]: { name: "Mine" } } })).toMatchObject({ notUpdated: { [MAILBOX.notes]: { type: "forbidden" } } });
   });
 });
@@ -258,6 +263,8 @@ describe("the card of a note about a message", () => {
     expect(card).toHaveTextContent("Brief");
     expect(card).toHaveTextContent("Valencia offsite, Thursday to Sunday");
     expect(card).not.toHaveTextContent("Offsite preparation");
+    // Its preview is the note's Markdown, shown without the marks.
+    expect(card).toHaveTextContent("Booking VMD-48213, Hotel Las Arenas");
     expect(noteQueries(server, "about").map(([, args]) => args.filter)).toEqual([{ about: server.emails.find((email) => email.subject === "Re: Re: Re: Planning the offsite in Valencia")!.id }]);
 
     await user.click(within(card).getByRole("button", { name: "Open note" }));

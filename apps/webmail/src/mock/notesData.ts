@@ -166,7 +166,7 @@ export function buildNotes(now: number, emails: readonly Email[]): { emails: Ema
       inReplyTo: null,
       references: null,
       sender: null,
-      from: [{ name: spec.client.name, email: ASSISTANT_ADDRESS }],
+      from: [{ name: `${spec.client.name} (assistant)`, email: ASSISTANT_ADDRESS }],
       to: [ME],
       cc: null,
       bcc: null,
@@ -174,7 +174,8 @@ export function buildNotes(now: number, emails: readonly Email[]): { emails: Ema
       subject: `[${PREFIX[spec.kind]}] ${spec.title}`,
       sentAt: receivedAt.toISOString(),
       hasAttachment: false,
-      preview: spec.body.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 256),
+      // From the Markdown, marks and all, as the server takes it.
+      preview: spec.body.replace(/\s+/g, " ").trim().slice(0, 256),
       textBody: [bodyPart("1", "text/plain", text.length)],
       htmlBody: [bodyPart("2", "text/html", html.length)],
       attachments: [],

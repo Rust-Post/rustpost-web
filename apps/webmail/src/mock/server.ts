@@ -435,7 +435,7 @@ export class MockServer {
         return refused ? problem(refused.status ?? 400, ...refused.problem) : new Response(null, { status: 204 });
       }
       if (grant && method === "DELETE") {
-        const refused = this.oauth.remove(decodeURIComponent(grant[1] ?? ""), searchParams.get("accountId"), searchParams.get("removeNotes") === "true");
+        const refused = this.oauth.remove(decodeURIComponent(grant[1] ?? ""), searchParams.get("accountId"), searchParams.get("removeNotes"), searchParams.get("clientId"));
         return refused ? problem(refused.status ?? 400, ...refused.problem) : new Response(null, { status: 204 });
       }
       switch (`${method} ${pathname}`) {
@@ -841,7 +841,8 @@ class MailAccount {
         return true;
       })
       .sort((a, b) => b.note.createdAt.localeCompare(a.note.createdAt) || b.note.emailId.localeCompare(a.note.emailId));
-    const position = Math.max(0, Number(args.position ?? 0));
+    const position = Number(args.position ?? 0);
+    if (!Number.isInteger(position) || position < 0) throw new Error("invalidArguments");
     const limit = Math.min(MAX_NOTE_QUERY, Number(args.limit ?? MAX_NOTE_QUERY));
     return {
       accountId: this.id,
@@ -850,6 +851,7 @@ class MailAccount {
       position,
       ids: matches.slice(position, position + limit).map(({ note }) => note.emailId),
       total: matches.length,
+      limit,
     };
   }
 
@@ -1078,7 +1080,7 @@ class MailAccount {
     if (typeof parentId !== "string" || !this.mailboxes.some((mailbox) => mailbox.id === parentId)) {
       fail("invalidProperties", ["parentId"], "No such parent");
     }
-    if (this.#mailbox(parentId as string).isNotes) fail("invalidProperties", ["parentId"], "The notes folder has no subfolders");
+    if (this.#mailbox(parentId as string).isNotes) fail("forbidden", undefined, "The notes folder has no subfolders");
     // A mailbox cannot move inside itself or one of its descendants.
     for (let cursor: string | null = parentId as string; cursor; cursor = this.#mailbox(cursor).parentId) {
       if (cursor === selfId) fail("invalidProperties", ["parentId"], "That would make a loop");
