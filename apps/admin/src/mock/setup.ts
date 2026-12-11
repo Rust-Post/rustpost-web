@@ -127,11 +127,18 @@ export class MockSetup {
     if (tls.mode === "selfSigned") return answer({ selfSigned: true, names: [hostname], coversHostname: true, expiresAt: null });
     if (tls.mode === "acme") {
       const errors: FieldError[] = [];
-      if (tls.agreeTerms !== true) errors.push({ field: "tls.agreeTerms", code: "value.required" });
+      if (tls.agreeTerms !== true) errors.push({ field: "tls.agreeTerms", code: "acme.terms" });
       if (tls.contact !== null && tls.contact !== undefined && !/^[^@\s]+@[^@\s]+$/.test(tls.contact)) errors.push({ field: "tls.contact", code: "address.invalid" });
       if (tls.directory !== undefined && !tls.directory.startsWith("https://")) errors.push({ field: "tls.directory", code: "url.invalid" });
       if (errors.length > 0) return invalid(errors);
-      return answer({ hostnameAddresses: hostname.includes("nodns") ? [] : ["192.0.2.10"] });
+      return answer({
+        selfSigned: false,
+        names: [hostname],
+        coversHostname: true,
+        expiresAt: null,
+        addresses: hostname.includes("nodns") ? [] : ["192.0.2.10"],
+        termsOfService: "https://letsencrypt.org/documents/LE-SA-v1.5-February-24-2025.pdf",
+      });
     }
     const errors: FieldError[] = [];
     if (!tls.cert) errors.push({ field: "tls.cert", code: "value.required" });

@@ -319,6 +319,7 @@ msgstr "Accept Let's Encrypt's subscriber agreement to get a certificate from it
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/setup/messages.ts
 msgid "Accept the authority's terms of service to go on."
 msgstr "Accept the authority's terms of service to go on."
 
@@ -2129,6 +2130,10 @@ msgstr "Look up"
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Look up an address"
 msgstr "Look up an address"
+
+#: apps/admin/src/setup/messages.ts
+msgid "Looking the host name up in DNS failed. Try again in a moment."
+msgstr "Looking the host name up in DNS failed. Try again in a moment."
 
 #: apps/admin/src/certificates/text.ts
 msgid "Lookup failed"
@@ -4355,6 +4360,7 @@ msgid "The server can't write its configuration file <0>{configPath}</0>. Make t
 msgstr "The server can't write its configuration file <0>{configPath}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
 
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/setup/messages.ts
 msgid "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 msgstr "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 
@@ -4658,6 +4664,10 @@ msgstr "This address resolves back to a different name. Many receivers reject ma
 #: apps/admin/src/api/problems.ts
 msgid "This admin role isn't valid for that scope."
 msgstr "This admin role isn't valid for that scope."
+
+#: apps/admin/src/setup/messages.ts
+msgid "This authority needs an external account key. Finish with a self-signed certificate and choose it in the admin console."
+msgstr "This authority needs an external account key. Finish with a self-signed certificate and choose it in the admin console."
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "This blocklist doesn't list it."

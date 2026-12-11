@@ -496,7 +496,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
       const acmeReport = checked && isAcmeReport(checked) ? checked : null;
       const names = report?.names.join(", ") || "-";
       const expires = report?.expiresAt ? formatDate(new Date(report.expiresAt * 1000).toISOString(), intl) : "";
-      const addresses = acmeReport?.hostnameAddresses.join(", ") ?? "";
+      const addresses = acmeReport?.addresses.join(", ") ?? "";
       const hostname = form.hostname;
       body = (
         <>
@@ -561,7 +561,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                 label={t`Use Let's Encrypt's staging service, to try the setup out. Its certificates are not trusted by anyone.`}
               />
               {acmeReport &&
-                (acmeReport.hostnameAddresses.length > 0 ? (
+                (acmeReport.addresses.length > 0 ? (
                   success(<Trans>{hostname} resolves to {addresses}. Make sure that is this server's public address.</Trans>)
                 ) : (
                   <Alert severity="warning" role="status" sx={{ my: 2 }}>

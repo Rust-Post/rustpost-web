@@ -81,15 +81,20 @@ export interface CertificateReport {
   expiresAt: number | null;
 }
 
-/** The check of an ACME answer: the DNS preflight of the host name (docs/acme.md, section 4). */
-export interface AcmeReport {
-  hostnameAddresses: string[];
+/**
+ * The check of an ACME answer (docs/setup.md, step 4): the addresses the host
+ * name resolves to (empty while it has none: setup may still finish), and the
+ * authority's terms.
+ */
+export interface AcmeReport extends CertificateReport {
+  addresses: string[];
+  termsOfService?: string;
 }
 
 export type TlsReport = CertificateReport | AcmeReport;
 
 export function isAcmeReport(report: TlsReport): report is AcmeReport {
-  return "hostnameAddresses" in report;
+  return "addresses" in report;
 }
 
 export interface Finished {

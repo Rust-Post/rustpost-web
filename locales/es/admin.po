@@ -320,6 +320,7 @@ msgstr "Acepta el acuerdo de suscriptor de Let's Encrypt para obtener un certifi
 
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/setup/messages.ts
 msgid "Accept the authority's terms of service to go on."
 msgstr "Acepta las condiciones de servicio de la autoridad para continuar."
 
@@ -2130,6 +2131,10 @@ msgstr "Consultar"
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Look up an address"
 msgstr "Consultar una dirección"
+
+#: apps/admin/src/setup/messages.ts
+msgid "Looking the host name up in DNS failed. Try again in a moment."
+msgstr "No se pudo consultar el nombre del servidor en el DNS. Vuelve a intentarlo en un momento."
 
 #: apps/admin/src/certificates/text.ts
 msgid "Lookup failed"
@@ -4356,6 +4361,7 @@ msgid "The server can't write its configuration file <0>{configPath}</0>. Make t
 msgstr "El servidor no puede escribir su archivo de configuración <0>{configPath}</0>. Haz que ese directorio admita escritura para el servidor (con Docker: móntalo sin :ro y con propietario uid 999) y vuelve a cargar esta página."
 
 #: apps/admin/src/api/problems.ts
+#: apps/admin/src/setup/messages.ts
 msgid "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 msgstr "El servidor no pudo leer el directorio de la autoridad. Comprueba la dirección y que el servidor puede llegar a ella."
 
@@ -4659,6 +4665,10 @@ msgstr "Esta dirección se resuelve a un nombre distinto. Muchos servidores de d
 #: apps/admin/src/api/problems.ts
 msgid "This admin role isn't valid for that scope."
 msgstr "Este rol de administración no es válido para ese ámbito."
+
+#: apps/admin/src/setup/messages.ts
+msgid "This authority needs an external account key. Finish with a self-signed certificate and choose it in the admin console."
+msgstr "Esta autoridad necesita una clave de cuenta externa. Termina con un certificado autofirmado y elígela después en la consola de administración."
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "This blocklist doesn't list it."
