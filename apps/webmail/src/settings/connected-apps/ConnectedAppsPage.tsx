@@ -20,6 +20,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { oauth } from "../../api.ts";
 import { isAccountChanged, requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost, useSession } from "../../auth/session.tsx";
+import { useSignOut } from "../../shell/useSignOut.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
 import { settingsHref } from "../link.ts";
@@ -85,7 +86,8 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const { t, i18n } = useLingui();
   const theme = useTheme();
   const { locale } = useLocale();
-  const { me, shell, signOut, reload } = useSession();
+  const { me, shell, reload } = useSession();
+  const { signOut, question } = useSignOut();
   const authLost = useAuthLost();
   /**
    * A link from the consent page names the account that approved. The list
@@ -98,12 +100,13 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const [switching, setSwitching] = useState(false);
   const switchAccount = () => {
     if (!otherAccount || switching) return;
-    setSwitching(true);
-    // The shell reads the link again after the next sign-in, and checks the account again.
-    // `otherAccount` was read from a link, so it makes one again; were it not to, the link stays as it is.
-    const back = connectedAppsHref(otherAccount);
-    if (back !== null) window.history.replaceState(window.history.state, "", back);
-    void signOut();
+    signOut(() => {
+      setSwitching(true);
+      // The shell reads the link again after the next sign-in, and checks the account again.
+      // `otherAccount` was read from a link, so it makes one again; were it not to, the link stays as it is.
+      const back = connectedAppsHref(otherAccount);
+      if (back !== null) window.history.replaceState(window.history.state, "", back);
+    });
   };
   const ids = { address: useId(), apps: useId() };
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -330,6 +333,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
 
   return (
     <>
+      {question}
       <Section
         title={t`Address for AI assistants`}
         id={ids.address}

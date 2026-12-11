@@ -733,6 +733,11 @@ export class MailStore {
     this.#set({ messages });
   }
 
+  /** Forgets which messages the conversations have, so that they are asked for again. */
+  forgetThreads(): void {
+    this.#set({ threads: {} });
+  }
+
   /** Conversation view: the thread's email ids and their full messages, in one request. */
   async loadThread(threadId: Id): Promise<void> {
     if (this.#state.threads[threadId]) return;
@@ -759,7 +764,7 @@ export class MailStore {
 
   // Identities ------------------------------------------------------------------
 
-  #identities: Promise<Identity[]> | null = null;
+  #identities: Promise<void> | null = null;
 
   /** The user's sending addresses (primary first). Needs the submission capability. */
   loadIdentities(): Promise<Identity[]> {
@@ -767,14 +772,14 @@ export class MailStore {
       .call("Identity/get", { accountId: this.accountId, ids: null })
       .then((response) => {
         this.#set({ identities: response.list, identityStatus: "ready" });
-        return response.list;
       })
       .catch((error: unknown) => {
         this.#identities = null;
         this.#set({ identityStatus: "error" });
         throw error;
       });
-    return this.#identities;
+    // As they are now: a signature may have been edited since they were loaded.
+    return this.#identities.then(() => this.#state.identities);
   }
 
   async updateIdentity(id: Id, patch: Partial<Pick<Identity, "name" | "textSignature" | "htmlSignature">>): Promise<SetResult> {

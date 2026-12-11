@@ -39,7 +39,6 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
       .map((attachment) => ({ name: attachment.name, type: attachment.type, size: attachment.size, inline: attachment.inline, cid: attachment.cid, bytes: () => controller.attachmentBytes(attachment) })),
     drafts: mailbox("drafts")!,
     sent: mailbox("sent"),
-    previousDraftId: state.draftId,
     chosen: choices.get(controller),
   };
 }

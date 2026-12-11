@@ -596,6 +596,10 @@ msgstr ""
 msgid "A letter"
 msgstr ""
 
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "A message you are writing is not saved yet. If you sign out now, you will lose what is not saved."
+msgstr ""
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "A script with this name exists already."
 msgstr ""
@@ -5233,7 +5237,12 @@ msgid "Sign or not (in a message)"
 msgstr ""
 
 #: apps/webmail/src/shell/AccountMenu.tsx
+#: apps/webmail/src/shell/useSignOut.tsx
 msgid "Sign out"
+msgstr ""
+
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "Sign out without saving?"
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
@@ -5706,6 +5715,10 @@ msgstr ""
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "The directory"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The draft could not be deleted."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -6272,6 +6285,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This message is in Junk; move it to respond."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "This message was already sent, without your last changes. To send it again with them, press Send."
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx

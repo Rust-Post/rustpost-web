@@ -1,5 +1,5 @@
 import type { Identity } from "@rustpost/jmap-client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { deferred } from "../test/deferred.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
@@ -81,8 +81,8 @@ describe("DraftController", () => {
     expect(call![1].destroy).toBeUndefined();
   });
 
-  it("updates a saved draft by creating the new version and destroying the old one in one request", async () => {
-    const { controller, server, clock } = setup();
+  it("updates a saved draft by creating the new version, then destroying the old one", async () => {
+    const { controller, client, server, clock } = setup();
     controller.update({ subject: "First" });
     await controller.save();
     const first = controller.getState().draftId!;
@@ -91,13 +91,25 @@ describe("DraftController", () => {
     controller.update({ subject: "Second" });
     clock.flush();
     await controller.save();
-    const request = server.requests.at(-1)!;
-    expect(request.methodCalls).toHaveLength(1);
-    expect(request.methodCalls[0]![1]).toMatchObject({ destroy: [first] });
+    expect(server.requests.slice(-2).map((request) => request.methodCalls.map(([, args]) => Object.keys(args)))).toEqual([[["accountId", "create"]], [["accountId", "destroy"]]]);
+    expect(server.requests.at(-1)!.methodCalls[0]![1]).toMatchObject({ destroy: [first] });
     const second = controller.getState().draftId!;
     expect(second).not.toBe(first);
     expect(server.emails.some((email) => email.id === first)).toBe(false);
     expect(server.emails.find((email) => email.id === second)?.subject).toBe("Second");
+
+    // One that is gone, destroyed here or elsewhere, is not asked for again.
+    const destroyed = () => server.requests.at(-1)!.methodCalls[0]![1].destroy;
+    controller.update({ subject: "Third" });
+    await controller.save();
+    expect(destroyed()).toEqual([second]);
+    const third = controller.getState().draftId!;
+    await client.call("Email/set", { accountId: ACCOUNT_ID, destroy: [third] });
+    for (const subject of ["Fourth", "Fifth"]) {
+      controller.update({ subject });
+      await controller.save();
+    }
+    expect(destroyed()).not.toContain(third);
   });
 
   it("sends in one request with onSuccessUpdateEmail and the submission capability", async () => {
@@ -109,12 +121,11 @@ describe("DraftController", () => {
     const before = server.requests.length;
     const outcome = await controller.send();
     expect(outcome.ok).toBe(true);
-    expect(server.requests.length - before).toBe(1);
-    const request = server.requests.at(-1)!;
+    const request = server.requests[before]!;
     expect(request.using).toEqual(["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"]);
     const [store, submit] = request.methodCalls;
     expect(store![0]).toBe("Email/set");
-    expect(store![1]).toMatchObject({ destroy: [draftId] });
+    expect(store![1]).not.toHaveProperty("destroy");
     expect(submit).toEqual([
       "EmailSubmission/set",
       {
@@ -127,6 +138,7 @@ describe("DraftController", () => {
       expect.any(String),
     ]);
     const sent = server.emails.find((email) => email.subject === "Ping" && email.mailboxIds[MAILBOX.sent]);
+    await vi.waitFor(() => expect(server.emails.some((email) => email.id === draftId)).toBe(false));
     expect(sent?.keywords.$draft).toBeUndefined();
     expect(server.emails.some((email) => email.subject === "Ping" && email.mailboxIds[MAILBOX.inbox])).toBe(true);
   });
@@ -378,12 +390,12 @@ describe("DraftController", () => {
       expect(server.requests).toHaveLength(0);
     });
 
-    it("saves the default security with a message that was changed before", () => {
+    it("saves the default security with a message that was changed before", async () => {
       const { controller } = setup();
       controller.update({ subject: "Plan" });
-      const before = controller.version;
+      await controller.save();
       controller.setSecurity({ sign: true }, true);
-      expect(controller.version).toBeGreaterThan(before);
+      expect(controller.getState()).toMatchObject({ sign: true, dirty: true });
     });
 
     it("stays open when there is nowhere to save the draft", async () => {
@@ -473,5 +485,558 @@ describe("DraftController", () => {
     const draftId = controller.getState().draftId!;
     await controller.discard();
     expect(server.emails.some((email) => email.id === draftId)).toBe(false);
+  });
+
+  describe("with a version in Drafts", () => {
+    const to = [recipient({ name: null, email: "ana@example.org" })];
+    const pdf = () => new Blob(["x"], { type: "application/pdf" });
+
+    /** A draft stored with a file, opened again: the file is on its way until `arrive` or `fail`. */
+    async function reopened() {
+      const context = setup();
+      const first = context.controller;
+      first.update({ to, subject: "Offer" });
+      first.addFiles([{ blob: pdf(), name: "offer.pdf", type: "application/pdf" }]);
+      await context.uploaded();
+      await first.close();
+      const original = first.getState().draftId!;
+      const gate = deferred<Blob>();
+      const controller = new DraftController(first.environment, { identityId: "I1", to, subject: "Offer", html: "<p></p>", draftId: original });
+      controller.addPending([{ name: "offer.pdf", type: "application/pdf", size: 1, bytes: gate.promise }]);
+      const settled = (status: string) => vi.waitFor(() => expect(controller.getState().attachments[0]?.status).toBe(status));
+      return {
+        ...context,
+        controller,
+        original,
+        arrive: () => (gate.resolve(pdf()), settled("ready")),
+        fail: () => (gate.reject(new TypeError("offline")), settled("error")),
+        drafts: () => context.server.emails.filter((email) => email.subject?.startsWith("Offer") && email.mailboxIds[MAILBOX.drafts]).map((email) => email.id),
+      };
+    }
+
+    it("keeps it until a newer one holds the files that come back from it", async () => {
+      const { controller, original, arrive, drafts } = await reopened();
+      controller.update({ subject: "Offer 2" });
+      await controller.save();
+      const without = controller.getState().draftId!;
+      expect(drafts()).toEqual([without, original]);
+      expect([original, without].map((id) => controller.holds(id))).toEqual([true, true]);
+      controller.update({ subject: "Offer 3" });
+      await controller.save();
+      expect(drafts()).toEqual([controller.getState().draftId, original]);
+      await arrive();
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(drafts()).toEqual([controller.getState().draftId]);
+    });
+
+    it("keeps it when a file cannot be fetched, until the person removes the file", async () => {
+      const { controller, original, fail, drafts } = await reopened();
+      await fail();
+      controller.update({ subject: "Offer 2" });
+      await controller.save();
+      expect(drafts()).toContain(original);
+      expect(await controller.close()).toEqual({ ok: false, problem: "attachmentFailed" });
+      controller.removeAttachment(controller.getState().attachments[0]!.key);
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(drafts()).toEqual([controller.getState().draftId]);
+    });
+
+    it("keeps it when a file arrives only after the new one was on its way", async () => {
+      const { controller, client, original, arrive, drafts } = await reopened();
+      const call = client.call.bind(client);
+      const gate = deferred<void>();
+      vi.spyOn(client, "call").mockImplementationOnce(async (...args) => {
+        const answer = await call(...args);
+        await gate.promise;
+        return answer;
+      });
+      controller.update({ subject: "Offer 2" });
+      const saving = controller.save();
+      await arrive();
+      gate.resolve();
+      await saving;
+      expect(drafts()).toContain(original);
+      await controller.save();
+      expect(drafts()).toEqual([controller.getState().draftId]);
+    });
+
+    it("keeps it when the server refuses the new one", async () => {
+      const { controller, client, original, arrive, drafts } = await reopened();
+      await arrive();
+      controller.update({ subject: "Offer 2" });
+      const call = vi.spyOn(client, "call").mockResolvedValueOnce({ notCreated: { d1: { type: "overQuota" } } } as never);
+      expect(await controller.save()).toBe(false);
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(drafts()).toEqual([original]);
+      call.mockRestore();
+      expect(await controller.save()).toBe(true);
+      expect(drafts()).toEqual([controller.getState().draftId]);
+    });
+
+    it("tries again to destroy one that could not be destroyed", async () => {
+      const { controller, client, original, arrive, drafts } = await reopened();
+      await arrive();
+      const call = client.call.bind(client);
+      vi.spyOn(client, "call").mockImplementationOnce(call).mockRejectedValueOnce(new TypeError("offline"));
+      controller.update({ subject: "Offer 2" });
+      expect(await controller.save()).toBe(true);
+      expect(drafts()).toContain(original);
+      controller.update({ subject: "Offer 3" });
+      await controller.save();
+      expect(drafts()).toEqual([controller.getState().draftId]);
+    });
+
+    it("keeps it when a protected message is refused", async () => {
+      const { client, server, clock } = setup();
+      const send = vi.fn(async () => ({ ok: false as const, setError: { type: "forbiddenToSend" } }));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { send, save: vi.fn() } },
+        { identityId: "I1", html: "<p></p>", sign: true },
+      );
+      controller.update({ to, subject: "Signed" });
+      await controller.save();
+      expect((await controller.send()).ok).toBe(false);
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.emails.filter((email) => email.subject === "Signed").map((email) => email.id)).toEqual([controller.getState().draftId]);
+    });
+  });
+
+  describe("while the message is on its way", () => {
+    /** A message whose sending waits for `go`; `saved` when its draft is up to date, so that the draft is what is sent. */
+    async function sending(options: Parameters<typeof setup>[0] & { saved?: boolean } = {}) {
+      const context = setup(options);
+      const { controller, client, server } = context;
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Trip" });
+      await controller.save();
+      controller.update({ subject: "Trip!" });
+      if (options.saved) await controller.save();
+      const gate = deferred<void>();
+      const batch = client.batch.bind(client);
+      vi.spyOn(client, "batch").mockImplementationOnce(() => {
+        const real = batch();
+        const send = real.send.bind(real);
+        real.send = async (...args) => (await gate.promise, send(...args));
+        return real;
+      });
+      const outcome = controller.send();
+      const inDrafts = () => server.emails.filter((email) => email.subject?.startsWith("Trip") && email.mailboxIds[MAILBOX.drafts]).length;
+      const inSent = () => server.emails.filter((email) => email.subject === "Trip!" && email.mailboxIds[MAILBOX.sent]).length;
+      return { ...context, outcome, go: () => gate.resolve(), inDrafts, inSent };
+    }
+
+    it("is not sent again", async () => {
+      const { controller, outcome, go, server } = await sending();
+      const again = controller.send();
+      go();
+      expect([(await outcome).ok, (await again).ok]).toEqual([true, true]);
+      expect(server.requests.flatMap((request) => request.methodCalls).filter(([name]) => name === "EmailSubmission/set")).toHaveLength(1);
+    });
+
+    it("is not saved: no draft is left over", async () => {
+      const { controller, outcome, go, inDrafts, inSent } = await sending();
+      const saving = controller.save();
+      go();
+      await outcome;
+      await saving;
+      await vi.waitFor(() => expect(inDrafts()).toBe(0));
+      expect(inSent()).toBe(1);
+    });
+
+    it("closes once it is sent", async () => {
+      const { controller, outcome, go, inDrafts } = await sending({ saved: true });
+      let closed = false;
+      const closing = controller.close().finally(() => (closed = true));
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(closed).toBe(false);
+      go();
+      await outcome;
+      expect(await closing).toEqual({ ok: true, sent: true });
+      await vi.waitFor(() => expect(inDrafts()).toBe(0));
+    });
+
+    it("stays open when it could not be sent, so that this is seen", async () => {
+      const { controller, outcome, go, inDrafts } = await sending({ canSend: false });
+      const closing = controller.close();
+      go();
+      expect((await outcome).ok).toBe(false);
+      expect(await closing).toEqual({ ok: false, problem: null });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(inDrafts()).toBe(1);
+    });
+
+    it.each([false, true])("cannot be discarded any more (draft up to date: %s)", async (saved) => {
+      const { controller, outcome, go, inDrafts, inSent } = await sending({ saved });
+      const discarding = controller.discard();
+      await new Promise((resolve) => setTimeout(resolve));
+      go();
+      expect((await outcome).ok).toBe(true);
+      await discarding;
+      await vi.waitFor(() => expect(inDrafts()).toBe(0));
+      expect(inSent()).toBe(1);
+    });
+
+    it("is kept when nobody changed it and it could not be sent", async () => {
+      const { client, server, clock } = setup({ canSend: false });
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : MAILBOX.sent), identities: () => identities(), timers: clock.timers },
+        { identityId: "I1", to: [recipient({ name: null, email: "ana@example.org" })], subject: "Re: untouched", html: "<p>Hi</p>" },
+      );
+      const outcome = controller.send();
+      expect(await controller.close()).toEqual({ ok: false, problem: null });
+      expect((await outcome).ok).toBe(false);
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.emails.filter((email) => email.subject === "Re: untouched")).toHaveLength(1);
+    });
+
+    it("is not safe yet to leave", async () => {
+      const { controller, outcome, go } = await sending({ saved: true });
+      expect(controller.unsaved).toBe(true);
+      go();
+      await outcome;
+      expect(controller.unsaved).toBe(false);
+    });
+
+    it("has the list read again once it is sent", async () => {
+      const { controller, savedCount } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Trip" });
+      const before = savedCount();
+      await controller.send();
+      await vi.waitFor(() => expect(savedCount()).toBe(before + 1));
+    });
+
+    it("saves what was typed meanwhile when it could not be sent", async () => {
+      const { controller, outcome, go, clock } = await sending({ canSend: false });
+      controller.update({ subject: "Trip! Not yet" });
+      expect(clock.count).toBe(0);
+      go();
+      await outcome;
+      expect(clock.count).toBe(1);
+    });
+  });
+
+  describe("when the answer to sending the stored draft is lost", () => {
+    /** `arrived`: the server had sent it. `look`: how the question about it ends. */
+    async function lost({ arrived, look = "answers" }: { arrived: boolean; look?: "answers" | "fails" }) {
+      const context = setup();
+      const { controller, client, server } = context;
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Lost" });
+      await controller.save();
+      const draftId = controller.getState().draftId!;
+      const batch = client.batch.bind(client);
+      const lookups = vi.spyOn(client, "batch");
+      let lose = true;
+      let fail = look === "fails";
+      lookups.mockImplementation(() => {
+        const real = batch();
+        const send = real.send.bind(real);
+        const names: string[] = [];
+        const call = real.call.bind(real);
+        real.call = ((name: never, args: never) => (names.push(name), call(name, args))) as typeof real.call;
+        real.send = async (...args) => {
+          if (names.includes("EmailSubmission/set") && lose) {
+            lose = false;
+            if (arrived) await send(...args);
+            throw new TypeError("network");
+          }
+          if (names.includes("Email/get") && fail) throw new TypeError("offline");
+          return send(...args);
+        };
+        return real;
+      });
+      const outcome = await controller.send();
+      const submissions = () => server.requests.flatMap((request) => request.methodCalls).filter(([name]) => name === "EmailSubmission/set").length;
+      const isThere = () => server.emails.some((email) => email.id === draftId);
+      return { ...context, draftId, outcome, submissions, isThere, online: () => (fail = false) };
+    }
+
+    it("takes it as sent when it went out", async () => {
+      const { controller, outcome, draftId, isThere } = await lost({ arrived: true });
+      expect(outcome).toEqual({ ok: true, emailId: draftId });
+      await controller.discard();
+      expect(isThere()).toBe(true);
+    });
+
+    it("says it failed when it did not, and sends it the next time", async () => {
+      const { controller, outcome, submissions } = await lost({ arrived: false });
+      expect(outcome.ok).toBe(false);
+      expect((await controller.send()).ok).toBe(true);
+      expect(submissions()).toBe(1);
+    });
+
+    it("does not send it again before it knows", async () => {
+      const { controller, outcome, submissions, online, draftId } = await lost({ arrived: true, look: "fails" });
+      expect(outcome.ok).toBe(false);
+      expect((await controller.send()).ok).toBe(false);
+      online();
+      expect(await controller.send()).toEqual({ ok: true, emailId: draftId });
+      expect(submissions()).toBe(1);
+    });
+
+    it("does not take the changes made since for sent", async () => {
+      const { controller, online, server } = await lost({ arrived: true, look: "fails" });
+      controller.update({ subject: "Lost, changed" });
+      expect(await controller.save()).toBe(true);
+      online();
+      expect(await controller.send()).toEqual({ ok: false, problem: "alreadySent" });
+      expect(server.emails.some((email) => email.subject === "Lost, changed")).toBe(true);
+      // The person knows now, and sends it.
+      expect((await controller.send()).ok).toBe(true);
+      expect(server.emails.some((email) => email.subject === "Lost, changed" && email.mailboxIds[MAILBOX.sent])).toBe(true);
+    });
+
+    it("tells that it went out when this turns up while the changes are saved", async () => {
+      const { controller, online, submissions } = await lost({ arrived: true, look: "fails" });
+      online();
+      controller.update({ subject: "Lost, changed" });
+      expect(await controller.save()).toBe(true);
+      expect(await controller.send()).toEqual({ ok: false, problem: "alreadySent" });
+      expect(submissions()).toBe(1);
+    });
+
+    it("tells that it went out when the changes are not saved yet", async () => {
+      const { controller, online, submissions } = await lost({ arrived: true, look: "fails" });
+      online();
+      controller.update({ subject: "Lost, changed" });
+      expect(await controller.send()).toEqual({ ok: false, problem: "alreadySent" });
+      expect(submissions()).toBe(1);
+      expect(await controller.close()).toEqual({ ok: true });
+    });
+
+    it("does not destroy it before it knows, when it was changed and saved", async () => {
+      const { controller, isThere, online, server } = await lost({ arrived: true, look: "fails" });
+      controller.update({ html: "<p>Again</p>" });
+      expect(await controller.save()).toBe(true);
+      expect(isThere()).toBe(true);
+      online();
+      controller.update({ html: "<p>And again</p>" });
+      await controller.save();
+      expect(isThere()).toBe(true);
+      await controller.discard();
+      expect(server.emails.filter((email) => email.subject === "Lost" && !email.mailboxIds[MAILBOX.inbox]).map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.sent]]);
+    });
+
+    it("does not destroy it when it is discarded", async () => {
+      const { controller, isThere, online } = await lost({ arrived: true, look: "fails" });
+      await expect(controller.discard()).rejects.toThrow("offline");
+      expect(isThere()).toBe(true);
+      online();
+    });
+
+    it("destroys it when it was discarded and had not gone out", async () => {
+      const { controller, isThere } = await lost({ arrived: false });
+      await controller.discard();
+      expect(isThere()).toBe(false);
+    });
+  });
+
+  describe("when there is never an answer", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const never = () => new Promise<never>(() => {});
+    const to = [recipient({ name: null, email: "ana@example.org" })];
+    const protect = { send: never, save: never };
+
+    it.each([
+      ["a save", {}],
+      ["an encrypted save", { encrypt: true }],
+    ])("closing is refused at some point: %s", async (_name, fields) => {
+      const { client, clock } = setup();
+      vi.spyOn(client, "call").mockImplementation(never);
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: protect }, fields);
+      controller.update({ subject: "Plan" });
+      const closing = controller.close();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(await closing).toMatchObject({ ok: false });
+    });
+
+    it.each([
+      ["a message", {}],
+      ["a signed message", { sign: true }],
+    ])("sending fails at some point: %s", async (_name, fields) => {
+      const { client, clock } = setup();
+      vi.spyOn(client, "batch").mockImplementation(() => ({ call: () => ({}), send: never }) as never);
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: protect }, { to, ...fields });
+      const sending = controller.send();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect((await sending).ok).toBe(false);
+      expect(controller.getState().sending).toBe(false);
+    });
+
+    it("what is missing is not waited for forever", async () => {
+      const { client, clock } = setup();
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => [], prepare: never, timers: clock.timers });
+      controller.update({ subject: "Plan" });
+      const closing = controller.close();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await closing).toEqual({ ok: false, problem: "noIdentity" });
+    });
+  });
+
+  it("is not sent any more after it was discarded", async () => {
+    const { controller, server } = setup();
+    controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Never mind" });
+    await controller.save();
+    void controller.discard();
+    expect((await controller.send()).ok).toBe(false);
+    expect(server.requests.flatMap((request) => request.methodCalls).some(([name]) => name === "EmailSubmission/set")).toBe(false);
+  });
+
+  it("closes only while closing is wanted", async () => {
+    const { controller, server } = setup();
+    controller.update({ subject: "Wanted" });
+    let wanted = true;
+    const closing = controller.closeWhile(() => wanted);
+    wanted = false;
+    expect(await closing).toEqual({ ok: false, problem: null });
+    controller.update({ subject: "Wanted still" });
+    expect(await controller.save()).toBe(true);
+    expect(server.emails.some((email) => email.subject === "Wanted still")).toBe(true);
+  });
+
+  it("stores a reopened draft that was emptied", async () => {
+    const { controller, server } = setup();
+    controller.update({ subject: "Old" });
+    await controller.save();
+    controller.update({ subject: "" });
+    expect(controller.unsaved).toBe(true);
+    expect(await controller.close()).toEqual({ ok: true });
+    expect(server.emails.some((email) => email.subject === "Old")).toBe(false);
+  });
+
+  it("asks again for the identities when there are none, to save, to close and to send", async () => {
+    for (const act of ["save", "close", "send"] as const) {
+      const { client, server, clock } = setup();
+      let list: Identity[] = [];
+      const prepare = vi.fn(async () => {
+        list = identities();
+      });
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : MAILBOX.sent), identities: () => list, prepare, timers: clock.timers });
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Late" });
+      await controller[act]();
+      expect(prepare).toHaveBeenCalledTimes(1);
+      expect(server.emails.some((email) => email.subject === "Late"), act).toBe(true);
+    }
+  });
+
+  it("says that it could not be saved when the identities cannot be had", async () => {
+    const { client, clock } = setup();
+    const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => [], prepare: () => Promise.reject(new Error("offline")), timers: clock.timers });
+    controller.update({ subject: "Late" });
+    expect(await controller.save()).toBe(false);
+    expect(controller.getState().saveStatus).toBe("error");
+    expect(await controller.close()).toEqual({ ok: false, problem: "noIdentity" });
+  });
+
+  it.each(["discard", "dispose"] as const)("is not stored when it is over while the identities are asked for (%s)", async (end) => {
+    const { client, server, clock } = setup();
+    const gate = deferred<void>();
+    let list: Identity[] = [];
+    const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => list, prepare: () => gate.promise, timers: clock.timers });
+    controller.update({ subject: "Late" });
+    void controller.save();
+    const ending = controller[end]();
+    list = identities();
+    gate.resolve();
+    await ending;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(server.emails.some((email) => email.subject === "Late")).toBe(false);
+  });
+
+  it("uploads nothing when it is over", () => {
+    const { controller, client } = setup();
+    const upload = vi.spyOn(client, "upload");
+    controller.dispose();
+    controller.addFiles([{ blob: new Blob(["x"]), name: "plan.pdf", type: "application/pdf" }]);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("does not let the default security overrule what the person chose", () => {
+    const { controller } = setup();
+    controller.setSecurity({ sign: true }, true);
+    expect(controller.securityChosen).toBe(false);
+    controller.setSecurity({ sign: false });
+    controller.setSecurity({ sign: true }, true);
+    expect(controller.getState().sign).toBe(false);
+    expect(controller.securityChosen).toBe(true);
+  });
+
+  it("uploads a file once when Encrypt goes off, on and off", async () => {
+    const { client, clock } = setup();
+    const protect = { send: vi.fn(), save: vi.fn(async () => ({ ok: true as const, draftId: "D1" })) };
+    const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: protect }, { encrypt: true });
+    const upload = vi.spyOn(client, "upload");
+    controller.addFiles([{ blob: new Blob(["x"]), name: "plan.pdf", type: "application/pdf" }]);
+    for (const encrypt of [false, true, false]) controller.setSecurity({ encrypt });
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores a deleted image again when Undo brings it back while it is saved without it", async () => {
+    const { controller, client, server, uploaded } = setup();
+    const [image] = controller.addFiles([{ blob: new Blob(["x"], { type: "image/png" }), name: "a.png", type: "image/png" }], true);
+    const shown = `<p>See <img src="blob:x/1" data-cid="${image!.cid}"></p>`;
+    await uploaded();
+    controller.update({ subject: "Undo", html: shown });
+    await controller.save();
+    const first = controller.getState().draftId!;
+    const call = client.call.bind(client);
+    const gate = deferred<void>();
+    vi.spyOn(client, "call").mockImplementationOnce(async (...args) => {
+      const answer = await call(...args);
+      await gate.promise;
+      return answer;
+    });
+    controller.update({ html: "<p>See</p>" });
+    const saving = controller.save();
+    controller.update({ html: shown });
+    gate.resolve();
+    await saving;
+    expect(server.emails.some((email) => email.id === first)).toBe(true); // the only one that holds it
+    await controller.close();
+    expect(server.emails.filter((email) => email.subject === "Undo").map((email) => email.attachments.length)).toEqual([1]);
+  });
+
+  it("tries again to destroy a version that the server refuses to destroy", async () => {
+    const { controller, client, server } = setup();
+    controller.update({ subject: "One" });
+    await controller.save();
+    const first = controller.getState().draftId!;
+    const call = client.call.bind(client);
+    vi.spyOn(client, "call").mockImplementationOnce(call).mockResolvedValueOnce({ notDestroyed: { [first]: { type: "forbidden" } } } as never);
+    controller.update({ subject: "Two" });
+    await controller.save();
+    controller.update({ subject: "Three" });
+    await controller.save();
+    expect(server.emails.filter((email) => ["One", "Two", "Three"].includes(email.subject ?? "")).map((email) => email.subject)).toEqual(["Three"]);
+  });
+
+  it("leaves no draft behind when it is discarded while it is saved", async () => {
+    const { controller, server } = setup();
+    controller.update({ subject: "Never mind" });
+    void controller.save();
+    controller.update({ subject: "Never mind!" });
+    void controller.save(); // after the one in flight
+    await controller.discard();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(server.emails.filter((email) => email.subject?.startsWith("Never mind"))).toEqual([]);
+  });
+
+  it("knows whether leaving now would lose something", async () => {
+    const { controller, client } = setup();
+    expect(controller.unsaved).toBe(false);
+    controller.update({ subject: "Plan" });
+    expect(controller.unsaved).toBe(true);
+    controller.update({ subject: "" });
+    expect(controller.unsaved).toBe(false);
+    controller.update({ subject: "Plan" });
+    await controller.save();
+    expect(controller.unsaved).toBe(false);
+    vi.spyOn(client, "upload").mockRejectedValueOnce(new TypeError("offline"));
+    controller.addFiles([{ blob: new Blob(["x"]), name: "plan.pdf", type: "application/pdf" }]);
+    await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("error"));
+    await controller.save();
+    expect(controller.getState().dirty).toBe(false);
+    expect(controller.unsaved).toBe(true);
+    controller.dispose();
+    expect(controller.unsaved).toBe(false);
   });
 });

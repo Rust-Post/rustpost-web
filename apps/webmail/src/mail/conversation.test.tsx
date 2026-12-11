@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAILBOX } from "../test/mockClient.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import { threadRows } from "./threads.ts";
 
@@ -31,6 +32,14 @@ describe("conversation view", () => {
     await waitFor(() => expect(within(article).getByText("4 messages")).toBeInTheDocument());
     // Older messages are folded; the selected one is open.
     expect(within(article).getAllByRole("button", { name: /^Show message from/ })).toHaveLength(3);
+
+    // After a visit to another module it is still together, with what arrived meanwhile.
+    const go = (name: string) => user.click(within(screen.getByRole("navigation", { name: "Apps" })).getByRole("button", { name }));
+    await go("Calendar");
+    await screen.findByRole("grid", { name: /Week/ });
+    server.mutateEmails((emails) => [...emails, { ...emails.find((email) => email.threadId === "Toffsite")!, id: "Enew", mailboxIds: { [MAILBOX.archive]: true } }]);
+    await go("Mail");
+    await waitFor(() => expect(screen.getByText("5 messages")).toBeInTheDocument());
 
     // Commands act on every message of the row.
     await user.keyboard("e");

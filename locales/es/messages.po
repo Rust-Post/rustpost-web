@@ -596,6 +596,10 @@ msgstr "Ya existe una carpeta con este nombre aquí."
 msgid "A letter"
 msgstr "Una letra"
 
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "A message you are writing is not saved yet. If you sign out now, you will lose what is not saved."
+msgstr "Estás escribiendo un mensaje que aún no se ha guardado. Si cierras sesión ahora, perderás lo que no esté guardado."
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "A script with this name exists already."
 msgstr "Ya existe un script con este nombre."
@@ -5233,8 +5237,13 @@ msgid "Sign or not (in a message)"
 msgstr "Firmar o no (en un mensaje)"
 
 #: apps/webmail/src/shell/AccountMenu.tsx
+#: apps/webmail/src/shell/useSignOut.tsx
 msgid "Sign out"
 msgstr "Cerrar sesión"
+
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "Sign out without saving?"
+msgstr "¿Cerrar sesión sin guardar?"
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
@@ -5707,6 +5716,10 @@ msgstr "el directorio"
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "The directory"
 msgstr "El directorio"
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The draft could not be deleted."
+msgstr "No se pudo eliminar el borrador."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
@@ -6273,6 +6286,10 @@ msgstr "Este mensaje está cifrado"
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "This message is in Junk; move it to respond."
 msgstr "Este mensaje está en Correo no deseado; muévelo para responder."
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "This message was already sent, without your last changes. To send it again with them, press Send."
+msgstr "Este mensaje ya se envió, sin tus últimos cambios. Para enviarlo otra vez con ellos, pulsa Enviar."
 
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx
 msgid "This message was encrypted for keys you don't have here"

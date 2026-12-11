@@ -38,12 +38,11 @@ export function useComposerSecurity(controller: DraftController, options: { narr
   const [confirmPlain, setConfirmPlain] = useState(false);
   const [details, setDetails] = useState(false);
   const [autoNote, setAutoNote] = useState(false);
-  const touched = useRef(false);
   const autoApplied = useRef(false);
 
   // The user's defaults, once keys and settings are known, unless they already chose.
   useEffect(() => {
-    if (!security.available || touched.current || autoApplied.current) return;
+    if (!security.available || autoApplied.current) return;
     autoApplied.current = true;
     const settings = security.settings;
     const type: KeyType = security.hasOpenpgp && security.hasSmime ? settings.defaultType : security.hasSmime ? "smime" : "openpgp";
@@ -56,7 +55,7 @@ export function useComposerSecurity(controller: DraftController, options: { narr
 
   // Autocrypt (Level 1 §2.4): every recipient prefers encryption and so does the user.
   useEffect(() => {
-    if (touched.current || state.encrypt || !security.settings.encryptByDefault || state.cryptoType !== "openpgp") return;
+    if (controller.securityChosen || state.encrypt || !security.settings.encryptByDefault || state.cryptoType !== "openpgp") return;
     if (security.recommendation === "encrypt" && security.hasOpenpgp) {
       controller.setSecurity({ encrypt: true }, true);
       // The note follows the change the controller just announced.
@@ -67,7 +66,6 @@ export function useComposerSecurity(controller: DraftController, options: { narr
   const hasOwn = (type: KeyType) => (type === "smime" ? security.hasSmime : security.hasOpenpgp);
 
   const toggleEncrypt = () => {
-    touched.current = true;
     if (state.encrypt) {
       if (options.repliesToEncrypted) {
         setConfirmPlain(true);
@@ -84,7 +82,6 @@ export function useComposerSecurity(controller: DraftController, options: { narr
   };
 
   const toggleSign = () => {
-    touched.current = true;
     if (!state.sign && !hasOwn(state.cryptoType)) {
       setOwnKeyFor(state.cryptoType);
       return;
@@ -176,10 +173,7 @@ export function useComposerSecurity(controller: DraftController, options: { narr
         narrow={options.narrow}
         onSign={toggleSign}
         onEncrypt={toggleEncrypt}
-        onType={(type) => {
-          touched.current = true;
-          controller.setSecurity({ cryptoType: type });
-        }}
+        onType={(type) => controller.setSecurity({ cryptoType: type })}
         onAttachKey={attachKey}
         onDetails={() => setDetails(true)}
       />
@@ -234,7 +228,6 @@ export function useComposerSecurity(controller: DraftController, options: { narr
           onRemove={removeMissing}
           onSendPlain={() => {
             setMissing(null);
-            touched.current = true;
             controller.setSecurity({ encrypt: false });
             options.onRetrySend();
           }}

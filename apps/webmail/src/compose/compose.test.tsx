@@ -1,10 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { JmapClient } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../test/deferred.ts";
 import { MAILBOX } from "../test/mockClient.ts";
-import { ACCOUNT_ID } from "../mock/data.ts";
+import { ACCOUNT_ID, identities } from "../mock/data.ts";
+import { announceIdentity } from "../shell/identityEvents.ts";
+import { AUTOSAVE_MS } from "./draft.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -79,7 +82,7 @@ describe("composer", () => {
     expect(sent.bodyValues[sent.textBody[0]!.partId!]!.value).toContain("Hi me");
   });
 
-  it("saves the draft with Ctrl+S as create plus destroy of the previous version", async () => {
+  it("saves the draft with Ctrl+S as a new version, and then destroys the previous one", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     const root = await openNew(user);
@@ -91,9 +94,12 @@ describe("composer", () => {
     await user.type(within(root).getByRole("textbox", { name: "Subject" }), "!");
     await user.keyboard("{Control>}s{/Control}");
     await waitFor(() => expect(server.emails.some((email) => email.subject === "Draft one!")).toBe(true));
-    const save = jmapCalls(server).filter(([name, args]) => name === "Email/set" && args.create).at(-1)!;
-    expect(save[1].destroy).toEqual([first.id]);
-    expect(server.emails.some((email) => email.id === first.id)).toBe(false);
+    await waitFor(() => expect(server.emails.some((email) => email.id === first.id)).toBe(false));
+    // The previous version goes only once the new one is stored, in a request of its own.
+    const sets = jmapCalls(server).filter(([name]) => name === "Email/set");
+    const destroyed = sets.findIndex(([, args]) => (args.destroy as string[] | undefined)?.includes(first.id));
+    expect(sets[destroyed]![1].create).toBeUndefined();
+    expect(sets[destroyed - 1]![1].create).toBeDefined();
   });
 
   it("shows the translated SetError when the account may not send", async () => {
@@ -259,6 +265,15 @@ describe("composer", () => {
       expect(stored.attachments).toEqual([expect.objectContaining({ name: "chart.png", disposition: "inline" })]);
     });
 
+    it("takes back what it said about the upload once that is over", async () => {
+      const user = userEvent.setup();
+      const { root, finish } = await pasteImage(user);
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Wait until the attachments finish uploading.")).toBeInTheDocument();
+      finish();
+      await waitFor(() => expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull());
+    });
+
     it("says why a folded composer does not close", async () => {
       const user = userEvent.setup();
       const { root } = await pasteImage(user);
@@ -288,6 +303,8 @@ describe("composer", () => {
     it("says in the composer, and only there, that the draft could not be saved", async () => {
       const user = userEvent.setup();
       const { root, fail } = await closingWithSlowSave(user);
+      await user.click(within(root).getByRole("button", { name: "Minimize" }));
+      await user.click(within(root).getByRole("button", { name: "Restore" }));
       fail();
       await waitFor(() => expect(within(root).getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["The draft could not be saved."]));
       expect(document.querySelector(".MuiSnackbar-root")).toBeNull();
@@ -330,6 +347,42 @@ describe("composer", () => {
       expect(saves(server)).toBe(before);
     });
 
+    it("keeps an image of a reopened draft that cannot be fetched, until the person removes it", async () => {
+      const user = userEvent.setup();
+      const { server, fetchMock } = renderApp({ signedIn: true });
+      const first = await openNew(user);
+      await user.type(within(first).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+      await user.type(within(first).getByRole("textbox", { name: "Subject" }), "Logo");
+      await user.click(within(first).getByRole("button", { name: "Save and close" }));
+      await screen.findByText("Draft saved in Drafts");
+      const draft = server.emails.find((email) => email.subject === "Logo")!;
+      draft.bodyValues[draft.htmlBody[0]!.partId!]!.value = '<html><body><p>Look <img src="cid:logo@example.org"><img src="cid:map@example.org"></p></body></html>';
+      const part = (name: string) => ({ partId: name, blobId: `B${name}`, size: 2, name: `${name}.png`, type: "image/png", charset: null, disposition: "inline", cid: `${name}@example.org` });
+      draft.attachments = [part("logo"), part("map")];
+      const answer = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) => {
+        if (String(input).includes("Blogo")) throw new TypeError("offline");
+        if (String(input).includes("Bmap")) {
+          await new Promise((resolve) => setTimeout(resolve, 50)); // well after the other one
+          return new Response(new Uint8Array([137, 80]), { headers: { "content-type": "image/png" } });
+        }
+        return answer(input, init);
+      });
+      const root = await reopen(user, /Logo/);
+      const tile = await within(root).findByRole("listitem", { name: "logo.png, Upload failed" });
+      expect(within(root).getByRole("textbox", { name: "Message body" }).querySelectorAll("img[data-cid]")).toHaveLength(1); // the other one
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), " v2");
+      await user.keyboard("{Control>}s{/Control}");
+      await within(root).findByText(/Draft saved at/);
+      expect(server.emails.some((email) => email.id === draft.id)).toBe(true);
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+      await user.click(within(tile).getByRole("button", { name: "Remove logo.png" }));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      await waitFor(() => expect(composer()).toBeNull());
+      expect(server.emails.filter((email) => email.subject?.startsWith("Logo")).map((email) => email.subject)).toEqual(["Logo v2"]);
+    });
+
     it("leaves a draft nobody changed alone when messages are signed by default", async () => {
       const user = userEvent.setup();
       const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
@@ -340,6 +393,326 @@ describe("composer", () => {
       await user.click(within(root).getByRole("button", { name: "Save and close" }));
       await waitFor(() => expect(composer()).toBeNull());
       expect(saves(server)).toBe(0);
+    });
+  });
+
+  it("attaches files dropped on the body once", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true });
+    const root = await openNew(user);
+    const body = within(root).getByRole("textbox", { name: "Message body" });
+    const file = (name: string) => new File(["x"], name, { type: "application/pdf" });
+    const drop = (target: HTMLElement, name: string) => fireEvent.drop(target, { dataTransfer: { files: [file(name)], types: ["Files"], getData: () => "" } });
+    const tiles = () => within(root).getAllByRole("listitem").map((item) => item.getAttribute("aria-label")!.split(",")[0]);
+    drop(body, "plan.pdf");
+    expect(tiles()).toEqual(["plan.pdf"]);
+    drop(within(root).getByRole("textbox", { name: "Subject" }), "map.pdf");
+    expect(tiles()).toEqual(["plan.pdf", "map.pdf"]);
+  });
+
+  it("sends once when Ctrl+Enter is pressed twice", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    const subject = within(root).getByRole("textbox", { name: "Subject" });
+    await user.type(subject, "Once");
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(subject, { key: "Enter", ctrlKey: true });
+    expect(await screen.findByText("Message sent")).toBeInTheDocument();
+    expect(jmapCalls(server).filter(([name]) => name === "EmailSubmission/set")).toHaveLength(1);
+  });
+
+  it("says only that the message was sent when it is closed while it is sent", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Going");
+    const answer = fetchMock.getMockImplementation()!;
+    const gate = deferred<void>();
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(init?.body ?? "").includes("EmailSubmission/set")) await gate.promise;
+      return answer(input, init);
+    });
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(within(root).getByRole("button", { name: "Discard draft" })).toBeDisabled();
+    await user.click(within(root).getByRole("button", { name: "Save and close" }));
+    gate.resolve();
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(screen.getByText("Message sent")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dismiss" })); // the toast: another one would come after it
+    await waitFor(() => expect(screen.queryByText("Message sent")).toBeNull());
+    expect(screen.queryByText("Draft saved in Drafts")).toBeNull();
+  });
+
+  it("does not send what is discarded, nor when Ctrl+Enter is pressed in the question", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Never mind");
+    await user.keyboard("{Control>}s{/Control}");
+    await within(root).findByText(/Draft saved at/);
+    const answer = fetchMock.getMockImplementation()!;
+    const gate = deferred<void>();
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(init?.body ?? "").includes('"destroy"')) await gate.promise;
+      return answer(input, init);
+    });
+    await user.click(within(root).getByRole("button", { name: "Discard draft" }));
+    const dialog = await screen.findByRole("dialog", { name: "Discard this draft?" });
+    within(dialog).getByRole("button", { name: "Cancel" }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: "Enter", ctrlKey: true });
+    await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+    // At once, before the server has destroyed it.
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(screen.queryByText("Draft discarded")).toBeNull();
+    gate.reject(new TypeError("offline"));
+    expect(await screen.findByText("The draft could not be deleted.")).toBeInTheDocument();
+    expect(jmapCalls(server).some(([name]) => name === "EmailSubmission/set")).toBe(false);
+  });
+
+  it("leaves Sign off when it was turned off, also in a composer shown anew", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
+    await server.crypto!.call("CryptoSettings/set", { accountId: ACCOUNT_ID, update: { singleton: { signByDefault: true } } });
+    const root = await openNew(user);
+    await waitFor(() => expect(within(root).getByRole("button", { name: "Sign" })).toHaveAttribute("aria-pressed", "true"));
+    await user.click(within(root).getByRole("button", { name: "Sign" }));
+    await user.click(within(root).getByRole("button", { name: "Maximize" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("button", { name: "Sign" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("asks to unlock the key before it signs", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true, server: { crypto: {} } });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Signed");
+    await user.click(await within(root).findByRole("button", { name: "Sign" }));
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Your key must be unlocked to sign this message.")).toBeInTheDocument();
+  });
+
+  it("uses a signature as it is now", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true });
+    const root = await openNew(user);
+    await user.click(within(root).getByRole("button", { name: "Save and close" }));
+    await waitFor(() => expect(composer()).toBeNull());
+    act(() => announceIdentity({ ...identities()[0]!, htmlSignature: "<p>New signature</p>" }));
+    const again = await openNew(user);
+    expect(within(again).getByRole("textbox", { name: "Message body" })).toHaveTextContent("New signature");
+  });
+
+  it("asks again for the addresses to send from when they could not be had at first", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(init?.body ?? "").includes('"Identity/get"')) throw new TypeError("offline");
+      return answer(input, init);
+    });
+    const root = await openNew(user);
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Late");
+    fetchMock.mockImplementation(answer);
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Message sent")).toBeInTheDocument();
+  });
+
+  describe("when a send fails out of sight", () => {
+    async function sendSlowly(user: ReturnType<typeof userEvent.setup>) {
+      const { fetchMock } = renderApp({ signedIn: true });
+      const root = await openNew(user);
+      await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Important");
+      const answer = fetchMock.getMockImplementation()!;
+      const gate = deferred<void>();
+      fetchMock.mockImplementation(async (input, init) => {
+        if (String(init?.body ?? "").includes('"EmailSubmission/set"')) await gate.promise;
+        return answer(input, init);
+      });
+      return { root, fail: () => gate.reject(new TypeError("offline")) };
+    }
+    const toast = () => document.querySelector(".MuiSnackbar-root");
+
+    it("says so when the composer was folded", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await sendSlowly(user);
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      await user.click(within(root).getByRole("button", { name: "Minimize" }));
+      fail();
+      await waitFor(() => expect(toast()).toBeTruthy());
+      await user.click(within(composer()).getByRole("button", { name: "Restore" }));
+      expect(within(composer()).getByRole("alert")).toHaveTextContent(toast()!.textContent!);
+    });
+
+    it("says so in the composer it was shown in next", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await sendSlowly(user);
+      await user.click(within(root).getByRole("button", { name: "Maximize" }));
+      const dialog = await screen.findByRole("dialog", { name: "Important" });
+      await user.click(within(dialog).getByRole("button", { name: "Send" }));
+      await user.click(within(dialog).getByRole("button", { name: "Dock" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      fail();
+      expect(await within(composer()).findByRole("alert")).toBeInTheDocument();
+    });
+
+    it("stays when it was being closed, and says only that", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await sendSlowly(user);
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      fail();
+      expect(await within(root).findByRole("alert")).toBeInTheDocument();
+      expect(composer()).toBe(root);
+      expect(toast()).toBeNull();
+    });
+  });
+
+  describe("staying open", () => {
+    const go = (user: ReturnType<typeof userEvent.setup>, module: string) => user.click(within(screen.getByRole("navigation", { name: "Apps" })).getByRole("button", { name: module }));
+
+    /** Until the calendar is there, the mail module is only hidden. */
+    async function openCalendar(user: ReturnType<typeof userEvent.setup>) {
+      await go(user, "Calendar");
+      await screen.findByRole("grid", { name: /Week/ });
+    }
+
+    it("stays, with what is in it, when another module opens", async () => {
+      const user = userEvent.setup();
+      renderApp({ signedIn: true });
+      const root = await openNew(user);
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Agenda");
+      await openCalendar(user);
+      expect(composer()).toBe(root);
+      // It is written on there, and its buttons are not the calendar's.
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), " for today");
+      within(root).getByRole("button", { name: "Attach files" }).focus();
+      await user.keyboard("?"); // the shell's help
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await user.keyboard("m"); // the month, in the calendar
+      expect(screen.getByRole("grid", { name: /Week/ })).toBeInTheDocument();
+      await go(user, "Mail");
+      await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+      expect(within(composer()).getByRole("textbox", { name: "Subject" })).toHaveValue("Agenda for today");
+    });
+
+    it("shows the mail that arrived meanwhile when Mail opens again", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true });
+      await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+      const unread = () => Number(/, (\d+) unread/.exec(screen.getByRole("treeitem", { name: /^Inbox/ }).getAttribute("aria-label")!)![1]);
+      const before = unread();
+      await openCalendar(user);
+      const client = new JmapClient({ fetch: async (url, init) => (await server.handle(url, init))! });
+      const body = { htmlBody: [{ partId: "1", type: "text/html" }], bodyValues: { 1: { value: "<p>Hi</p>" } } };
+      const answer = await client.call("Email/set", { accountId: ACCOUNT_ID, create: { e1: { mailboxIds: { [MAILBOX.inbox]: true }, keywords: {}, from: [{ name: "Demo", email: "demo@rustpost.test" }], subject: "Arrived meanwhile", ...body } } });
+      expect(answer.notCreated).toBeFalsy();
+      await go(user, "Mail");
+      expect(await screen.findByText("Arrived meanwhile")).toBeInTheDocument();
+      await waitFor(() => expect(unread()).toBe(before + 1));
+    });
+
+    it("gives way to a fourth one only once its draft is saved", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true });
+      for (const subject of ["One", "Two", "Three", "Four"]) {
+        await openNew(user);
+        const root = await waitFor(() => {
+          const unfolded = [...document.querySelectorAll<HTMLElement>("[data-composer]")].find((candidate) => within(candidate).queryByRole("heading", { name: "New message" }));
+          expect(unfolded).toBeTruthy();
+          return unfolded!;
+        });
+        await user.type(within(root).getByRole("textbox", { name: "Subject" }), subject);
+      }
+      expect(await screen.findByText("Draft saved in Drafts")).toBeInTheDocument();
+      expect([...document.querySelectorAll("[data-composer] h2")].map((title) => title.textContent)).toEqual(expect.arrayContaining(["Two", "Three", "Four"]));
+      expect(document.querySelectorAll("[data-composer]")).toHaveLength(3);
+      expect(server.emails.some((email) => email.subject === "One" && email.mailboxIds[MAILBOX.drafts])).toBe(true);
+    });
+
+    it("does not give way to a fourth one when it is unfolded meanwhile", async () => {
+      const user = userEvent.setup();
+      const { fetchMock } = renderApp({ signedIn: true });
+      const first = await openNew(user);
+      await user.type(within(first).getByRole("textbox", { name: "Subject" }), "One");
+      const answer = fetchMock.getMockImplementation()!;
+      const gate = deferred<void>();
+      fetchMock.mockImplementation(async (input, init) => {
+        if (String(init?.body ?? "").includes('"create"')) await gate.promise;
+        return answer(input, init);
+      });
+      const all = () => [...document.querySelectorAll<HTMLElement>("[data-composer]")];
+      for (const count of [2, 3, 4]) {
+        await user.click(screen.getByRole("button", { name: "New message" }));
+        await waitFor(() => expect(all()).toHaveLength(count));
+      }
+      const one = all().find((candidate) => candidate.querySelector("h2")!.textContent === "One")!;
+      await user.click(within(one).getByRole("button", { name: "Restore" }));
+      await user.type(within(one).getByRole("textbox", { name: "Subject" }), " and more");
+      gate.resolve();
+      await within(one).findByText(/Draft saved at/);
+      expect(all()).toContain(one);
+      expect(within(one).getByRole("textbox", { name: "Subject" })).toHaveFocus();
+    });
+
+    const leaving = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it("asks before the page or the session goes away with something that is not saved", async () => {
+      const user = userEvent.setup();
+      const { fetchMock } = renderApp({ signedIn: true });
+      const root = await openNew(user);
+      expect(leaving()).toBe(false);
+      // However slow this runs, no autosave comes in between.
+      const answer = fetchMock.getMockImplementation()!;
+      const keepUnsaved = () =>
+        fetchMock.mockImplementation(async (input, init) => {
+          if (String(init?.body ?? "").includes('"create"')) throw new TypeError("offline");
+          return answer(input, init);
+        });
+      keepUnsaved();
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Plan");
+      expect(leaving()).toBe(true);
+      const signOut = async () => {
+        await user.click(screen.getByRole("button", { name: /^Account:/ }));
+        await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+      };
+      await signOut();
+      const dialog = await screen.findByRole("dialog", { name: "Sign out without saving?" });
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      fetchMock.mockImplementation(answer);
+      await user.click(within(root).getByRole("textbox", { name: "Subject" }));
+      await user.keyboard("{Control>}s{/Control}");
+      await within(root).findByText(/Draft saved at/);
+      expect(leaving()).toBe(false);
+      keepUnsaved();
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), "!");
+      await signOut();
+      await user.click(within(await screen.findByRole("dialog", { name: "Sign out without saving?" })).getByRole("button", { name: "Sign out" }));
+      expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+      // The session that comes next can be another person's: the draft does not try to save itself into it.
+      const before = fetchMock.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_MS + 200));
+      expect(fetchMock.mock.calls.slice(before)).toEqual([]);
+    });
+
+    it("signs out without asking when everything is saved", async () => {
+      const user = userEvent.setup();
+      renderApp({ signedIn: true });
+      await openNew(user);
+      await user.click(screen.getByRole("button", { name: /^Account:/ }));
+      await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+      expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
     });
   });
 

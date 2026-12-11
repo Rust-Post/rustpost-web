@@ -39,7 +39,6 @@ export interface ProtectedInput {
   attachments: ProtectedAttachment[];
   drafts: Id;
   sent: Id | undefined;
-  previousDraftId: Id | null;
   /** Keys the person chose in the send dialogs (a changed key kept or replaced). */
   chosen?: Map<string, KeyCandidate>;
   now?: number;
@@ -227,28 +226,31 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput): 
     const separate = copies.length > 0;
     if (visible.length > 0 || !separate) create.s1 = { identityId: input.identity.id, emailId: "#d1", ...(separate ? { envelope: { mailFrom, rcptTo: visible } } : {}) };
     copies.forEach((copy, index) => (create[`s${index + 2}`] = { identityId: input.identity.id, emailId: `#b${index + 1}`, envelope: { mailFrom, rcptTo: [{ email: copy.address, parameters: null }] } }));
+    const sentPatch = { ...(input.sent ? { [`mailboxIds/${input.drafts}`]: null, [`mailboxIds/${input.sent}`]: true as const } : {}), "keywords/$draft": null };
     const batch = store.client.batch();
     const imported = batch.call("Email/import", { accountId, emails });
     const submitted = batch.call("EmailSubmission/set", {
       accountId,
       create,
       onSuccessUpdateEmail: {
-        ...(create.s1 ? { "#s1": { ...(input.sent ? { [`mailboxIds/${input.drafts}`]: null, [`mailboxIds/${input.sent}`]: true } : {}), "keywords/$draft": null } } : {}),
+        ...(create.s1 ? { "#s1": sentPatch } : {}),
       },
       onSuccessDestroyEmail: copies.map((_, index) => `#s${index + 2}`),
     });
-    if (input.previousDraftId) batch.call("Email/set", { accountId, destroy: [input.previousDraftId] });
     const result = await batch.send();
     const importResponse = result.get(imported);
     const main = importResponse.created?.d1;
     if (!main) return { ok: false, setError: importResponse.notCreated?.d1 ?? { type: "serverFail" } };
     const submission = result.get(submitted);
     const createdIds = Object.values(importResponse.created ?? {}).map((created) => created.id);
-    if (create.s1 && !submission.created?.s1) {
+    const wanted = create.s1 ? ["s1"] : Object.keys(create);
+    if (!wanted.some((id) => submission.created?.[id])) {
       // The message did not go out: remove what was stored, keep the composer open (section 5.6).
       await store.client.call("Email/set", { accountId, destroy: createdIds }).catch(() => {});
-      return { ok: false, setError: submission.notCreated?.s1 ?? { type: "serverFail" } };
+      return { ok: false, setError: submission.notCreated?.[wanted[0]!] ?? { type: "serverFail" } };
     }
+    // With Bcc recipients only, the message itself is not submitted: it goes to Sent on its own.
+    if (!create.s1) await store.client.call("Email/set", { accountId, update: { [main.id]: sentPatch } }).catch(() => {});
     const bccFailed = copies.filter((_, index) => !submission.created?.[`s${index + 2}`]).map((copy) => copy.address);
     if (bccFailed.length > 0) {
       const leftovers = copies.map((_, index) => importResponse.created?.[`b${index + 1}`]?.id).filter((id, index): id is string => Boolean(id) && !submission.created?.[`s${index + 2}`]);
@@ -268,8 +270,8 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput): 
 
 /**
  * An encrypted draft (section 5.6): encrypted to the sender's own key only,
- * the toggles inside as `X-RustPost-Draft`, stored with `Email/import`, the
- * previous version destroyed in the same request. No unlock is needed.
+ * the toggles inside as `X-RustPost-Draft`, stored with `Email/import`. The
+ * draft controller destroys the previous version. No unlock is needed.
  */
 export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInput): Promise<{ ok: true; draftId: Id } | { ok: false; problem: CryptoProblem } | { ok: false; setError: { type: string } }> {
   await store.load();
@@ -289,13 +291,10 @@ export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInp
     bytes = buildSmimeEnveloped(fields, der, { subject: "[...]", bcc: true });
   }
   const blobId = await upload(store, bytes);
-  const batch = store.client.batch();
-  const imported = batch.call("Email/import", {
+  const response = await store.client.call("Email/import", {
     accountId: store.accountId,
     emails: { d1: { blobId, mailboxIds: { [input.drafts]: true }, keywords: { $draft: true, $seen: true } } },
   });
-  if (input.previousDraftId) batch.call("Email/set", { accountId: store.accountId, destroy: [input.previousDraftId] });
-  const response = (await batch.send()).get(imported);
   const created = response.created?.d1;
   if (!created) return { ok: false, setError: response.notCreated?.d1 ?? { type: "serverFail" } };
   return { ok: true, draftId: created.id };

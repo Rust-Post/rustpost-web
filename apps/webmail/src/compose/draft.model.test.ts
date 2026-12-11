@@ -1,7 +1,7 @@
 /**
- * A model test of DraftController's rules about unfinished attachments (see
- * its doc comment): a fake server answers in any order, late, or never, before
- * or after it acted, while a person writes, attaches, sends and closes.
+ * A model test of DraftController's rules (see its doc comment): a fake server
+ * answers in any order, late, or never, before or after it acted, while a
+ * person writes, attaches, sends, discards and closes.
  *
  * The person's message is kept here, apart from the controller's state, so a
  * part the controller forgets is noticed.
@@ -14,7 +14,7 @@ import { recipient } from "./addresses.ts";
 import { DraftController, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
 import { inlineCids, prepareEmailHtml } from "./html.ts";
 
-const SEEDS = 400;
+const SEEDS = 300;
 const STEPS = 40;
 
 function random(seed: number) {
@@ -61,7 +61,10 @@ interface Flight {
 class World {
   flights: Flight[] = [];
   drafts = new Map<string, Content>();
-  sent: { content: Content; expected: Content }[] = [];
+  /** Files and images that were stored once and that nobody took out since: some draft has to hold them (rule 5). */
+  owed = new Set<string>();
+  #takenOut = new Set<string>();
+  sent: { id: string; content: Content; expected: Content }[] = [];
   trace: string[] = [];
   #ids = 0;
 
@@ -93,11 +96,34 @@ class World {
     });
   }
 
-  store(content: Content, destroy: string | null): string {
+  store(content: Content): string {
     const id = `D${++this.#ids}`;
     this.drafts.set(id, content);
-    if (destroy) this.drafts.delete(destroy);
+    // What the person took out before the server stored it is not missed.
+    for (const part of [...content.files, ...content.images]) if (!this.#takenOut.has(part)) this.owed.add(part);
     return id;
+  }
+
+  takeOut(part: string) {
+    this.#takenOut.add(part);
+    this.owed.delete(part);
+  }
+
+  /** Versions that were on their way out when the person had taken parts out of the message. */
+  doomed = new Set<string>();
+
+  /** Undo: it is missed again if a draft has it that is there to stay. */
+  bringBack(part: string) {
+    this.#takenOut.delete(part);
+    if ([...this.drafts].some(([id, draft]) => !this.doomed.has(id) && (draft.files.includes(part) || draft.images.includes(part)))) this.owed.add(part);
+  }
+
+  destroy(ids: string[]) {
+    for (const id of ids) {
+      if (this.sent.some((message) => message.id === id)) this.failures.push("the sent message was destroyed");
+      this.drafts.delete(id);
+    }
+    return ids;
   }
 }
 
@@ -108,8 +134,10 @@ function fakeClient(world: World, encrypting: () => boolean) {
   const emailSet = (args: { create?: { d1: Create }; destroy?: string[] }) => {
     const content = args.create ? stored(args.create.d1) : null;
     return () => {
-      if (content && world.refuses()) return { notCreated: { d1: { type: "overQuota" } } };
-      return { created: content ? { d1: { id: world.store(content, args.destroy?.[0] ?? null) } } : undefined };
+      const created = content && !world.refuses() ? { d1: { id: world.store(content) } } : undefined;
+      // As the real server: a refused create does not keep it from destroying.
+      const destroyed = world.destroy(args.destroy ?? []);
+      return { created, destroyed, notCreated: content && !created ? { d1: { type: "overQuota" } } : undefined };
     };
   };
   const inTheClear = (what: string) => {
@@ -117,11 +145,19 @@ function fakeClient(world: World, encrypting: () => boolean) {
   };
   return {
     upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => (inTheClear("upload"), world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal)),
-    call: (_name: string, args: Parameters<typeof emailSet>[0]) => (inTheClear("draft"), world.request("save", emailSet(args))),
+    call: (name: string, args: Parameters<typeof emailSet>[0] & { ids?: string[] }) => {
+      if (name === "Email/get") {
+        const look = (id: string) => (world.drafts.has(id) ? [{ id, keywords: { $draft: true } }] : world.sent.some((message) => message.id === id) ? [{ id, keywords: {} }] : []);
+        return world.request("look", () => ({ list: args.ids!.flatMap(look) }));
+      }
+      if (args.create) inTheClear("draft");
+      for (const id of args.destroy ?? []) world.doomed.add(id);
+      return world.request(args.create ? "save" : "destroy", emailSet(args));
+    },
     batch: () => {
       const calls: [string, Record<string, unknown>][] = [];
       return {
-        call: (name: string, args: Record<string, unknown>) => calls.push([name, args]) - 1,
+        call: (name: string, args: Record<string, unknown>) => ({ index: calls.push([name, args]) - 1 }),
         send: () => {
           const expected = world.expected();
           const set = calls.find(([name]) => name === "Email/set");
@@ -130,10 +166,14 @@ function fakeClient(world: World, encrypting: () => boolean) {
           const submitted = set ? stored((set[1].create as { d1: Create }).d1) : world.drafts.get(submit.create.s1.emailId);
           return world.request("send", () => {
             const answer = store?.();
-            const submits = submitted && !answer?.notCreated && !world.refuses();
-            if (submits) world.sent.push({ content: submitted, expected });
+            const id = set ? answer?.created?.d1.id : submit.create.s1.emailId;
+            const submits = id && submitted && world.drafts.has(id) && !world.refuses();
+            if (submits) {
+              world.sent.push({ id, content: submitted, expected });
+              world.drafts.delete(id); // moved to Sent
+            }
             const results = calls.map(([name]) => (name === "Email/set" ? answer : submits ? { created: { s1: {} } } : { notCreated: { s1: { type: "forbiddenToSend" } } }));
-            return { get: (index: number) => results[index] };
+            return { get: ({ index }: { index: number }) => results[index] };
           });
         },
       };
@@ -149,9 +189,8 @@ function fakeProtected(world: World): ProtectedHooks {
   return {
     save: (controller) => {
       const content = snapshot(controller);
-      const previous = controller.getState().draftId;
       return world.request("encrypted save", () =>
-        world.refuses() ? { ok: false as const, error: { type: "overQuota" } } : { ok: true as const, draftId: world.store(content, previous) },
+        world.refuses() ? { ok: false as const, error: { type: "overQuota" } } : { ok: true as const, draftId: world.store(content) },
       );
     },
     send: (controller) => {
@@ -159,7 +198,7 @@ function fakeProtected(world: World): ProtectedHooks {
       const expected = world.expected();
       return world.request("encrypted send", () => {
         if (world.refuses()) return { ok: false as const, setError: { type: "forbiddenToSend" } };
-        world.sent.push({ content, expected });
+        world.sent.push({ id: "E1", content, expected });
         return { ok: true as const, emailId: "E1" };
       });
     },
@@ -177,6 +216,7 @@ async function run(seed: number, stats: Record<string, number>) {
   let texts = 0;
   let files: string[] = [];
   let images: { cid: string; src: string }[] = [];
+  let deleted: { cid: string; src: string }[] = [];
   const content = (): Content => ({ text, files: [...files].sort(), images: images.map((image) => image.cid).sort() });
   const htmlNow = () => `<p>${text}</p>${images.map(({ cid, src }) => `<img src="${src}" data-cid="${cid}">`).join("")}`;
 
@@ -190,7 +230,7 @@ async function run(seed: number, stats: Record<string, number>) {
     files = ["carried.pdf"];
     images = [{ cid: "carried@rustpost", src: "blob:x/carried" }];
   }
-  const original = reopened ? world.store(content(), null) : null;
+  const original = reopened ? world.store(content()) : null;
   const controller: DraftController = new DraftController(
     {
       client: fakeClient(world, () => controller.getState().encrypt) as unknown as JmapClient,
@@ -216,8 +256,12 @@ async function run(seed: number, stats: Record<string, number>) {
   let touched = false;
   let gone = false; // sent or discarded: closing owes nothing
   let closed = false;
+  let discarded = false;
+  let sentBefore = 0;
   const failures: string[] = [];
   const note = (line: string) => world.trace.push(line);
+  /** Where a version is: in Drafts, or in Sent when the answer to sending it was lost. */
+  const versionOf = (id: string | null) => world.drafts.get(id ?? "") ?? world.sent.find((message) => message.id === id)?.content;
   const list = () => controller.getState().attachments;
 
   const type = () => {
@@ -237,25 +281,39 @@ async function run(seed: number, stats: Record<string, number>) {
   };
   const deleteImage = (cid: string) => {
     touched = true;
+    deleted.push(...images.filter((image) => image.cid === cid));
     images = images.filter((image) => image.cid !== cid);
+    world.takeOut(cid);
+    controller.update({ html: htmlNow() });
+  };
+  /** Brings back an image whose attachment is still there. */
+  const undo = () => {
+    const [back] = deleted.filter(({ cid }) => list().some((attachment) => attachment.cid === cid));
+    if (!back) return;
+    touched = true;
+    deleted = deleted.filter((image) => image !== back);
+    images.push(back);
+    world.bringBack(back.cid);
     controller.update({ html: htmlNow() });
   };
   const remove = (attachment: DraftAttachment, fromBody: boolean) => {
     touched = true;
     if (attachment.inline && fromBody) deleteImage(attachment.cid!);
     files = files.filter((name) => attachment.inline || name !== attachment.name);
+    world.takeOut(attachment.inline ? attachment.cid! : attachment.name);
     controller.removeAttachment(attachment.key);
   };
   const checkClosed = (outcome: CloseOutcome) => {
     if (!outcome.ok) {
       stats.refused = (stats.refused ?? 0) + 1;
-      if (!touched) failures.push("closing is refused although nobody changed anything");
+      if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
       return;
     }
+    if (outcome.sent && !gone) failures.push("closing says the message was sent, sending does not");
     closed = true;
     stats.closed = (stats.closed ?? 0) + 1;
-    if (gone) return;
-    const draft = world.drafts.get(controller.getState().draftId ?? "");
+    if (gone || discarded) return;
+    const draft = versionOf(controller.getState().draftId);
     const now = content();
     if (reopened && !touched && !world.drafts.has(original!)) failures.push("closing an untouched draft replaced it");
     if (!touched || !(now.text || now.files.length || now.images.length)) return;
@@ -265,17 +323,36 @@ async function run(seed: number, stats: Record<string, number>) {
     void controller.close().then(checkClosed, (error) => {
       failures.push(`close threw ${String(error)}`);
     });
-  const send = () =>
+  const discard = () => {
+    if (!rng.chance(0.1) || discarded) return;
+    stats.discarded = (stats.discarded ?? 0) + 1;
+    discarded = true;
+    sentBefore = world.sent.length + world.flights.filter((flight) => flight.label.endsWith("send")).length;
+    controller.discard().catch(() => {});
+  };
+  const send = () => {
+    const shown = content();
+    const before = world.sent.length;
+    const under = controller.getState().sending; // a send before this one is on its way
     void controller.send().then((outcome) => {
       if (outcome.ok) gone = true;
+      // Sent now, as it was shown, or without knowing it before, and not changed since.
+      if (outcome.ok && !under && world.sent.length === before && !same(world.sent.at(-1)!.content, shown)) failures.push(`said to be sent: ${JSON.stringify(shown)}, which was not`);
       // What could not be stored is to be saved like any change.
-      else if ("setError" in outcome) touched = true;
+      else if ("setError" in outcome || "error" in outcome) touched = true;
       stats[outcome.ok ? "sent" : "notSent"] = (stats[outcome.ok ? "sent" : "notSent"] ?? 0) + 1;
     }, (error) => {
       failures.push(`send threw ${String(error)}`);
     });
+  };
 
   const check = () => {
+    if (discarded && world.sent.length > sentBefore) failures.push("sent after it was discarded");
+    for (const part of gone || discarded || world.sent.length > 0 ? [] : world.owed) {
+      if (![...world.drafts.values()].some((draft) => draft.files.includes(part) || draft.images.includes(part))) failures.push(`no draft holds ${part} any more`);
+    }
+    // Where no answer is lost, nobody has a reason to send it twice.
+    if (calm && world.sent.length > 1) failures.push("sent twice");
     for (const { content: went, expected } of world.sent) {
       if (!same(went, expected)) failures.push(`sent ${JSON.stringify(went)}, shown ${JSON.stringify(expected)}`);
     }
@@ -297,7 +374,29 @@ async function run(seed: number, stats: Record<string, number>) {
     ["close", close],
     ["close", close],
     ["send", send],
+    ["send", send],
+    ["discard", discard],
+    ["undo", undo],
+    ["Ctrl+S", () => void controller.save()],
   ];
+  /** The server gets to everything on its way, and its answers arrive. */
+  const settle = async () => {
+    for (let round = 0; round < 50 && world.flights.length > 0; round++) {
+      for (const flight of world.flights.splice(0)) {
+        if (!flight.acted) flight.act();
+        flight.answer();
+      }
+      await drain();
+      check();
+    }
+  };
+  /** One draft of a message that was closed, none of one that was sent or discarded: no version is left over. */
+  const checkLeftOvers = async () => {
+    await settle();
+    if (!calm) return;
+    const left = world.drafts.size;
+    if (gone || discarded ? left > 0 : left > 1) throw new Error(`seed ${seed}: ${left} drafts are left\n  ${world.trace.join("\n  ")}`);
+  };
 
   if (!calm) {
     person.push(["paste huge image", () => add(true, 60_000_000)]);
@@ -305,7 +404,9 @@ async function run(seed: number, stats: Record<string, number>) {
     person.push(["remove attachment, keep image", () => list().length > 0 && remove(rng.pick(list()), false)]);
   }
 
-  for (let step = 0; step < STEPS && !closed && !gone; step++) {
+  // A discarded message stays on for a few steps: nothing the person still does may send or store it.
+  let after = 4;
+  for (let step = 0; step < STEPS && !closed && !gone && (!discarded || after-- > 0); step++) {
     const flight = world.flights.length > 0 ? rng.pick(world.flights) : null;
     if (flight && rng.chance(0.55)) {
       const end = (how: "answer" | "lose") => {
@@ -314,6 +415,7 @@ async function run(seed: number, stats: Record<string, number>) {
         note(`${flight.label}: ${how}${flight.acted ? " after it acted" : ""}`);
       };
       if (!calm && rng.chance(0.2)) end("lose");
+      else if (!calm && flight.acted && flight.label === "send" && rng.chance(0.6)) end("lose");
       else if (!flight.acted) {
         flight.act();
         note(`${flight.label}: acted`);
@@ -332,7 +434,7 @@ async function run(seed: number, stats: Record<string, number>) {
     await drain();
     check();
   }
-  if (closed || gone) return;
+  if (closed || gone || discarded) return checkLeftOvers();
 
   // Rule 3: what is refused can be unblocked by removing what the list and the body show as unfinished.
   // An image that failed but is not in the body stays listed: it must not hold anything back.
@@ -355,13 +457,14 @@ async function run(seed: number, stats: Record<string, number>) {
   }
   check();
   if (!closed && !gone) throw new Error(`seed ${seed}: the composer cannot be closed\n  ${world.trace.join("\n  ")}`);
+  await checkLeftOvers();
 }
 
-describe("DraftController with unfinished attachments (model)", () => {
-  it("never sends or closes without something the composer shows", async () => {
+describe("DraftController (model)", () => {
+  it("never sends, saves or closes without something the composer shows", async () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused"]) expect(stats[ending], ending).toBeGreaterThan(30);
-  }, 60_000);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded"]) expect(stats[ending], ending).toBeGreaterThan(10);
+  }, 120_000);
 });

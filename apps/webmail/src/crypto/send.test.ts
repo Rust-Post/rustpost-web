@@ -13,8 +13,8 @@ import { readProtected } from "./reading/pipeline.ts";
 import { saveEncryptedDraft, sendProtected, type ProtectedInput } from "./send.ts";
 import { CryptoStore } from "./store.ts";
 
-async function setup() {
-  const { server, client } = mockClient({ crypto: {} });
+async function setup(options: { canSend?: boolean } = {}) {
+  const { server, client } = mockClient({ crypto: {}, ...options });
   const store = new CryptoStore(client, ACCOUNT_ID, new CryptoClient(), new MemoryKeyStorage());
   await store.load();
   const identity = (await client.call("Identity/get", { accountId: ACCOUNT_ID, ids: null })).list[0] as Identity;
@@ -33,7 +33,6 @@ async function setup() {
     attachments: [],
     drafts: MAILBOX.drafts,
     sent: MAILBOX.sent,
-    previousDraftId: null,
     ...patch,
   });
   const raw = async (blobId: string) => {
@@ -81,6 +80,22 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     ]);
   }, 60_000);
 
+  it("sends to Bcc recipients only, and keeps the message in Sent", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, bccFailed: [] });
+    const stored = server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    expect(stored.map((email) => [Object.keys(email.mailboxIds), email.keywords.$draft])).toEqual([[[MAILBOX.sent], undefined]]);
+  }, 60_000);
+
+  it("says so when a message to Bcc recipients only is refused, and leaves nothing behind", async () => {
+    const { server, store, input } = await setup({ canSend: false });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const before = server.emails.length;
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
+    expect(server.emails).toHaveLength(before);
+  }, 60_000);
+
   it("stops for recipients without a key and for a changed key", async () => {
     const { store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);
@@ -108,14 +123,15 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(report.signature).toMatchObject({ status: "valid", matchesFrom: true });
   }, 60_000);
 
-  it("saves an encrypted draft to the sender only, replacing the previous one, and reads it back", async () => {
+  it("saves an encrypted draft to the sender only, leaving the previous one alone, and reads it back", async () => {
     const { server, store, input, raw } = await setup();
     const first = await saveEncryptedDraft(store, input({ sign: false }));
     expect(first.ok).toBe(true);
-    const second = await saveEncryptedDraft(store, input({ sign: false, subject: "Door code (v2)", previousDraftId: first.ok ? first.draftId : null }));
+    const second = await saveEncryptedDraft(store, input({ sign: false, subject: "Door code (v2)" }));
     if (!second.ok) throw new Error("not saved");
     const drafts = server.emails.filter((email) => email.mailboxIds[MAILBOX.drafts] && email.security === "pgp-encrypted");
-    expect(drafts.map((email) => email.id)).toEqual([second.draftId]);
+    // What becomes of the previous version is up to the draft controller.
+    expect(drafts.map((email) => email.id)).toEqual([second.draftId, first.ok && first.draftId]);
     expect(drafts[0]!.keywords).toMatchObject({ $draft: true });
     const bytes = await raw(drafts[0]!.blobId);
     expect(fromUtf8(bytes)).not.toContain("4711");
