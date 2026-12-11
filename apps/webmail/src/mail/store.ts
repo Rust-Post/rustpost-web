@@ -1165,8 +1165,8 @@ export class MailStore {
     return { ok: true, id: created?.id ?? Object.keys(response.updated ?? {})[0] ?? response.destroyed?.[0] ?? "" };
   }
 
-  async reloadMailboxes(): Promise<void> {
-    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
+  async reloadMailboxes(signal?: AbortSignal): Promise<void> {
+    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() }, signal);
     this.#mailboxState = response.state;
     this.#set({ mailboxes: response.list });
   }
@@ -1237,9 +1237,19 @@ export class MailStore {
     this.#set({ messages });
   }
 
+  /** Bumped when the threads are forgotten; an answer to what was asked before is not remembered. */
+  #threadGeneration = 0;
+
+  /** Forgets which messages the conversations have, so that they are asked for again. */
+  forgetThreads(): void {
+    this.#threadGeneration++;
+    this.#set({ threads: {} });
+  }
+
   /** Conversation view: the thread's email ids and their full messages, in one request. */
   async loadThread(threadId: Id): Promise<void> {
     if (this.#state.threads[threadId]) return;
+    const generation = this.#threadGeneration;
     const batch = this.client.batch();
     const thread = batch.call("Thread/get", { accountId: this.accountId, ids: [threadId] });
     const get = batch.call("Email/get", {
@@ -1255,7 +1265,7 @@ export class MailStore {
       const emailIds = result.get(thread).list[0]?.emailIds ?? [];
       const messages = { ...this.#state.messages };
       for (const email of result.get(get).list) messages[email.id] = { status: "ready", email };
-      this.#set({ threads: { ...this.#state.threads, [threadId]: emailIds }, messages });
+      this.#set({ messages, ...(generation === this.#threadGeneration ? { threads: { ...this.#state.threads, [threadId]: emailIds } } : {}) });
     } catch (error) {
       this.#onError(error);
     }
@@ -1263,7 +1273,7 @@ export class MailStore {
 
   // Identities ------------------------------------------------------------------
 
-  #identities: Promise<Identity[]> | null = null;
+  #identities: Promise<void> | null = null;
 
   /** The user's sending addresses (primary first). Needs the submission capability. */
   loadIdentities(): Promise<Identity[]> {
@@ -1271,14 +1281,15 @@ export class MailStore {
       .call("Identity/get", { accountId: this.accountId, ids: null })
       .then((response) => {
         this.#set({ identities: response.list, identityStatus: "ready" });
-        return response.list;
+        if (response.list.length === 0) this.#identities = null; // Asked again next time.
       })
       .catch((error: unknown) => {
         this.#identities = null;
         this.#set({ identityStatus: "error" });
         throw error;
       });
-    return this.#identities;
+    // As they are now: a signature may have been edited since they were loaded.
+    return this.#identities.then(() => this.#state.identities);
   }
 
   async updateIdentity(id: Id, patch: Partial<Pick<Identity, "name" | "textSignature" | "htmlSignature">>): Promise<SetResult> {

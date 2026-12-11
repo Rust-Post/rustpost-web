@@ -59,8 +59,8 @@ export class BatchResult {
     this.#all = response.methodResponses;
     for (const invocation of response.methodResponses) {
       // Some methods answer with several invocations under one call id; the
-      // first one with the method's own name (or "error") is the result.
-      if (!this.#byCallId.has(invocation[2]) || invocation[0] === "error") {
+      // first one is the result. An error after it is the implicit call's.
+      if (!this.#byCallId.has(invocation[2])) {
         this.#byCallId.set(invocation[2], invocation);
       }
     }
@@ -185,6 +185,14 @@ export function contactsAccounts(session: Session): ContactsAccount[] {
     .sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name));
 }
 
+function mailAccountId(session: Session): Id {
+  const id = session.primaryAccounts[MAIL_CAPABILITY] ?? Object.keys(session.accounts)[0];
+  if (!id) {
+    throw new Error("The session has no mail account");
+  }
+  return id;
+}
+
 export class Batch {
   readonly #client: JmapClient;
   readonly #calls: Invocation[] = [];
@@ -225,10 +233,10 @@ export class JmapClient {
   }
 
   /** Fetches the session resource once and caches it; `refresh` fetches it again. */
-  async session(refresh = false): Promise<Session> {
+  async session(refresh = false, signal?: AbortSignal): Promise<Session> {
     if (!this.#session || refresh) {
       const forgotten = this.#forgotten;
-      const session = await this.http.get<Session>(this.#sessionUrl);
+      const session = await this.http.get<Session>(this.#sessionUrl, signal);
       // Asked for before `forgetSession`: it may be the account's before, so only this caller gets it.
       if (forgotten !== this.#forgotten) return session;
       this.#session = session;
@@ -247,12 +255,7 @@ export class JmapClient {
 
   /** The primary mail account id from the session. */
   async accountId(): Promise<Id> {
-    const session = await this.session();
-    const id = session.primaryAccounts[MAIL_CAPABILITY] ?? Object.keys(session.accounts)[0];
-    if (!id) {
-      throw new Error("The session has no mail account");
-    }
-    return id;
+    return mailAccountId(await this.session());
   }
 
   batch(): Batch {
@@ -260,7 +263,7 @@ export class JmapClient {
   }
 
   async send(methodCalls: Invocation[], signal?: AbortSignal): Promise<BatchResult> {
-    const session = await this.session();
+    const session = await this.session(false, signal);
     const request: JmapRequest = {
       using: capabilitiesFor(methodCalls),
       methodCalls,
@@ -287,8 +290,8 @@ export class JmapClient {
 
   /** Uploads a file to the session's `uploadUrl` (RFC 8620 §6.1). */
   async upload(body: Blob, type: string, options: UploadOptions = {}): Promise<UploadResponse> {
-    const session = await this.session();
-    const accountId = options.accountId ?? (await this.accountId());
+    const session = await this.session(false, options.signal);
+    const accountId = options.accountId ?? mailAccountId(session);
     const path = expandUriTemplate(session.uploadUrl, { accountId });
     return this.http.upload<UploadResponse>(path, body, type, options);
   }

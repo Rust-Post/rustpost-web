@@ -7,6 +7,8 @@
  */
 import type { EmailAddress, Id, Identity, KeyCandidate, KeyType } from "@rustpost/jmap-client";
 import { htmlDocument, htmlToText, inlineCids, prepareEmailHtml } from "../compose/html.ts";
+import type { Imported } from "../compose/draft.ts";
+import { isStateMismatch, moves, moveToSent, sentPatch, type SentFolders } from "../compose/moveToSent.ts";
 import { fromBase64 } from "./mime/bytes.ts";
 import { buildPayload, buildPgpEncrypted, buildPgpSigned, buildSmimeEnveloped, buildSmimeSigned, type BuildAttachment, type MessageFields } from "./mime/build.ts";
 import { CRYPTO_RANDOM, foldBase64Header, newMessageId } from "./mime/headers.ts";
@@ -21,13 +23,15 @@ export interface ProtectedAttachment {
   size: number;
   inline: boolean;
   cid?: string;
-  bytes: () => Promise<Uint8Array>;
+  bytes: (signal?: AbortSignal) => Promise<Uint8Array>;
 }
 
 export interface ProtectedInput {
   type: KeyType;
   sign: boolean;
   encrypt: boolean;
+  /** Whether it is to be encrypted by now: one that is not does not go out then. */
+  encryptNow?: () => boolean;
   identity: Identity;
   to: EmailAddress[];
   cc: EmailAddress[];
@@ -39,7 +43,12 @@ export interface ProtectedInput {
   attachments: ProtectedAttachment[];
   drafts: Id;
   sent: Id | undefined;
-  previousDraftId: Id | null;
+  /** The folders as they are when they are needed, later on. */
+  folders?: () => SentFolders;
+  /** Says that a message that went out stays in Drafts. */
+  notMoved?: () => void;
+  /** Reads the folders again. */
+  refreshFolders?: (signal: AbortSignal) => Promise<void>;
   /** Keys the person chose in the send dialogs (a changed key kept or replaced). */
   chosen?: Map<string, KeyCandidate>;
   now?: number;
@@ -53,19 +62,22 @@ export type CryptoProblem =
   | { kind: "tooLarge" };
 
 export type ProtectedSendOutcome =
-  | { ok: true; emailId: Id; bccFailed: string[] }
+  /** `failed`: recipients it did not go out to. */
+  | { ok: true; emailId: Id; failed: string[] }
   | { ok: false; problem: CryptoProblem }
   | { ok: false; setError: { type: string; description?: string } }
-  | { ok: false; error: unknown };
+  /** `imported`: what may have gone out all the same. */
+  | { ok: false; error: unknown; imported?: Imported };
 
 const plain = (addresses: EmailAddress[]) => addresses.map(({ name, email }) => ({ name: name || null, email }));
 
-async function bodyOf(input: ProtectedInput): Promise<{ text: string; html: string; attachments: BuildAttachment[] }> {
+async function bodyOf(input: ProtectedInput, signal: AbortSignal | undefined): Promise<{ text: string; html: string; attachments: BuildAttachment[] }> {
   const { html, cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
   const attachments: BuildAttachment[] = [];
   for (const attachment of input.attachments) {
     if (attachment.inline && !(attachment.cid && cids.has(attachment.cid))) continue;
-    attachments.push({ name: attachment.name, type: attachment.type, data: await attachment.bytes(), inline: attachment.inline, cid: attachment.cid });
+    stopIfGivenUp(signal);
+    attachments.push({ name: attachment.name, type: attachment.type, data: await attachment.bytes(signal), inline: attachment.inline, cid: attachment.cid });
   }
   return { text: htmlToText(html), html: htmlDocument(html), attachments };
 }
@@ -85,9 +97,15 @@ function fieldsOf(input: ProtectedInput, messageId: string, date: Date): Message
   };
 }
 
+/** Removes what an attempt left in Drafts. Its answer does not wait for that. */
+function tidyUp(store: CryptoStore, ids: Id[]): void {
+  if (ids.length > 0) store.client.call("Email/set", { accountId: store.accountId, destroy: ids }, AbortSignal.timeout(30_000)).catch(() => {});
+}
+
 /** Recipients' keys for this message, chosen by the rule of section 7.2 (remote lookups included). */
-export async function recipientKeys(store: CryptoStore, type: KeyType, addresses: string[]): Promise<Map<string, RecipientKey>> {
+export async function recipientKeys(store: CryptoStore, type: KeyType, addresses: string[], signal?: AbortSignal): Promise<Map<string, RecipientKey>> {
   if (store.getState().peersStatus === "idle") await store.loadPeers().catch(() => {});
+  stopIfGivenUp(signal);
   const pins = new Set(store.getState().peers.filter((peer) => peer.source === "lookup").map((peer) => peer.id));
   const lookups = await store.lookup(addresses, true);
   return new Map(addresses.map((address) => [address.toLowerCase(), selectKey(lookups.get(address.toLowerCase()), type, pins)]));
@@ -115,8 +133,14 @@ async function autocryptField(store: CryptoStore, from: string, publicKey: strin
   return foldBase64Header("Autocrypt", `addr=${from}; ${settings.encryptByDefault ? "prefer-encrypt=mutual; " : ""}keydata=`, keydata);
 }
 
-async function upload(store: CryptoStore, bytes: Uint8Array): Promise<Id> {
-  const answer = await store.client.upload(new Blob([bytes.slice() as Uint8Array<ArrayBuffer>], { type: "message/rfc822" }), "message/rfc822");
+/** Before anything is asked of the server: an attempt that was given up must not act any more. */
+function stopIfGivenUp(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw new DOMException("Given up", "AbortError");
+}
+
+async function upload(store: CryptoStore, bytes: Uint8Array, signal: AbortSignal | undefined): Promise<Id> {
+  stopIfGivenUp(signal);
+  const answer = await store.client.upload(new Blob([bytes.slice() as Uint8Array<ArrayBuffer>], { type: "message/rfc822" }), "message/rfc822", { signal });
   return answer.blobId;
 }
 
@@ -126,11 +150,11 @@ interface Built {
   bccCopies: { address: string; bytes: Uint8Array }[];
 }
 
-async function build(store: CryptoStore, input: ProtectedInput, keys: { own: { fingerprint: string; publicKey: string }; recipients: Map<string, KeyCandidate> }): Promise<Built> {
+async function build(store: CryptoStore, input: ProtectedInput, keys: { own: { fingerprint: string; publicKey: string }; recipients: Map<string, KeyCandidate> }, signal: AbortSignal | undefined): Promise<Built> {
   const now = input.now ?? Date.now();
   const date = new Date(now);
   const fields = fieldsOf(input, newMessageId(input.identity.email, now, CRYPTO_RANDOM), date);
-  const body = await bodyOf(input);
+  const body = await bodyOf(input, signal);
   const from = input.identity.email.toLowerCase();
   if (input.type === "openpgp") {
     const autocrypt = await autocryptField(store, from, keys.own.publicKey);
@@ -183,8 +207,12 @@ async function build(store: CryptoStore, input: ProtectedInput, keys: { own: { f
   return { main, bccCopies };
 }
 
-/** Checks, builds, uploads, stores and submits. Problems come back for the composer's dialogs. */
-export async function sendProtected(store: CryptoStore, input: ProtectedInput): Promise<ProtectedSendOutcome> {
+/**
+ * Checks, builds, uploads, stores and submits. Problems come back for the
+ * composer's dialogs. `asked`: the state that the submission asks for
+ * (DraftController, rule 9).
+ */
+export async function sendProtected(store: CryptoStore, input: ProtectedInput, signal?: AbortSignal, asked?: string): Promise<ProtectedSendOutcome> {
   await store.load();
   const own = store.defaultKey(input.type);
   if (!own || !store.usable(own)) return { ok: false, problem: { kind: "noOwnKey", type: input.type } };
@@ -195,7 +223,9 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput): 
   const recipients = new Map<string, KeyCandidate>();
   if (input.encrypt) {
     const addresses = [...input.to, ...input.cc, ...input.bcc].map((address) => address.email.toLowerCase());
-    const keys = await recipientKeys(store, input.type, addresses);
+    stopIfGivenUp(signal);
+    const keys = await recipientKeys(store, input.type, addresses, signal);
+    stopIfGivenUp(signal);
     const missing: string[] = [];
     const changed: RecipientKey[] = [];
     for (const address of addresses) {
@@ -213,71 +243,98 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput): 
     if (changed.length > 0) return { ok: false, problem: { kind: "keyChanged", keys: changed } };
   }
 
+  /** What is in Drafts on account of this attempt, and what of it may go out. */
+  let imported: Id[] = [];
+  let submitting: Imported | null = null;
+  const mayGoOn = () => {
+    stopIfGivenUp(signal);
+    // Encrypt was turned on meanwhile: not in the clear.
+    if (!input.encrypt && input.encryptNow?.()) throw new Error("to be encrypted");
+  };
   try {
-    const built = await build(store, input, { own: { fingerprint: own.fingerprint, publicKey: own.publicKey }, recipients });
-    const mainBlob = await upload(store, built.main);
-    const copies = await Promise.all(built.bccCopies.map(async (copy) => ({ address: copy.address, blobId: await upload(store, copy.bytes) })));
+    const built = await build(store, input, { own: { fingerprint: own.fingerprint, publicKey: own.publicKey }, recipients }, signal);
+    mayGoOn();
+    const mainBlob = await upload(store, built.main, signal);
+    const copies = await Promise.all(built.bccCopies.map(async (copy) => ({ address: copy.address, blobId: await upload(store, copy.bytes, signal) })));
     const accountId = store.accountId;
     const keywords = { $draft: true as const, $seen: true as const };
     const emails: Record<string, { blobId: Id; mailboxIds: Record<Id, true>; keywords: Record<string, true> }> = { d1: { blobId: mainBlob, mailboxIds: { [input.drafts]: true }, keywords } };
     copies.forEach((copy, index) => (emails[`b${index + 1}`] = { blobId: copy.blobId, mailboxIds: { [input.drafts]: true }, keywords }));
     const mailFrom = { email: input.identity.email, parameters: null };
     const visible = [...input.to, ...input.cc].map((address) => ({ email: address.email, parameters: null }));
-    const create: Record<string, { identityId: Id; emailId: string; envelope?: { mailFrom: typeof mailFrom; rcptTo: typeof visible } }> = {};
+    // Stored first, so that what went out is known when there is no answer to sending it.
+    mayGoOn();
+    const response = await store.client.call("Email/import", { accountId, emails }, signal);
+    imported = Object.values(response.created ?? {}).map(({ id }) => id);
+    const refused = Object.keys(emails).find((key) => !response.created?.[key]);
+    if (refused) {
+      tidyUp(store, imported);
+      return { ok: false, setError: response.notCreated?.[refused] ?? { type: "serverFail" } };
+    }
+    mayGoOn();
+    const idOf = (key: string) => response.created![key]!.id;
+    const main = idOf("d1");
+
+    const create: Record<string, { identityId: Id; emailId: Id; envelope?: { mailFrom: typeof mailFrom; rcptTo: typeof visible } }> = {};
     const separate = copies.length > 0;
-    if (visible.length > 0 || !separate) create.s1 = { identityId: input.identity.id, emailId: "#d1", ...(separate ? { envelope: { mailFrom, rcptTo: visible } } : {}) };
-    copies.forEach((copy, index) => (create[`s${index + 2}`] = { identityId: input.identity.id, emailId: `#b${index + 1}`, envelope: { mailFrom, rcptTo: [{ email: copy.address, parameters: null }] } }));
+    if (visible.length > 0 || !separate) create.s1 = { identityId: input.identity.id, emailId: main, ...(separate ? { envelope: { mailFrom, rcptTo: visible } } : {}) };
+    copies.forEach((copy, index) => (create[`s${index + 2}`] = { identityId: input.identity.id, emailId: idOf(`b${index + 1}`), envelope: { mailFrom, rcptTo: [{ email: copy.address, parameters: null }] } }));
+    // What the server is asked to do once it sent it: without a Sent folder, no move.
+    const patch = sentPatch(input);
     const batch = store.client.batch();
-    const imported = batch.call("Email/import", { accountId, emails });
-    const submitted = batch.call("EmailSubmission/set", {
+    const submit = batch.call("EmailSubmission/set", {
       accountId,
+      ...(asked === undefined ? {} : { ifInState: asked }),
       create,
-      onSuccessUpdateEmail: {
-        ...(create.s1 ? { "#s1": { ...(input.sent ? { [`mailboxIds/${input.drafts}`]: null, [`mailboxIds/${input.sent}`]: true } : {}), "keywords/$draft": null } } : {}),
-      },
+      onSuccessUpdateEmail: create.s1 ? { "#s1": patch } : {},
       onSuccessDestroyEmail: copies.map((_, index) => `#s${index + 2}`),
     });
-    if (input.previousDraftId) batch.call("Email/set", { accountId, destroy: [input.previousDraftId] });
-    const result = await batch.send();
-    const importResponse = result.get(imported);
-    const main = importResponse.created?.d1;
-    if (!main) return { ok: false, setError: importResponse.notCreated?.d1 ?? { type: "serverFail" } };
-    const submission = result.get(submitted);
-    const createdIds = Object.values(importResponse.created ?? {}).map((created) => created.id);
-    if (create.s1 && !submission.created?.s1) {
+    submitting = { main, submitted: Object.values(create).map(({ emailId, envelope }) => ({ emailId, to: (envelope?.rcptTo ?? visible).map(({ email }) => email) })) };
+    const result = await batch.send(signal);
+    const submission = result.get(submit);
+    const followed = result.implicit(submit, "Email/set");
+    const keys = Object.keys(create);
+    if (!keys.some((key) => submission.created?.[key])) {
       // The message did not go out: remove what was stored, keep the composer open (section 5.6).
-      await store.client.call("Email/set", { accountId, destroy: createdIds }).catch(() => {});
-      return { ok: false, setError: submission.notCreated?.s1 ?? { type: "serverFail" } };
+      tidyUp(store, imported);
+      return { ok: false, setError: submission.notCreated?.[keys[0]!] ?? { type: "serverFail" } };
     }
-    const bccFailed = copies.filter((_, index) => !submission.created?.[`s${index + 2}`]).map((copy) => copy.address);
-    if (bccFailed.length > 0) {
-      const leftovers = copies.map((_, index) => importResponse.created?.[`b${index + 1}`]?.id).filter((id, index): id is string => Boolean(id) && !submission.created?.[`s${index + 2}`]);
-      if (leftovers.length > 0) await store.client.call("Email/set", { accountId, destroy: leftovers }).catch(() => {});
-    }
+    // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
+    // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
+    const folders = input.folders ?? (() => input);
+    if (!create.s1 || !(main in (followed?.updated ?? {})) || !moves(patch)) moveToSent(store.client, accountId, main, folders, AbortSignal.timeout(30_000), input.refreshFolders).catch(() => input.notMoved?.());
+    // The server removes the copies for Bcc that it sent, if it gets to it.
+    tidyUp(store, imported.filter((id) => id !== main && !followed?.destroyed?.includes(id)));
+    const failed = [
+      ...(create.s1 && !submission.created?.s1 ? visible.map((address) => address.email) : []),
+      ...copies.filter((_, index) => !submission.created?.[`s${index + 2}`]).map((copy) => copy.address),
+    ];
     // Pin looked-up keys (section 7.5); local users' keys are never pinned.
     for (const [address, candidate] of recipients) {
       if (["wkd", "vks", "contact", "directory"].includes(candidate.source)) {
         void store.savePeer({ type: input.type, email: address, publicKey: candidate.publicKey, chain: candidate.chain, source: "lookup" }).catch(() => {});
       }
     }
-    return { ok: true, emailId: main.id, bccFailed };
+    return { ok: true, emailId: main, failed };
   } catch (error) {
+    if (submitting && !isStateMismatch(error)) return { ok: false, error, imported: submitting };
+    tidyUp(store, imported);
     return { ok: false, error };
   }
 }
 
 /**
  * An encrypted draft (section 5.6): encrypted to the sender's own key only,
- * the toggles inside as `X-RustPost-Draft`, stored with `Email/import`, the
- * previous version destroyed in the same request. No unlock is needed.
+ * the toggles inside as `X-RustPost-Draft`, stored with `Email/import`. The
+ * draft controller destroys the previous version. No unlock is needed.
  */
-export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInput): Promise<{ ok: true; draftId: Id } | { ok: false; problem: CryptoProblem } | { ok: false; setError: { type: string } }> {
+export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInput, signal?: AbortSignal): Promise<{ ok: true; draftId: Id } | { ok: false; problem: CryptoProblem } | { ok: false; setError: { type: string } }> {
   await store.load();
   const own = store.defaultKey(input.type);
   if (!own) return { ok: false, problem: { kind: "noOwnKey", type: input.type } };
   const now = input.now ?? Date.now();
   const fields = fieldsOf(input, newMessageId(input.identity.email, now, CRYPTO_RANDOM), new Date(now));
-  const body = await bodyOf(input);
+  const body = await bodyOf(input, signal);
   const marker = `X-RustPost-Draft: v=1; sign=${input.sign ? 1 : 0}; encrypt=1; type=${input.type}`;
   const payload = buildPayload(fields, body, { hp: "cipher", outerSubject: "[...]", extra: [marker] });
   let bytes: Uint8Array;
@@ -288,14 +345,13 @@ export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInp
     const { der } = await store.crypto.call("encryptSmime", { data: payload, recipients: [fromBase64(own.publicKey)] });
     bytes = buildSmimeEnveloped(fields, der, { subject: "[...]", bcc: true });
   }
-  const blobId = await upload(store, bytes);
-  const batch = store.client.batch();
-  const imported = batch.call("Email/import", {
-    accountId: store.accountId,
-    emails: { d1: { blobId, mailboxIds: { [input.drafts]: true }, keywords: { $draft: true, $seen: true } } },
-  });
-  if (input.previousDraftId) batch.call("Email/set", { accountId: store.accountId, destroy: [input.previousDraftId] });
-  const response = (await batch.send()).get(imported);
+  const blobId = await upload(store, bytes, signal);
+  stopIfGivenUp(signal);
+  const response = await store.client.call(
+    "Email/import",
+    { accountId: store.accountId, emails: { d1: { blobId, mailboxIds: { [input.drafts]: true }, keywords: { $draft: true, $seen: true } } } },
+    // Not given up any more: the answer, late as it is, tells which draft it stored.
+  );
   const created = response.created?.d1;
   if (!created) return { ok: false, setError: response.notCreated?.d1 ?? { type: "serverFail" } };
   return { ok: true, draftId: created.id };

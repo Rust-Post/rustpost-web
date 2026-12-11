@@ -7,6 +7,8 @@ import { settingsLinkFromHash } from "../settings/link.ts";
 import { linkedParams } from "../settings/pages.ts";
 import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.tsx";
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
+import { isTyping } from "../mail/shortcuts.ts";
+import { MailProvider } from "../mail/MailProvider.tsx";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
 import { CryptoHost } from "../crypto/CryptoHost.tsx";
@@ -16,10 +18,6 @@ import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { TopBar } from "./TopBar.tsx";
 
 const MAIL = "mail";
-
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-}
 
 export default function AppShell() {
   const { t, i18n } = useLingui();
@@ -97,19 +95,21 @@ export default function AppShell() {
 
   return (
     <ShellContext value={context}>
-      <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
-        <TopBar onOpenSettings={() => openSettings()} />
-        <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
-          {!narrow && <Rail active={active} onSelect={setActive} />}
-          <Box component="main" aria-label={activeModule ? i18n._(activeModule.label) : undefined} sx={{ flex: 1, minWidth: 0, display: "flex" }}>
-            <Suspense fallback={<ShellSkeleton />}>{Module && <Module />}</Suspense>
+      <MailProvider>
+        <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
+          <TopBar onOpenSettings={() => openSettings()} />
+          <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+            {!narrow && <Rail active={active} onSelect={setActive} />}
+            <Box component="main" aria-label={activeModule ? i18n._(activeModule.label) : undefined} sx={{ flex: 1, minWidth: 0, display: "flex" }}>
+              <Suspense fallback={<ShellSkeleton />}>{Module && <Module />}</Suspense>
+            </Box>
           </Box>
         </Box>
-      </Box>
-      <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
-      <RunWatcher />
-      <CryptoHost />
+        <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+        <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
+        <RunWatcher />
+        <CryptoHost />
+      </MailProvider>
     </ShellContext>
   );
 }

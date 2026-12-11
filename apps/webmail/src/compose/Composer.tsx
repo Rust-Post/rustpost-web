@@ -18,16 +18,17 @@ import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
-import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { draftErrorMessage, sendErrorMessage } from "../mail/errors.ts";
-import { requestErrorMessage } from "../auth/problems.ts";
+import { draftErrorMessage, sendErrorMessage, sendRequestErrorMessage } from "../mail/errors.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
+import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
 import { AttachmentList } from "./AttachmentList.tsx";
 import type { DraftController, SendProblem } from "./draft.ts";
 import { RichEditor } from "./Editor.tsx";
+import { removeImage } from "./extensions.ts";
 import { RecipientField } from "./RecipientField.tsx";
 import { signatureBlock, swapSignature } from "./signature.ts";
 
@@ -46,8 +47,10 @@ export interface ComposerProps {
   focus: "to" | "body";
   onToggleMinimized: () => void;
   onToggleMaximized: () => void;
-  onClosed: (outcome: "saved" | "discarded" | "empty") => void;
-  onSent: () => void;
+  /** `settled`: when a discarded draft is gone, or could not be destroyed. */
+  onClosed: (outcome: "saved" | "discarded" | "empty", settled?: Promise<unknown>) => void;
+  /** `stays`: the composer stays open, with something that is not sent. */
+  onSent: (stays: boolean) => void;
   /** Replying to or forwarding an encrypted message (Encrypt starts on, crypto.md 7.2). */
   repliesToEncrypted?: boolean;
 }
@@ -58,12 +61,20 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   const theme = useTheme();
   const c = theme.m3;
   const { locale } = useLocale();
+  const toast = useToast();
+  // Whether a problem would go unseen: the composer is folded, or shown by another instance (docked or in a dialog).
+  const hidden = useRef(minimized);
+  useEffect(() => {
+    hidden.current = minimized;
+    return () => {
+      hidden.current = true;
+    };
+  }, [minimized]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const editorRef = useRef<Editor | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [showCc, setShowCc] = useState(state.cc.length > 0);
   const [showBcc, setShowBcc] = useState(state.bcc.length > 0);
-  const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"discard" | "noSubject" | null>(null);
   const [dragging, setDragging] = useState(false);
   const busy = state.sending;
@@ -80,6 +91,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return t`Some addresses are not valid. Correct or remove the ones in red.`;
       case "uploading":
         return t`Wait until the attachments finish uploading.`;
+      case "attachmentFailed":
+        return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
+      case "alreadySent":
+        return t`This message was already sent, without your last changes. To send it again with them, press Send.`;
       case "noIdentity":
         return t`There is no address to send from.`;
       case "noDrafts":
@@ -87,44 +102,93 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     }
   };
 
+  const problem = state.notice && "text" in state.notice ? state.notice : null;
+  /** Says what went wrong in the composer, and in a toast when that would go unseen. */
+  const say = (text: string, kind?: SendProblem) => {
+    controller.setNotice({ text, kind });
+    if (hidden.current) toast(text);
+  };
+  useEffect(() => {
+    if (!state.notice || !("crypto" in state.notice)) return;
+    controller.setNotice(null);
+    security.handleProblem(state.notice.crypto);
+  });
+  // What an upload caused is over when the upload is.
+  const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" ? controller.unfinished() !== problem.kind : false;
+  useEffect(() => {
+    // For good: the next upload does not bring it back.
+    if (overtaken) controller.setNotice(null);
+  }, [overtaken, controller]);
+
+  const sayFailed = (failed: string[] | undefined) => {
+    if (failed?.length) toast(t`The message was sent, but not to ${failed.join(", ")}.`);
+  };
+
   const send = async (skipSubjectCheck = false) => {
     const check = controller.problem();
-    if (check) {
-      setProblem(problemText(check));
+    // What is missing from the server is asked for again by `send`.
+    if (check && check !== "noIdentity" && check !== "noDrafts") {
+      say(problemText(check), check);
       return;
     }
     if (!skipSubjectCheck && !state.subject.trim()) {
       setConfirm("noSubject");
       return;
     }
-    setProblem(null);
+    controller.setNotice(null);
     const outcome = await controller.send();
     if (outcome.ok) {
-      if (outcome.bccFailed?.length) setProblem(t`The message was sent, but not to ${outcome.bccFailed.join(", ")}.`);
-      onSent();
+      sayFailed(outcome.failed);
+      onSent(false);
     } else if ("crypto" in outcome) {
-      security.handleProblem(outcome.crypto);
+      controller.setNotice({ crypto: outcome.crypto });
     } else if ("problem" in outcome) {
-      setProblem(problemText(outcome.problem));
+      if (outcome.problem === "alreadySent") onSent(true);
+      sayFailed(outcome.failed);
+      say(problemText(outcome.problem), outcome.problem);
     } else if ("setError" in outcome) {
-      setProblem(i18n._(sendErrorMessage(outcome.setError)));
+      say(i18n._(sendErrorMessage(outcome.setError)));
     } else {
-      setProblem(i18n._(requestErrorMessage(outcome.error)));
+      say(i18n._(sendRequestErrorMessage(outcome.error)));
     }
   };
 
   const close = async () => {
-    await controller.close();
-    onClosed(controller.getState().draftId ? "saved" : "empty");
+    const outcome = await controller.close();
+    if ("failed" in outcome) sayFailed(outcome.failed);
+    if (outcome.ok) {
+      if (outcome.untold) onSent(false);
+      // Sent meanwhile: `send` says so.
+      else if (!outcome.sent) onClosed(controller.getState().draftId ? "saved" : "empty");
+      return;
+    }
+    if ("setError" in outcome) say(i18n._(draftErrorMessage(outcome.setError)));
+    else if (outcome.problem) {
+      if (outcome.problem === "alreadySent") onSent(true);
+      say(problemText(outcome.problem), outcome.problem);
+    }
   };
 
-  const discard = async () => {
+  const removeAttachment = (key: string) => {
+    const attachment = state.attachments.find((candidate) => candidate.key === key);
+    // Its image leaves the body too: it would not go out.
+    if (attachment?.inline && attachment.cid && editorRef.current) removeImage(editorRef.current, attachment.cid);
+    controller.removeAttachment(key);
+  };
+
+  const discard = () => {
     setConfirm(null);
-    try {
-      await controller.discard();
-    } finally {
-      onClosed("discarded");
-    }
+    const settled = controller.discard();
+    settled.then(
+      ({ sent, failed }) => {
+        sayFailed(failed);
+        toast(sent ? t`Message sent` : t`Draft discarded`);
+        if (sent) onSent(true);
+      },
+      () => toast(t`The draft could not be deleted.`),
+    );
+    // At once: what is written from now on would go nowhere.
+    onClosed("discarded", settled);
   };
 
   const addFiles = (files: File[]) => {
@@ -140,10 +204,12 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // A key pressed in one of its dialogs comes here too.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (security.onKeyDown(event)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
-      void send();
+      if (!event.repeat) void send();
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
       void controller.save();
@@ -159,6 +225,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
 
   const onDrop = (event: DragEvent) => {
     setDragging(false);
+    if (event.defaultPrevented) return; // The body took them.
     const files = Array.from(event.dataTransfer.files);
     if (files.length === 0) return;
     event.preventDefault();
@@ -324,11 +391,11 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
               onFiles={addFiles}
             />
           </Box>
-          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={(key) => controller.removeAttachment(key)} />
+          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={removeAttachment} />
           {security.notes}
-          {problem && (
-            <Alert severity="error" onClose={() => setProblem(null)} sx={{ mx: 2, mb: 1 }}>
-              {problem}
+          {problem && !overtaken && (
+            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1 }}>
+              {problem.text}
             </Alert>
           )}
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.25, borderTop: 1, borderColor: "divider", flexShrink: 0 }}>
@@ -357,8 +424,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             <Typography role="status" aria-live="polite" variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
               {savedText}
             </Typography>
-            <Tooltip title={t`Discard draft`}>
-              <IconButton aria-label={t`Discard draft`} onClick={() => ((!state.dirty || controller.isEmpty()) && !state.draftId ? void discard() : setConfirm("discard"))}>
+            <Tooltip title={busy ? "" : t`Discard draft`}>
+              <IconButton aria-label={t`Discard draft`} disabled={busy} onClick={() => ((!state.dirty || controller.isEmpty()) && !state.draftId ? discard() : setConfirm("discard"))}>
                 <DeleteOutlineIcon />
               </IconButton>
             </Tooltip>
@@ -393,7 +460,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         confirmLabel={t`Discard`}
         danger
         onClose={() => setConfirm(null)}
-        onConfirm={() => void discard()}
+        onConfirm={discard}
       >
         {t`The draft will be deleted. You can't undo this.`}
       </ConfirmDialog>

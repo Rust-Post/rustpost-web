@@ -597,6 +597,10 @@ msgstr ""
 msgid "A letter"
 msgstr ""
 
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "A message you are writing is not saved yet. If you sign out now, you will lose what is not saved."
+msgstr ""
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "A script with this name exists already."
 msgstr ""
@@ -5166,7 +5170,12 @@ msgid "Sign or not (in a message)"
 msgstr ""
 
 #: apps/webmail/src/shell/AccountMenu.tsx
+#: apps/webmail/src/shell/useSignOut.tsx
 msgid "Sign out"
+msgstr ""
+
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "Sign out without saving?"
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
@@ -5290,6 +5299,10 @@ msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Some addresses are not valid. Correct or remove the ones in red."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -5646,8 +5659,16 @@ msgstr ""
 msgid "The directory"
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The draft could not be deleted."
+msgstr ""
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -5791,6 +5812,10 @@ msgstr ""
 msgid "The message is too long."
 msgstr ""
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "The message was sent, but it is still in Drafts."
+msgstr ""
+
 #. placeholder {0}: outcome.bccFailed.join(", ")
 #: apps/webmail/src/compose/Composer.tsx
 msgid "The message was sent, but not to {0}."
@@ -5892,6 +5917,10 @@ msgstr ""
 
 #: apps/webmail/src/auth/problems.ts
 msgid "The server could not get the app's details from its website. Try again later from the app."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The server did not answer, so the message may have been sent. Look in Sent before you send it again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -6211,6 +6240,9 @@ msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "This message no longer exists."
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "This message was already sent, without your last changes. To send it again with them, press Send."
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx

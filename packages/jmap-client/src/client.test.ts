@@ -193,11 +193,12 @@ describe("JmapClient", () => {
   });
 
   it("caches the session and finds the primary mail account", async () => {
-    const server = fakeServer(() => ({}));
+    const server = fakeServer(() => ({ sessionState: "s1", methodResponses: [] }));
     const client = new JmapClient({ fetch: server.fetch });
     expect(await client.accountId()).toBe("A1");
     await client.session();
-    expect(server.fetch).toHaveBeenCalledTimes(1);
+    await client.batch().send();
+    expect(server.calls.filter(({ url }) => url === "/jmap/session")).toHaveLength(1);
   });
 
   it("fetches the session again once it was told to forget it", async () => {
@@ -226,6 +227,48 @@ describe("JmapClient", () => {
     expect(await after).toBe("A2");
     expect(await client.accountId()).toBe("A2");
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the answer to a call when what it brought about fails", async () => {
+    const server = fakeServer(() => ({
+      sessionState: "s1",
+      methodResponses: [
+        ["EmailSubmission/set", { accountId: "A1", created: { s1: { id: "S1" } } }, "c0"],
+        ["error", { type: "serverFail" }, "c0"],
+      ],
+    }));
+    const batch = new JmapClient({ fetch: server.fetch }).batch();
+    const submit = batch.call("EmailSubmission/set", { accountId: "A1", create: {} });
+    const result = await batch.send();
+    expect(result.get(submit).created).toEqual({ s1: { id: "S1" } });
+    expect(result.implicit(submit, "Email/set")).toBeUndefined();
+  });
+
+  it.each([
+    ["a call", (client: JmapClient, signal: AbortSignal) => client.call("Identity/get", { accountId: "A1", ids: null }, signal)],
+    ["an upload", (client: JmapClient, signal: AbortSignal) => client.upload(new Blob(["x"]), "text/plain", { signal })],
+  ])("gives up the session that it fetches again when %s is given up", async (_name, ask) => {
+    let hang = false;
+    const server = fakeServer(() => ({ sessionState: "s2", methodResponses: [["Identity/get", { accountId: "A1", state: "i", list: [], notFound: [] }, "c0"]] }));
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const client = new JmapClient({
+      fetch: (url, init) => {
+        if (!hang || url !== "/jmap/session") return server.fetch(url, init);
+        signals.push(init?.signal);
+        return new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+      },
+    });
+    // The answer says that the session changed, so the next request fetches it.
+    await client.call("Identity/get", { accountId: "A1", ids: null });
+    hang = true;
+    const controller = new AbortController();
+    const asked = ask(client, controller.signal);
+    controller.abort();
+    await expect(asked).rejects.toMatchObject({ name: "AbortError" });
+    expect(signals).toEqual([controller.signal]);
+    // Nothing is left of it: the next one fetches it.
+    hang = false;
+    expect(await client.accountId()).toBe("A1");
   });
 
   it("expands the download URL template with percent-encoding", () => {

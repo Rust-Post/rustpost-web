@@ -1,4 +1,4 @@
-import { mergeAttributes, Node as TiptapNode, type Extensions } from "@tiptap/core";
+import { Extension, mergeAttributes, Node as TiptapNode, type Editor, type Extensions } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
@@ -46,7 +46,39 @@ export const InlineImage = Image.extend({
   parseHTML() {
     return [{ tag: 'img[src^="blob:"][data-cid]' }];
   },
+  onUpdate() {
+    takeOutRemoved(this.editor);
+  },
 }).configure({ inline: true, allowBase64: false });
+
+/** The Content-IDs of the images whose attachments were removed. */
+const removed = new WeakMap<Editor, Set<string>>();
+
+/** Takes the image with this Content-ID out of the body, when its attachment is removed. Undo does not bring it back. */
+export function removeImage(editor: Editor, cid: string): void {
+  removed.set(editor, new Set(removed.get(editor)).add(cid));
+  takeOutRemoved(editor);
+}
+
+function takeOutRemoved(editor: Editor): void {
+  const cids = removed.get(editor);
+  if (!cids) return;
+  const found: { pos: number; size: number }[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === InlineImage.name && cids.has(node.attrs.cid as string)) found.push({ pos, size: node.nodeSize });
+  });
+  if (found.length === 0) return;
+  const tr = editor.state.tr;
+  for (const { pos, size } of found.reverse()) tr.delete(pos, pos + size);
+  editor.view.dispatch(tr.setMeta("addToHistory", false));
+}
+
+/** Ctrl+Enter sends the message (Composer.tsx): the editor would put a line break into it first. */
+const SendShortcut = Extension.create({
+  name: "sendShortcut",
+  priority: 1000,
+  addKeyboardShortcuts: () => ({ "Ctrl-Enter": () => true, "Meta-Enter": () => true }),
+});
 
 /** The editor's features: TipTap's MIT core only (no Pro extensions). */
 export function editorExtensions(placeholder: string): Extensions {
@@ -64,6 +96,7 @@ export function editorExtensions(placeholder: string): Extensions {
         isAllowedUri: (url, context) => /^(https?:|mailto:)/i.test(url) && context.defaultValidate(url),
       },
     }),
+    SendShortcut,
     InlineImage,
     Signature,
     Placeholder.configure({ placeholder }),

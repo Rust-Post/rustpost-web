@@ -205,6 +205,32 @@ test("compose and send a message to the demo user and see it arrive", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("a composer stays open over the calendar, and files dropped on its body are attached once", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page);
+  await page.getByRole("button", { name: "New message" }).first().click();
+  const window = composer(page);
+  const body = window.getByRole("textbox", { name: "Message body" });
+  await body.evaluate((node) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "plan.pdf", { type: "application/pdf" }));
+    const { x, y } = node.getBoundingClientRect();
+    node.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true, clientX: x + 20, clientY: y + 10 }));
+  });
+  await expect(window.getByRole("list", { name: "Attachments" }).getByRole("listitem")).toHaveCount(1);
+
+  await page.getByRole("navigation", { name: "Apps" }).getByRole("button", { name: "Calendar" }).click();
+  await expect(page.getByRole("grid", { name: /Week/ })).toBeVisible();
+  await window.getByRole("button", { name: "Attach files" }).focus();
+  await page.keyboard.press("m"); // the month, in the calendar
+  await expect(page.getByRole("grid", { name: /Week/ })).toBeVisible();
+  await shot(page, "v2-12-composer-over-calendar");
+  await window.getByRole("button", { name: "Save and close" }).click();
+  await expect(page.getByText("Draft saved in Drafts")).toBeVisible();
+  await expect(page.locator("[data-composer]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("an attachment sent to the mock's other account downloads for that account, and only under it", async ({ page }) => {
   const errors = watchConsole(page);
   await signIn(page);
