@@ -82,6 +82,7 @@ describe("plain-text alternative", () => {
     expect(prepareEmailHtml(html, [])).toEqual({ html: "<p></p>", cids: new Set() });
     expect(prepareEmailHtml(html, ["A1@rustpost"])).toEqual({ html: "<p></p>", cids: new Set() });
     expect(prepareEmailHtml('<p><img src="https://x.example/a.png" data-cid=""><img src=" CID:a1@rustpost"></p>', ["a1@rustpost"])).toEqual({ html: "<p></p>", cids: new Set() });
+    expect(prepareEmailHtml('<p><img src="blob:x/1" alt=" &lt;b&gt;Chart "><img src="blob:x/2" alt=" "></p>', []).html).toBe("<p>[&lt;b&gt;Chart]</p>");
   });
 
   it("drops inline images whose Content-ID could not travel in a header", () => {

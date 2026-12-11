@@ -219,7 +219,8 @@ const NOT_IN_CONTENT_ID = /[<>"\s\x00-\x1f\x7f-\x9f]/;
  * 1. Every `cid:` in the result is an id from `parts`. `data-cid` is editor
  *    markup and only selects the part.
  * 2. An image without a part (a local preview, a failed upload, a `cid:`
- *    that did not come from here) is dropped.
+ *    that did not come from here) is dropped, and its alt text stays as
+ *    `[alt]`, the way the plain-text alternative shows images.
  * 3. A malformed Content-ID is never written, even when a part has it.
  */
 export function prepareEmailHtml(html: string, parts: Iterable<string>): { html: string; cids: Set<string> } {
@@ -235,7 +236,9 @@ export function prepareEmailHtml(html: string, parts: Iterable<string>): { html:
       image.removeAttribute("data-cid");
       cids.add(cid);
     } else if (selector !== null || /^\s*(blob|cid):/i.test(image.getAttribute("src") ?? "")) {
-      image.remove();
+      const alt = image.getAttribute("alt")?.trim();
+      if (alt) image.replaceWith(doc.createTextNode(`[${alt}]`));
+      else image.remove();
     }
   }
   return { html: doc.body.innerHTML, cids };

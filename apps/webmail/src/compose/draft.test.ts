@@ -189,9 +189,12 @@ describe("DraftController", () => {
     const { controller, uploaded } = setup();
     controller.addPending([{ name: "logo.png", type: "image/png", size: 2, inline: true, cid: "lost@rustpost", previewUrl: "blob:x/1", bytes: Promise.reject(new Error("offline")) }]);
     await uploaded();
-    controller.update({ html: '<p>Logo <img src="blob:x/1" data-cid="lost@rustpost"></p>' });
+    controller.update({ html: '<p>Logo <img src="blob:x/1" data-cid="lost@rustpost" alt="Wren &amp; Co"></p>' });
     const object = controller.emailObject();
-    expect((object.bodyValues as Record<string, { value: string }>).html!.value).not.toContain("<img");
+    const bodies = object.bodyValues as Record<string, { value: string }>;
+    expect(bodies.html!.value).not.toContain("<img");
+    expect(bodies.html!.value).toContain("<p>Logo [Wren &amp; Co]</p>");
+    expect(bodies.text!.value).toBe("Logo [Wren & Co]");
     expect(object.attachments).toEqual([]);
   });
 
