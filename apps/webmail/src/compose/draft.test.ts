@@ -6,6 +6,7 @@ import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { recipient } from "./addresses.ts";
 import { DraftController, type ProtectedHooks, type Timers } from "./draft.ts";
 import { moveToSent } from "./moveToSent.ts";
+import { ComposeSessions } from "./sessions.ts";
 
 /** Timers that only fire when the test says so: no real waiting, no flakiness. */
 function manualTimers() {
@@ -1510,7 +1511,7 @@ describe("DraftController", () => {
       if (after) await vi.waitFor(() => expect(where().mailboxIds).toEqual({ [MAILBOX.sent]: true }));
       else await vi.waitFor(() => expect(onNotMoved).toHaveBeenCalledTimes(1));
       expect(where().keywords.$draft).toBeUndefined();
-      await controller.settled;
+      if (after) await controller.settled;
       expect(onNotMoved).toHaveBeenCalledTimes(after ? 0 : 1);
     });
 
@@ -1588,6 +1589,25 @@ describe("DraftController", () => {
       expect(controller.holds(draftId)).toBe(true);
       gate.resolve();
       await vi.waitFor(() => expect(controller.holds(draftId)).toBe(false));
+    });
+
+    it("does not let a message that went out and stays in Drafts be opened again", async () => {
+      const { client, clock } = setup();
+      const onNotMoved = vi.fn();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : undefined), identities: () => identities(), timers: clock.timers, onNotMoved },
+        { to: [recipient({ name: null, email: "ana@example.org" })], subject: "Stays" },
+      );
+      const sessions = new ComposeSessions();
+      await sessions.add({ controller, initialHtml: "", focus: "to" }, () => {});
+      const outcome = await controller.send();
+      expect(outcome.ok).toBe(true);
+      sessions.remove(sessions.getState()[0]!.key, controller.settled);
+      await vi.waitFor(() => expect(onNotMoved).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const open = vi.fn(async () => {});
+      await sessions.openDraft((outcome as { emailId: string }).emailId, open);
+      expect(open).not.toHaveBeenCalled();
     });
 
     it("keeps the drafts of a sent message reserved while it moves the message", async () => {

@@ -468,13 +468,17 @@ export class DraftController {
     return { drafts: this.#env.mailbox("drafts"), sent: this.#env.mailbox("sent") };
   }
 
-  /** Moves what went out to Sent, if the server did not; the drafts of the message stay reserved until then (`settled`). */
+  /** Moves what went out to Sent, if the server did not; the drafts of the message stay reserved until then (`settled`), and for good if it fails. */
   #moveToSent(id: Id): void {
     this.#inDrafts.add(id);
     const moving = within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal, this.#env.refreshFolders))
       .then(
         () => void this.#inDrafts.delete(id),
-        () => this.#env.onNotMoved?.(),
+        () => {
+          this.#env.onNotMoved?.();
+          // It stays in Drafts, and held, while the page does: opened, it would be sent again.
+          return new Promise<never>(() => {});
+        },
       )
       .then(() => this.#env.onSaved?.());
     this.#moving = Promise.all([this.#moving, moving]).then(() => {});
