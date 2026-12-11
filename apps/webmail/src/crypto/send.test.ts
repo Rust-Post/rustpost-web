@@ -124,4 +124,21 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(report.email?.subject).toBe("Door code (v2)");
     expect(draftMarker(report.innerHeaders)).toEqual({ sign: false, encrypt: true, type: "openpgp" });
   }, 60_000);
+
+  it("puts only the inline images the HTML uses inside the protected message", async () => {
+    const { server, store, input, raw } = await setup();
+    const part = (name: string, inline: boolean, cid?: string) => ({ name, type: inline ? "image/png" : "text/plain", size: 2, inline, cid, bytes: async () => new Uint8Array([1, 2]) });
+    const html = '<p>Logo <img src="blob:x/1" data-cid="used@rustpost"><img src="blob:x/2" data-cid="gone@rustpost"></p>';
+    const saved = await saveEncryptedDraft(store, input({ sign: false, html, attachments: [part("used.png", true, "used@rustpost"), part("spare.png", true, "spare@rustpost"), part("notes.txt", false)] }));
+    if (!saved.ok) throw new Error("not saved");
+    const draft = server.emails.find((email) => email.id === saved.draftId)!;
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const report = await readProtected(await raw(draft.blobId), draft, readDepsFor(store), { from: "demo@rustpost.test" });
+    expect(report.parts.map(({ part }) => [part.name, part.cid])).toEqual([
+      ["used.png", "<used@rustpost>"],
+      ["notes.txt", null],
+    ]);
+    const sentHtml = Object.values(report.email!.bodyValues).map((value) => value.value).join("");
+    expect(sentHtml).toContain('<p>Logo <img src="cid:used@rustpost"></p>');
+  }, 60_000);
 });

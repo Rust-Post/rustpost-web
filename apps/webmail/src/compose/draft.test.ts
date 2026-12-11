@@ -175,12 +175,27 @@ describe("DraftController", () => {
     const { controller, uploaded } = setup();
     const [image] = controller.addFiles([{ blob: new Blob([new Uint8Array([137, 80])], { type: "image/png" }), name: "shot.png", type: "image/png" }], true);
     await uploaded();
+    controller.addFiles([{ blob: new Blob([new Uint8Array([137, 80])], { type: "image/png" }), name: "removed.png", type: "image/png" }], true);
+    await uploaded();
     controller.update({ html: `<p>See <img src="${image!.previewUrl}" data-cid="${image!.cid}"></p>` });
     const object = controller.emailObject();
     const html = (object.bodyValues as Record<string, { value: string }>).html!.value;
     expect(html).toContain(`src="cid:${image!.cid}"`);
     expect(html).not.toContain("blob:");
     expect(object.attachments).toEqual([expect.objectContaining({ disposition: "inline", cid: image!.cid, type: "image/png" })]);
+  });
+
+  it("leaves out an inline image whose part failed, instead of sending a dangling cid", async () => {
+    const { controller, uploaded } = setup();
+    controller.addPending([{ name: "logo.png", type: "image/png", size: 2, inline: true, cid: "lost@rustpost", previewUrl: "blob:x/1", bytes: Promise.reject(new Error("offline")) }]);
+    await uploaded();
+    controller.update({ html: '<p>Logo <img src="blob:x/1" data-cid="lost@rustpost" alt="Wren &amp; Co"></p>' });
+    const object = controller.emailObject();
+    const bodies = object.bodyValues as Record<string, { value: string }>;
+    expect(bodies.html!.value).not.toContain("<img");
+    expect(bodies.html!.value).toContain("<p>Logo [Wren &amp; Co]</p>");
+    expect(bodies.text!.value).toBe("Logo [Wren & Co]");
+    expect(object.attachments).toEqual([]);
   });
 
   it("discards the saved copy", async () => {

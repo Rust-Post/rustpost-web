@@ -6,7 +6,7 @@
  * copy) and one per Bcc recipient, each with an explicit envelope.
  */
 import type { EmailAddress, Id, Identity, KeyCandidate, KeyType } from "@rustpost/jmap-client";
-import { htmlDocument, htmlToText, prepareEmailHtml } from "../compose/html.ts";
+import { htmlDocument, htmlToText, inlineCids, prepareEmailHtml } from "../compose/html.ts";
 import { fromBase64 } from "./mime/bytes.ts";
 import { buildPayload, buildPgpEncrypted, buildPgpSigned, buildSmimeEnveloped, buildSmimeSigned, type BuildAttachment, type MessageFields } from "./mime/build.ts";
 import { CRYPTO_RANDOM, foldBase64Header, newMessageId } from "./mime/headers.ts";
@@ -61,7 +61,7 @@ export type ProtectedSendOutcome =
 const plain = (addresses: EmailAddress[]) => addresses.map(({ name, email }) => ({ name: name || null, email }));
 
 async function bodyOf(input: ProtectedInput): Promise<{ text: string; html: string; attachments: BuildAttachment[] }> {
-  const { html, cids } = prepareEmailHtml(input.html);
+  const { html, cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
   const attachments: BuildAttachment[] = [];
   for (const attachment of input.attachments) {
     if (attachment.inline && !(attachment.cid && cids.has(attachment.cid))) continue;
