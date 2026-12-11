@@ -423,6 +423,36 @@ export class MailStore {
   }
 
   // Changes -------------------------------------------------------------------
+  //
+  // Moves and deletions show before the server answers. Rules, checked by
+  // store.changes.model.test.ts:
+  //
+  // 1. A change that failed never puts rows into another list than the one
+  //    it took them from: the user may have opened another folder meanwhile,
+  //    and what is deleted there would be these messages.
+  // 2. What the user selected since then stays selected.
+  // 3. After a change, whatever became of it, the next refresh reads the list
+  //    again, even when the server's states say that nothing changed: the
+  //    rows on screen may not be the server's.
+
+  /** Puts back what a failed change took out of the list, where the list is still as the change left it (rules 1 and 2). */
+  #takeBack(before: MailState, after: MailState) {
+    const now = this.#state;
+    const sameList = now.ids === after.ids;
+    const sameSelection = sameList && now.selectedId === after.selectedId && now.selection === after.selection;
+    this.#set({
+      ...(sameList ? { ids: before.ids, total: before.total } : {}),
+      ...(now.mailboxes === after.mailboxes ? { mailboxes: before.mailboxes } : {}),
+      ...(sameSelection ? { selectedId: before.selectedId, selection: before.selection, anchorId: before.anchorId } : {}),
+    });
+  }
+
+  /** Reads the list and the folders from the server, whatever their states say (rule 3). */
+  #resync(): Promise<void> {
+    this.#queryState = null;
+    this.#mailboxState = null;
+    return this.refresh();
+  }
 
   /**
    * Sends `Email/set` updates and reports refused ones. Returns the ids the
@@ -559,17 +589,20 @@ export class MailStore {
     this.#mutations++;
     const before = this.#state;
     if (from !== to) this.#removeLocally(moving, to);
+    const after = this.#state;
     const patch = (): PatchObject => ({
       ...(from !== to ? { [`mailboxIds/${from}`]: null, [`mailboxIds/${to}`]: true } : {}),
       ...Object.fromEntries(Object.entries(keywords).map(([keyword, value]) => [`keywords/${keyword}`, value])),
     });
     try {
       const accepted = await this.#updateEmails(Object.fromEntries(moving.map((id) => [id, patch()])));
-      void this.refresh().catch(this.report);
+      void this.#resync().catch(this.report);
       return accepted.length > 0 ? { ids: accepted, from, to } : null;
     } catch (error) {
-      this.#set({ ids: before.ids, total: before.total, mailboxes: before.mailboxes, selectedId: before.selectedId, selection: before.selection, anchorId: before.anchorId });
+      this.#takeBack(before, after);
       this.#onError(error);
+      // Said already; the poller asks again.
+      void this.#resync().catch(() => {});
       return null;
     }
   }
@@ -602,7 +635,7 @@ export class MailStore {
     } catch (error) {
       this.#onError(error);
     }
-    await this.refresh().catch(this.report);
+    await this.#resync().catch(this.report);
   }
 
   /** Deletes emails for good (`Email/set destroy`). Only used in the trash, after confirmation. */
@@ -612,15 +645,17 @@ export class MailStore {
     this.#mutations++;
     const before = this.#state;
     this.#removeLocally(destroying, null);
+    const after = this.#state;
     try {
       const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: destroying });
       const refused = Object.entries(response.notDestroyed ?? {});
       if (refused.length > 0) this.#onError(new MethodError("Email/set", refused[0]![0], { ...refused[0]![1] }));
-      void this.refresh().catch(this.report);
+      void this.#resync().catch(this.report);
       return response.destroyed?.length ?? 0;
     } catch (error) {
-      this.#set({ ids: before.ids, total: before.total, mailboxes: before.mailboxes, selectedId: before.selectedId, selection: before.selection });
+      this.#takeBack(before, after);
       this.#onError(error);
+      void this.#resync().catch(() => {});
       return 0;
     }
   }
@@ -643,7 +678,7 @@ export class MailStore {
     if (ids.length === 0) return 0;
     this.#mutations++;
     const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
-    await this.refresh().catch(this.report);
+    await this.#resync().catch(this.report);
     if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
     return response.destroyed?.length ?? 0;
   }
