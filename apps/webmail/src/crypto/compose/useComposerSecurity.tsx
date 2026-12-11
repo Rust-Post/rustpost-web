@@ -51,14 +51,14 @@ export function useComposerSecurity(controller: DraftController, options: { narr
     const patch: Parameters<DraftController["setSecurity"]>[0] = { cryptoType: type };
     if (has && settings.signByDefault && !state.sign) patch.sign = true;
     if (has && settings.encryptByDefault && !state.encrypt) patch.encrypt = true;
-    if (type !== state.cryptoType || patch.sign || patch.encrypt) controller.setSecurity(patch);
+    if (type !== state.cryptoType || patch.sign || patch.encrypt) controller.setSecurity(patch, true);
   }, [security.available, security.settings, security.hasOpenpgp, security.hasSmime, controller, state.sign, state.encrypt, state.cryptoType]);
 
   // Autocrypt (Level 1 §2.4): every recipient prefers encryption and so does the user.
   useEffect(() => {
     if (touched.current || state.encrypt || !security.settings.encryptByDefault || state.cryptoType !== "openpgp") return;
     if (security.recommendation === "encrypt" && security.hasOpenpgp) {
-      controller.setSecurity({ encrypt: true });
+      controller.setSecurity({ encrypt: true }, true);
       // The note follows the change the controller just announced.
       void Promise.resolve().then(() => setAutoNote(true));
     }

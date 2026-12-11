@@ -5360,6 +5360,10 @@ msgstr ""
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
@@ -5706,6 +5710,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts

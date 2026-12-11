@@ -20,12 +20,16 @@ function iconFor(type: string) {
   return InsertDriveFileOutlinedIcon;
 }
 
-/** Files attached to the message being written, with upload progress. */
+/**
+ * Files attached to the message being written, with upload progress. Inline
+ * images are listed until they are ready: they hold back sending and closing,
+ * so they must be there to be removed.
+ */
 export function AttachmentList({ attachments, maxBytes, onRemove }: { attachments: DraftAttachment[]; maxBytes: number; onRemove: (key: string) => void }) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const c = useTheme().m3;
-  const listed = attachments.filter((attachment) => !attachment.inline || attachment.status === "error");
+  const listed = attachments.filter((attachment) => !attachment.inline || attachment.status !== "ready");
   if (listed.length === 0) return null;
   const limit = fileSize(maxBytes, intlLocale(locale));
   return (

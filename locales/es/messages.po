@@ -5360,6 +5360,10 @@ msgstr "Menor que {size}"
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr "Algunas direcciones no son válidas. Corrige o quita las que aparecen en rojo."
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
+msgstr "No se pudieron subir algunos adjuntos o imágenes. Quítalos o vuelve a añadirlos."
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
@@ -5707,6 +5711,10 @@ msgstr "El directorio"
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
 msgstr "No se pudo guardar el borrador: un adjunto ya no está disponible."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
+msgstr "No se pudo guardar el borrador: un borrador cifrado necesita tu propia clave. Desactiva Cifrar o añade una clave."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: the From address is not yours."

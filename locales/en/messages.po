@@ -5360,6 +5360,10 @@ msgstr "Smaller than {size}"
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr "Some addresses are not valid. Correct or remove the ones in red."
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
+msgstr "Some attachments or images could not be uploaded. Remove them, or add them again."
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
@@ -5707,6 +5711,10 @@ msgstr "The directory"
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
 msgstr "The draft could not be saved: an attachment is no longer available."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
+msgstr "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: the From address is not yours."

@@ -1,8 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "../test/deferred.ts";
 import { MAILBOX } from "../test/mockClient.ts";
+import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -205,6 +207,140 @@ describe("composer", () => {
     await user.click(within(await screen.findByRole("dialog", { name: "Discard this draft?" })).getByRole("button", { name: "Discard" }));
     expect(await screen.findByText("Draft discarded")).toBeInTheDocument();
     expect(server.emails.some((email) => email.subject === "Never mind")).toBe(false);
+  });
+
+  describe("with an image in the body that has not arrived", () => {
+    /** Opens a composer and pastes an image whose upload stays on its way until `fail` or `finish`. */
+    async function pasteImage(user: ReturnType<typeof userEvent.setup>) {
+      const { server, fetchMock } = renderApp({ signedIn: true });
+      const root = await openNew(user);
+      const answer = fetchMock.getMockImplementation()!;
+      const gate = deferred<void>();
+      fetchMock.mockImplementation(async (input, init) => {
+        if (String(input).includes("/jmap/upload/")) await gate.promise;
+        return answer(input, init);
+      });
+      await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Chart");
+      const body = within(root).getByRole("textbox", { name: "Message body" });
+      const file = new File([new Uint8Array([137, 80])], "chart.png", { type: "image/png" });
+      fireEvent.paste(body, { clipboardData: { files: [file], types: ["Files"], getData: () => "" } });
+      await waitFor(() => expect(body.querySelector("img[data-cid]")).toBeTruthy());
+      return { root, body, server, fail: () => gate.reject(new TypeError("offline")), finish: () => gate.resolve() };
+    }
+    const tiles = (root: HTMLElement) => within(root).queryAllByRole("listitem").map((item) => item.getAttribute("aria-label"));
+
+    it("holds back Send when the upload fails; removing it takes the image out of the body", async () => {
+      const user = userEvent.setup();
+      const { root, body, fail } = await pasteImage(user);
+      fail();
+      await waitFor(() => expect(tiles(root)).toEqual(["chart.png, Upload failed"]));
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+      expect(composer()).toBeTruthy();
+      await user.click(within(root).getByRole("button", { name: "Remove chart.png" }));
+      expect(body.querySelector("img[data-cid]")).toBeNull();
+      expect(tiles(root)).toEqual([]);
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await screen.findByText("Message sent")).toBeInTheDocument();
+    });
+
+    it("keeps the composer open while it uploads, then saves it with the draft", async () => {
+      const user = userEvent.setup();
+      const { root, server, finish } = await pasteImage(user);
+      expect(tiles(root)).toEqual([expect.stringMatching(/^chart\.png, Uploading/)]);
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      expect(await within(root).findByText("Wait until the attachments finish uploading.")).toBeInTheDocument();
+      finish();
+      await waitFor(() => expect(tiles(root)).toEqual([]));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      expect(await screen.findByText("Draft saved in Drafts")).toBeInTheDocument();
+      const stored = server.emails.find((email) => email.subject === "Chart" && email.mailboxIds[MAILBOX.drafts])!;
+      expect(stored.attachments).toEqual([expect.objectContaining({ name: "chart.png", disposition: "inline" })]);
+    });
+
+    it("says why a folded composer does not close", async () => {
+      const user = userEvent.setup();
+      const { root } = await pasteImage(user);
+      await user.click(within(root).getByRole("button", { name: "Minimize" }));
+      await user.click(within(composer()).getByRole("button", { name: "Save and close" }));
+      expect(await screen.findByText("Wait until the attachments finish uploading.")).toBeInTheDocument();
+      expect(composer()).toBeTruthy();
+    });
+  });
+
+  describe("closing", () => {
+    /** Opens a composer whose next save stays on its way; `fail` ends it. */
+    async function closingWithSlowSave(user: ReturnType<typeof userEvent.setup>) {
+      const { fetchMock } = renderApp({ signedIn: true });
+      const root = await openNew(user);
+      await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Plan");
+      const answer = fetchMock.getMockImplementation()!;
+      const gate = deferred<void>();
+      fetchMock.mockImplementation(async (input, init) => {
+        if (String(init?.body ?? "").includes('"Email/set"')) await gate.promise;
+        return answer(input, init);
+      });
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      return { root, fail: () => gate.reject(new TypeError("offline")) };
+    }
+
+    it("says in the composer, and only there, that the draft could not be saved", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await closingWithSlowSave(user);
+      fail();
+      await waitFor(() => expect(within(root).getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["The draft could not be saved."]));
+      expect(document.querySelector(".MuiSnackbar-root")).toBeNull();
+    });
+
+    it("says it in a toast when the composer was folded meanwhile", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await closingWithSlowSave(user);
+      await user.click(within(root).getByRole("button", { name: "Minimize" }));
+      fail();
+      await waitFor(() => expect(document.querySelector(".MuiSnackbar-root")).toHaveTextContent("The draft could not be saved."));
+    });
+
+    async function reopen(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+      await user.click(screen.getByRole("treeitem", { name: /Drafts/ }));
+      await user.click(await screen.findByRole("option", { name }));
+      await user.click(within(await screen.findByRole("article")).getByRole("button", { name: "Edit draft" }));
+      await waitFor(() => expect(composer()).toBeTruthy());
+      return composer();
+    }
+    const saves = (server: ReturnType<typeof renderApp>["server"]) => jmapCalls(server).filter(([name, args]) => name === "Email/set" && args.create).length;
+
+    it("leaves a draft nobody changed alone, whatever the editor adds to its body", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true });
+      const first = await openNew(user);
+      await user.type(within(first).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+      await user.type(within(first).getByRole("textbox", { name: "Subject" }), "Quoted");
+      await user.click(within(first).getByRole("button", { name: "Save and close" }));
+      await screen.findByText("Draft saved in Drafts");
+      const draft = server.emails.find((email) => email.subject === "Quoted")!;
+      // TipTap adds an empty paragraph after a last quote as soon as the body takes the focus.
+      draft.bodyValues[draft.htmlBody[0]!.partId!]!.value = "<html><body><p>Hi</p><blockquote><p>quoted</p></blockquote></body></html>";
+      const before = saves(server);
+      const root = await reopen(user, /Quoted/);
+      const body = within(root).getByRole("textbox", { name: "Message body" });
+      await waitFor(() => expect(body.lastElementChild?.tagName).toBe("P"));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      await waitFor(() => expect(composer()).toBeNull());
+      expect(saves(server)).toBe(before);
+    });
+
+    it("leaves a draft nobody changed alone when messages are signed by default", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
+      await server.crypto!.call("CryptoSettings/set", { accountId: ACCOUNT_ID, update: { singleton: { signByDefault: true } } });
+      await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+      const root = await reopen(user, /Slides outline/);
+      await waitFor(() => expect(within(root).getByRole("button", { name: "Sign" })).toHaveAttribute("aria-pressed", "true"));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      await waitFor(() => expect(composer()).toBeNull());
+      expect(saves(server)).toBe(0);
+    });
   });
 
   it("is translated into Spanish", async () => {

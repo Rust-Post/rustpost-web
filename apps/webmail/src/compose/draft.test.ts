@@ -1,6 +1,7 @@
 import type { Identity } from "@rustpost/jmap-client";
 import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
+import { deferred } from "../test/deferred.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { recipient } from "./addresses.ts";
 import { DraftController, type Timers } from "./draft.ts";
@@ -196,6 +197,273 @@ describe("DraftController", () => {
     expect(bodies.html!.value).toContain("<p>Logo [Wren &amp; Co]</p>");
     expect(bodies.text!.value).toBe("Logo [Wren & Co]");
     expect(object.attachments).toEqual([]);
+  });
+
+  describe("with an image or a file that has not arrived", () => {
+    const png = () => new Blob([new Uint8Array([137, 80])], { type: "image/png" });
+    const to = [recipient({ name: null, email: "ana@example.org" })];
+    const showing = (cid: string) => `<p>See <img src="blob:x/1" data-cid="${cid}" alt="Chart"></p>`;
+
+    /** A composer with an image pasted into the body; the test ends its upload. */
+    function pasted() {
+      const context = setup();
+      const gate = deferred<void>();
+      const upload = context.client.upload.bind(context.client);
+      vi.spyOn(context.client, "upload").mockImplementationOnce(async (...args) => {
+        await gate.promise;
+        return upload(...args);
+      });
+      const [image] = context.controller.addFiles([{ blob: png(), name: "chart.png", type: "image/png" }], true);
+      context.controller.update({ to, subject: "Chart", html: showing(image!.cid!) });
+      const fail = async () => {
+        gate.reject(new TypeError("offline"));
+        await context.uploaded();
+      };
+      const finish = async () => {
+        gate.resolve();
+        await context.uploaded();
+      };
+      const stored = () => context.server.emails.find((email) => email.id === context.controller.getState().draftId);
+      return { ...context, image: image!, fail, finish, stored };
+    }
+
+    it("does not send without an image whose upload failed", async () => {
+      const { controller, server, image, fail } = pasted();
+      await fail();
+      const before = server.requests.length;
+      expect(await controller.send()).toEqual({ ok: false, problem: "attachmentFailed" });
+      expect(server.requests).toHaveLength(before);
+      // Deleting it from the body is enough.
+      controller.update({ html: "<p>See</p>" });
+      expect(controller.getState().attachments).toEqual([expect.objectContaining({ key: image.key, status: "error" })]);
+      expect((await controller.send()).ok).toBe(true);
+    });
+
+    it("does not send without a file whose upload failed, until it is removed", async () => {
+      const { controller, client, uploaded } = setup();
+      vi.spyOn(client, "upload").mockRejectedValueOnce(new TypeError("offline"));
+      const [file] = controller.addFiles([{ blob: png(), name: "plan.pdf", type: "application/pdf" }]);
+      controller.update({ to });
+      await uploaded();
+      expect(await controller.send()).toEqual({ ok: false, problem: "attachmentFailed" });
+      controller.removeAttachment(file!.key);
+      expect((await controller.send()).ok).toBe(true);
+    });
+
+    it("does not send an image whose attachment was removed", async () => {
+      const { controller, image, finish } = pasted();
+      await finish();
+      controller.removeAttachment(image.key); // and Undo brought the image back
+      expect(await controller.send()).toEqual({ ok: false, problem: "attachmentFailed" });
+    });
+
+    it("lists a pasted image over the size limit as a failed file", async () => {
+      const { controller } = setup();
+      controller.update({ to });
+      const [image] = controller.addFiles([{ blob: { size: 60_000_000, type: "image/png" } as Blob, name: "huge.png", type: "image/png" }], true);
+      expect(image).toMatchObject({ status: "error", error: "tooLarge", inline: false });
+      expect(await controller.send()).toEqual({ ok: false, problem: "attachmentFailed" });
+    });
+
+    it("stays open while an image uploads, and then closes with the image in the draft", async () => {
+      const { controller, image, finish, stored } = pasted();
+      expect(await controller.close()).toEqual({ ok: false, problem: "uploading" });
+      await finish();
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(stored()?.attachments).toEqual([expect.objectContaining({ cid: image.cid, disposition: "inline" })]);
+    });
+
+    it("stays open for a file that uploads when nothing else changed", async () => {
+      const { controller, client } = setup();
+      vi.spyOn(client, "upload").mockReturnValueOnce(new Promise(() => {}));
+      controller.addFiles([{ blob: png(), name: "plan.pdf", type: "application/pdf" }]);
+      expect(await controller.close()).toEqual({ ok: false, problem: "uploading" });
+    });
+
+    it("stays open when the draft was already saved without the image", async () => {
+      const { controller, fail } = pasted();
+      await fail();
+      await controller.save();
+      expect(controller.getState()).toMatchObject({ saveStatus: "saved", dirty: false });
+      expect(await controller.close()).toEqual({ ok: false, problem: "attachmentFailed" });
+    });
+
+    it("stays open when the draft cannot be saved", async () => {
+      const { controller, client, server } = setup();
+      controller.update({ subject: "Plan" });
+      vi.spyOn(client, "call").mockRejectedValueOnce(new TypeError("offline"));
+      expect(await controller.close()).toEqual({ ok: false, setError: { type: "serverFail" } });
+      controller.update({ subject: "Plan B" });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.emails.some((email) => email.subject === "Plan B")).toBe(true);
+    });
+
+    const refused = { ok: false as const, error: { type: "crypto.noOwnKey" } };
+    it.each<[string, boolean, () => Promise<unknown>, string]>([
+      ["the server refuses the draft", false, async () => ({ notCreated: { d1: { type: "overQuota" } } }), "overQuota"],
+      ["the request fails", false, async () => Promise.reject(new TypeError("offline")), "serverFail"],
+      ["the encrypted draft is refused", true, async () => refused, "crypto.noOwnKey"],
+      ["encrypting the draft fails", true, async () => Promise.reject(new Error("worker")), "serverFail"],
+    ])("stays open, after one try, when %s", async (_name, encrypt, answer, type) => {
+      const { client, clock } = setup();
+      const save = vi.fn(answer);
+      vi.spyOn(client, "call").mockImplementation(save as never);
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: save as never, send: vi.fn() } },
+        { identityId: "I1", encrypt },
+      );
+      controller.update({ subject: "Plan" });
+      expect(await controller.close()).toEqual({ ok: false, setError: expect.objectContaining({ type }) });
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves what was written while a send the server refused was on its way", async () => {
+      const { controller, server } = setup({ canSend: false });
+      controller.update({ to, subject: "One" });
+      const sending = controller.send();
+      await Promise.resolve();
+      expect(controller.getState().sending).toBe(true);
+      controller.update({ subject: "Two" });
+      expect((await sending).ok).toBe(false);
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.emails.find((email) => email.id === controller.getState().draftId)?.subject).toBe("Two");
+    });
+
+    it("saves an unchanged message that could not be sent", async () => {
+      const { client, server, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers },
+        { identityId: "I1", to, subject: "Re: plan", html: "<p>Quote</p>" },
+      );
+      const batch = { call: (name: string) => name, send: async () => ({ get: () => ({ notCreated: { d1: { type: "overQuota" } } }) }) };
+      vi.spyOn(client, "batch").mockReturnValueOnce(batch as never);
+      expect(await controller.send()).toEqual({ ok: false, setError: { type: "overQuota" } });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.emails.find((email) => email.id === controller.getState().draftId)?.subject).toBe("Re: plan");
+    });
+
+    it.each([
+      ["before", true],
+      ["after", false],
+    ])("keeps a file whose upload fails %s Encrypt is turned on again", async (_name, again) => {
+      const { client, clock } = setup();
+      const gate = deferred<never>();
+      vi.spyOn(client, "upload").mockReturnValueOnce(gate.promise);
+      const save = vi.fn(async () => ({ ok: true as const, draftId: "D1" }));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save, send: vi.fn() } },
+        { identityId: "I1", encrypt: true },
+      );
+      controller.addFiles([{ blob: png(), name: "a.pdf", type: "application/pdf" }]);
+      expect(client.upload).not.toHaveBeenCalled(); // encrypted: nothing leaves the browser in the clear
+      controller.setSecurity({ encrypt: false });
+      if (!again) controller.setSecurity({ encrypt: true });
+      gate.reject(new TypeError("offline"));
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe(again ? "error" : "ready"));
+      if (again) controller.setSecurity({ encrypt: true });
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+      expect(await controller.close()).toEqual({ ok: true });
+    });
+
+    it("does not take the default security for a change", async () => {
+      const { client, server, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers },
+        { identityId: "I1", html: "<p>Plan</p>", draftId: "Dstored" },
+      );
+      controller.addPending([{ name: "a.pdf", type: "application/pdf", size: 2, bytes: new Promise(() => {}) }]);
+      controller.setSecurity({ sign: true }, true);
+      expect(controller.getState()).toMatchObject({ sign: true, dirty: false });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.requests).toHaveLength(0);
+    });
+
+    it("saves the default security with a message that was changed before", () => {
+      const { controller } = setup();
+      controller.update({ subject: "Plan" });
+      const before = controller.version;
+      controller.setSecurity({ sign: true }, true);
+      expect(controller.version).toBeGreaterThan(before);
+    });
+
+    it("stays open when there is nowhere to save the draft", async () => {
+      const { controller } = setup({ identities: [] });
+      controller.update({ subject: "Plan" });
+      expect(await controller.close()).toEqual({ ok: false, problem: "noIdentity" });
+
+      const { client, clock } = setup();
+      const noDrafts = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => undefined, identities: () => identities(), timers: clock.timers });
+      noDrafts.update({ subject: "Plan" });
+      expect(await noDrafts.close()).toEqual({ ok: false, problem: "noDrafts" });
+    });
+
+    it("closes an emptied message without saving it, and is over then", async () => {
+      const { controller, server, clock } = setup();
+      controller.update({ subject: "Plan" });
+      controller.update({ subject: "" });
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.requests).toHaveLength(0);
+      controller.update({ subject: "Too late" });
+      expect(clock.count).toBe(0);
+      expect(controller.getState().subject).toBe("");
+    });
+
+    it("saves what is written while closing saves", async () => {
+      const { controller, server } = setup();
+      controller.update({ subject: "One" });
+      const closing = controller.close();
+      controller.update({ subject: "Two" });
+      expect(await closing).toEqual({ ok: true });
+      expect(server.emails.find((email) => email.id === controller.getState().draftId)?.subject).toBe("Two");
+    });
+
+    it("closes a reopened draft nobody changed at once, and leaves it as it is stored", async () => {
+      const { client, server, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers },
+        { identityId: "I1", html: "<p>Plan</p>", draftId: "Dstored" },
+      );
+      controller.addPending([
+        { name: "a.pdf", type: "application/pdf", size: 2, bytes: Promise.resolve(png()) },
+        { name: "b.pdf", type: "application/pdf", size: 2, bytes: new Promise(() => {}) },
+      ]);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(clock.count).toBe(0);
+      const before = server.requests.length;
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(server.requests).toHaveLength(before);
+    });
+
+    it("uploads a part that arrives after Encrypt was turned off", async () => {
+      const { client, clock } = setup();
+      const bytes = deferred<Blob>();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p>Plan</p>", encrypt: true },
+      );
+      controller.addPending([{ name: "a.pdf", type: "application/pdf", size: 2, bytes: bytes.promise }]);
+      controller.setSecurity({ encrypt: false });
+      bytes.resolve(png());
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(controller.emailObject().attachments).toEqual([expect.objectContaining({ name: "a.pdf" })]);
+    });
+
+    it("saves an encrypted draft again when a part arrives after a save", async () => {
+      const { client, clock } = setup();
+      const bytes = deferred<Blob>();
+      const save = vi.fn(async () => ({ ok: true as const, draftId: "D1" }));
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save, send: vi.fn() } },
+        { identityId: "I1", html: "<p>Plan</p>", encrypt: true },
+      );
+      controller.addPending([{ name: "a.pdf", type: "application/pdf", size: 2, bytes: bytes.promise }]);
+      controller.update({ subject: "Plan" });
+      await controller.save();
+      bytes.resolve(png());
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(await controller.close()).toEqual({ ok: true });
+      expect(save).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("discards the saved copy", async () => {

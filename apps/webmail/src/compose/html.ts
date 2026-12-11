@@ -208,6 +208,11 @@ export function inlineCids(attachments: { inline?: boolean; cid?: string }[]): s
   return attachments.flatMap((attachment) => (attachment.inline && attachment.cid ? [attachment.cid] : []));
 }
 
+/** The Content-IDs of the images the editor shows: its own previews, the only images its schema takes. */
+export function shownCids(html: string): Set<string> {
+  return new Set(Array.from(parse(html).body.querySelectorAll('img[src^="blob:"][data-cid]'), (image) => image.getAttribute("data-cid") ?? ""));
+}
+
 /** Characters a Content-ID never holds: the header wraps it in `<…>`, and it has no double quotes, spaces or controls. */
 const NOT_IN_CONTENT_ID = /[<>"\s\x00-\x1f\x7f-\x9f]/;
 

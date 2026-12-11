@@ -18,16 +18,18 @@ import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
-import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
 import { draftErrorMessage, sendErrorMessage } from "../mail/errors.ts";
 import { requestErrorMessage } from "../auth/problems.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
+import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
 import { AttachmentList } from "./AttachmentList.tsx";
 import type { DraftController, SendProblem } from "./draft.ts";
 import { RichEditor } from "./Editor.tsx";
+import { removeImage } from "./extensions.ts";
 import { RecipientField } from "./RecipientField.tsx";
 import { signatureBlock, swapSignature } from "./signature.ts";
 
@@ -58,6 +60,15 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   const theme = useTheme();
   const c = theme.m3;
   const { locale } = useLocale();
+  const toast = useToast();
+  // Whether a problem would go unseen: the composer is folded, or shown by another instance (docked or in a dialog).
+  const hidden = useRef(minimized);
+  useEffect(() => {
+    hidden.current = minimized;
+    return () => {
+      hidden.current = true;
+    };
+  }, [minimized]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const editorRef = useRef<Editor | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -80,6 +91,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return t`Some addresses are not valid. Correct or remove the ones in red.`;
       case "uploading":
         return t`Wait until the attachments finish uploading.`;
+      case "attachmentFailed":
+        return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "noIdentity":
         return t`There is no address to send from.`;
       case "noDrafts":
@@ -114,8 +127,21 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
   };
 
   const close = async () => {
-    await controller.close();
-    onClosed(controller.getState().draftId ? "saved" : "empty");
+    const outcome = await controller.close();
+    if (outcome.ok) {
+      onClosed(controller.getState().draftId ? "saved" : "empty");
+      return;
+    }
+    const text = "problem" in outcome ? problemText(outcome.problem) : i18n._(draftErrorMessage(outcome.setError));
+    setProblem(text);
+    if (hidden.current) toast(text);
+  };
+
+  const removeAttachment = (key: string) => {
+    const attachment = state.attachments.find((candidate) => candidate.key === key);
+    // Its image leaves the body too: it would not go out.
+    if (attachment?.inline && attachment.cid && editorRef.current) removeImage(editorRef.current, attachment.cid);
+    controller.removeAttachment(key);
   };
 
   const discard = async () => {
@@ -324,7 +350,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
               onFiles={addFiles}
             />
           </Box>
-          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={(key) => controller.removeAttachment(key)} />
+          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={removeAttachment} />
           {security.notes}
           {problem && (
             <Alert severity="error" onClose={() => setProblem(null)} sx={{ mx: 2, mb: 1 }}>

@@ -1,6 +1,6 @@
 import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
-import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml } from "./html.ts";
+import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml, shownCids } from "./html.ts";
 
 export interface DraftAttachment {
   key: string;
@@ -49,7 +49,10 @@ export interface DraftState extends DraftFields {
   sending: boolean;
 }
 
-export type SendProblem = "noRecipients" | "invalidRecipients" | "uploading" | "noIdentity" | "noDrafts";
+export type SendProblem = "noRecipients" | "invalidRecipients" | "uploading" | "attachmentFailed" | "noIdentity" | "noDrafts";
+
+/** Closing is refused when something would be lost; the composer then stays open. */
+export type CloseOutcome = { ok: true } | { ok: false; problem: SendProblem } | { ok: false; setError: SetError };
 
 export type SendOutcome =
   | { ok: true; emailId: Id; bccFailed?: string[] }
@@ -113,6 +116,19 @@ export function newContentId(): string {
  * the draft a few seconds after each change (a new version and the
  * destruction of the previous one, in one request) and sends it with one
  * request (`EmailSubmission/set` with `onSuccessUpdateEmail`).
+ *
+ * 1. What the composer shows is what goes out. While an attachment, or an
+ *    image in the body, is still uploading or could not be uploaded, the
+ *    message is not sent.
+ * 2. Closing loses nothing. The composer closes once the stored draft holds
+ *    everything in it; until then closing is refused, with the reason. Only
+ *    `discard` throws work away.
+ * 3. A refusal always has a way out: removing the attachment or the image
+ *    that causes it. An inline image that is not in the body causes none.
+ * 4. A file the person adds is a change from that moment, not from the end of
+ *    its upload. The parts of a draft or a forward coming back from the server,
+ *    and the person's default security, are not a change: until the person makes
+ *    one, closing keeps the stored draft as it is.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -122,7 +138,7 @@ export class DraftController {
   #timer: unknown = null;
   #version = 0;
   #savedVersion = 0;
-  #saving: Promise<void> | null = null;
+  #saving: Promise<boolean> | null = null;
   #disposed = false;
   #uploads = new Map<string, AbortController>();
 
@@ -195,10 +211,20 @@ export class DraftController {
     this.#timer = null;
   }
 
-  /** Turns Sign or Encrypt on or off. Turning Encrypt off uploads the attachments kept in the browser. */
-  setSecurity(patch: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>): void {
+  /**
+   * Turns Sign or Encrypt on or off. Turning Encrypt off uploads the attachments
+   * kept in the browser. A `byDefault` change comes from the settings (rule 4).
+   */
+  setSecurity(patch: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>, byDefault = false): void {
     const wasEncrypted = this.#state.encrypt;
-    this.update(patch);
+    if (byDefault && this.#version === 0) this.#set(patch);
+    else this.update(patch);
+    if (this.#keepsLocal()) {
+      // Their upload failed, but nothing has to be uploaded any more.
+      for (const attachment of this.#state.attachments) {
+        if (attachment.local && attachment.status === "error") this.#patchAttachment(attachment.key, { status: "ready", error: undefined });
+      }
+    }
     if (wasEncrypted && patch.encrypt === false) {
       for (const attachment of this.#state.attachments) {
         if (attachment.local && !attachment.blobId) {
@@ -273,41 +299,42 @@ export class DraftController {
     };
   }
 
-  /** Saves now (or after the save in flight). Resolves when the draft is stored or failed. */
-  save(): Promise<void> {
+  /** Saves now (or after the save in flight). Resolves when the draft is stored (true) or failed (false). */
+  save(): Promise<boolean> {
     this.#cancelTimer();
     if (this.#saving) {
       // Coalesce: one more save after the current one, if anything changed.
-      return this.#saving.then(() => (this.#state.dirty ? this.save() : undefined));
+      return this.#saving.then(() => (this.#state.dirty ? this.save() : true));
     }
-    if (!this.#state.dirty || this.#disposed) return Promise.resolve();
+    if (!this.#state.dirty || this.#disposed) return Promise.resolve(true);
     this.#saving = this.#save().finally(() => {
       this.#saving = null;
     });
     return this.#saving;
   }
 
-  async #save(): Promise<void> {
+  async #save(): Promise<boolean> {
     const version = this.#version;
     const previous = this.#state.draftId;
-    if (!this.#env.mailbox("drafts") || !this.identity()) return;
+    if (!this.#env.mailbox("drafts") || !this.identity()) return false;
     if (this.#state.encrypt) {
       // Never a plain draft of an encrypted message (section 7.2).
-      if (!this.#env.protected) return;
+      if (!this.#env.protected) return false;
       this.#set({ saveStatus: "saving" });
       try {
         const result = await this.#env.protected.save(this);
         if (!result.ok) {
           this.#set({ saveStatus: "error", saveError: result.error });
-          return;
+          return false;
         }
         this.protectedSaved(result.draftId, version);
         this.#env.onSaved?.();
         if (this.#state.dirty) this.#schedule();
+        return true;
       } catch (error) {
         this.#set({ saveStatus: "error", saveError: { type: error instanceof ProblemError ? error.code : "serverFail" } });
+        return false;
       }
-      return;
     }
     this.#set({ saveStatus: "saving" });
     try {
@@ -319,7 +346,7 @@ export class DraftController {
       const created = response.created?.d1;
       if (!created) {
         this.#set({ saveStatus: "error", saveError: response.notCreated?.d1 ?? { type: "serverFail" } });
-        return;
+        return false;
       }
       this.#savedVersion = version;
       this.#set({
@@ -331,8 +358,10 @@ export class DraftController {
       });
       this.#env.onSaved?.();
       if (this.#state.dirty) this.#schedule();
+      return true;
     } catch (error) {
       this.#set({ saveStatus: "error", saveError: { type: error instanceof ProblemError ? error.code : "serverFail" } });
+      return false;
     }
   }
 
@@ -344,8 +373,17 @@ export class DraftController {
     if (!this.#env.mailbox("drafts")) return "noDrafts";
     if (recipients.length === 0) return "noRecipients";
     if (recipients.some((address) => "valid" in address && address.valid === false)) return "invalidRecipients";
-    if (state.attachments.some((attachment) => attachment.status === "uploading")) return "uploading";
-    return null;
+    return this.#unfinished();
+  }
+
+  /** Why the message is not complete yet: something the composer shows would be missing from it (rule 1). */
+  #unfinished(): SendProblem | null {
+    const shown = shownCids(this.#state.html);
+    const parts = this.#state.attachments.filter((attachment) => !attachment.inline || shown.has(attachment.cid ?? ""));
+    if (parts.some((attachment) => attachment.status === "uploading")) return "uploading";
+    if (parts.some((attachment) => attachment.status === "error")) return "attachmentFailed";
+    const cids = new Set(inlineCids(parts));
+    return [...shown].every((cid) => cids.has(cid)) ? null : "attachmentFailed";
   }
 
   /**
@@ -371,6 +409,7 @@ export class DraftController {
       }
     }
     const state = this.#state;
+    const version = this.#version;
     const drafts = this.#env.mailbox("drafts")!;
     const sent = this.#env.mailbox("sent");
     const identity = this.identity()!;
@@ -403,12 +442,14 @@ export class DraftController {
         if (!created) {
           // The previous version may be gone already; the composer still holds the text.
           if (state.draftId && stored.destroyed?.includes(state.draftId)) this.#set({ draftId: null });
+          this.#version++; // what was to be sent is stored nowhere now
           this.#set({ sending: false, dirty: true });
           return { ok: false, setError: stored.notCreated?.d1 ?? { type: "serverFail" } };
         }
         emailId = created.id;
-        this.#savedVersion = this.#version;
-        this.#set({ draftId: created.id, dirty: false });
+        // The fields can change while the message is on its way.
+        this.#savedVersion = version;
+        this.#set({ draftId: created.id, dirty: this.#version !== version });
       }
       const submission = result.get(submit);
       const refused = submission.notCreated?.s1;
@@ -438,10 +479,20 @@ export class DraftController {
     }
   }
 
-  /** Saves pending changes (closing the composer keeps the draft). */
-  async close(): Promise<void> {
-    if (this.#state.dirty && !this.isEmpty()) await this.save();
+  /** Saves pending changes and closes, or says why the composer has to stay open (rule 2). */
+  async close(): Promise<CloseOutcome> {
+    // Again after each save: the person can go on writing while it runs.
+    while (this.#version > 0 && !this.#disposed && !this.isEmpty()) {
+      // Checked even when nothing is left to save: a draft saved while a part was missing is stored without it.
+      const unfinished = this.#unfinished();
+      if (unfinished) return { ok: false, problem: unfinished };
+      if (!this.#state.dirty) break;
+      if (!this.identity()) return { ok: false, problem: "noIdentity" };
+      if (!this.#env.mailbox("drafts")) return { ok: false, problem: "noDrafts" };
+      if (!(await this.save())) return { ok: false, setError: this.#state.saveError ?? { type: "serverFail" } };
+    }
     this.dispose();
+    return { ok: true };
   }
 
   // Attachments ----------------------------------------------------------------
@@ -455,7 +506,7 @@ export class DraftController {
    * preview URL for the editor. Returns the new entries.
    */
   addFiles(files: { blob: Blob; name: string; type: string }[], inline = false): DraftAttachment[] {
-    const keep = this.#state.encrypt && Boolean(this.#env.protected);
+    const keep = this.#keepsLocal();
     const added = files.map(({ blob, name, type }): DraftAttachment => {
       const tooLarge = blob.size > this.maxUploadBytes;
       if (keep && !tooLarge) {
@@ -478,8 +529,9 @@ export class DraftController {
         size: blob.size,
         status: tooLarge ? "error" : "uploading",
         loaded: 0,
-        inline,
-        ...(inline ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {}),
+        // An image over the limit never gets into the body: it is listed like any file that failed.
+        inline: inline && !tooLarge,
+        ...(inline && !tooLarge ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {}),
         ...(tooLarge ? { error: "tooLarge" as const } : {}),
       };
     });
@@ -487,7 +539,7 @@ export class DraftController {
     added.forEach((attachment, index) => {
       if (attachment.status === "uploading") void this.#upload(attachment.key, files[index]!.blob);
     });
-    if (keep) this.update({});
+    if (added.length > 0) this.update({});
     return added;
   }
 
@@ -508,13 +560,24 @@ export class DraftController {
       previewUrl: entry.previewUrl,
     }));
     this.#set({ attachments: [...this.#state.attachments, ...added] });
-    const keep = this.#state.encrypt && Boolean(this.#env.protected);
     added.forEach((attachment, index) => {
       entries[index]!.bytes.then(
-        (blob) => (keep ? this.#patchAttachment(attachment.key, { status: "ready", local: blob, loaded: blob.size }) : this.#upload(attachment.key, blob)),
+        // Encrypt may have changed since: where the bytes go is decided now.
+        (blob) => (this.#keepsLocal() ? this.#arrived(attachment.key, { local: blob, loaded: blob.size }) : this.#upload(attachment.key, blob)),
         () => this.#patchAttachment(attachment.key, { status: "error", error: "failed" }),
       );
     });
+  }
+
+  /** Encrypted messages carry their attachments inside, so the bytes stay here. */
+  #keepsLocal(): boolean {
+    return this.#state.encrypt && Boolean(this.#env.protected);
+  }
+
+  /** An attachment is ready. A save made before lacks it, unless nothing was changed yet (rule 4). */
+  #arrived(key: string, patch: Partial<DraftAttachment>) {
+    this.#patchAttachment(key, { ...patch, status: "ready" });
+    if (this.#version > 0) this.update({});
   }
 
   #patchAttachment(key: string, patch: Partial<DraftAttachment>) {
@@ -531,10 +594,14 @@ export class DraftController {
         onProgress: (loaded) => this.#patchAttachment(key, { loaded }),
       });
       if (!this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
-      this.#patchAttachment(key, { status: "ready", blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
-      this.update({});
+      this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
     } catch (error) {
       if (controller.signal.aborted) return;
+      // Encrypt was turned on again meanwhile: the bytes kept here are enough.
+      if (this.#keepsLocal() && this.#state.attachments.some((candidate) => candidate.key === key && candidate.local)) {
+        this.#arrived(key, { loaded: blob.size });
+        return;
+      }
       const tooLarge = error instanceof ProblemError && error.status === 413;
       this.#patchAttachment(key, { status: "error", error: tooLarge ? "tooLarge" : "failed" });
     } finally {

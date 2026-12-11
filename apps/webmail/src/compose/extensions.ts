@@ -1,4 +1,4 @@
-import { mergeAttributes, Node as TiptapNode, type Extensions } from "@tiptap/core";
+import { mergeAttributes, Node as TiptapNode, type Editor, type Extensions } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
@@ -47,6 +47,18 @@ export const InlineImage = Image.extend({
     return [{ tag: 'img[src^="blob:"][data-cid]' }];
   },
 }).configure({ inline: true, allowBase64: false });
+
+/** Takes the image with this Content-ID out of the body, when its attachment is removed. Undo does not bring it back. */
+export function removeImage(editor: Editor, cid: string): void {
+  const found: { pos: number; size: number }[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === InlineImage.name && node.attrs.cid === cid) found.push({ pos, size: node.nodeSize });
+  });
+  if (found.length === 0) return;
+  const tr = editor.state.tr;
+  for (const { pos, size } of found.reverse()) tr.delete(pos, pos + size);
+  editor.view.dispatch(tr.setMeta("addToHistory", false));
+}
 
 /** The editor's features: TipTap's MIT core only (no Pro extensions). */
 export function editorExtensions(placeholder: string): Extensions {
