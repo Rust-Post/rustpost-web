@@ -248,11 +248,10 @@ async function step(world: World) {
     const folder = store.getState().mailboxId;
     if (!folder) return;
     if (store.getState().search === "x") {
-      // Following a link empties the search box, which the store hears later: no pick.
       void store.setSearch("");
-      world.log("search emptied");
-      if (world.last.kind === "link" && world.last.outcome === null) saw("a search emptied while a link waits");
-      else world.picked({ kind: "folder", id: folder });
+      world.picked({ kind: "folder", id: folder });
+      await deliver();
+      world.check();
       return;
     }
     void store.setSearch("x");
@@ -288,6 +287,12 @@ async function step(world: World) {
     store.refresh().catch(() => world.log("refresh failed"));
   } else if (roll < 0.56) {
     world.changeMail();
+  } else if (roll < 0.575 && world.last.kind === "link" && world.last.outcome === null) {
+    // A key, a click somewhere: what shows stays as it is.
+    const { mailboxId, selectedId } = store.getState();
+    saw("a link cancelled");
+    store.cancelLink();
+    world.picked(selectedId === null && mailboxId ? { kind: "folder", id: mailboxId } : { kind: "message", id: selectedId, folder: mailboxId });
   } else if (roll < 0.59) {
     world.log("clock +time limit");
     vi.advanceTimersByTime(LINK_TIMEOUT_MS);
@@ -350,7 +355,7 @@ describe("following a link, model", () => {
       "a link to a message past the first page",
       "a link to a message that is gone",
       "a link that failed",
-      "a search emptied while a link waits",
+      "a link cancelled",
       "a linked message that left",
       "a time limit",
       "an answer after an abort",

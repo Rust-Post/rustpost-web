@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { MailStore } from "./store.ts";
@@ -202,7 +202,7 @@ describe("opening a linked message", () => {
     expect(store.getState().mailboxId).toBe(MAILBOX.projects);
   });
 
-  it("gives way to a folder or message the user picks meanwhile, and not to the search box emptied by following it", async () => {
+  it("gives way to a folder, message or search the user picks meanwhile, or to anything else they do", async () => {
     const { store, server } = await started();
     const linked = idOf(server, "Factura octubre");
     const revealing = store.reveal(linked);
@@ -223,8 +223,63 @@ describe("opening a linked message", () => {
     await store.setSearch("hosting");
     const fourth = store.reveal(linked);
     await store.setSearch("");
-    expect(await fourth).toBe("opened");
-    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: linked, search: "" });
+    expect(await fourth).toBe("superseded");
+    const fifth = store.reveal(linked);
+    store.cancelLink();
+    expect(await fifth).toBe("superseded");
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.projects, selectedId: null, search: "" });
+  });
+
+  it("is not stopped by a folder emptied or deleted before, whose end comes late", async () => {
+    const { store, server, onceAfter } = await started();
+    const linked = idOf(server, "Factura octubre");
+    await store.openMailbox(MAILBOX.trash);
+    let revealing: ReturnType<typeof store.reveal> | undefined;
+    onceAfter("Email/set", () => void (revealing = store.reveal(linked)));
+    await store.emptyMailbox(MAILBOX.trash);
+    expect(await revealing).toBe("opened");
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: linked });
+  });
+
+  it("reports that it could not be asked for, and stays, with its search", async () => {
+    const { store, server, answering, errors } = await started();
+    const linked = idOf(server, "Factura octubre");
+    await store.setSearch("hosting");
+    const ids = store.getState().ids;
+    const opening = vi.fn();
+    const undo = answering("Email/get", null);
+    expect(await store.reveal(linked, opening)).toBe("failed");
+    undo();
+    expect(errors).toHaveLength(1);
+    expect(await store.reveal("nowhere", opening)).toBe("gone");
+    expect(opening).not.toHaveBeenCalled();
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.inbox, search: "hosting", ids });
+    expect(await store.reveal(linked, opening)).toBe("opened");
+    expect(opening).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets go of a message that another session moved away while its folder loaded", async () => {
+    const { store, server, onceAfter } = await started();
+    const linked = idOf(server, "Factura octubre");
+    onceAfter("Email/get", () => move(server, linked, MAILBOX.trash));
+    expect(await store.reveal(linked)).toBe("opened");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it("stays after a move of it that failed", async () => {
+    const { store, server } = await started();
+    const linked = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    await store.reveal(linked);
+    const real = server.handle.bind(server);
+    server.handle = async (url: string, init?: RequestInit) => (String(init?.body).includes("Email/set") ? new Response(null, { status: 500 }) : real(url, init));
+    expect(await store.move([linked], MAILBOX.trash)).toBeNull();
+    server.handle = real;
+    await store.refresh();
+    server.mutateEmails((emails) => emails.map((email) => (email.id === linked ? { ...email, keywords: { $flagged: true } } : email)));
+    await store.refresh();
+    expect(store.getState().selectedId).toBe(linked);
   });
 
   it("keeps the list's row when it is newer than what the link asked for", async () => {

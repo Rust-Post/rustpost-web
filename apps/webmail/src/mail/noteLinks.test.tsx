@@ -41,6 +41,23 @@ const mailboxesOf = (server: Server, subject: string) => server.emails.find((ema
 const move = (server: Server, subject: string, mailboxId: string) =>
   server.mutateEmails((emails) => emails.map((email) => (email.subject === subject ? { ...email, mailboxIds: { [mailboxId]: true } } : email)));
 
+/** What asks for the message a link names waits until `release`. */
+function holdLinks(fetchMock: ReturnType<typeof renderApp>["fetchMock"]) {
+  const real = fetchMock.getMockImplementation()!;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fetchMock.mockImplementation(async (input, init) => {
+    const body = typeof init?.body === "string" ? (JSON.parse(init.body) as { methodCalls?: [string, { ids?: string[]; properties?: string[] }][] }) : {};
+    const [first, ...rest] = body.methodCalls ?? [];
+    if (first?.[0] === "Email/get" && rest.length === 0 && first[1].ids?.length === 1 && !first[1].properties?.includes("bodyValues")) await held;
+    return real(input, init);
+  });
+  return async () => {
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  };
+}
+
 /** The list's query answers only after `ms`. */
 function slow(fetchMock: ReturnType<typeof renderApp>["fetchMock"], ms: number) {
   const real = fetchMock.getMockImplementation()!;
@@ -136,6 +153,128 @@ describe("following a link", () => {
     await user.click(await row(list, /Contract review with Lucía/));
     await screen.findByRole("article", { name: BRIEF });
     expect(list).toHaveFocus();
+  });
+
+  it("gives way to a new message, whose text it never takes for commands", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    const list = await listOf("Inbox");
+    const release = holdLinks(fetchMock);
+    await followCard(user, list);
+    await user.keyboard("n");
+    const subject = await screen.findByRole("textbox", { name: "Subject" }, { timeout: 5000 });
+    await user.type(subject, "Pric");
+    await release();
+    await user.keyboard("es");
+    expect(subject).toHaveValue("Prices");
+    expect(mailboxesOf(server, HOSTING)).toEqual({ [MAILBOX.inbox]: true });
+    expect(screen.getByRole("treeitem", { name: /^Inbox/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("gives way to a dialog or a menu, which act on the message they were opened for", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    const list = await listOf("Inbox");
+    const release = holdLinks(fetchMock);
+    await followCard(user, list);
+    await user.keyboard("v");
+    const dialog = await screen.findByRole("dialog", { name: "Move message to" });
+    await release();
+    await user.click(within(dialog).getByRole("option", { name: /Receipts/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(mailboxesOf(server, HOSTING)).toEqual({ [MAILBOX.receipts]: true }));
+  });
+
+  it("gives way to the menu of a row", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    await listOf("Inbox");
+    move(server, `[Brief] ${BRIEF}`, MAILBOX.inbox);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    const list = await listOf("Inbox");
+    await row(list, /Contract review/);
+    const release = holdLinks(fetchMock);
+    await followCard(user, list);
+    await user.pointer({ keys: "[MouseRight]", target: await row(list, /Revisión del contrato de hosting 2027/) });
+    const menu = await screen.findByRole("menu", { name: "Message actions" });
+    await release();
+    await user.click(within(menu).getByRole("menuitem", { name: /^Delete/ }));
+    await waitFor(() => expect(mailboxesOf(server, HOSTING)).toEqual({ [MAILBOX.trash]: true }));
+    expect(mailboxesOf(server, `[Brief] ${BRIEF}`)).toEqual({ [MAILBOX.inbox]: true });
+  });
+
+  it("gives way to going back, and a click in the list then opens nothing", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("rustpost.settings", JSON.stringify({ readingPane: "off" }));
+    const { fetchMock } = renderApp({ signedIn: true });
+    const list = await listOf("Inbox");
+    await user.dblClick(await row(list, /Revisión del contrato de hosting 2027/));
+    const card = await within(await screen.findByRole("article", { name: HOSTING })).findByRole("complementary");
+    const release = holdLinks(fetchMock);
+    await user.click(within(card).getByRole("button", { name: "Open note" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await release();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    await user.click(await row(await listOf("Inbox"), /Lunch & learn/));
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("gives way to a search being typed, which stays in its folder", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const list = await openFolder(user, "AI");
+    const release = holdLinks(fetchMock);
+    await followSource(user, list, "Factura octubre");
+    await user.type(screen.getByRole("searchbox"), "off");
+    await release();
+    await waitFor(async () => expect(within(await listOf("AI")).getAllByRole("option").length).toBeLessThan(8));
+    expect(screen.getByRole("searchbox")).toHaveValue("off");
+  });
+
+  it("does not take the focus back from the list when its message loads late and was left", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const real = fetchMock.getMockImplementation()!;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holding = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (holding && typeof init?.body === "string" && init.body.includes("bodyValues")) {
+        holding = false;
+        await held;
+      }
+      return real(input, init);
+    });
+    const inbox = await listOf("Inbox");
+    await user.click(await row(inbox, /Revisión del contrato de hosting 2027/));
+    const card = await within(await screen.findByRole("article", { name: HOSTING })).findByRole("complementary");
+    holding = true;
+    await user.click(within(card).getByRole("button", { name: "Open note" }));
+    const list = await listOf("AI");
+    await screen.findByRole("status", { name: "Loading message" });
+    await user.click(await row(list, /Week 49 in your inbox/));
+    await screen.findByRole("article", { name: "Week 49 in your inbox" });
+    release();
+    await user.click(await row(list, /Contract review with Lucía/));
+    await screen.findByRole("article", { name: BRIEF });
+    expect(list).toHaveFocus();
+  });
+
+  it("keeps the search, and the note read in it, when the message is gone", async () => {
+    const user = userEvent.setup();
+    const { server } = renderApp({ signedIn: true });
+    await openFolder(user, "AI");
+    await user.type(screen.getByRole("searchbox"), "Lucía");
+    await waitFor(async () => expect(within(await listOf("AI")).getAllByRole("option").length).toBeLessThan(8));
+    await user.click(await row(await listOf("AI"), /Contract review with Lucía/));
+    const banner = await within(await screen.findByRole("article", { name: BRIEF })).findByRole("note");
+    await user.click(await within(banner).findByRole("button", { name: /^Based on/ }));
+    server.mutateEmails((emails) => emails.filter((email) => email.subject !== "Factura octubre"));
+    await user.click(within(banner).getByRole("button", { name: "Factura octubre" }));
+    await screen.findByText("This message no longer exists.");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.getByRole("searchbox")).toHaveValue("Lucía");
+    expect(screen.getByRole("article", { name: BRIEF })).toBeInTheDocument();
   });
 
   it("says so when the message is gone, and stays", async () => {

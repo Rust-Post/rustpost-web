@@ -201,10 +201,10 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
   const doneRef = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<MessageDescriptor | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<{ text: string }>({ text: "" });
   // The button that asked goes with its row; the focus goes to what says it was done.
   useEffect(() => {
-    if (announcement) doneRef.current?.focus();
+    if (announcement.text) doneRef.current?.focus();
   }, [announcement]);
 
   // Until the server says otherwise, the address of this page's origin. They
@@ -352,7 +352,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
           current.status === "ready" && current.accountId === owner ? { ...current, grants: current.grants.filter((candidate) => candidate.id !== grant.id) } : current,
         );
         const name = grant.client.name;
-        setAnnouncement(removeNotes ? t`Access removed for ${name}, and its notes deleted.` : t`Access removed for ${name}.`);
+        setAnnouncement({ text: removeNotes ? t`Access removed for ${name}, and its notes deleted.` : t`Access removed for ${name}.` });
       } else {
         const { author } = removing;
         await oauth.deleteNotes(author.clientId, owner);
@@ -362,7 +362,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
             : current,
         );
         const name = author.clientName;
-        setAnnouncement(t`Notes from ${name} deleted.`);
+        setAnnouncement({ text: t`Notes from ${name} deleted.` });
       }
       sayChanged(null);
       setRemoving(null);
@@ -377,7 +377,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         // reads the session again when it is another account's (see above).
         // A removal from the new list is confirmed anew.
         setRemoving(null);
-        setAnnouncement("");
+        setAnnouncement({ text: "" });
         sayChanged(owner);
         setLoad({ status: "loading" });
         setAttempt((count) => count + 1);
@@ -586,7 +586,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
           </Box>
         )}
         <Typography ref={doneRef} tabIndex={-1} role="status" variant="body2" color="text.secondary" sx={{ mt: 1, minHeight: 20, "&:focus": { outline: "none" } }}>
-          {announcement}
+          {announcement.text}
         </Typography>
       </Section>
 

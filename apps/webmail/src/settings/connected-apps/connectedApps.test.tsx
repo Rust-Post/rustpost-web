@@ -530,6 +530,27 @@ describe("connected apps", () => {
     await waitFor(() => expect(said).toHaveFocus());
   });
 
+  it("takes the focus to what it says also when it says the same twice", async () => {
+    const { user, dialog, fetchMock } = await openConnectedApps();
+    const grants = ["G8", "G9"].map((id) => ({ id, client: { id, name: "App", kind: "registered" }, scopes: ["mail:read"], createdAt: 1796000000, lastUsedAt: null }));
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === "DELETE") {
+        grants.shift();
+        return new Response(null, { status: 204 });
+      }
+      return String(input) === "/api/oauth/grants" ? new Response(JSON.stringify({ accountId: ACCOUNT_ID, grants, noteAuthors: [] }), { headers: { "Content-Type": "application/json" } }) : real(input, init);
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Connected apps" }));
+    for (const left of [1, 0]) {
+      await waitFor(() => expect(within(dialog).getAllByRole("button", { name: "Remove access for App" })).toHaveLength(left + 1));
+      await user.click(within(dialog).getAllByRole("button", { name: "Remove access for App" })[0]!);
+      await user.click(within(await screen.findByRole("dialog", { name: "Remove access for App?" })).getByRole("button", { name: "Remove access" }));
+      await waitFor(() => expect(within(dialog).queryAllByRole("button", { name: "Remove access for App" })).toHaveLength(left));
+      await waitFor(() => expect(within(dialog).getByText("Access removed for App.")).toHaveFocus());
+    }
+  });
+
   it("refuses to delete notes for another account than the one the list was for", async () => {
     let elsewhere = false;
     const { user, dialog, server } = await openConnectedApps({ signedInElsewhere: () => elsewhere });

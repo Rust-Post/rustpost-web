@@ -122,6 +122,10 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
 
   const shownId = paneVisible ? selectedId : openId;
   const fullView = !paneVisible && Boolean(openId);
+  // The message a link opened takes the focus once, unless the user went on to another first.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  if (focusId && shownId !== focusId) setFocusId(null);
+  const focused = useCallback(() => setFocusId(null), []);
   // Commands act on what is on screen: the message open on its own, or the selection.
   const multiple = !openId && selection.length > 1;
   const targets = rows.expand(openId ? [openId] : selection.length > 0 ? selection : selectedId ? [selectedId] : []);
@@ -185,22 +189,29 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     [store, narrow, open, checkboxMode],
   );
 
-  // The message a link opened, until the pane that shows it has taken the focus.
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const focused = useCallback(() => setFocusId(null), []);
-
   /** A link to a message (a note's source, the note on a card): its folder opens with it selected and shown. */
   const openLinked = useCallback(
     (id: Id) => {
-      setSearchText("");
-      setCheckboxMode(false);
-      void store.reveal(id).then((outcome) => {
-        if (outcome === "gone") toast(t`This message no longer exists.`);
-        if (outcome !== "opened") return;
-        setOpened(true);
-        setNarrowView("message");
-        setFocusId(id);
-      });
+      // Whatever the user does meanwhile (a key, a click: a dialog, a menu, a
+      // new message, going back) is not for the message the link opens.
+      const waiting = new AbortController();
+      const options = { capture: true, signal: waiting.signal };
+      document.addEventListener("pointerdown", () => store.cancelLink(), options);
+      document.addEventListener("keydown", (event) => !event.repeat && store.cancelLink(), options);
+      const opening = () => {
+        setSearchText("");
+        setCheckboxMode(false);
+      };
+      void store
+        .reveal(id, opening)
+        .then((outcome) => {
+          if (outcome === "gone") toast(t`This message no longer exists.`);
+          if (outcome !== "opened") return;
+          setOpened({ id, now: "open" });
+          setNarrowView("message");
+          setFocusId(id);
+        })
+        .finally(() => waiting.abort());
     },
     [store, setSearchText, toast, t],
   );

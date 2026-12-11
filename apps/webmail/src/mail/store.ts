@@ -327,14 +327,13 @@ export class MailStore {
   /**
    * Searches the open folder; clearing the search shows all of it. The search
    * already shown asks nothing: the box is read again whenever the view is
-   * drawn anew, which is no pick of the user's. Neither is emptying it, which
-   * following a link does too.
+   * drawn anew, which is no pick of the user's.
    */
   setSearch(text: string): Promise<void> {
     const { mailboxId, search } = this.#state;
     const next = text.trim();
     if (!mailboxId || next === search) return Promise.resolve();
-    return next ? this.openMailbox(mailboxId, next) : this.#open(mailboxId);
+    return this.openMailbox(mailboxId, next);
   }
 
   /** The tab of the notes folder: one kind of note, or all of them. */
@@ -349,24 +348,30 @@ export class MailStore {
    * folder, with the message selected. Rules, checked by
    * store.reveal.model.test.ts:
    *
-   * 1. What the user picked last is what shows. A folder, tab, search,
-   *    message or link picked after this link makes it open nothing,
+   * 1. What the user did last wins. A folder, tab, search, message or link
+   *    picked after this link, or `cancelLink`, makes it open nothing,
    *    whatever answers later, and ends its request.
    * 2. A message it opened is selected, in a folder that holds it, and known
    *    (`emails`), so commands act on it, listed or not. It stays selected
    *    through refreshes until something else is selected or it leaves the
    *    folder.
    * 3. A message that is gone, or that could not be asked for within
-   *    LINK_TIMEOUT_MS, opens nothing and leaves the folder as it was.
+   *    LINK_TIMEOUT_MS, opens nothing and leaves the folder and its search
+   *    as they were.
+   *
+   * `opening` is called when it is about to open something, before anything
+   * changes.
    */
-  async reveal(id: Id): Promise<Revealed> {
+  async reveal(id: Id, opening?: () => void): Promise<Revealed> {
     const pick = this.#pick();
     const linking = new AbortController();
     this.#linking = linking;
     const timer = setTimeout(() => linking.abort(), LINK_TIMEOUT_MS);
     let email: ListEmail | undefined;
+    let asOf: string;
     try {
       const response = await this.client.call("Email/get", { accountId: this.accountId, ids: [id], properties: this.#listProperties() }, linking.signal);
+      asOf = response.state;
       email = response.list[0] as ListEmail | undefined;
     } catch (error) {
       if (pick !== this.#picks) return "superseded";
@@ -380,6 +385,7 @@ export class MailStore {
     // Where it is now, which need not be where it was when the link was made.
     const folder = email ? folderFor(email.mailboxIds, this.#state.mailboxes, this.#state.mailboxId) : null;
     if (!email || !folder) return "gone";
+    opening?.();
     const { mailboxId, search, noteKind } = this.#state;
     if (mailboxId !== folder || search || noteKind) {
       await this.#open(folder);
@@ -390,7 +396,14 @@ export class MailStore {
     const known = ids.includes(id) && emails[id] ? emails[id] : email;
     this.#set({ emails: { ...emails, [id]: known }, selectedId: id, selection: [id], anchorId: id });
     this.#pinned = id;
+    // Mail changed between the two answers: it may have left the folder, which a refresh tells.
+    if (asOf !== this.#emailState) void this.#resync().catch(() => {});
     return "opened";
+  }
+
+  /** The user did something else: a link still on its way opens nothing (reveal, rule 1). */
+  cancelLink(): void {
+    this.#pick();
   }
 
   async loadMore(): Promise<void> {
@@ -619,7 +632,7 @@ export class MailStore {
   //    rows on screen may not be the server's.
 
   /** Puts back what a failed change took out of the list, where the list is still as the change left it (rules 1 and 2). */
-  #takeBack(before: MailState, after: MailState) {
+  #takeBack(before: MailState, after: MailState, pinned: Id | null) {
     const now = this.#state;
     const sameList = now.ids === after.ids;
     const sameSelection = sameList && now.selectedId === after.selectedId && now.selection === after.selection;
@@ -628,6 +641,7 @@ export class MailStore {
       ...(now.mailboxes === after.mailboxes ? { mailboxes: before.mailboxes } : {}),
       ...(sameSelection ? { selectedId: before.selectedId, selection: before.selection, anchorId: before.anchorId } : {}),
     });
+    if (sameSelection) this.#pinned = pinned;
   }
 
   /** Reads the list and the folders from the server, whatever their states say (rule 3). */
@@ -776,6 +790,7 @@ export class MailStore {
     if (moving.length === 0) return null;
     this.#mutations++;
     const before = this.#state;
+    const pinned = this.#pinned;
     if (from !== to) this.#removeLocally(moving, to);
     const after = this.#state;
     const patch = (): PatchObject => ({
@@ -787,7 +802,7 @@ export class MailStore {
       void this.#resync().catch(this.report);
       return accepted.length > 0 ? { ids: accepted, from, to } : null;
     } catch (error) {
-      this.#takeBack(before, after);
+      this.#takeBack(before, after, pinned);
       this.#onError(error);
       // Said already; the poller asks again.
       void this.#resync().catch(() => {});
@@ -832,6 +847,7 @@ export class MailStore {
     if (destroying.length === 0) return 0;
     this.#mutations++;
     const before = this.#state;
+    const pinned = this.#pinned;
     this.#removeLocally(destroying, null);
     const after = this.#state;
     try {
@@ -841,7 +857,7 @@ export class MailStore {
       void this.#resync().catch(this.report);
       return response.destroyed?.length ?? 0;
     } catch (error) {
-      this.#takeBack(before, after);
+      this.#takeBack(before, after, pinned);
       this.#onError(error);
       void this.#resync().catch(() => {});
       return 0;
@@ -867,7 +883,8 @@ export class MailStore {
     this.#mutations++;
     const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
     await this.#resync().catch(this.report);
-    if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
+    // No pick of the user's: that was a request ago.
+    if (this.#state.mailboxId === mailboxId) await this.#open(mailboxId);
     return response.destroyed?.length ?? 0;
   }
 
@@ -906,7 +923,7 @@ export class MailStore {
     const result = await this.#mailboxSet({ destroy: [id], onDestroyRemoveEmails: removeEmails });
     if (result.ok && this.#state.mailboxId === id) {
       const inbox = this.mailboxByRole("inbox");
-      if (inbox) await this.openMailbox(inbox.id);
+      if (inbox) await this.#open(inbox.id);
     }
     return result;
   }

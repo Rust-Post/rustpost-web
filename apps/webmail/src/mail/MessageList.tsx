@@ -65,7 +65,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
   const total = useMailState(store, (state) => state.total);
   const virtuoso = useRef<VirtuosoHandle>(null);
   const listbox = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [menu, setMenu] = useState<(MenuPosition & { ids: string[] }) | null>(null);
   const compact = theme.density === "compact";
   const ids = rows.ids;
   const selectedIndex = selectedId ? ids.indexOf(selectedId) : -1;
@@ -78,7 +78,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
     const row = listbox.current?.querySelector<HTMLElement>(`[data-email-id="${CSS.escape(id)}"]`);
     const rect = row?.getBoundingClientRect() ?? listbox.current?.getBoundingClientRect();
     if (!rect) return;
-    setMenu({ top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
+    setMenu({ ids: store.targets(), top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
   }, [store, theme.direction]);
 
   useImperativeHandle(ref, () => ({ focus: () => listbox.current?.focus(), openMenu: openMenuAtSelection }), [openMenuAtSelection]);
@@ -156,7 +156,7 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
     (id: string, event: MouseEvent) => {
       event.preventDefault();
       if (!store.getState().selection.includes(id)) store.select(id);
-      setMenu({ top: event.clientY, left: event.clientX });
+      setMenu({ ids: store.targets(), top: event.clientY, left: event.clientX });
     },
     [store],
   );

@@ -275,7 +275,7 @@ export function ReadingPane({
   id: string;
   conversation?: boolean;
   onOpenLinked?: OpenLinked;
-  /** The message a link opened: the pane takes the focus, which the link had, once it shows it. */
+  /** The message a link opened: the pane takes the focus, which the link had, once it shows it, if nothing else took it. */
   focusId?: string | null;
   onFocused?: () => void;
 }) {
@@ -306,7 +306,8 @@ export function ReadingPane({
   const takesFocus = focusId === id && Boolean(email);
   useEffect(() => {
     if (!takesFocus) return;
-    article.current?.focus({ preventScroll: true });
+    // The link went with the pane that showed it; whatever has the focus now, the user put it there.
+    if (document.activeElement === null || document.activeElement === document.body) article.current?.focus({ preventScroll: true });
     onFocused?.();
   }, [takesFocus, onFocused]);
   const decryptedSubject = useDecryptedSubject(id);

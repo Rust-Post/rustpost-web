@@ -48,7 +48,7 @@ export function useMailActions(): MailActions {
 
 type Dialog =
   | { kind: "none" }
-  | { kind: "move"; ids: Id[] }
+  | { kind: "move"; ids: Id[]; from: Id | null }
   | { kind: "destroy"; ids: Id[] }
   | { kind: "newFolder"; parentId: Id | null }
   | { kind: "rename"; mailbox: Mailbox }
@@ -119,7 +119,7 @@ export function MailActionsProvider({
       moveTo,
       canMoveTo,
       pickMoveTarget: (ids) => {
-        if (ids.length > 0) setDialog({ kind: "move", ids });
+        if (ids.length > 0) setDialog({ kind: "move", ids, from: store.getState().mailboxId });
       },
       junk: (ids) => {
         const junk = store.mailboxByRole("junk");
@@ -247,7 +247,8 @@ export function MailActionsProvider({
         confirmLabel={t`Move`}
         onClose={close}
         onPick={(mailboxId) => {
-          if (dialog.kind === "move" && mailboxId) actions.moveTo(dialog.ids, mailboxId);
+          // Out of the folder the dialog was opened in, or not at all.
+          if (dialog.kind === "move" && mailboxId && dialog.from === store.getState().mailboxId) actions.moveTo(dialog.ids, mailboxId);
           close();
         }}
       />

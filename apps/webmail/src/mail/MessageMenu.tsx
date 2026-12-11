@@ -123,13 +123,14 @@ export function MessageMenu({
   onClose,
 }: {
   store: MailStore;
-  position: MenuPosition | null;
+  /** Where it opens, and for which rows: those selected then, whatever is selected since. */
+  position: (MenuPosition & { ids: Id[] }) | null;
   mailbox: Mailbox | undefined;
   expand: (ids: Id[]) => Id[];
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const ids = expand(store.targets());
+  const ids = expand(position?.ids ?? []);
   const { primary, respond, state } = useMessageCommands(store, mailbox, ids);
   const groups = [respond, state, primary].filter((group) => group.length > 0);
 
