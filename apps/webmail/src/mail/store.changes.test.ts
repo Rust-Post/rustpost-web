@@ -118,6 +118,38 @@ describe("a change that fails", () => {
     });
   });
 
+  it("is read again when it is a flag the server refuses, and once while another change takes long", async () => {
+    const { client, server } = mockClient();
+    const store = new MailStore(client, ACCOUNT_ID);
+    store.setErrorHandler(() => {});
+    await store.start();
+    const [id, other] = store.getState().ids.filter((candidate) => !store.getState().emails[candidate]!.keywords.$flagged) as [string, string];
+    const send = client.send.bind(client);
+    let queries = 0;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    client.send = async (calls, signal) => {
+      if (calls.some(([name]) => name === "Email/query")) queries++;
+      if (!calls.some(([name]) => name === "Email/set")) return send(calls, signal);
+      if (JSON.stringify(calls).includes(other)) {
+        await held;
+        return send(calls, signal);
+      }
+      // Refused, as another session has flagged it already.
+      server.mutateEmails((emails) => emails.map((email) => (email.id === id ? { ...email, keywords: { $flagged: true } } : email)));
+      return { get: () => ({ newState: "e", notUpdated: { [id]: { type: "invalidPatch" } } }) } as never;
+    };
+    const slow = store.setKeyword([other], "$flagged", true);
+    await store.setKeyword([id], "$flagged", true);
+    await vi.waitFor(() => expect(store.getState().emails[id]!.keywords.$flagged).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(queries).toBe(1);
+    release();
+    await slow;
+    await vi.waitFor(() => expect(store.getState().emails[other]!.keywords.$flagged).toBe(true));
+    expect(store.getState().emails[id]!.keywords.$flagged).toBe(true);
+  });
+
   it("shows again a message the server refuses to move", async () => {
     const { client, server } = mockClient();
     const store = new MailStore(client, ACCOUNT_ID);
@@ -366,6 +398,51 @@ describe("a long list", () => {
     await more;
     const { ids } = store.getState();
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("shows no row twice when its next page comes while a move is on its way", async () => {
+    const { client, store } = await long();
+    const set = hold(client, "Email/set", "request");
+    const moving = store.move(["Efill0"], MAILBOX.trash);
+    await set.reached;
+    await store.loadMore();
+    const { ids } = store.getState();
+    expect(new Set(ids).size).toBe(ids.length);
+    set.release();
+    await moving;
+  });
+
+  it("is not read for each of many deletions, and is right after the last", async () => {
+    const { client, server, store } = await long();
+    const send = client.send.bind(client);
+    let running = 0;
+    let most = 0;
+    client.send = async (calls, signal) => {
+      const reads = calls.some(([name]) => name === "Email/query");
+      if (reads) most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, reads ? 30 : 1));
+      try {
+        return await send(calls, signal);
+      } finally {
+        if (reads) running--;
+      }
+    };
+    const deleting: Promise<unknown>[] = [];
+    for (let i = 0; i < 20; i++) {
+      deleting.push(store.move([`Efill${i}`], MAILBOX.trash));
+      await new Promise((resolve) => setTimeout(resolve, 8));
+    }
+    await Promise.all(deleting);
+    expect(most).toBeLessThanOrEqual(1);
+    const there = server.emails
+      .filter((email) => email.mailboxIds[MAILBOX.archive])
+      .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+      .map((email) => email.id);
+    await vi.waitFor(() => {
+      const { ids } = store.getState();
+      expect(ids).toEqual(there.slice(0, ids.length));
+      expect(ids.length).toBeGreaterThan(375);
+    });
   });
 
   it("does not make the folder opened after it long", async () => {

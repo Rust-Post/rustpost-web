@@ -151,6 +151,8 @@ export class MailStore {
   #changing = 0;
   /** A read of the list that is still due, of at least `depth` rows if the list is the same by then. */
   #owed: { depth: number; generation: number } | null = null;
+  /** The reads that were due, while they run. */
+  #reading: Promise<void> | null = null;
   #onError: (error: unknown) => void = () => {};
 
   /** `security` exists only on servers with the crypto capability (docs/crypto.md 5.2). */
@@ -334,7 +336,7 @@ export class MailStore {
       return this.#loadList(generation, 0, position + limit, false);
     }
     const rest = append
-      ? { ids: [...this.#state.ids, ...queryResponse.ids], emails: [] }
+      ? { ids: [...new Set([...this.#state.ids, ...queryResponse.ids])], emails: [] }
       : await this.#readRest(generation, queryResponse.ids, Math.min(limit, queryResponse.total ?? 0));
     if (generation !== this.#generation) return;
     this.#queryState = queryResponse.queryState;
@@ -523,14 +525,30 @@ export class MailStore {
     if (this.#changing === 0) void this.#readOwed().catch(() => {});
   }
 
-  /** Reads the list and the folders, whatever their states say, if that is due. */
+  /**
+   * Reads the list and the folders, whatever their states say, if that is
+   * due. One read at a time: what becomes due during one is read after it, so
+   * that deleting message after message does not read the list for each.
+   */
   #readOwed(): Promise<void> {
     if (!this.#owed) return Promise.resolve();
-    const { depth, generation } = this.#owed;
-    this.#owed = null;
-    this.#queryState = null;
-    this.#mailboxState = null;
-    return this.refresh(generation === this.#generation ? depth : 0);
+    this.#reading ??= this.#readWhileOwed();
+    return this.#reading;
+  }
+
+  async #readWhileOwed(): Promise<void> {
+    try {
+      do {
+        const { depth, generation } = this.#owed!;
+        this.#owed = null;
+        this.#queryState = null;
+        this.#mailboxState = null;
+        await this.refresh(generation === this.#generation ? depth : 0);
+        // With a change under way its end reads, or this would go on until then.
+      } while (this.#owed && this.#changing === 0);
+    } finally {
+      this.#reading = null;
+    }
   }
 
   /**
@@ -601,7 +619,7 @@ export class MailStore {
       );
       const failed = changed.filter((id) => !accepted.includes(id));
       if (failed.length > 0) revert(failed);
-      void this.#changeEnds().catch(() => {});
+      void this.#changeEnds(failed.length > 0 ? 0 : undefined).catch(() => {});
     } catch (error) {
       revert(changed);
       this.#onError(error);
