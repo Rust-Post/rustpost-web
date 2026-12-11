@@ -120,6 +120,8 @@ export interface DraftEnvironment {
   onSaved?: () => void;
   /** A message went out and stays in Drafts: it could not be moved to Sent. */
   onNotMoved?: () => void;
+  /** Reads the folders again, when the ones known may be out of date. */
+  refreshFolders?: () => Promise<void>;
   protected?: ProtectedHooks;
   /** The bytes of an uploaded attachment (signing downloads what it signs). */
   download?: (blobId: Id, name: string, type: string, signal?: AbortSignal) => Promise<Blob>;
@@ -139,6 +141,9 @@ const DESTROY_TIMEOUT_MS = 30_000;
 const LOOK_TIMEOUT_MS = 10_000;
 /** How often something is tried again because something else changed first. */
 const TRIES = 5;
+/** How often the drafts of a message that went out are removed, a pause longer each time. */
+const CLEANUP_TRIES = 3;
+const CLEANUP_PAUSE_MS = 2000;
 /** A send that takes this long counts as one without an answer (rule 6). */
 const SEND_TIMEOUT_MS = 120_000;
 /** A protected message carries its attachments: it is built and uploaded first. */
@@ -460,11 +465,15 @@ export class DraftController {
     return { drafts: this.#env.mailbox("drafts"), sent: this.#env.mailbox("sent") };
   }
 
+  /** Moves what went out to Sent, if the server did not; the drafts of the message stay reserved until then (`settled`). */
   #moveToSent(id: Id): void {
-    within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal))
+    const moving = within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal, this.#env.refreshFolders))
       .catch(() => this.#env.onNotMoved?.())
       .then(() => this.#env.onSaved?.());
+    this.#moving = Promise.all([this.#moving, moving]).then(() => {});
   }
+
+  #moving: Promise<void> = Promise.resolve();
 
   /** Whether an earlier send turned out to have gone out: as the message is now, or before it was changed. */
   #earlierSend(): SendOutcome | null {
@@ -678,9 +687,18 @@ export class DraftController {
   #over(emailId: Id): void {
     this.#sent = true;
     this.dispose();
-    this.#cleanup = this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== emailId))
-      .catch(() => {})
-      .then(() => this.#env.onSaved?.());
+    const destroying = (async () => {
+      // Tried again a little later: until they are gone they are not to be opened.
+      for (let tries = 1; ; tries++) {
+        try {
+          return await this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== emailId));
+        } catch {
+          if (tries === CLEANUP_TRIES) return;
+          await new Promise((resolve) => setTimeout(resolve, CLEANUP_PAUSE_MS * tries));
+        }
+      }
+    })().then(() => this.#env.onSaved?.());
+    this.#cleanup = Promise.all([destroying, this.#moving]).then(() => {});
   }
 
   #cleanup: Promise<void> = Promise.resolve();
@@ -757,7 +775,7 @@ export class DraftController {
       const submission = result.get(submit);
       if (submission.created?.s1) {
         this.#doubts = this.#doubts.filter(({ main }) => main !== id);
-        if (!(id in (result.implicit(submit, "Email/set")?.updated ?? {}))) this.#moveToSent(id);
+        if (!(id in (result.implicit(submit, "Email/set")?.updated ?? {})) || !this.#folders().sent) this.#moveToSent(id);
         return { ok: true, emailId: id };
       }
       const refused = submission.notCreated?.s1 ?? { type: "serverFail" };

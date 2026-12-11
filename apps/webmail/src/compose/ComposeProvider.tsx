@@ -93,7 +93,8 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       maxUploadBytes:
         Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
       onSaved: () => store.touched(),
-      onNotMoved: () => toast(t`The message was sent, but it is still in Drafts.`),
+      onNotMoved: () => toast(t`The message was sent, but it is still in Drafts.`, { lasting: true }),
+      refreshFolders: () => store.reloadMailboxes(),
       protected: protectedHooks(store.client, store.accountId, (role) => store.mailboxByRole(role)?.id),
       download: async (blobId: Id, name: string, type: string, signal?: AbortSignal) => fetchPart(store, { partId: null, blobId, size: 0, name, type, charset: null, disposition: null, cid: null }, signal),
     }),

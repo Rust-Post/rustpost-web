@@ -58,11 +58,13 @@ it("passes on what may have gone out, and whether the message is to be encrypted
 it("gives the folders as they are when they are needed, and says when the message stays in Drafts", () => {
   const onNotMoved = vi.fn();
   let sent = "S1";
-  const controller = new DraftController({ client: {} as JmapClient, accountId: "A1", mailbox: () => "M1", identities: () => identities(), onNotMoved }, {});
+  const refreshFolders = vi.fn(async () => {});
+  const controller = new DraftController({ client: {} as JmapClient, accountId: "A1", mailbox: () => "M1", identities: () => identities(), onNotMoved, refreshFolders }, {});
   const input = inputFor(controller, (role) => (role === "drafts" ? "D1" : sent));
   sent = "S2";
   expect(input.folders!()).toEqual({ drafts: "D1", sent: "S2" });
   input.notMoved!();
   expect(onNotMoved).toHaveBeenCalled();
+  expect(input.refreshFolders).toBe(refreshFolders);
   controller.dispose();
 });

@@ -11,6 +11,8 @@ export interface ToastOptions {
   action?: { label: string; onClick: () => void };
   /** Milliseconds before it hides; defaults to 6 s (10 s with an action). */
   duration?: number;
+  /** Stays until it is dismissed, also when a toast with an action comes. */
+  lasting?: boolean;
 }
 
 interface Toast extends ToastOptions {
@@ -29,7 +31,8 @@ export function useToast(): ShowToast {
 /**
  * One toast at a time; repeats of the visible message are dropped. A toast
  * with an action replaces whatever is showing, since it refers to the latest
- * change (undo must never act on an older one).
+ * change (undo must never act on an older one); a lasting one is shown
+ * again after it.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useLingui();
@@ -38,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<ShowToast>((message, options = {}) => {
     const toast: Toast = { key: Date.now() + Math.random(), message, ...options };
     setQueue((current) => {
-      if (options.action) return [toast, ...current.slice(1).filter((item) => !item.action)];
+      if (options.action) return [toast, ...current.filter((item, index) => item.lasting || (index > 0 && !item.action))];
       return current.some((item) => item.message === message) ? current : [...current, toast];
     });
   }, []);
@@ -53,7 +56,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         key={current?.key}
         open={Boolean(current)}
         message={current?.message}
-        autoHideDuration={current?.duration ?? (current?.action ? 10_000 : 6000)}
+        autoHideDuration={current?.lasting ? null : (current?.duration ?? (current?.action ? 10_000 : 6000))}
         onClose={(_event, reason) => {
           if (reason !== "clickaway") close();
         }}

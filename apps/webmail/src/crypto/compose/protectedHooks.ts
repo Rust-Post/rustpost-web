@@ -42,6 +42,7 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
     sent: mailbox("sent"),
     folders: () => ({ drafts: mailbox("drafts"), sent: mailbox("sent") }),
     notMoved: controller.environment.onNotMoved,
+    refreshFolders: controller.environment.refreshFolders,
     chosen: choices.get(controller),
   };
 }

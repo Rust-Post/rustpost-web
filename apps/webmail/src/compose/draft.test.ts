@@ -1468,10 +1468,11 @@ describe("DraftController", () => {
       await controller.save();
       const id = controller.getState().draftId!;
       await client.call("EmailSubmission/set", { accountId: ACCOUNT_ID, create: { s1: { identityId: "I1", emailId: id } } });
-      // A Sent folder that is gone at first.
-      let asked = 0;
-      const folders = () => ({ drafts: MAILBOX.drafts, sent: asked++ < 2 ? "Mgone" : MAILBOX.sent });
-      await moveToSent(client, ACCOUNT_ID, id, folders, new AbortController().signal);
+      // The Sent folder known is out of date, until the folders are read again.
+      let sent = "Mgone";
+      const refresh = vi.fn(async () => void (sent = MAILBOX.sent));
+      await moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.drafts, sent }), new AbortController().signal, refresh);
+      expect(refresh).toHaveBeenCalledTimes(1);
       expect(server.emails.find((email) => email.id === id)!.mailboxIds).toEqual({ [MAILBOX.sent]: true });
       await expect(moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.sent, sent: "Mgone" }), new AbortController().signal)).rejects.toThrow("not moved");
     });
@@ -1489,6 +1490,74 @@ describe("DraftController", () => {
       );
       expect((await controller.send()).ok).toBe(true);
       await vi.waitFor(() => expect(onNotMoved).toHaveBeenCalledTimes(1));
+    });
+
+    it.each([
+      ["there is none", undefined, undefined],
+      ["the one known is gone, and there is none", "Mgone", undefined],
+      ["the one known is gone", "Mgone", MAILBOX.sent],
+      ["turns up", undefined, MAILBOX.sent],
+    ])("moves a sent message, or says that it stays, when the Sent folder %s", async (_name, before, after) => {
+      const { client, server, clock } = setup();
+      const onNotMoved = vi.fn();
+      let sent: string | undefined = before;
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : sent), identities: () => identities(), timers: clock.timers, onNotMoved, refreshFolders: async () => void (sent = after) },
+        { to: [recipient({ name: null, email: "ana@example.org" })], subject: "Where" },
+      );
+      expect((await controller.send()).ok).toBe(true);
+      const where = () => server.emails.find((email) => email.subject === "Where" && !email.mailboxIds[MAILBOX.inbox])!;
+      if (after) await vi.waitFor(() => expect(where().mailboxIds).toEqual({ [MAILBOX.sent]: true }));
+      else await vi.waitFor(() => expect(onNotMoved).toHaveBeenCalledTimes(1));
+      expect(where().keywords.$draft).toBeUndefined();
+      await controller.settled;
+      expect(onNotMoved).toHaveBeenCalledTimes(after ? 0 : 1);
+    });
+
+    it("keeps the drafts of a sent message reserved while it moves the message", async () => {
+      const { controller, client } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Moving" });
+      onSubmit(client, (go) => go(), (args) => ({ ...args, onSuccessUpdateEmail: undefined }));
+      const call = client.call.bind(client);
+      const gate = deferred<void>();
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        if (name === "Email/get") await gate.promise;
+        return call(name, args, signal);
+      });
+      expect((await controller.send()).ok).toBe(true);
+      let settled = false;
+      void controller.settled.then(() => (settled = true));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(settled).toBe(false);
+      gate.resolve();
+      await vi.waitFor(() => expect(settled).toBe(true));
+    });
+
+    it("keeps the drafts of a sent message reserved while it tries to remove them", async () => {
+      const { controller, client, server } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "One" });
+      await controller.save();
+      const first = controller.getState().draftId!;
+      controller.update({ subject: "Two" });
+      const call = client.call.bind(client);
+      let refusals = 2;
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        if (name === "Email/set" && "destroy" in args && refusals-- > 0) throw new TypeError("offline");
+        return call(name, args, signal);
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      try {
+        expect((await controller.send()).ok).toBe(true);
+        let settled = false;
+        void controller.settled.then(() => (settled = true));
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(4000);
+        await vi.waitFor(() => expect(settled).toBe(true));
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(server.emails.some((email) => email.id === first)).toBe(false);
     });
 
     it("keeps the drafts of a sent message from being opened until they are gone", async () => {

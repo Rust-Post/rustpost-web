@@ -47,6 +47,8 @@ export interface ProtectedInput {
   folders?: () => SentFolders;
   /** Says that a message that went out stays in Drafts. */
   notMoved?: () => void;
+  /** Reads the folders again. */
+  refreshFolders?: () => Promise<void>;
   /** Keys the person chose in the send dialogs (a changed key kept or replaced). */
   chosen?: Map<string, KeyCandidate>;
   now?: number;
@@ -297,7 +299,8 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     }
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
     // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
-    if (!(main in (followed?.updated ?? {}))) moveToSent(store.client, accountId, main, input.folders ?? (() => input), AbortSignal.timeout(30_000)).catch(() => input.notMoved?.());
+    const folders = input.folders ?? (() => input);
+    if (!(main in (followed?.updated ?? {})) || !folders().sent) moveToSent(store.client, accountId, main, folders, AbortSignal.timeout(30_000), input.refreshFolders).catch(() => input.notMoved?.());
     // The server removes the copies for Bcc that it sent, if it gets to it.
     tidyUp(store, imported.filter((id) => id !== main && !followed?.destroyed?.includes(id)));
     const failed = [
