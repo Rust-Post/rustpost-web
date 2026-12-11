@@ -5,7 +5,7 @@
  * message with Bcc recipients becomes one message for To and Cc (the Sent
  * copy) and one per Bcc recipient, each with an explicit envelope.
  */
-import type { EmailAddress, Id, Identity, KeyCandidate, KeyType } from "@rustpost/jmap-client";
+import type { EmailAddress, Id, Identity, KeyCandidate, KeyType, SetError } from "@rustpost/jmap-client";
 import { htmlDocument, htmlToText, inlineCids, prepareEmailHtml } from "../compose/html.ts";
 import { fromBase64 } from "./mime/bytes.ts";
 import { buildPayload, buildPgpEncrypted, buildPgpSigned, buildSmimeEnveloped, buildSmimeSigned, type BuildAttachment, type MessageFields } from "./mime/build.ts";
@@ -53,7 +53,7 @@ export type CryptoProblem =
 
 export type ProtectedSendOutcome =
   /** `failed`: recipients it did not go out to. */
-  | { ok: true; emailId: Id; failed: string[] }
+  | { ok: true; /** Null when it is not known. */ emailId: Id | null; failed: string[] }
   | { ok: false; problem: CryptoProblem }
   | { ok: false; setError: { type: string; description?: string } }
   | { ok: false; error: unknown };
@@ -254,32 +254,54 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     });
     stopIfGivenUp(signal);
     const result = await batch.send(signal);
-    const importResponse = result.get(imported);
+    type Submitted = { created?: Record<string, unknown> | null; notCreated?: Record<string, SetError> | null };
+    const wentOut = ({ created }: Submitted) => Object.keys(create).some((id) => created?.[id]);
+    const failed = ({ created }: Submitted) => [
+      ...(create.s1 && !created?.s1 ? visible.map((address) => address.email) : []),
+      ...copies.filter((_, index) => !created?.[`s${index + 2}`]).map((copy) => copy.address),
+    ];
+    let importResponse: ReturnType<typeof result.get<"Email/import">>;
+    try {
+      importResponse = result.get(imported);
+    } catch (error) {
+      // It can have failed after it stored the message, which went out then.
+      const submission = result.get(submitted);
+      if (wentOut(submission)) return { ok: true, emailId: null, failed: failed(submission) };
+      throw error;
+    }
     const main = importResponse.created?.d1;
-    const submission = result.get(submitted);
     const createdIds = Object.values(importResponse.created ?? {}).map((created) => created.id);
+    const submission = await (async (): Promise<Submitted> => {
+      try {
+        return result.get(submitted);
+      } catch (error) {
+        // It can have failed after the message went out, at least to some. Their submissions are recorded.
+        const { list } = await store.client.call("EmailSubmission/get", { accountId, ids: null, properties: ["id", "emailId"] }, signal);
+        const recorded = Object.entries(create).filter(([, { emailId }]) => list.some((sent) => sent.emailId === importResponse.created?.[emailId.slice(1)]?.id));
+        if (recorded.length === 0) throw error;
+        return { created: Object.fromEntries(recorded) };
+      }
+    })();
     const [first] = Object.keys(create);
-    if (!main || !Object.keys(create).some((id) => submission.created?.[id])) {
+    if (!main || !wentOut(submission)) {
       // The message did not go out: remove what was stored, keep the composer open (section 5.6).
       if (createdIds.length > 0) tidyUp(store, { destroy: createdIds });
       return { ok: false, setError: importResponse.notCreated?.d1 ?? submission.notCreated?.[first!] ?? { type: "serverFail" } };
     }
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
-    // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc were refused, it goes there on its own.
-    if (!submission.created?.s1) tidyUp(store, { update: { [main.id]: sentPatch } });
-    const bccFailed = copies.filter((_, index) => !submission.created?.[`s${index + 2}`]).map((copy) => copy.address);
-    const failed = [...(create.s1 && !submission.created?.s1 ? visible.map((address) => address.email) : []), ...bccFailed];
-    if (bccFailed.length > 0) {
-      const leftovers = copies.map((_, index) => importResponse.created?.[`b${index + 1}`]?.id).filter((id, index): id is string => Boolean(id) && !submission.created?.[`s${index + 2}`]);
-      if (leftovers.length > 0) tidyUp(store, { destroy: leftovers });
-    }
+    // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
+    if (!(main.id in (result.implicit(submitted, "Email/set")?.updated ?? {}))) tidyUp(store, { update: { [main.id]: sentPatch } });
+    // The server removes the copies for Bcc that it sent, if it gets to it.
+    const removed = result.implicit(submitted, "Email/set")?.destroyed ?? [];
+    const leftovers = createdIds.filter((id) => id !== main.id && !removed.includes(id));
+    if (leftovers.length > 0) tidyUp(store, { destroy: leftovers });
     // Pin looked-up keys (section 7.5); local users' keys are never pinned.
     for (const [address, candidate] of recipients) {
       if (["wkd", "vks", "contact", "directory"].includes(candidate.source)) {
         void store.savePeer({ type: input.type, email: address, publicKey: candidate.publicKey, chain: candidate.chain, source: "lookup" }).catch(() => {});
       }
     }
-    return { ok: true, emailId: main.id, failed };
+    return { ok: true, emailId: main.id, failed: failed(submission) };
   } catch (error) {
     return { ok: false, error };
   }

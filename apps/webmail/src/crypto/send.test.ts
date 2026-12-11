@@ -112,6 +112,75 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(await sendProtected(store, input({}))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
   }, 60_000);
 
+  it("tidies Drafts when the server sent the message and did not", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const batch = store.client.batch.bind(store.client);
+    vi.spyOn(store.client, "batch").mockImplementation(() => {
+      const real = batch();
+      const call = real.call.bind(real);
+      real.call = ((name: never, args: object) => call(name, { ...args, onSuccessUpdateEmail: undefined, onSuccessDestroyEmail: undefined } as never)) as typeof real.call;
+      return real;
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, failed: [] });
+    const stored = () => server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    await vi.waitFor(() => expect(stored().map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.sent]]));
+  }, 60_000);
+
+  it.each([
+    ["all of it went out", ["s1", "s2"], { ok: true, failed: [] }],
+    ["only To went out", ["s1"], { ok: true, failed: ["cy@remote.test"] }],
+    ["only the copy for Bcc went out", ["s2"], { ok: true, failed: ["bo@remote.test"] }],
+    ["nothing went out", [], { ok: false, error: expect.anything() as unknown }],
+  ].flatMap((story) => ["EmailSubmission/set", "Email/import"].map((failing) => [...story, failing] as [string, string[], object, string])))("knows what went out when the server fails: %s", async (_name, went, expected, failing) => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const batch = store.client.batch.bind(store.client);
+    vi.spyOn(store.client, "batch").mockImplementation(() => {
+      const real = batch();
+      const names: string[] = [];
+      const call = real.call.bind(real);
+      real.call = ((name: string, args: { create?: object }) => {
+        names.push(name);
+        if (name !== "EmailSubmission/set") return call(name as never, args as never);
+        return call(name as never, { ...args, create: Object.fromEntries(Object.entries(args.create!).filter(([id]) => went.includes(id))) } as never);
+      }) as typeof real.call;
+      const send = real.send.bind(real);
+      real.send = async (...args) => {
+        const result = await send(...args);
+        const get = result.get.bind(result);
+        result.get = ((handle: { callId: string }) => {
+          if (names[Number(handle.callId.slice(1))] === failing) throw new Error("serverFail");
+          return get(handle as never);
+        }) as typeof result.get;
+        return result;
+      };
+      return real;
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject(expected);
+  }, 60_000);
+
+  it("gives up tidying after some time, also while it waits for the session", async () => {
+    const { store, input } = await setup({ canSend: false });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    const send = store.client.send.bind(store.client);
+    let session: ReturnType<typeof vi.spyOn> | undefined;
+    vi.spyOn(store.client, "send").mockImplementation(async (calls, signal) => {
+      const result = await send(calls, signal);
+      if (calls.some(([name]) => name === "EmailSubmission/set")) {
+        // The session changed with this answer, and cannot be fetched.
+        store.client.forgetSession();
+        session = vi.spyOn(store.client.http, "get").mockImplementation(() => new Promise(() => {}));
+      }
+      return result;
+    });
+    expect(await sendProtected(store, input({}))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
+    await vi.waitFor(() => expect(session).toHaveBeenCalledWith("/jmap/session", limit.signal));
+    timeout.mockRestore();
+  }, 60_000);
+
   it("looks up no keys once it is given up", async () => {
     const { store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);

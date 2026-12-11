@@ -1,4 +1,4 @@
-import { NetworkError, ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
+import { NetworkError, ProblemError, type EmailAddress, type EmailSubmission, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
 import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml, shownCids } from "./html.ts";
 
@@ -64,7 +64,7 @@ export type CloseOutcome =
 export type Notice = { text: string; kind?: SendProblem } | { crypto: CryptoProblem };
 
 export type SendOutcome =
-  | { ok: true; emailId: Id; /** Recipients it did not go out to. */ failed?: string[] }
+  | { ok: true; /** Null when it is not known. */ emailId: Id | null; /** Recipients it did not go out to. */ failed?: string[] }
   | { ok: false; crypto: CryptoProblem }
   | { ok: false; problem: SendProblem }
   | { ok: false; setError: SetError }
@@ -174,6 +174,8 @@ export function newContentId(): string {
  *    When the answer to sending the stored draft is lost, that draft may be the
  *    sent message: it is looked up before it is sent again or destroyed. If it
  *    went out and was changed since, the person is told before it goes again.
+ *    Only the server's record of what it sent tells, and only of this time: a
+ *    reopened draft can have been sent before.
  * 7. Over is over: after it was sent, discarded or closed, nothing is sent or
  *    saved any more. The same goes for an attempt that took too long.
  * 8. What to send or destroy is decided after the last wait, not before: the
@@ -189,9 +191,12 @@ export class DraftController {
   #saving: Promise<boolean> | null = null;
   #sending: Promise<SendOutcome> | null = null;
   #sent = false;
-  /** The version that was sent without an answer (rule 6), and the folder that sending it takes it out of. */
-  #doubt: { id: Id; from: Id | null } | null = null;
-  /** That version, when it turned out to have gone out and the person still has to be told. */
+  /** The versions that were sent without an answer (rule 6). */
+  readonly #doubts = new Set<Id>();
+  /** The reopened draft, until it is known what the server had sent before, and the submissions of that. */
+  #reopened: Id | null;
+  readonly #sentBefore = new Set<Id>();
+  /** One of them that turned out to have gone out, when the person still has to be told. */
   #untold: Id | null = null;
   #securityChosen = false;
   #disposed = false;
@@ -223,6 +228,7 @@ export class DraftController {
       sending: false,
       notice: null,
     };
+    this.#reopened = initial.draftId ?? null;
     if (initial.draftId) this.#stored.set(initial.draftId, new Set());
   }
 
@@ -358,28 +364,60 @@ export class DraftController {
 
   /** Destroys the stored versions that `pick` answers, asked again after a wait (rule 8). Fails when one is left. */
   async #destroy(pick: () => Id[]): Promise<void> {
-    if (this.#doubt && pick().includes(this.#doubt.id)) await this.#lookUp();
+    if (pick().some((id) => this.#doubts.has(id))) await this.#lookUp();
     const doomed = pick();
     if (doomed.length === 0) return;
     const response = await within(DESTROY_TIMEOUT_MS, (signal) => this.#env.client.call("Email/set", { accountId: this.#env.accountId, destroy: doomed }, signal));
     const gone = (id: Id) => response.destroyed?.includes(id) || response.notDestroyed?.[id]?.type === "notFound";
     for (const id of doomed.filter(gone)) {
       this.#stored.delete(id);
-      if (this.#doubt?.id === id) this.#doubt = null;
+      this.#doubts.delete(id);
     }
     if (doomed.some((id) => this.#stored.has(id))) throw new Error("a stored version is left");
   }
 
-  /** Looks up the version that was sent without an answer: if it went out, it is no draft, and the person has to be told. Fails while that cannot be known. */
+  /** Looks up the versions that were sent without an answer: one that went out is no draft, and the person has to be told. Fails while that cannot be known. */
   async #lookUp(): Promise<void> {
-    if (!this.#doubt) return;
-    const { id, from } = this.#doubt;
-    const { list } = await within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("Email/get", { accountId: this.#env.accountId, ids: [id], properties: ["id", "keywords", "mailboxIds"] }, signal));
-    // Another program can have stored a draft without `$draft`, so it has to be out of Drafts too.
-    if (!list.some((email) => !email.keywords.$draft && !(from && email.mailboxIds[from]))) return;
-    this.#doubt = null;
-    this.#untold = id;
-    this.#stored.delete(id);
+    if (this.#doubts.size === 0) return;
+    for (const { id, emailId } of await this.#submissions()) {
+      if (this.#sentBefore.has(id) || !this.#doubts.delete(emailId)) continue;
+      // The version that the composer holds counts most: after another one, it would be sent again.
+      if (!this.#untold || this.#untold !== this.#state.draftId) this.#untold = emailId;
+      this.#stored.delete(emailId);
+      this.#moveToSent(emailId);
+    }
+  }
+
+  /** The server's record of what it sent, oldest first. The folder and keywords of an email prove nothing: other programs change them too. */
+  async #submissions(): Promise<Pick<EmailSubmission, "id" | "emailId">[]> {
+    const { list } = await within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("EmailSubmission/get", { accountId: this.#env.accountId, ids: null, properties: ["id", "emailId"] }, signal));
+    return list;
+  }
+
+  /** What sending changes in the email. */
+  #sentPatch(): Record<string, true | null> {
+    const drafts = this.#env.mailbox("drafts");
+    const sent = this.#env.mailbox("sent");
+    return { ...(drafts && sent ? { [`mailboxIds/${drafts}`]: null, [`mailboxIds/${sent}`]: true } : {}), "keywords/$draft": null };
+  }
+
+  /** For a message that went out when the server may not have got to that: in Drafts it would look like a draft. Elsewhere the person may have put it. */
+  #moveToSent(id: Id): void {
+    const { client, accountId, mailbox } = this.#env;
+    within(DESTROY_TIMEOUT_MS, async (signal) => {
+      const { list } = await client.call("Email/get", { accountId, ids: [id], properties: ["id", "mailboxIds"] }, signal);
+      if (list.some((email) => email.mailboxIds[mailbox("drafts") ?? ""])) await client.call("Email/set", { accountId, update: { [id]: this.#sentPatch() } }, signal);
+    })
+      .catch(() => {})
+      .then(() => this.#env.onSaved?.());
+  }
+
+  /** The answer to sending `id` is lost (rule 6). */
+  async #unanswered(id: Id | null, error: unknown): Promise<SendOutcome> {
+    if (id) this.#doubts.add(id);
+    const now = await this.#earlierSend().catch(() => null);
+    if (now) return now;
+    throw error;
   }
 
   /** Whether an earlier send went out after all: as the message is now, or before it was changed. Null when it did not. */
@@ -554,8 +592,15 @@ export class DraftController {
     this.#set({ sending: true });
     if (this.#saving) await this.#saving.catch(() => {});
     if (this.#lacking()) await this.#prepare();
-    const earlier = this.#doubt || this.#untold ? await this.#earlierSend() : null;
+    const earlier = this.#doubts.size > 0 || this.#untold ? await this.#earlierSend() : null;
     if (earlier) return earlier;
+    if (this.#reopened && this.#reopened === this.#state.draftId && !this.#state.dirty) {
+      const before = await this.#submissions().catch(() => null);
+      // Nothing was sent: not the error of a request that may have arrived.
+      if (!before) return { ok: false, setError: { type: "serverFail" } };
+      for (const { id } of before) this.#sentBefore.add(id);
+      this.#reopened = null;
+    }
     // From here to the request nothing waits (rule 8).
     if (this.#disposed) throw new Error("the message is over");
     const problem = this.problem();
@@ -564,8 +609,6 @@ export class DraftController {
     const state = this.#state;
     const version = this.#version;
     const keys = this.#storable();
-    const drafts = this.#env.mailbox("drafts")!;
-    const sent = this.#env.mailbox("sent");
     const identity = this.identity()!;
     const current = Boolean(state.draftId) && !state.dirty;
     const batch = this.#env.client.batch();
@@ -573,33 +616,46 @@ export class DraftController {
     const submit = batch.call("EmailSubmission/set", {
       accountId: this.#env.accountId,
       create: { s1: { identityId: identity.id, emailId: current ? state.draftId! : "#d1" } },
-      onSuccessUpdateEmail: {
-        "#s1": {
-          ...(sent ? { [`mailboxIds/${drafts}`]: null, [`mailboxIds/${sent}`]: true } : {}),
-          "keywords/$draft": null,
-        },
-      },
+      onSuccessUpdateEmail: { "#s1": this.#sentPatch() },
     });
     let result: Awaited<ReturnType<typeof batch.send>>;
     try {
       result = await within(SEND_TIMEOUT_MS, (signal) => batch.send(signal));
     } catch (error) {
-      if (current) this.#doubt = { id: state.draftId!, from: sent ? drafts : null };
-      const now = await this.#earlierSend().catch(() => null);
-      if (now) return now;
-      throw error;
+      return this.#unanswered(current ? state.draftId : null, error);
     }
+    let failure: unknown;
+    const submitted = () => {
+      try {
+        return result.get(submit);
+      } catch (error) {
+        failure = error;
+        return null;
+      }
+    };
     let emailId = state.draftId;
     if (store) {
-      const stored = result.get(store);
+      let stored: ReturnType<typeof result.get<"Email/set">>;
+      try {
+        stored = result.get(store);
+      } catch (error) {
+        // It can have failed after it stored the message, which went out then.
+        if (submitted()?.created?.s1) return { ok: true, emailId: null };
+        throw error;
+      }
       const created = stored.created?.d1;
       if (!created) return { ok: false, setError: stored.notCreated?.d1 ?? { type: "serverFail" } };
       emailId = created.id;
       // The fields can change while the message is on its way.
       this.#saved(created.id, version, keys);
     }
-    const submission = result.get(submit);
-    if (submission.created?.s1) return { ok: true, emailId: emailId! };
+    const submission = submitted();
+    // It can have failed after the message went out.
+    if (!submission) return this.#unanswered(emailId, failure);
+    if (submission.created?.s1) {
+      if (!(emailId! in (result.implicit(submit, "Email/set")?.updated ?? {}))) this.#moveToSent(emailId!);
+      return { ok: true, emailId: emailId! };
+    }
     const refused = submission.notCreated?.s1 ?? { type: "serverFail" };
     if (current && refused.properties?.includes("emailId")) {
       // The stored draft is gone, destroyed elsewhere: the message is stored nowhere now.

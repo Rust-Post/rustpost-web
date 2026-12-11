@@ -805,7 +805,7 @@ class MailAccount {
         return [[name, this.#identitySet(args)]];
       case "EmailSubmission/get": {
         const ids = args.ids as string[] | null | undefined;
-        const list = this.submissions.filter((submission) => !ids || ids.includes(submission.id));
+        const list = this.submissions.filter((submission) => !ids || ids.includes(submission.id)).map((submission) => this.#pick(submission, args.properties));
         return [[name, { accountId: this.id, state: `s${state}`, list, notFound: [] }]];
       }
       case "EmailSubmission/set":
