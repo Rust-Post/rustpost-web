@@ -1165,8 +1165,8 @@ export class MailStore {
     return { ok: true, id: created?.id ?? Object.keys(response.updated ?? {})[0] ?? response.destroyed?.[0] ?? "" };
   }
 
-  async reloadMailboxes(): Promise<void> {
-    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() });
+  async reloadMailboxes(signal?: AbortSignal): Promise<void> {
+    const response = await this.client.call("Mailbox/get", { accountId: this.accountId, ids: null, properties: this.#mailboxProperties() }, signal);
     this.#mailboxState = response.state;
     this.#set({ mailboxes: response.list });
   }

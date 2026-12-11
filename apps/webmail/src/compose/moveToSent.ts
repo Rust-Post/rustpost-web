@@ -37,11 +37,11 @@ export function isStateMismatch(error: unknown): boolean {
  * Fails when it stays in Drafts, also for want of a Sent folder. `refresh`
  * reads the folders again before another try.
  */
-export async function moveToSent(client: JmapClient, accountId: Id, id: Id, folders: () => SentFolders, signal: AbortSignal, refresh?: () => Promise<void>): Promise<void> {
+export async function moveToSent(client: JmapClient, accountId: Id, id: Id, folders: () => SentFolders, signal: AbortSignal, refresh?: (signal: AbortSignal) => Promise<void>): Promise<void> {
   // Mail can change between the two requests, and the folders too: then it is looked at again.
   for (let tries = 0; tries < TRIES; tries++) {
     // Within the time of the move: one that does not answer is given up.
-    if (tries > 0 && refresh) await Promise.race([refresh(), given(signal)]);
+    if (tries > 0 && refresh) await Promise.race([refresh(signal), given(signal)]);
     const { list, state } = await client.call("Email/get", { accountId, ids: [id], properties: ["id", "mailboxIds"] }, signal);
     if (!list.some((email) => email.mailboxIds[folders().drafts ?? ""])) return;
     const where = folders();

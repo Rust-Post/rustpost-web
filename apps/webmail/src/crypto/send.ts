@@ -48,7 +48,7 @@ export interface ProtectedInput {
   /** Says that a message that went out stays in Drafts. */
   notMoved?: () => void;
   /** Reads the folders again. */
-  refreshFolders?: () => Promise<void>;
+  refreshFolders?: (signal: AbortSignal) => Promise<void>;
   /** Keys the person chose in the send dialogs (a changed key kept or replaced). */
   chosen?: Map<string, KeyCandidate>;
   now?: number;

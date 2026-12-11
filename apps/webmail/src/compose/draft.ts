@@ -121,7 +121,7 @@ export interface DraftEnvironment {
   /** A message went out and stays in Drafts: it could not be moved to Sent. */
   onNotMoved?: () => void;
   /** Reads the folders again, when the ones known may be out of date. */
-  refreshFolders?: () => Promise<void>;
+  refreshFolders?: (signal: AbortSignal) => Promise<void>;
   protected?: ProtectedHooks;
   /** The bytes of an uploaded attachment (signing downloads what it signs). */
   download?: (blobId: Id, name: string, type: string, signal?: AbortSignal) => Promise<Blob>;
@@ -363,10 +363,13 @@ export class DraftController {
     return this.#env;
   }
 
-  /** Whether `id` is a stored version of this message. */
+  /** Whether `id` is a stored version of this message, or the message that went out, while it may still look like a draft. */
   holds(id: Id): boolean {
-    return this.#stored.has(id);
+    return this.#stored.has(id) || this.#inDrafts.has(id);
   }
+
+  /** What went out and is in Drafts until it is moved; it stays there if that fails. */
+  readonly #inDrafts = new Set<Id>();
 
   /** Whether leaving now would lose something: closing would be refused or would have to save first. */
   get unsaved(): boolean {
@@ -467,8 +470,12 @@ export class DraftController {
 
   /** Moves what went out to Sent, if the server did not; the drafts of the message stay reserved until then (`settled`). */
   #moveToSent(id: Id): void {
+    this.#inDrafts.add(id);
     const moving = within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal, this.#env.refreshFolders))
-      .catch(() => this.#env.onNotMoved?.())
+      .then(
+        () => void this.#inDrafts.delete(id),
+        () => this.#env.onNotMoved?.(),
+      )
       .then(() => this.#env.onSaved?.());
     this.#moving = Promise.all([this.#moving, moving]).then(() => {});
   }

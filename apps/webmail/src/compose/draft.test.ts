@@ -1532,8 +1532,11 @@ describe("DraftController", () => {
       await controller.save();
       const id = controller.getState().draftId!;
       await client.call("EmailSubmission/set", { accountId: ACCOUNT_ID, create: { s1: { identityId: "I1", emailId: id } } });
-      const moving = moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.drafts, sent: "Mgone" }), AbortSignal.timeout(50), () => new Promise(() => {}));
+      const given: AbortSignal[] = [];
+      const moving = moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.drafts, sent: "Mgone" }), AbortSignal.timeout(50), (signal) => (given.push(signal), new Promise(() => {})));
       await expect(moving).rejects.toBeTruthy();
+      // Its request is given up too.
+      expect(given.map((signal) => signal.aborted)).toEqual([true]);
     });
 
     it("keeps the drafts of a sent message reserved for good when they cannot be removed", async () => {
@@ -1563,6 +1566,28 @@ describe("DraftController", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it("holds a message that went out while it is still in Drafts", async () => {
+      const { controller, client, online, draftId } = await lost({ arrived: true, look: "fails" });
+      await client.call("Email/set", { accountId: ACCOUNT_ID, update: { [draftId]: { mailboxIds: { [MAILBOX.drafts]: true }, "keywords/$draft": true } } });
+      const call = client.call.bind(client);
+      const gate = deferred<void>();
+      let moving = false;
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        if (name === "Email/get" && "ids" in args && args.ids?.includes(draftId)) {
+          moving = true;
+          await gate.promise;
+        }
+        return call(name, args, signal);
+      });
+      online();
+      expect((await controller.send()).ok).toBe(true);
+      await vi.waitFor(() => expect(moving).toBe(true));
+      // It cannot be opened as a draft meanwhile.
+      expect(controller.holds(draftId)).toBe(true);
+      gate.resolve();
+      await vi.waitFor(() => expect(controller.holds(draftId)).toBe(false));
     });
 
     it("keeps the drafts of a sent message reserved while it moves the message", async () => {
