@@ -405,9 +405,12 @@ export class DraftController {
         // Read before the look: one that goes out after it changes the mail (rule 9).
         const mail = await within(LOOK_TIMEOUT_MS, (signal) => client.call("Email/get", { accountId, ids: this.#reopened ? [this.#reopened] : [], properties: ["id", "mailboxIds", "keywords"] }, signal));
         ifInState = mail.state;
-        // The reopened draft can be sent from elsewhere.
+        // The reopened draft can be sent from elsewhere: the server's record tells, as it does not tell one put away.
         const { drafts } = this.#folders();
-        if (drafts && mail.list.some((email) => !email.mailboxIds[drafts] && !email.keywords.$draft)) this.#stored.delete(this.#reopened!);
+        if (drafts && mail.list.some((email) => !email.mailboxIds[drafts] && !email.keywords.$draft)) {
+          const { list } = await within(LOOK_TIMEOUT_MS, (signal) => client.call("EmailSubmission/get", { accountId, ids: null, properties: ["id", "emailId"] }, signal));
+          if (list.some(({ emailId }) => emailId === this.#reopened)) this.#stored.delete(this.#reopened!);
+        }
         if (this.#doubts.length > 0) await this.#look();
       }
       const doomed = pick();
@@ -433,9 +436,11 @@ export class DraftController {
    */
   async #look(): Promise<string> {
     const ask = (ids: Id[] | null) => within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("EmailSubmission/get", { accountId: this.#env.accountId, ids, properties: ["id", "emailId"] }, signal));
+    // Those in doubt now: one that comes meanwhile is for the next look.
+    const settled = [...this.#doubts];
     const { state } = await ask([]);
     // Nothing went out since they were sent. They still can.
-    if (this.#doubts.every(({ asked }) => asked === state)) return state;
+    if (settled.every(({ asked }) => asked === state)) return state;
     const record = await ask(null);
     const sent = new Set(record.list.map(({ emailId }) => emailId));
     for (const { main, submitted, content } of this.#doubts) {
@@ -445,7 +450,7 @@ export class DraftController {
       this.#moveToSent(main);
     }
     // The server refuses the others from now on.
-    this.#doubts = this.#doubts.filter(({ asked }) => asked === record.state);
+    this.#doubts = this.#doubts.filter((doubt) => !settled.includes(doubt) || doubt.asked === record.state);
     return record.state;
   }
 
@@ -454,7 +459,7 @@ export class DraftController {
   }
 
   #moveToSent(id: Id): void {
-    within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, this.#folders(), signal))
+    within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal))
       .catch(() => {})
       .then(() => this.#env.onSaved?.());
   }

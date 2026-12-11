@@ -371,7 +371,11 @@ async function run(seed: number, stats: Record<string, number>) {
       if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
       return;
     }
-    if (outcome.untold) gone = true;
+    if (outcome.untold) {
+      // What the server sent, as the composer shows it.
+      if (!world.sent.some((message) => same(message.content, content()))) failures.push(`closing says ${JSON.stringify(content())} was sent, which was not`);
+      gone = true;
+    }
     if (outcome.sent && !gone) failures.push("closing says the message was sent, sending does not");
     closed = true;
     stats.closed = (stats.closed ?? 0) + 1;

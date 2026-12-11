@@ -293,7 +293,7 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     }
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
     // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc or the move were refused, it goes there on its own.
-    if (!(main in (followed?.updated ?? {}))) moveToSent(store.client, accountId, main, input, AbortSignal.timeout(30_000)).catch(() => {});
+    if (!(main in (followed?.updated ?? {}))) moveToSent(store.client, accountId, main, () => input, AbortSignal.timeout(30_000)).catch(() => {});
     // The server removes the copies for Bcc that it sent, if it gets to it.
     tidyUp(store, imported.filter((id) => id !== main && !followed?.destroyed?.includes(id)));
     const failed = [

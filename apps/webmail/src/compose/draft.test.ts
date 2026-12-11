@@ -5,6 +5,7 @@ import { deferred } from "../test/deferred.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { recipient } from "./addresses.ts";
 import { DraftController, type ProtectedHooks, type Timers } from "./draft.ts";
+import { moveToSent } from "./moveToSent.ts";
 
 /** Timers that only fire when the test says so: no real waiting, no flakiness. */
 function manualTimers() {
@@ -1361,13 +1362,17 @@ describe("DraftController", () => {
       expect(server.submissions).toHaveLength(1);
     });
 
-    it.each(["discard", "send"] as const)("destroys the draft it came from also outside Drafts (%s)", async (act) => {
+    it.each([
+      ["discard", true],
+      ["send", true],
+      ["discard", false],
+    ] as const)("destroys the draft it came from also outside Drafts (%s, still marked: %s)", async (act, marked) => {
       const { controller: first, client, server, clock } = setup();
       const to = [recipient({ name: null, email: "ana@example.org" })];
       first.update({ to, subject: "Plan" });
       await first.save();
       const draftId = first.getState().draftId!;
-      await client.call("Email/set", { accountId: ACCOUNT_ID, update: { [draftId]: { mailboxIds: { [MAILBOX.archive]: true } } } });
+      await client.call("Email/set", { accountId: ACCOUNT_ID, update: { [draftId]: { mailboxIds: { [MAILBOX.archive]: true }, ...(marked ? {} : { "keywords/$draft": null }) } } });
       const again = new DraftController(
         { client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : MAILBOX.sent), identities: () => identities(), timers: clock.timers },
         { draftId, to, subject: "Plan" },
@@ -1419,6 +1424,56 @@ describe("DraftController", () => {
       gate.resolve();
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(server.emails.flatMap(({ id, subject }) => (["Plan", "Plan, changed"].includes(subject ?? "") ? [id] : []))).toEqual([again.getState().draftId]);
+    });
+
+    it("leaves a message in doubt that is sent while it looks for an earlier one", async () => {
+      const { controller, client, server, draftId } = await lost({ arrived: false });
+      const other = server.emails.find((email) => email.from?.[0]?.email === "demo@rustpost.test" && email.mailboxIds[MAILBOX.sent])!;
+      const elsewhere = () => client.call("EmailSubmission/set", { accountId: ACCOUNT_ID, create: { s1: { identityId: "I1", emailId: other.id } } });
+      await elsewhere();
+      const call = client.call.bind(client);
+      const held = deferred<void>();
+      let hold = true;
+      let offline = false;
+      vi.spyOn(client, "call").mockImplementation(async (name, args, signal) => {
+        if (name === "EmailSubmission/get" && offline) throw new TypeError("offline");
+        const answer = await call(name, args, signal);
+        // The answer of the closing's look comes late, as the server had it then.
+        if (name === "EmailSubmission/get" && (args as { ids: unknown }).ids === null && hold) {
+          hold = false;
+          await held.promise;
+        }
+        return answer;
+      });
+      const closing = controller.closeWhile(() => false);
+      await vi.waitFor(() => expect(hold).toBe(false));
+      await elsewhere();
+      controller.update({ subject: "Lost, changed" });
+      onSubmit(client, async (go) => {
+        await go();
+        offline = true;
+        return offline ? Promise.reject(new TypeError("network")) : go();
+      });
+      expect((await controller.send()).ok).toBe(false);
+      held.resolve();
+      await closing;
+      offline = false;
+      expect(await controller.send()).toMatchObject({ ok: true });
+      expect(server.submissions.filter(({ emailId }) => emailId !== other.id && emailId !== draftId)).toHaveLength(1);
+    });
+
+    it("moves what went out to Sent with the folders as they are by then", async () => {
+      const { controller, client, server } = setup();
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "Moved late" });
+      await controller.save();
+      const id = controller.getState().draftId!;
+      await client.call("EmailSubmission/set", { accountId: ACCOUNT_ID, create: { s1: { identityId: "I1", emailId: id } } });
+      // A Sent folder that is gone at first.
+      let asked = 0;
+      const folders = () => ({ drafts: MAILBOX.drafts, sent: asked++ < 2 ? "Mgone" : MAILBOX.sent });
+      await moveToSent(client, ACCOUNT_ID, id, folders, new AbortController().signal);
+      expect(server.emails.find((email) => email.id === id)!.mailboxIds).toEqual({ [MAILBOX.sent]: true });
+      await expect(moveToSent(client, ACCOUNT_ID, id, () => ({ drafts: MAILBOX.sent, sent: "Mgone" }), new AbortController().signal)).rejects.toThrow("not moved");
     });
 
     it("closes also when it cannot find out", async () => {

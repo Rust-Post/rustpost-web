@@ -22,16 +22,17 @@ export function isStateMismatch(error: unknown): boolean {
  * Does it for a message that went out, when the server may not have: in Drafts
  * it would look like a draft. One that is elsewhere stays where it was put.
  */
-export async function moveToSent(client: JmapClient, accountId: Id, id: Id, folders: SentFolders, signal: AbortSignal): Promise<void> {
-  // Mail can change between the two requests: then it is looked at again.
+export async function moveToSent(client: JmapClient, accountId: Id, id: Id, folders: () => SentFolders, signal: AbortSignal): Promise<void> {
+  // Mail can change between the two requests, and the folders too: then it is looked at again.
   for (let tries = 0; tries < TRIES; tries++) {
     const { list, state } = await client.call("Email/get", { accountId, ids: [id], properties: ["id", "mailboxIds"] }, signal);
-    if (!list.some((email) => email.mailboxIds[folders.drafts ?? ""])) return;
+    if (!list.some((email) => email.mailboxIds[folders().drafts ?? ""])) return;
     try {
-      await client.call("Email/set", { accountId, ifInState: state, update: { [id]: sentPatch(folders) } }, signal);
-      return;
+      const response = await client.call("Email/set", { accountId, ifInState: state, update: { [id]: sentPatch(folders()) } }, signal);
+      if (!response.notUpdated?.[id]) return;
     } catch (error) {
       if (!isStateMismatch(error)) throw error;
     }
   }
+  throw new Error("not moved to Sent");
 }
