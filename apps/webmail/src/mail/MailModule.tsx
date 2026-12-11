@@ -25,6 +25,7 @@ import { useLocale } from "../i18n/i18n.tsx";
 import { OutOfOfficeBar } from "../settings/out-of-office/OutOfOfficeBar.tsx";
 import { updateSettings, useSettings } from "../settings/store.ts";
 import { onIdentityChanged } from "../shell/identityEvents.ts";
+import { onNotesRemoved } from "../shell/noteEvents.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
 import { useToast } from "../shell/toasts.tsx";
@@ -65,6 +66,7 @@ export default function MailModule() {
     return startPolling({ refresh: () => store.refresh(), onError: store.report });
   }, [store]);
   useEffect(() => onIdentityChanged((identity) => store.applyIdentity(identity)), [store]);
+  useEffect(() => onNotesRemoved(() => store.notesRemoved()), [store]);
 
   return (
     <ComposeProvider store={store}>
@@ -140,14 +142,22 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     setSearchPlaceholder(currentName ? t`Search ${currentName}` : t`Search`);
   }, [currentName, setSearchPlaceholder, t]);
 
+  /** The search typed and not yet asked for: following a link, which comes later, does not let it take over. */
+  const pendingSearch = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null);
   // Debounced search within the current folder (the v1 server needs inMailbox).
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const run = () => {
+      pendingSearch.current = null;
       // Another list: what was open in the one before stays closed.
       if (searchText.trim() !== store.getState().search) setOpened(null);
       void store.setSearch(searchText);
-    }, 300);
-    return () => clearTimeout(timer);
+    };
+    const pending = { timer: setTimeout(run, 300), run };
+    pendingSearch.current = pending;
+    return () => {
+      clearTimeout(pending.timer);
+      if (pendingSearch.current === pending) pendingSearch.current = null;
+    };
   }, [searchText, store]);
 
   // Opening a message marks it read (not when several are selected).
@@ -194,6 +204,8 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     (id: Id) => {
       // Whatever the user does meanwhile (a key, a click: a dialog, a menu, a
       // new message, going back) is not for the message the link opens.
+      const typed = pendingSearch.current;
+      if (typed) clearTimeout(typed.timer);
       const waiting = new AbortController();
       const options = { capture: true, signal: waiting.signal };
       document.addEventListener("pointerdown", () => store.cancelLink(), options);
@@ -208,7 +220,10 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         .reveal(id, opening)
         .then((outcome) => {
           if (outcome === "gone") toast(t`This message no longer exists.`);
-          if (outcome !== "opened") return;
+          if (outcome !== "opened") {
+            if (typed && pendingSearch.current === typed) typed.run();
+            return;
+          }
           setOpened({ id, now: "open" });
           setNarrowView("message");
           setFocusId(id);
@@ -290,7 +305,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
           break;
         case "reply":
         case "replyAll":
-          if (single && !multiple && current?.role !== "drafts" && !store.areNotes([single])) run(() => compose.reply(single, action === "replyAll"));
+          if (single && !multiple && current?.role !== "drafts" && !store.fromAssistant(single)) run(() => compose.reply(single, action === "replyAll"));
           break;
         case "forward":
           if (single && !multiple && current?.role !== "drafts") run(() => compose.forward(single));

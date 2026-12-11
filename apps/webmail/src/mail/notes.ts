@@ -21,6 +21,14 @@ export function noteTitle(subject: string | null | undefined, kind: NoteKind): s
   return text.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase() ? text.slice(prefix.length).trim() : text;
 }
 
+/** The sender the server sets on every note: nobody's address. */
+const ASSISTANT_ADDRESS = "assistant@rustpost.invalid";
+
+/** Whether a message says an assistant sent it, so that there is nobody to reply to: known without asking what is a note. */
+export function fromAssistant(email: Pick<Email, "from"> | undefined): boolean {
+  return email?.from?.[0]?.email.toLowerCase() === ASSISTANT_ADDRESS;
+}
+
 export function isNotesFolder(mailbox: Pick<Mailbox, "isNotes"> | undefined | null): boolean {
   return mailbox?.isNotes === true;
 }
@@ -69,7 +77,7 @@ export interface NoteContext {
 
 export const NO_NOTE_CONTEXT: NoteContext = { note: null, sources: [], about: null };
 
-/** How many notes about a message are looked at, to skip those in the trash. */
+/** How many notes about a message are looked at at once, to skip those in the trash. */
 const ABOUT_LIMIT = 5;
 const LINKED_PROPERTIES = ["id", "subject", "receivedAt", "mailboxIds", "preview"] as const;
 
@@ -92,7 +100,8 @@ function isLinked(value: unknown): value is LinkedEmail {
 /**
  * One request for everything the reading pane shows around a message: whether
  * it is a note, with its sources, and the newest note about it. Back-references
- * chain the calls, so it is one round trip whatever the answers.
+ * chain the calls, so it is one round trip, unless the newest notes about the
+ * message are all in the trash.
  */
 export async function loadNoteContext(
   client: JmapClient,
@@ -115,18 +124,30 @@ export async function loadNoteContext(
   const order = new Map(own?.sources.map((id, index) => [id, index]));
   linked.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 
-  const notes = new Map(result.get(aboutNotes).list.filter(isNote).map((candidate) => [candidate.id, candidate]));
-  const emails = new Map(result.get(aboutEmails).list.filter(isLinked).map((email) => [email.id, email]));
-  let newest: NoteContext["about"] = null;
   // Newest first; a note the user deleted (only in the trash) is not shown as the word on this message.
-  for (const id of result.get(about).ids) {
-    const candidate = notes.get(id);
-    const email = emails.get(id);
-    if (!candidate || !email || id === emailId) continue;
-    const folders = Object.keys(email.mailboxIds);
-    if (folders.length > 0 && folders.every((folder) => trashIds.has(folder))) continue;
-    newest = { note: candidate, email };
-    break;
+  const newestOf = (ids: Id[], noteList: AssistantNote[], emailList: Pick<Email, "id">[]): NoteContext["about"] => {
+    const notes = new Map(noteList.filter(isNote).map((candidate) => [candidate.id, candidate]));
+    const emails = new Map(emailList.filter(isLinked).map((email) => [email.id, email]));
+    for (const id of ids) {
+      const candidate = notes.get(id);
+      const email = emails.get(id);
+      if (!candidate || !email || id === emailId) continue;
+      const folders = Object.keys(email.mailboxIds);
+      if (folders.length > 0 && folders.every((folder) => trashIds.has(folder))) continue;
+      return { note: candidate, email };
+    }
+    return null;
+  };
+  let { ids } = result.get(about);
+  let newest = newestOf(ids, result.get(aboutNotes).list, result.get(aboutEmails).list);
+  for (let position = ids.length; !newest && ids.length === ABOUT_LIMIT; position += ids.length) {
+    const next = client.batch();
+    const query = next.call("Note/query", { accountId, filter: { about: emailId }, position, limit: ABOUT_LIMIT });
+    const notes = next.call("Note/get", { accountId, "#ids": query.ref("/ids") });
+    const emails = next.call("Email/get", { accountId, "#ids": query.ref("/ids"), properties: [...LINKED_PROPERTIES] });
+    const answer = await next.send(signal);
+    ({ ids } = answer.get(query));
+    newest = newestOf(ids, answer.get(notes).list, answer.get(emails).list);
   }
   return { note: own, sources: linked, about: newest };
 }

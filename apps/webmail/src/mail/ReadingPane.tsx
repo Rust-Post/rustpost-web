@@ -32,7 +32,7 @@ import { displayName, fullDate, listDate } from "./format.ts";
 import { MessageBody } from "./MessageBody.tsx";
 import { AboutNoteCard, NoteBanner, type OpenLinked } from "./NoteParts.tsx";
 import { useNoteContext } from "./noteContext.ts";
-import { noteTitle } from "./notes.ts";
+import { fromAssistant, noteTitle } from "./notes.ts";
 import { SenderAvatar } from "./SenderAvatar.tsx";
 import { useMailState, type MailStore } from "./store.ts";
 
@@ -359,10 +359,10 @@ export function ReadingPane({
       {context?.about && <AboutNoteCard note={context.about.note} email={context.about.email} onOpenLinked={onOpenLinked} />}
       {thread ? (
         thread.map((item, index) => (
-          <MessageView key={item.id} store={store} email={item} role={role} collapsible defaultOpen={item.id === id || index === thread.length - 1} note={item.id === id && note !== null} />
+          <MessageView key={item.id} store={store} email={item} role={role} collapsible defaultOpen={item.id === id || index === thread.length - 1} note={(item.id === id && note !== null) || fromAssistant(item)} />
         ))
       ) : (
-        <MessageView store={store} email={email} role={role} note={note !== null} />
+        <MessageView store={store} email={email} role={role} note={note !== null || fromAssistant(email)} />
       )}
     </Box>
   );

@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { JmapClient } from "@rustpost/jmap-client";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAILBOX } from "../test/mockClient.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
-import { folderFor, notePreview, noteTitle } from "./notes.ts";
+import { folderFor, loadNoteContext, notePreview, noteTitle } from "./notes.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -55,6 +56,40 @@ describe("note helpers", () => {
   it("shows a preview without its Markdown marks", () => {
     expect(notePreview("- **What:** the `2027` contract. - [ ] Ask Lucía ## Later")).toBe("What: the 2027 contract. Ask Lucía Later");
     expect(notePreview("snake_case, 3 * 4 and 5 - 4 stay")).toBe("snake_case, 3 * 4 and 5 - 4 stay");
+  });
+
+  it("finds the newest note about a message that is not in the trash, however many are", async () => {
+    const all = Array.from({ length: 12 }, (_, i) => `N${i}`);
+    const sent: number[] = [];
+    const note = (id: string) => ({ id, kind: "note", clientName: "Claude", createdAt: "2026-12-10T10:00:00Z", about: ["E"], sources: [] });
+    const client = {
+      batch: () => {
+        const calls: { name: string; args: { position?: number; limit?: number; "#ids"?: number } }[] = [];
+        return {
+          call: (name: string, args: object) => {
+            const index = calls.push({ name, args }) - 1;
+            return { index, ref: () => index };
+          },
+          send: () => {
+            const answers: { ids: string[]; list: unknown[] }[] = [];
+            for (const { name, args } of calls) {
+              if (name === "Note/query") {
+                const position = args.position ?? 0;
+                sent.push(position);
+                answers.push({ ids: all.slice(position, position + args.limit!), list: [] });
+              } else {
+                const ids = args["#ids"] === undefined ? [] : answers[args["#ids"]]!.ids;
+                answers.push({ ids, list: ids.map((id) => (name === "Note/get" ? note(id) : { id, receivedAt: "", mailboxIds: { [id === "N11" ? "A" : "T"]: true } })) });
+              }
+            }
+            return Promise.resolve({ get: ({ index }: { index: number }) => answers[index] });
+          },
+        };
+      },
+    } as unknown as JmapClient;
+    const context = await loadNoteContext(client, "a", "E", new Set(["T"]), new AbortController().signal);
+    expect(context.about?.note.id).toBe("N11");
+    expect(sent).toEqual([0, 5, 10]);
   });
 
   it("opens a linked message in the folder open now, the notes folder, then any but the trash", () => {

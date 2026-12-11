@@ -459,14 +459,6 @@ msgstr "{original} duplicated"
 msgid "{processed} of {total} checked, {matched} matched"
 msgstr "{processed} of {total} checked, {matched} matched"
 
-#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "{removingNotes, plural, one {Also permanently delete the note it wrote} other {Also permanently delete the # notes it wrote}}"
-msgstr "{removingNotes, plural, one {Also permanently delete the note it wrote} other {Also permanently delete the # notes it wrote}}"
-
-#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
-msgid "{removingNotes, plural, one {The note it wrote is permanently deleted from your AI folder. If you also filed it in another folder, it stays there.} other {The # notes it wrote are permanently deleted from your AI folder. Those you also filed in another folder stay there.}}"
-msgstr "{removingNotes, plural, one {The note it wrote is permanently deleted from your AI folder. If you also filed it in another folder, it stays there.} other {The # notes it wrote are permanently deleted from your AI folder. Those you also filed in another folder stay there.}}"
-
 #: apps/webmail/src/mail/CommandBar.tsx
 #: apps/webmail/src/people/PeopleCommandBar.tsx
 msgid "{selectionCount, plural, one {# selected} other {# selected}}"
@@ -900,6 +892,10 @@ msgstr "All day"
 msgid "All events"
 msgstr "All events"
 
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "All its notes in your AI folder are permanently deleted ({removingNotes} now). Those you also filed in another folder stay there."
+msgstr "All its notes in your AI folder are permanently deleted ({removingNotes} now). Those you also filed in another folder stay there."
+
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "All keys are locked."
 msgstr "All keys are locked."
@@ -911,6 +907,10 @@ msgstr "All settings"
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Allow"
 msgstr "Allow"
+
+#: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+msgid "Also permanently delete all its notes in your AI folder ({removingNotes} now). Those you also filed in another folder stay there."
+msgstr "Also permanently delete all its notes in your AI folder ({removingNotes} now). Those you also filed in another folder stay there."
 
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
 msgid "Also tells others' mail programs that you prefer encrypted mail (Autocrypt)."

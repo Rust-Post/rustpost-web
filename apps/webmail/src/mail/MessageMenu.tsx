@@ -64,7 +64,7 @@ export function useMessageCommands(
   const role = mailbox?.role ?? null;
   const single = ids.length === 1 ? ids[0]! : null;
   // An assistant's note takes no replies: its sender is nobody's address.
-  const note = useMailState(store, (state) => single !== null && state.notes[single] !== undefined);
+  const note = useMailState(store, () => single !== null && store.fromAssistant(single));
   const anyUnread = ids.some((id) => !emails[id]?.keywords.$seen);
   const anyUnflagged = ids.some((id) => !emails[id]?.keywords.$flagged);
 
@@ -119,18 +119,16 @@ export function MessageMenu({
   store,
   position,
   mailbox,
-  expand,
   onClose,
 }: {
   store: MailStore;
-  /** Where it opens, and for which rows: those selected then, whatever is selected since. */
+  /** Where it opens, and for which messages: those of the rows selected then, whatever is selected, or joins their threads, since. */
   position: (MenuPosition & { ids: Id[] }) | null;
   mailbox: Mailbox | undefined;
-  expand: (ids: Id[]) => Id[];
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const ids = expand(position?.ids ?? []);
+  const ids = position?.ids ?? [];
   const { primary, respond, state } = useMessageCommands(store, mailbox, ids);
   const groups = [respond, state, primary].filter((group) => group.length > 0);
 

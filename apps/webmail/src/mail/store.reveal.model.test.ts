@@ -40,7 +40,18 @@ interface Mail {
 type Pick =
   | { kind: "folder"; id: Id }
   | { kind: "message"; id: Id | null; folder: Id | null }
-  | { kind: "link"; id: Id; before: Id | null; request: Request; outcome: Revealed | null; left: boolean };
+  | {
+      kind: "link";
+      id: Id;
+      /** What was on screen when it was followed (rule 3). */
+      before: string;
+      requests: Request[];
+      outcome: Revealed | null;
+      /** Its message was moved or deleted since. */
+      left: boolean;
+      /** Its time ran out while it waited. */
+      expired: boolean;
+    };
 
 function random(seed: number): () => number {
   let state = seed >>> 0;
@@ -62,6 +73,8 @@ class World {
   readonly trace: string[] = [];
   readonly failures: string[] = [];
   requests: Request[] = [];
+  /** The link being followed, if it still waits. */
+  following: Extract<Pick, { kind: "link" }> | null = null;
   #seq = 0;
   #version = 0;
   mail: Mail[] = [];
@@ -78,6 +91,9 @@ class World {
       new Promise<unknown[]>((resolve, reject) => {
         const request: Request = { seq: ++this.#seq, calls, signal, answers: this.answer(calls), settled: false, resolve, reject };
         this.requests.push(request);
+        // Only links bring a signal.
+        if (signal?.aborted) this.fail(`rule 1: a link that ended sent #${request.seq}`);
+        if (signal) this.following?.requests.push(request);
         this.log(`sent #${request.seq}: ${calls.map((call) => call.name).join(", ")}`);
       });
     const client = {
@@ -159,21 +175,25 @@ class World {
     // The message a link opened stays what the link opened until another is selected.
     if (pick.kind === "folder" || (pick.kind === "message" && pick.id !== this.linked)) this.linked = null;
     this.last = pick;
-    this.log(`picked ${JSON.stringify({ ...pick, request: undefined })}`);
+    this.log(`picked ${JSON.stringify({ ...pick, requests: undefined })}`);
     // Rule 1: what was picked before ends its request.
     if (before.kind === "link" && before.outcome === null) {
       saw("a pick while a link waits");
-      if (!before.request.settled && !before.request.signal?.aborted) this.fail(`rule 1: link to ${before.id} still asks after ${pick.kind} was picked`);
+      if (before.requests.some((request) => !request.settled && !request.signal?.aborted)) this.fail(`rule 1: link to ${before.id} still asks after ${pick.kind} was picked`);
     }
   }
 
+  /** What is on screen. */
+  screen(): string {
+    const { mailboxId, search, noteKind, selectedId } = this.store.getState();
+    return JSON.stringify({ mailboxId, search, noteKind, selectedId });
+  }
+
   follow(id: Id) {
-    const before = this.store.getState().mailboxId;
-    const count = this.requests.length;
+    const pick: Extract<Pick, { kind: "link" }> = { kind: "link", id, before: this.screen(), requests: [], outcome: null, left: false, expired: false };
+    this.following = pick;
     const revealing = this.store.reveal(id);
-    const request = this.requests[count];
-    if (this.requests.length !== count + 1 || !request) return this.fail(`link to ${id} sent ${this.requests.length - count} requests`);
-    const pick: Pick = { kind: "link", id, before, request, outcome: null, left: false };
+    if (pick.requests.length !== 1) return this.fail(`link to ${id} sent ${pick.requests.length} requests`);
     this.picked(pick);
     revealing.then(
       (outcome) => {
@@ -185,8 +205,8 @@ class World {
         if (this.last !== pick) saw("a link that gave way");
         if (this.last === pick && outcome === "superseded") this.fail(`rule 1: link to ${id} gave way to nothing`);
         if (outcome === "opened") {
-          const asked = (request.answers[0] as { list: Mail[] }).list[0];
-          // Rule 2: in a folder that held it when the server was asked.
+          const asked = (pick.requests.at(-1)!.answers.at(-1) as { list: Mail[] }).list[0];
+          // Rule 2: in a folder that held it when the server was asked last.
           if (!asked?.mailboxIds[state.mailboxId!]) this.fail(`rule 2: ${id} opened in ${state.mailboxId}, which did not hold it`);
           this.linked = id;
           saw(state.ids.includes(id) ? "a link to a listed message" : "a link to a message past the first page");
@@ -196,9 +216,11 @@ class World {
         }
         if (outcome === "gone") {
           saw("a link to a message that is gone");
-          if ((request.answers[0] as { list: Mail[] }).list.length > 0) this.fail(`rule 3: ${id} called gone, but the server has it`);
+          if ((pick.requests.at(-1)!.answers.at(-1) as { list: Mail[] }).list.length > 0 && pick.requests.length < 4) this.fail(`rule 3: ${id} called gone, but the server has it`);
         }
         if (outcome === "failed") saw("a link that failed");
+        if (pick.expired && outcome === "opened") this.fail(`rule 3: link to ${id} opened after its time ran out`);
+        if (pick.requests.length > 2) saw("a link whose message moved meanwhile");
       },
       (error: unknown) => this.fail(`reveal threw: ${String(error)}`),
     );
@@ -219,8 +241,11 @@ class World {
       if (state.selectedId !== last.id && !(last.left && state.selectedId === null)) this.fail(`rule 2: ${state.selectedId} is selected, the link opened ${last.id}`);
       if (state.selectedId === last.id && (!state.emails[last.id] || !state.selection.includes(last.id))) this.fail(`rule 2: commands would not act on ${last.id}`);
       if (state.selectedId === null && last.left) saw("a linked message that left");
-    } else if (last.outcome === "gone" || last.outcome === "failed") {
-      if (state.mailboxId !== last.before) this.fail(`rule 3: ${state.mailboxId} is open after a link that opened nothing, was ${last.before}`);
+    } else {
+      // Waiting, gone or failed: a row selected before may have left the list, no more than that.
+      const nothing = JSON.stringify({ ...(JSON.parse(last.before) as object), selectedId: null });
+      if (this.screen() !== last.before && this.screen() !== nothing) this.fail(`rule 3: ${this.screen()} with a link that opened nothing, was ${last.before}`);
+      if (last.expired && last.outcome === null) this.fail(`rule 3: the link to ${last.id} waits past its time limit`);
     }
   }
 }
@@ -296,10 +321,11 @@ async function step(world: World) {
   } else if (roll < 0.59) {
     world.log("clock +time limit");
     vi.advanceTimersByTime(LINK_TIMEOUT_MS);
-    const waiting = world.last.kind === "link" && world.last.outcome === null && !world.last.request.settled ? world.last.request : null;
+    const waiting = world.last.kind === "link" && world.last.outcome === null ? world.last : null;
     if (waiting) {
       saw("a time limit");
-      if (!waiting.signal?.aborted) world.fail(`rule 3: link request #${waiting.seq} goes on past its time limit`);
+      waiting.expired = true;
+      if (waiting.requests.some((request) => !request.settled && !request.signal?.aborted)) world.fail(`rule 3: the link to ${waiting.id} asks on past its time limit`);
     }
   } else if (pending.length > 0) {
     const request = world.choose(pending);
@@ -311,8 +337,8 @@ async function step(world: World) {
       request.reject(new Error("no answer"));
       await deliver();
       // Rule 1: a link that gave way says nothing of its failure.
-      const link = request.calls.length === 1 && request.calls[0]!.name === "Email/get" && request.signal !== undefined;
-      if (link && (last.kind !== "link" || last.request !== request) && world.reported !== reported) world.fail(`rule 1: the failure of link request #${request.seq} was reported after it gave way`);
+      const link = request.signal !== undefined;
+      if (link && (last.kind !== "link" || !last.requests.includes(request)) && world.reported !== reported) world.fail(`rule 1: the failure of link request #${request.seq} was reported after it gave way`);
     } else {
       if (aborted) saw("an answer after an abort");
       world.log(`answer #${request.seq}`);
@@ -358,6 +384,7 @@ describe("following a link, model", () => {
       "a link cancelled",
       "a linked message that left",
       "a time limit",
+      "a link whose message moved meanwhile",
       "an answer after an abort",
     ];
     expect(cases.filter((what) => !seen.has(what))).toEqual([]);

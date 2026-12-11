@@ -480,7 +480,7 @@ describe("connected apps", () => {
     // Without ticking: the app goes, its notes stay, and the page lists them apart once the server says so.
     await user.click(within(list).getByRole("button", { name: "Remove access for Inbox Helper" }));
     let confirm = await screen.findByRole("dialog", { name: "Remove access for Inbox Helper?" });
-    expect(within(confirm).getByRole("checkbox", { name: "Also permanently delete the 2 notes it wrote" })).not.toBeChecked();
+    expect(within(confirm).getByRole("checkbox", { name: /^Also permanently delete all its notes in your AI folder \(2 now\)/ })).not.toBeChecked();
     const before = lists();
     await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
     await waitFor(() => expect(list.children).toHaveLength(1));
@@ -494,7 +494,7 @@ describe("connected apps", () => {
     // Ticked: the app goes with every note of its client in the notes folder.
     await user.click(await within(list).findByRole("button", { name: "Remove access for Claude" }));
     confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
-    await user.click(within(confirm).getByRole("checkbox", { name: "Also permanently delete the 6 notes it wrote" }));
+    await user.click(within(confirm).getByRole("checkbox", { name: /^Also permanently delete all its notes in your AI folder \(6 now\)/ }));
     await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
     expect(await within(dialog).findByText("No app has access to your mail.")).toBeInTheDocument();
     expect(deletes()[1]).toBe(`/api/oauth/grants/G1?accountId=${ACCOUNT_ID}&removeNotes=true&clientId=${encodeURIComponent(MOCK_OAUTH_CLAUDE)}`);
@@ -505,7 +505,7 @@ describe("connected apps", () => {
     // The notes of the app removed without them, on their own.
     await user.click(await within(authors).findByRole("button", { name: "Delete the notes from Inbox Helper" }));
     confirm = await screen.findByRole("dialog", { name: "Delete the notes from Inbox Helper?" });
-    expect(confirm).toHaveTextContent("The 2 notes it wrote are permanently deleted from your AI folder.");
+    expect(confirm).toHaveTextContent("All its notes in your AI folder are permanently deleted (2 now). Those you also filed in another folder stay there.");
     await user.click(within(confirm).getByRole("button", { name: "Delete notes" }));
     await waitFor(() => expect(within(dialog).queryByRole("list", { name: "Notes from disconnected apps" })).not.toBeInTheDocument());
     expect(deletes()[2]).toBe(`/api/oauth/notes?accountId=${ACCOUNT_ID}&clientId=mock-registered-client`);
@@ -520,7 +520,7 @@ describe("connected apps", () => {
     expect(server.oauth!.remove("G1", ACCOUNT_ID)).toBeNull();
     await user.click(within(list).getByRole("button", { name: "Remove access for Claude" }));
     const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
-    await user.click(within(confirm).getByRole("checkbox", { name: "Also permanently delete the 6 notes it wrote" }));
+    await user.click(within(confirm).getByRole("checkbox", { name: /^Also permanently delete all its notes in your AI folder \(6 now\)/ }));
     await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
     const said = await within(dialog).findByText("Access removed for Claude, and its notes deleted.");
     expect(server.emails.filter((email) => email.from?.[0]?.name === "Claude (assistant)")).toHaveLength(0);
@@ -528,6 +528,23 @@ describe("connected apps", () => {
     expect(within(dialog).queryByRole("list", { name: "Notes from disconnected apps" })).not.toBeInTheDocument();
     // The button that asked went with its row: the focus is on what was said.
     await waitFor(() => expect(said).toHaveFocus());
+  });
+
+  it("leaves no card of a deleted note on the message open behind it", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true });
+    const inbox = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(await within(inbox).findByRole("option", { name: /Revisión del contrato de hosting 2027/ }));
+    await within(await screen.findByRole("article", { name: "Revisión del contrato de hosting 2027" })).findByRole("complementary", { name: "Note from Claude" });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Remove access for Claude" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove access for Claude?" });
+    await user.click(within(confirm).getByRole("checkbox"));
+    await user.click(within(confirm).getByRole("button", { name: "Remove access" }));
+    await within(dialog).findByText("Access removed for Claude, and its notes deleted.");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Note from Claude", hidden: true })).not.toBeInTheDocument());
   });
 
   it("takes the focus to what it says also when it says the same twice", async () => {

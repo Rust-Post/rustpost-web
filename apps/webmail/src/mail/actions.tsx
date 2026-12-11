@@ -9,7 +9,7 @@ import { folderErrorMessage } from "./errors.ts";
 import { canCreateChild, subtreeIds } from "./folders.tsx";
 import { MoveDialog } from "./MoveDialog.tsx";
 import { acceptsMessages } from "./notes.ts";
-import type { KeywordPatch, MailStore, MoveReceipt } from "./store.ts";
+import { useMailState, type KeywordPatch, type MailStore, type MoveReceipt } from "./store.ts";
 
 const CreateRuleDialog = lazy(() => import("../settings/rules/CreateRuleDialog.tsx").then((module) => ({ default: module.CreateRuleDialog })));
 
@@ -222,7 +222,8 @@ export function MailActionsProvider({
 
   const currentId = store.getState().mailboxId;
   // Only notes can be moved into the notes folder, and no folder under it: it is not offered otherwise.
-  const movingNotes = dialog.kind === "move" && store.areNotes(dialog.ids);
+  const notes = useMailState(store, (state) => state.notes);
+  const movingNotes = dialog.kind === "move" && dialog.ids.length > 0 && dialog.ids.every((id) => notes[id] !== undefined);
   const messageTargets = mailboxes.filter((mailbox) => acceptsMessages(mailbox, movingNotes));
   const folderTargets = mailboxes.filter((mailbox) => !mailbox.isNotes);
   const parentName = (id: Id | null) => {

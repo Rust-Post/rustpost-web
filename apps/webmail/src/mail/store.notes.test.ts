@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
-import { MailStore } from "./store.ts";
+import { LINK_TIMEOUT_MS, MailStore } from "./store.ts";
 
 /** The store's part in notes: tabs, rows' notes, and opening a linked message (store.ts). */
 
@@ -47,8 +47,8 @@ function fill(server: Server, mailboxId: string) {
   const sample = server.emails[0]!;
   const filler = Array.from({ length: 120 }, (_, i) => ({
     ...sample,
-    id: `Efill${i}`,
-    threadId: `Tfill${i}`,
+    id: `E${mailboxId}${i}`,
+    threadId: `T${mailboxId}${i}`,
     subject: `Filler ${i}`,
     mailboxIds: { [mailboxId]: true as const },
     keywords: {},
@@ -136,11 +136,15 @@ describe("mail store and notes", () => {
   it("loads the next page of a folder opened while a page of another was loading", async () => {
     const { store, server } = await started();
     fill(server, MAILBOX.archive);
+    fill(server, MAILBOX.projects);
     await store.openMailbox(MAILBOX.archive);
     const loading = store.loadMore();
-    const opening = store.openMailbox(MAILBOX.inbox);
+    const opening = store.openMailbox(MAILBOX.projects);
     await Promise.all([loading, opening]);
-    expect(store.getState().loadingMore).toBe(false);
+    expect(store.getState().ids).toHaveLength(100);
+    await store.loadMore();
+    const there = server.emails.filter((email) => email.mailboxIds[MAILBOX.projects]).map((email) => email.id);
+    expect([...store.getState().ids].sort()).toEqual(there.sort());
   });
 });
 
@@ -168,6 +172,47 @@ describe("opening a linked message", () => {
     expect(await store.move([old], MAILBOX.trash)).toMatchObject({ ids: [old] });
     expect(server.emails.find((email) => email.id === old)!.mailboxIds).toEqual({ [MAILBOX.trash]: true });
     expect(store.getState().selectedId).toBeNull();
+  });
+
+  it("keeps a long list that is open, and replaces one still on its way", async () => {
+    const { store, server } = await started();
+    const linked = idOf(server, "Factura octubre");
+    fill(server, MAILBOX.archive);
+    fill(server, MAILBOX.projects);
+    await store.openMailbox(MAILBOX.archive);
+    await store.loadMore();
+    const { ids } = store.getState();
+    expect(ids.length).toBeGreaterThan(100);
+    expect(await store.reveal(linked)).toBe("opened");
+    expect(store.getState().ids).toEqual(ids);
+
+    // Another folder is loading when the link is followed, and its list comes after the link opened.
+    const real = server.handle.bind(server);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.handle = async (url: string, init?: RequestInit) => {
+      const answer = await real(url, init);
+      if (String(init?.body).includes(`"inMailbox":"${MAILBOX.projects}"`)) await held;
+      return answer;
+    };
+    const opening = store.openMailbox(MAILBOX.projects);
+    expect(await store.reveal(linked)).toBe("opened");
+    const shown = store.getState().ids;
+    release();
+    await opening;
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.archive, selectedId: linked, ids: shown, loadingMore: false });
+  });
+
+  it("knows at once that what it opens, and what a card shows, is a note", async () => {
+    const { store, server } = await started();
+    const brief = idOf(server, "[Brief] Contract review with Lucía, Thursday 10:00");
+    const ready = new Promise<void>((resolve) => store.noteContext.subscribe(() => store.noteContext.getState().status === "ready" && resolve()));
+    store.noteContext.open(idOf(server, "Revisión del contrato de hosting 2027"));
+    await ready;
+    expect(store.areNotes([brief])).toBe(true);
+    const other = await started();
+    expect(await other.store.reveal(brief)).toBe("opened");
+    expect(other.store.areNotes([brief])).toBe(true);
   });
 
   it("is let go once another is selected, or it leaves the folder", async () => {
@@ -258,13 +303,46 @@ describe("opening a linked message", () => {
     expect(opening).toHaveBeenCalledTimes(1);
   });
 
-  it("lets go of a message that another session moved away while its folder loaded", async () => {
+  it("opens a message that another session moves meanwhile where it went, and one it deletes not at all", async () => {
     const { store, server, onceAfter } = await started();
     const linked = idOf(server, "Factura octubre");
     onceAfter("Email/get", () => move(server, linked, MAILBOX.trash));
     expect(await store.reveal(linked)).toBe("opened");
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(store.getState().selectedId).toBeNull();
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.trash, selectedId: linked });
+    await store.openMailbox(MAILBOX.inbox);
+    onceAfter("Email/get", () => server.mutateEmails((emails) => emails.filter((email) => email.id !== linked)));
+    expect(await store.reveal(linked)).toBe("gone");
+    expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.inbox, selectedId: null });
+  });
+
+  it("ends with its time, even when its requests do not, and opens nothing after that", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { store, server, errors } = await started();
+      const linked = idOf(server, "Factura octubre");
+      const real = server.handle.bind(server);
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      server.handle = async (url: string, init?: RequestInit) => {
+        const answer = await real(url, init);
+        if (String(init?.body).includes("Email/query")) await held;
+        return answer;
+      };
+      const revealing = store.reveal(linked);
+      vi.advanceTimersByTime(LINK_TIMEOUT_MS - 1);
+      expect(errors).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(await revealing).toBe("failed");
+      expect(errors).toHaveLength(1);
+      release();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      expect(store.getState()).toMatchObject({ mailboxId: MAILBOX.inbox, selectedId: null });
+      // In time, the same opens.
+      server.handle = real;
+      expect(await store.reveal(linked)).toBe("opened");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stays after a move of it that failed", async () => {

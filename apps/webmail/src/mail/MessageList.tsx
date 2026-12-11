@@ -78,8 +78,8 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
     const row = listbox.current?.querySelector<HTMLElement>(`[data-email-id="${CSS.escape(id)}"]`);
     const rect = row?.getBoundingClientRect() ?? listbox.current?.getBoundingClientRect();
     if (!rect) return;
-    setMenu({ ids: store.targets(), top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
-  }, [store, theme.direction]);
+    setMenu({ ids: rows.expand(store.targets()), top: rect.top + Math.min(rect.height, 40), left: theme.direction === "rtl" ? rect.right - 24 : rect.left + 24 });
+  }, [store, theme.direction, rows]);
 
   useImperativeHandle(ref, () => ({ focus: () => listbox.current?.focus(), openMenu: openMenuAtSelection }), [openMenuAtSelection]);
 
@@ -156,9 +156,9 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
     (id: string, event: MouseEvent) => {
       event.preventDefault();
       if (!store.getState().selection.includes(id)) store.select(id);
-      setMenu({ ids: store.targets(), top: event.clientY, left: event.clientX });
+      setMenu({ ids: rows.expand(store.targets()), top: event.clientY, left: event.clientX });
     },
-    [store],
+    [store, rows],
   );
 
   const onDragStart = useCallback(
@@ -272,7 +272,6 @@ export const MessageList = forwardRef<MessageListHandle, Props>(function Message
         store={store}
         position={menu}
         mailbox={mailbox}
-        expand={rows.expand}
         onClose={() => {
           setMenu(null);
           listbox.current?.focus({ preventScroll: true });

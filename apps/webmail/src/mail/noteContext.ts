@@ -113,6 +113,14 @@ export class NoteContextController {
     this.#set(state);
   }
 
+  /** What the server records changed: the open message is opened anew. */
+  reload(): void {
+    const { emailId } = this.#state;
+    if (emailId === null) return;
+    this.open(null);
+    this.open(emailId);
+  }
+
   /** The pane that showed `emailId` went away: nothing is open, unless another message was opened since. */
   close(emailId: Id): void {
     if (this.#state.emailId === emailId) this.open(null);

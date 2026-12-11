@@ -25,6 +25,7 @@ import { isAccountChanged, requestErrorMessage } from "../../auth/problems.ts";
 import { useAuthLost, useSession } from "../../auth/session.tsx";
 import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
+import { announceNotesRemoved } from "../../shell/noteEvents.ts";
 import { settingsHref } from "../link.ts";
 import { publisherHost } from "../../oauth/client.ts";
 import { scopeText, SEND_SCOPE } from "../../oauth/scopes.ts";
@@ -364,6 +365,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         const name = author.clientName;
         setAnnouncement({ text: t`Notes from ${name} deleted.` });
       }
+      if (removeNotes || removing.kind === "notes") announceNotesRemoved();
       sayChanged(null);
       setRemoving(null);
       // The server says which notes are left and whose: an app removed
@@ -645,10 +647,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
         }}
       >
         {removingAuthor
-          ? plural(removingNotes, {
-              one: "The note it wrote is permanently deleted from your AI folder. If you also filed it in another folder, it stays there.",
-              other: "The # notes it wrote are permanently deleted from your AI folder. Those you also filed in another folder stay there.",
-            })
+          ? t`All its notes in your AI folder are permanently deleted (${removingNotes} now). Those you also filed in another folder stay there.`
           : t`The app stops being able to use your mail at once. To use it again, you connect it again.`}
         {removingGrant && removingNotes > 0 && (
           <FormControlLabel
@@ -660,7 +659,7 @@ export default function ConnectedAppsPage({ params }: Pick<SettingsPageProps, "p
                 onChange={(event) => setRemoving((current) => (current?.kind === "grant" ? { ...current, removeNotes: event.target.checked } : current))}
               />
             }
-            label={plural(removingNotes, { one: "Also permanently delete the note it wrote", other: "Also permanently delete the # notes it wrote" })}
+            label={t`Also permanently delete all its notes in your AI folder (${removingNotes} now). Those you also filed in another folder stay there.`}
           />
         )}
         {removeError && (

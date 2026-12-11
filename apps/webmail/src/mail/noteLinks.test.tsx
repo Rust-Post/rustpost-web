@@ -141,6 +141,42 @@ describe("following a link", () => {
     expect(screen.queryByText(/^Results in/)).not.toBeInTheDocument();
   });
 
+  it("wins over a search typed just before it, which is asked for if it opens nothing", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    const list = await openFolder(user, "AI");
+    await user.click(await row(list, /Contract review with Lucía/));
+    const banner = await within(await screen.findByRole("article", { name: BRIEF })).findByRole("note");
+    await user.click(await within(banner).findByRole("button", { name: /^Based on/ }));
+    const link = within(banner).getByRole("button", { name: "Factura octubre" });
+    const typeAndFollow = () => {
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "offsite" } });
+      fireEvent.click(link);
+    };
+    const real = fetchMock.getMockImplementation()!;
+    const release = holdLinks(fetchMock);
+    server.mutateEmails((emails) => emails.map((email) => (email.subject === "Factura octubre" ? { ...email, id: "Emoved" } : email)));
+    typeAndFollow();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    await release();
+    await screen.findByText("This message no longer exists.");
+    await waitFor(async () => expect(within(await listOf("AI")).getAllByRole("option")).toHaveLength(2));
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    await waitFor(async () => expect(within(await listOf("AI")).getAllByRole("option")).toHaveLength(8));
+    fetchMock.mockImplementation(real);
+    const again = holdLinks(fetchMock);
+    await user.click(await row(await listOf("AI"), /Week 49 in your inbox/));
+    const other = await within(await screen.findByRole("article", { name: "Week 49 in your inbox" })).findByRole("note");
+    await user.click(await within(other).findByRole("button", { name: /^Based on/ }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "offsite" } });
+    fireEvent.click(within(other).getByRole("button", { name: "¿Café el viernes?" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    await again();
+    expect(await screen.findByRole("article", { name: "¿Café el viernes?" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+  });
+
   it("takes the focus along once, and leaves it to the list after that", async () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true });
@@ -343,6 +379,47 @@ describe("a note", () => {
     expect(document.querySelector("[data-composer]")).toBeNull();
   });
 
+  it("takes no replies when nothing says it is a note but its sender", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    await listOf("Inbox");
+    move(server, `[Brief] ${BRIEF}`, MAILBOX.archive);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => (typeof init?.body === "string" && init.body.includes('"Note/query"') ? new Response(null, { status: 500 }) : real(input, init)));
+    const list = await openFolder(user, "Archive");
+    await user.click(await row(list, /Contract review with Lucía/));
+    const article = await screen.findByRole("article", { name: `[Brief] ${BRIEF}` });
+    expect(within(article).queryByRole("button", { name: "Reply" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("toolbar", { name: "Message commands" })).queryByRole("button", { name: /^Reply/ })).not.toBeInTheDocument();
+    await user.keyboard("r");
+    expect(document.querySelector("[data-composer]")).toBeNull();
+    // Ordinary mail still does.
+    await user.click(await row(list, /Factura octubre/));
+    expect(await within(await screen.findByRole("article", { name: "Factura octubre" })).findByRole("button", { name: "Reply" })).toBeInTheDocument();
+  });
+
+  it("may go back once it is known to be one, with the dialog open already", async () => {
+    const user = userEvent.setup();
+    const { server, fetchMock } = renderApp({ signedIn: true });
+    await listOf("Inbox");
+    move(server, `[Brief] ${BRIEF}`, MAILBOX.archive);
+    const real = fetchMock.getMockImplementation()!;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    fetchMock.mockImplementation(async (input, init) => {
+      if (typeof init?.body === "string" && init.body.includes('"Note/query"')) await held;
+      return real(input, init);
+    });
+    const list = await openFolder(user, "Archive");
+    await user.click(await row(list, /Contract review with Lucía/));
+    await screen.findByRole("article", { name: `[Brief] ${BRIEF}` });
+    await user.keyboard("v");
+    const dialog = await screen.findByRole("dialog", { name: "Move message to" });
+    expect(within(dialog).queryByRole("option", { name: "AI" })).not.toBeInTheDocument();
+    act(() => release());
+    expect(await within(dialog).findByRole("option", { name: "AI" })).toBeInTheDocument();
+  });
+
   it("goes back to the notes folder from Deleted, by the dialog or a drop; other mail does not", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
@@ -383,5 +460,24 @@ describe("a note", () => {
     expect(await screen.findByRole("tabpanel", { name: "Tasks" })).toBe(panel);
     await user.click(screen.getByRole("treeitem", { name: /^Archive/ }));
     expect(screen.queryByRole("tabpanel")).not.toBeInTheDocument();
+  });
+});
+
+describe("the menu of a conversation", () => {
+  it("acts on the messages it was opened for, not on one that joins meanwhile", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("rustpost.settings", JSON.stringify({ conversationView: true }));
+    const { server } = renderApp({ signedIn: true });
+    const list = await listOf("Inbox");
+    const target = await row(list, /Lunch & learn/);
+    await user.pointer({ keys: "[MouseRight]", target });
+    const menu = await screen.findByRole("menu", { name: "Message actions" });
+    const sample = server.emails.find((email) => email.subject?.startsWith("Lunch & learn"))!;
+    server.mutateEmails((emails) => [...emails, { ...sample, id: "Ejoins", subject: "Joins", receivedAt: new Date(Date.parse(sample.receivedAt) - 60_000).toISOString() }]);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(within(list).getByRole("option", { name: /Lunch & learn/, hidden: true })).toHaveAccessibleName(expect.stringContaining("2 messages")));
+    await user.click(within(menu).getByRole("menuitem", { name: /^Delete/ }));
+    await waitFor(() => expect(server.emails.find((email) => email.id === sample.id)!.mailboxIds).toEqual({ [MAILBOX.trash]: true }));
+    expect(server.emails.find((email) => email.id === "Ejoins")!.mailboxIds).toEqual({ [MAILBOX.inbox]: true });
   });
 });
