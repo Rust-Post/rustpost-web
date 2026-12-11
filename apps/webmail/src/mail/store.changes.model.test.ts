@@ -267,12 +267,13 @@ async function step(world: World) {
     const fate = world.next();
     if (fate < (change ? 0.35 : 0.1)) {
       // The change is lost on the way there, or its answer on the way back.
-      const made = change && world.next() < 0.5;
+      let made = change && world.next() < 0.5;
       if (made) {
         try {
           world.answer(request.calls);
         } catch {
           // Refused, which nobody hears.
+          made = false;
         }
       }
       if (change) seen.add(made ? "a change made whose answer was lost" : "a change lost");
