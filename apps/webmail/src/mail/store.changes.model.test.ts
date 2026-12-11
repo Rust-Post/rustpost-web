@@ -1,10 +1,10 @@
-import type { Id, JmapClient } from "@rustpost/jmap-client";
+import { MethodError, type Id, type JmapClient } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import { MailStore } from "./store.ts";
 
 /**
  * A model test of moves and deletions that show before the server answers
- * (store.ts, "Changes", rules 1 to 4; rule 5 has direct tests). A fake server, driven by a seeded
+ * (store.ts, "Changes", rules 1 to 5). A fake server, driven by a seeded
  * random number generator, answers requests in any order; a change may be
  * lost before or after the server made it, and a query answers only so many
  * rows. Meanwhile the user opens folders, selects, flags, moves, undoes and
@@ -145,6 +145,11 @@ class World {
 
   /** The server makes a change. */
   change(args: Args): unknown {
+    if (args.ifInState !== undefined && args.ifInState !== String(this.#version)) throw new MethodError("Email/set", "c", { type: "stateMismatch" });
+    // Rule 5.
+    for (const id of (args.destroy ?? []) as Id[]) {
+      if (this.mail.get(id)?.folder !== "T") this.fail(`rule 5: ${id} is deleted for good out of ${this.mail.get(id)?.folder}`);
+    }
     this.#version++;
     this.events++;
     for (const [id, patch] of Object.entries((args.update ?? {}) as Record<Id, Record<string, unknown>>)) {
@@ -263,7 +268,13 @@ async function step(world: World) {
     if (fate < (change ? 0.35 : 0.1)) {
       // The change is lost on the way there, or its answer on the way back.
       const made = change && world.next() < 0.5;
-      if (made) world.answer(request.calls);
+      if (made) {
+        try {
+          world.answer(request.calls);
+        } catch {
+          // Refused, which nobody hears.
+        }
+      }
       if (change) seen.add(made ? "a change made whose answer was lost" : "a change lost");
       world.log(`error #${request.seq}${made ? ", though made" : ""}`);
       if (!change) world.lost = true;
@@ -277,7 +288,14 @@ async function step(world: World) {
       }
     } else {
       world.log(`answer #${request.seq}`);
-      request.settle(request.answers ?? world.answer(request.calls));
+      let answers: unknown[] | Error;
+      try {
+        answers = request.answers ?? world.answer(request.calls);
+      } catch (error) {
+        seen.add("a deletion that has to check again");
+        answers = error as Error;
+      }
+      request.settle(answers);
     }
   }
   await deliver();
@@ -303,7 +321,7 @@ describe("changes that show before the server answers, model", () => {
     const seeds = one ? [Number(one)] : Array.from({ length: Number(process.env.MODEL_RUNS ?? 400) }, (_, i) => i + 1);
     for (const seed of seeds) await run(seed, 120);
     if (one) return;
-    const cases = ["all over", "a folder opened during a change", "a quiet refresh", "a change made whose answer was lost", "a change lost"];
+    const cases = ["all over", "a deletion that has to check again", "a folder opened during a change", "a quiet refresh", "a change made whose answer was lost", "a change lost"];
     expect(cases.filter((what) => !seen.has(what))).toEqual([]);
   }, 60_000);
 });

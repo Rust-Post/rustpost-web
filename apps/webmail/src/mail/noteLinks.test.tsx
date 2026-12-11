@@ -170,6 +170,8 @@ describe("following a link", () => {
     const other = await within(await screen.findByRole("article", { name: "Week 49 in your inbox" })).findByRole("note");
     await user.click(await within(other).findByRole("button", { name: /^Based on/ }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "offsite" } });
+    // Two links, one after the other: the first does not ask for the search, which would stop the second.
+    fireEvent.click(within(other).getByRole("button", { name: "Holiday calendar for 2027" }));
     fireEvent.click(within(other).getByRole("button", { name: "¿Café el viernes?" }));
     await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
     await again();

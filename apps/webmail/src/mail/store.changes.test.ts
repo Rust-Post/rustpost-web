@@ -15,13 +15,14 @@ async function started() {
   const holdNextChange = () => {
     const send = client.send.bind(client);
     let fail: () => void = () => {};
+    const failing = new Promise<void>((resolve) => (fail = resolve));
     client.send = async (calls, signal) => {
       if (!calls.some(([name]) => name === "Email/set")) return send(calls, signal);
       client.send = send;
-      await new Promise<void>((resolve) => (fail = resolve));
+      await failing;
       throw new Error("no network");
     };
-    return () => fail();
+    return fail;
   };
   const inbox = server.emails.filter((email) => email.mailboxIds[MAILBOX.inbox]).map((email) => email.id);
   return { store, server, errors, holdNextChange, inbox };
@@ -142,11 +143,11 @@ describe("a change that fails", () => {
     const slow = store.setKeyword([other], "$flagged", true);
     await store.setKeyword([id], "$flagged", true);
     await vi.waitFor(() => expect(store.getState().emails[id]!.keywords.$flagged).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(queries).toBe(1);
     release();
     await slow;
     await vi.waitFor(() => expect(store.getState().emails[other]!.keywords.$flagged).toBe(true));
+    // One for the refusal, one for the other's end and, if they met, one more: none for the time it took.
+    expect(queries).toBeLessThanOrEqual(3);
     expect(store.getState().emails[id]!.keywords.$flagged).toBe(true);
   });
 
@@ -284,6 +285,16 @@ describe("what was read before a change ended", () => {
     expect(await store.destroy([restored!, other!])).toBe(1);
     expect(server.emails.some((email) => email.id === restored)).toBe(true);
     expect(server.emails.some((email) => email.id === other)).toBe(false);
+    // Nor when it is put back between the check and the deletion.
+    const second = store.getState().ids[0]!;
+    const lookup = hold(client, "Email/get", "answer");
+    const late = store.destroy([second]);
+    await lookup.reached;
+    server.mutateEmails((emails) => emails.map((email) => (email.id === second ? { ...email, mailboxIds: { [MAILBOX.inbox]: true } } : email)));
+    lookup.release();
+    expect(await late).toBe(0);
+    expect(server.emails.some((email) => email.id === second)).toBe(true);
+    await vi.waitFor(() => expect(store.getState().ids).not.toContain(second));
     // Nor does it count for a folder opened while the server is asked.
     const third = store.getState().ids[0]!;
     const asked = hold(client, "Email/get", "answer");
@@ -307,6 +318,47 @@ describe("what was read before a change ended", () => {
     client.send = send;
     expect(errors).toHaveLength(1);
     expect(server.emails.some((email) => email.id === left)).toBe(true);
+  });
+});
+
+describe("deleting many for good", () => {
+  it("asks for and deletes no more at once than the server takes, and gives up when mail never stops changing", async () => {
+    const { client, server } = mockClient();
+    const sample = server.emails[0]!;
+    server.mutateEmails((emails) => [
+      ...emails.filter((email) => !email.mailboxIds[MAILBOX.trash]),
+      ...Array.from({ length: 620 }, (_, i) => ({ ...sample, id: `Efill${i}`, threadId: `Tfill${i}`, mailboxIds: { [MAILBOX.trash]: true as const }, receivedAt: new Date(Date.now() - i * 1000).toISOString() })),
+    ]);
+    const store = new MailStore(client, ACCOUNT_ID);
+    const errors: unknown[] = [];
+    store.setErrorHandler((error) => errors.push(error));
+    await store.start();
+    await store.openMailbox(MAILBOX.trash);
+    while (store.getState().ids.length < 620) await store.loadMore();
+    const sizes: number[] = [];
+    const send = client.send.bind(client);
+    const touch = () => server.mutateEmails((emails) => emails.map((email) => (email.id === sample.id ? { ...email } : email)));
+    let busy = true;
+    client.send = async (calls, signal) => {
+      for (const [name, args] of calls) {
+        const { ids, destroy } = args as { ids?: string[]; destroy?: string[] };
+        if (name === "Email/get" && ids) sizes.push(ids.length);
+        if (name === "Email/set" && destroy) {
+          sizes.push(destroy.length);
+          if (busy) touch();
+        }
+      }
+      return send(calls, signal);
+    };
+    expect(await store.destroy(["Efill0"])).toBe(0);
+    expect(sizes.filter((size) => size === 1).length).toBe(10);
+    expect(errors).toHaveLength(1);
+    await vi.waitFor(() => expect(store.getState().ids).toContain("Efill0"));
+    busy = false;
+    sizes.length = 0;
+    expect(await store.destroy([...store.getState().ids])).toBe(620);
+    expect(Math.max(...sizes.slice(0, 6))).toBeLessThanOrEqual(250);
+    expect(server.emails.some((email) => email.mailboxIds[MAILBOX.trash])).toBe(false);
   });
 });
 
@@ -444,6 +496,45 @@ describe("a long list", () => {
       expect(ids).toEqual(there.slice(0, ids.length));
       expect(ids.length).toBeGreaterThan(375);
     });
+  });
+
+  it("is read as deep as the first of several moves, after the first read failed", async () => {
+    const { client, store } = await long();
+    const before = store.getState().ids;
+    const send = client.send.bind(client);
+    const limits: unknown[] = [];
+    let failing = true;
+    client.send = async (calls, signal) => {
+      const query = calls.find(([name]) => name === "Email/query");
+      if (query && failing) {
+        failing = false;
+        // Two more end while this read runs.
+        await store.move(["Efill1"], MAILBOX.trash);
+        await store.move(["Efill2"], MAILBOX.trash);
+        throw new Error("no network");
+      }
+      if (query) limits.push((query[1] as { limit: number }).limit);
+      return send(calls, signal);
+    };
+    await store.move(["Efill0"], MAILBOX.trash);
+    await vi.waitFor(() => expect(store.getState().ids).toEqual([...before.slice(3), "Efill400", "Efill401"]));
+    expect(limits[0]).toBe(399);
+  });
+
+  it("is not read for a list that is older than the one on screen", async () => {
+    const { client, server, store } = await long();
+    const read = hold(client, "Email/query", "answer");
+    const older = store.refresh();
+    await read.reached;
+    const added = { ...server.emails[0]!, id: "Enew", threadId: "Tnew", mailboxIds: { [MAILBOX.archive]: true as const }, receivedAt: new Date(Date.now() + 1000).toISOString() };
+    server.mutateEmails((emails) => [...emails, added]);
+    await store.refresh();
+    store.select("Enew");
+    // A change to the older one's rows, so that it would be shown.
+    read.release();
+    await older;
+    expect(store.getState()).toMatchObject({ selectedId: "Enew" });
+    expect(store.getState().ids).toContain("Enew");
   });
 
   it("does not make the folder opened after it long", async () => {

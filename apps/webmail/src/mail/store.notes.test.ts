@@ -215,6 +215,43 @@ describe("opening a linked message", () => {
     expect(other.store.areNotes([brief])).toBe(true);
   });
 
+  it("is gone when the list that is open learns so while it is asked for", async () => {
+    const { store, server } = await started();
+    const linked = idOf(server, "Factura octubre");
+    await store.openMailbox(MAILBOX.archive);
+    const real = server.handle.bind(server);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let first = true;
+    server.handle = async (url: string, init?: RequestInit) => {
+      const answer = await real(url, init);
+      if (first && String(init?.body).includes(`"ids":["${linked}"]`)) {
+        first = false;
+        await held;
+      }
+      return answer;
+    };
+    const revealing = store.reveal(linked);
+    await Promise.resolve();
+    server.mutateEmails((emails) => emails.filter((email) => email.id !== linked));
+    await store.refresh();
+    release();
+    expect(await revealing).toBe("gone");
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it("fails, and is not called gone, when the message moves at every look", async () => {
+    const { store, server, errors } = await started();
+    const linked = idOf(server, "Factura octubre");
+    const real = server.handle.bind(server);
+    server.handle = async (url: string, init?: RequestInit) => {
+      if (String(init?.body).includes("Email/query")) move(server, linked, String(init?.body).includes(`"inMailbox":"${MAILBOX.archive}"`) ? MAILBOX.projects : MAILBOX.archive);
+      return real(url, init);
+    };
+    expect(await store.reveal(linked)).toBe("failed");
+    expect(errors).toHaveLength(1);
+  });
+
   it("is let go once another is selected, or it leaves the folder", async () => {
     const { store, server } = await started();
     const linked = idOf(server, "Factura octubre");
@@ -323,12 +360,18 @@ describe("opening a linked message", () => {
       const real = server.handle.bind(server);
       let release: () => void = () => {};
       const held = new Promise<void>((resolve) => (release = resolve));
+      let reached: () => void = () => {};
+      const asked = new Promise<void>((resolve) => (reached = resolve));
       server.handle = async (url: string, init?: RequestInit) => {
         const answer = await real(url, init);
-        if (String(init?.body).includes("Email/query")) await held;
+        if (String(init?.body).includes("Email/query")) {
+          reached();
+          await held;
+        }
         return answer;
       };
       const revealing = store.reveal(linked);
+      await asked;
       vi.advanceTimersByTime(LINK_TIMEOUT_MS - 1);
       expect(errors).toEqual([]);
       vi.advanceTimersByTime(1);

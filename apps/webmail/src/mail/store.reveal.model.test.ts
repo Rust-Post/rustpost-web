@@ -219,7 +219,7 @@ class World {
           if ((pick.requests.at(-1)!.answers.at(-1) as { list: Mail[] }).list.length > 0 && pick.requests.length < 4) this.fail(`rule 3: ${id} called gone, but the server has it`);
         }
         if (outcome === "failed") saw("a link that failed");
-        if (pick.expired && outcome === "opened") this.fail(`rule 3: link to ${id} opened after its time ran out`);
+        if (pick.expired && this.last === pick && outcome !== "failed") this.fail(`rule 3: link to ${id} ${outcome}, though its time ran out`);
         if (pick.requests.length > 2) saw("a link whose message moved meanwhile");
       },
       (error: unknown) => this.fail(`reveal threw: ${String(error)}`),

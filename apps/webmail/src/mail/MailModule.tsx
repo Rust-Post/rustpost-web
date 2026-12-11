@@ -144,6 +144,8 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
 
   /** The search typed and not yet asked for: following a link, which comes later, does not let it take over. */
   const pendingSearch = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null);
+  /** Links followed so far: one that another followed asks for no search. */
+  const links = useRef(0);
   // Debounced search within the current folder (the v1 server needs inMailbox).
   useEffect(() => {
     const run = () => {
@@ -206,6 +208,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
       // new message, going back) is not for the message the link opens.
       const typed = pendingSearch.current;
       if (typed) clearTimeout(typed.timer);
+      const link = ++links.current;
       const waiting = new AbortController();
       const options = { capture: true, signal: waiting.signal };
       document.addEventListener("pointerdown", () => store.cancelLink(), options);
@@ -221,7 +224,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
         .then((outcome) => {
           if (outcome === "gone") toast(t`This message no longer exists.`);
           if (outcome !== "opened") {
-            if (typed && pendingSearch.current === typed) typed.run();
+            if (typed && pendingSearch.current === typed && links.current === link) typed.run();
             return;
           }
           setOpened({ id, now: "open" });
