@@ -5974,6 +5974,10 @@ msgid "The server could not get the app's details from its website. Try again la
 msgstr "El servidor no pudo obtener los datos de la aplicación desde su sitio web. Vuelve a intentarlo más tarde desde la aplicación."
 
 #: apps/webmail/src/mail/errors.ts
+msgid "The server did not answer, so the message may have been sent. Look in Sent before you send it again."
+msgstr "El servidor no respondió, así que puede que el mensaje se haya enviado. Mira en Enviados antes de enviarlo otra vez."
+
+#: apps/webmail/src/mail/errors.ts
 msgid "The server does not accept this sender address. Choose another one in From."
 msgstr "El servidor no acepta esta dirección de remitente. Elige otra en De."
 

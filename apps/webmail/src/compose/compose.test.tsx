@@ -581,7 +581,7 @@ describe("composer", () => {
       await user.click(within(dialog).getByRole("button", { name: "Dock" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       fail();
-      expect(await within(composer()).findByRole("alert")).toBeInTheDocument();
+      expect(await within(composer()).findByRole("alert")).toHaveTextContent("The server did not answer, so the message may have been sent. Look in Sent before you send it again.");
     });
 
     it("stays when it was being closed, and says only that", async () => {

@@ -21,8 +21,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { draftErrorMessage, sendErrorMessage } from "../mail/errors.ts";
-import { requestErrorMessage } from "../auth/problems.ts";
+import { draftErrorMessage, sendErrorMessage, sendRequestErrorMessage } from "../mail/errors.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
@@ -139,7 +138,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     } else if ("setError" in outcome) {
       say(i18n._(sendErrorMessage(outcome.setError)));
     } else {
-      say(i18n._(requestErrorMessage(outcome.error)));
+      say(i18n._(sendRequestErrorMessage(outcome.error)));
     }
   };
 

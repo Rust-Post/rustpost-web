@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { SetError } from "@rustpost/jmap-client";
+import { NetworkError, ProblemError, type SetError } from "@rustpost/jmap-client";
+import { requestErrorMessage } from "../auth/problems.ts";
 
 /** Translated text for a refused `Mailbox/set` (create, rename, move, delete). */
 export function folderErrorMessage(error: SetError): MessageDescriptor {
@@ -51,6 +52,14 @@ export function sendErrorMessage(error: SetError): MessageDescriptor {
     default:
       return msg`The message could not be sent. Try again.`;
   }
+}
+
+/** Translated text for a send whose request failed. Without an answer, the message may be out: sending it again can repeat it. */
+export function sendRequestErrorMessage(error: unknown): MessageDescriptor {
+  if (error instanceof NetworkError || (error instanceof ProblemError && error.status >= 500)) {
+    return msg`The server did not answer, so the message may have been sent. Look in Sent before you send it again.`;
+  }
+  return requestErrorMessage(error);
 }
 
 /** Translated text for a draft that could not be saved. */
