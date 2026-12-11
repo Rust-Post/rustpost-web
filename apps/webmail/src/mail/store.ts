@@ -1116,9 +1116,9 @@ export class MailStore {
     const ids = await this.allIdsIn(mailboxId);
     if (ids.length === 0) return 0;
     this.#changeStarts();
-    let response;
+    let destroyed = 0;
     try {
-      response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
+      for (let i = 0; i < ids.length; i += OBJECTS_LIMIT) destroyed += await this.#destroyIn(mailboxId, ids.slice(i, i + OBJECTS_LIMIT));
     } catch (error) {
       void this.#changeEnds(0).catch(() => {});
       throw error;
@@ -1126,7 +1126,7 @@ export class MailStore {
     await this.#changeEnds(0).catch(this.report);
     // No pick of the user's: that was a request ago.
     if (this.#state.mailboxId === mailboxId) await this.#open(mailboxId);
-    return response.destroyed?.length ?? 0;
+    return destroyed;
   }
 
   // Folders -------------------------------------------------------------------

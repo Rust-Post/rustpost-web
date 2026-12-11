@@ -321,6 +321,24 @@ describe("what was read before a change ended", () => {
   });
 });
 
+describe("emptying a folder", () => {
+  it("does not delete a message put back while it is being emptied", async () => {
+    const { client, server } = mockClient();
+    const store = new MailStore(client, ACCOUNT_ID);
+    await store.start();
+    await store.openMailbox(MAILBOX.trash);
+    const { ids } = store.getState();
+    const listed = hold(client, "Email/query", "answer");
+    const emptying = store.emptyMailbox(MAILBOX.trash);
+    await listed.reached;
+    server.mutateEmails((emails) => emails.map((email) => (email.id === ids[0] ? { ...email, mailboxIds: { [MAILBOX.inbox]: true } } : email)));
+    listed.release();
+    expect(await emptying).toBe(ids.length - 1);
+    expect(server.emails.find((email) => email.id === ids[0])?.mailboxIds).toEqual({ [MAILBOX.inbox]: true });
+    expect(server.emails.some((email) => email.mailboxIds[MAILBOX.trash])).toBe(false);
+  });
+});
+
 describe("deleting many for good", () => {
   it("asks for and deletes no more at once than the server takes, and gives up when mail never stops changing", async () => {
     const { client, server } = mockClient();
