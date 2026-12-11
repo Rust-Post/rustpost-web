@@ -62,6 +62,10 @@ const MAILBOX_PROPERTIES: (keyof Mailbox)[] = [
 ];
 
 export const PAGE_SIZE = 100;
+/** The most messages asked for or deleted in one call: under the server's limits (maxObjectsInGet, maxObjectsInSet). */
+const OBJECTS_LIMIT = 250;
+/** How often a deletion checks again, when mail keeps changing between the check and the deletion. */
+const DESTROY_TRIES = 5;
 const FALLBACK_NAME = "attachment";
 const SORT = [{ property: "receivedAt", isAscending: false }];
 
@@ -151,6 +155,9 @@ export class MailStore {
   #changing = 0;
   /** A read of the list that is still due, of at least `depth` rows if the list is the same by then. */
   #owed: { depth: number; generation: number } | null = null;
+  /** Refreshes started, and the one on screen: one that started before it, as it ends later, is from before it. */
+  #refreshes = 0;
+  #shown = 0;
   /** The reads that were due, while they run. */
   #reading: Promise<void> | null = null;
   #onError: (error: unknown) => void = () => {};
@@ -363,6 +370,7 @@ export class MailStore {
   async refresh(depth = 0): Promise<void> {
     const { mailboxId } = this.#state;
     if (!mailboxId) return;
+    const refreshing = ++this.#refreshes;
     const wanted = Math.max(PAGE_SIZE, this.#state.ids.length, depth);
     const generation = this.#generation;
     const mutations = this.#mutations;
@@ -396,8 +404,9 @@ export class MailStore {
     });
     const rest = await this.#readRest(generation, queryResponse.ids, Math.min(wanted, queryResponse.total ?? 0));
     if (generation !== this.#generation) return;
-    if (mutations !== this.#mutations) return this.#owe(depth, generation);
+    if (mutations !== this.#mutations || refreshing < this.#shown) return this.#owe(depth, generation);
     if (this.#changing > 0) this.#owe(depth, generation);
+    this.#shown = refreshing;
     this.#queryState = queryResponse.queryState;
     this.#emailState = get.state;
     const list = [...(get.list as ListEmail[]), ...rest.emails];
@@ -490,9 +499,8 @@ export class MailStore {
   //    way, may be from before it: it is read again when the change is over.
   //    Until then a refresh that met a change's start or end shows nothing.
   //    Each such end causes one read, so reading does not go on by itself.
-  // 5. Deleting for good deletes only what the server says, asked then, is
-  //    in the folder it is deleted from: a list can be wrong, and this
-  //    cannot be undone.
+  // 5. Deleting for good deletes only what the server has in the folder then:
+  //    a list can be wrong, and this cannot be undone.
 
   /** Puts back what a failed change took out of the list, where the list is still as the change left it (rules 1 and 2). */
   #takeBack(before: MailState, after: MailState) {
@@ -506,6 +514,12 @@ export class MailStore {
     });
   }
 
+  /** Makes a read due, as deep as any due before it for the same list. */
+  #due(depth: number, generation: number): void {
+    const owed = this.#owed;
+    this.#owed = owed?.generation === generation ? { depth: Math.max(depth, owed.depth), generation } : { depth, generation };
+  }
+
   #changeStarts(): void {
     this.#changing++;
     this.#mutations++;
@@ -515,13 +529,13 @@ export class MailStore {
   #changeEnds(depth?: number, generation = this.#generation): Promise<void> {
     this.#changing--;
     this.#mutations++;
-    if (depth !== undefined) this.#owed = { depth, generation };
+    if (depth !== undefined) this.#due(depth, generation);
     return this.#readOwed();
   }
 
   /** Notes that the list is to be read again: when the changes under way are over, or now if there are none (rule 4). */
   #owe(depth: number, generation: number): void {
-    this.#owed ??= { depth, generation };
+    this.#due(depth, generation);
     if (this.#changing === 0) void this.#readOwed().catch(() => {});
   }
 
@@ -537,18 +551,23 @@ export class MailStore {
   }
 
   async #readWhileOwed(): Promise<void> {
+    let failure: { error: unknown } | null = null;
     try {
       do {
         const { depth, generation } = this.#owed!;
         this.#owed = null;
         this.#queryState = null;
         this.#mailboxState = null;
-        await this.refresh(generation === this.#generation ? depth : 0);
+        // One that failed does not stop what became due meanwhile.
+        await this.refresh(generation === this.#generation ? depth : 0).catch((error: unknown) => {
+          failure = { error };
+        });
         // With a change under way its end reads, or this would go on until then.
       } while (this.#owed && this.#changing === 0);
     } finally {
       this.#reading = null;
     }
+    if (failure) throw (failure as { error: unknown }).error;
   }
 
   /**
@@ -739,40 +758,43 @@ export class MailStore {
     await this.#changeEnds(0).catch(this.report);
   }
 
-  /** Deletes emails for good (`Email/set destroy`). Only used in the trash, after confirmation. */
+  /** Deletes emails for good (`Email/set destroy`). Only used in the trash, after confirmation. Returns how many went. */
   async destroy(ids: Id[]): Promise<number> {
     const folder = this.#state.mailboxId;
     const asked = ids.filter((id) => this.#state.emails[id]);
     if (!folder || asked.length === 0) return 0;
-    let destroying: Id[];
-    try {
-      // Rule 5.
-      const response = await this.client.call("Email/get", { accountId: this.accountId, ids: asked, properties: ["id", "mailboxIds"] });
-      destroying = response.list.filter((email) => email.mailboxIds[folder]).map((email) => email.id);
-    } catch (error) {
-      this.#onError(error);
-      return 0;
-    }
-    if (destroying.length === 0) {
-      this.#owe(0, this.#generation);
-      return 0;
-    }
     this.#changeStarts();
     const generation = this.#generation;
     const before = this.#state;
-    if (before.mailboxId === folder) this.#removeLocally(destroying, null);
+    this.#removeLocally(asked, null);
     const after = this.#state;
+    let destroyed = 0;
     try {
-      const response = await this.client.call("Email/set", { accountId: this.accountId, destroy: destroying });
-      const refused = Object.entries(response.notDestroyed ?? {});
-      if (refused.length > 0) this.#onError(new MethodError("Email/set", refused[0]![0], { ...refused[0]![1] }));
+      for (let i = 0; i < asked.length; i += OBJECTS_LIMIT) destroyed += await this.#destroyIn(folder, asked.slice(i, i + OBJECTS_LIMIT));
       void this.#changeEnds(before.ids.length, generation).catch(this.report);
-      return response.destroyed?.length ?? 0;
     } catch (error) {
-      this.#takeBack(before, after);
+      if (destroyed === 0) this.#takeBack(before, after);
       this.#onError(error);
       void this.#changeEnds(before.ids.length, generation).catch(() => {});
-      return 0;
+    }
+    return destroyed;
+  }
+
+  /** Deletes for good those of `ids` that are in `folder`, as of the moment they are deleted ("Changes", rule 5). */
+  async #destroyIn(folder: Id, ids: Id[]): Promise<number> {
+    for (let tries = 1; ; tries++) {
+      const { list, state } = await this.client.call("Email/get", { accountId: this.accountId, ids, properties: ["id", "mailboxIds"] });
+      const there = list.filter((email) => email.mailboxIds[folder]).map((email) => email.id);
+      if (there.length === 0) return 0;
+      try {
+        const response = await this.client.call("Email/set", { accountId: this.accountId, ifInState: state, destroy: there });
+        const refused = Object.entries(response.notDestroyed ?? {});
+        if (refused.length > 0) this.#onError(new MethodError("Email/set", refused[0]![0], { ...refused[0]![1] }));
+        return response.destroyed?.length ?? 0;
+      } catch (error) {
+        // Mail changed since: perhaps one of these was put back.
+        if (!(error instanceof MethodError && error.type === "stateMismatch") || tries === DESTROY_TRIES) throw error;
+      }
     }
   }
 
@@ -796,9 +818,11 @@ export class MailStore {
     let response;
     try {
       response = await this.client.call("Email/set", { accountId: this.accountId, destroy: ids });
-    } finally {
-      await this.#changeEnds(0).catch(this.report);
+    } catch (error) {
+      void this.#changeEnds(0).catch(() => {});
+      throw error;
     }
+    await this.#changeEnds(0).catch(this.report);
     if (this.#state.mailboxId === mailboxId) await this.openMailbox(mailboxId);
     return response.destroyed?.length ?? 0;
   }
@@ -807,7 +831,15 @@ export class MailStore {
 
   async #mailboxSet(args: { create?: Record<string, unknown>; update?: Record<Id, PatchObject>; destroy?: Id[]; onDestroyRemoveEmails?: boolean }): Promise<SetResult> {
     this.#changeStarts();
-    const response = await this.client.call("Mailbox/set", { accountId: this.accountId, ...args }).finally(() => void this.#changeEnds().catch(() => {}));
+    let response;
+    try {
+      response = await this.client.call("Mailbox/set", { accountId: this.accountId, ...args });
+    } catch (error) {
+      // The server may have made it all the same.
+      void this.#changeEnds(0).catch(() => {});
+      throw error;
+    }
+    void this.#changeEnds().catch(() => {});
     const error =
       Object.values(response.notCreated ?? {})[0] ?? Object.values(response.notUpdated ?? {})[0] ?? Object.values(response.notDestroyed ?? {})[0];
     await this.reloadMailboxes();

@@ -859,6 +859,7 @@ class MailAccount {
     destroy?: (id: string) => void;
   }): Json {
     const oldState = `${prefix}${this.#state}`;
+    if (typeof args.ifInState === "string" && args.ifInState !== oldState) throw new Error("stateMismatch");
     const result: Record<string, Json | string[] | null> = {
       created: null, updated: null, destroyed: null, notCreated: null, notUpdated: null, notDestroyed: null,
     };
