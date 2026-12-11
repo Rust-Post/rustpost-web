@@ -27,6 +27,25 @@ async function started() {
   return { store, server, errors, holdNextChange, inbox };
 }
 
+/** Holds the next request that calls `method` (its answer, once the server gave it, or the request), until released. */
+function hold(client: ReturnType<typeof mockClient>["client"], method: string, what: "request" | "answer") {
+  const send = client.send.bind(client);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let sent: () => void = () => {};
+  const reached = new Promise<void>((resolve) => (sent = resolve));
+  let waiting = true;
+  client.send = async (calls, signal) => {
+    if (!waiting || !calls.some(([name]) => name === method)) return send(calls, signal);
+    waiting = false;
+    const answer = what === "answer" ? await send(calls, signal) : null;
+    sent();
+    await held;
+    return answer ?? send(calls, signal);
+  };
+  return { release, reached };
+}
+
 describe("a change that fails", () => {
   it("leaves the folder opened meanwhile as it is: its messages are not the other folder's to delete", async () => {
     const { store, server, errors, holdNextChange, inbox } = await started();
@@ -119,25 +138,6 @@ describe("a change that fails", () => {
 });
 
 describe("what was read before a change ended", () => {
-  /** Holds the next request that calls `method` (its answer, once the server gave it, or the request), until released. */
-  function hold(client: ReturnType<typeof mockClient>["client"], method: string, what: "request" | "answer") {
-    const send = client.send.bind(client);
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let sent: () => void = () => {};
-    const reached = new Promise<void>((resolve) => (sent = resolve));
-    let waiting = true;
-    client.send = async (calls, signal) => {
-      if (!waiting || !calls.some(([name]) => name === method)) return send(calls, signal);
-      waiting = false;
-      const answer = what === "answer" ? await send(calls, signal) : null;
-      sent();
-      await held;
-      return answer ?? send(calls, signal);
-    };
-    return { release, reached };
-  }
-
   it.each(["a refresh", "the folder opened again"])("does not bring back a message moved out of Deleted: %s", async (reader) => {
     const { client, server } = mockClient();
     const store = new MailStore(client, ACCOUNT_ID);
@@ -156,7 +156,7 @@ describe("what was read before a change ended", () => {
     await vi.waitFor(() => expect(server.emails.find((email) => email.id === id)!.mailboxIds).toEqual({ [MAILBOX.inbox]: true }));
     read.release();
     await reading;
-    expect(store.getState().ids).not.toContain(id);
+    await vi.waitFor(() => expect(store.getState().ids).not.toContain(id));
     expect(store.getState().ids.length).toBeGreaterThan(0);
   });
 
@@ -176,7 +176,64 @@ describe("what was read before a change ended", () => {
     await flagging;
     read.release();
     await reading;
-    expect(store.getState().emails[id]!.keywords.$flagged).toBe(true);
+    await vi.waitFor(() => expect(store.getState().emails[id]!.keywords.$flagged).toBe(true));
+  });
+
+  it("does not show a row again that a move took out", async () => {
+    const { client, server } = mockClient();
+    const store = new MailStore(client, ACCOUNT_ID);
+    await store.start();
+    const [id, other] = store.getState().ids as [string, string];
+    server.mutateEmails((emails) => emails.map((email) => (email.id === other ? { ...email, keywords: { $flagged: true } } : email)));
+    const read = hold(client, "Email/query", "answer");
+    const reading = store.refresh();
+    await read.reached;
+    const change = hold(client, "Email/set", "request");
+    const moving = store.move([id], MAILBOX.archive);
+    await change.reached;
+    read.release();
+    await reading;
+    expect(store.getState().ids).not.toContain(id);
+    change.release();
+    await moving;
+  });
+
+  it.each(["the folder opened", "a refresh"])("is read again when a read came and went within the change: %s", async (reader) => {
+    const { client, server } = mockClient();
+    const store = new MailStore(client, ACCOUNT_ID);
+    await store.start();
+    const id = store.getState().ids.find((candidate) => !store.getState().emails[candidate]!.keywords.$flagged)!;
+    const change = hold(client, "Email/set", "request");
+    const flagging = store.setKeyword([id], "$flagged", true);
+    await change.reached;
+    if (reader === "a refresh") {
+      const other = store.getState().ids.find((candidate) => candidate !== id)!;
+      server.mutateEmails((emails) => emails.map((email) => (email.id === other ? { ...email, keywords: { $answered: true } } : email)));
+      await store.refresh();
+    } else await store.openMailbox(MAILBOX.inbox);
+    expect(store.getState().emails[id]!.keywords.$flagged).toBeUndefined();
+    change.release();
+    await flagging;
+    await vi.waitFor(() => expect(store.getState().emails[id]!.keywords.$flagged).toBe(true));
+  });
+
+  it("is read again when the next message is marked read before the list is", async () => {
+    const { client, server } = mockClient();
+    const sample = server.emails[0]!;
+    server.mutateEmails((emails) => [
+      ...emails,
+      ...Array.from({ length: 150 }, (_, i) => ({ ...sample, id: `Efill${i}`, threadId: `Tfill${i}`, keywords: {}, mailboxIds: { [MAILBOX.archive]: true as const }, receivedAt: new Date(Date.now() - i * 1000).toISOString() })),
+    ]);
+    const store = new MailStore(client, ACCOUNT_ID);
+    await store.start();
+    await store.openMailbox(MAILBOX.archive);
+    const read = hold(client, "Email/query", "answer");
+    await store.move(["Efill0"], MAILBOX.trash);
+    await read.reached;
+    await store.setKeyword(["Efill1"], "$seen", true);
+    read.release();
+    // The list is full again, with nothing else to ask for it.
+    await vi.waitFor(() => expect(store.getState().ids).toHaveLength(100));
   });
 
   it("is not deleted for good from a folder it is not in, whatever the list says", async () => {
@@ -194,6 +251,21 @@ describe("what was read before a change ended", () => {
     expect(await store.destroy([restored!, other!])).toBe(1);
     expect(server.emails.some((email) => email.id === restored)).toBe(true);
     expect(server.emails.some((email) => email.id === other)).toBe(false);
+    // Nor does it count for a folder opened while the server is asked.
+    const third = store.getState().ids[0]!;
+    const asked = hold(client, "Email/get", "answer");
+    const destroying = store.destroy([third]);
+    await asked.reached;
+    await store.openMailbox(MAILBOX.inbox);
+    const total = () => store.getState().mailboxes.find((mailbox) => mailbox.id === MAILBOX.inbox)!.totalEmails;
+    const before = total();
+    const set = hold(client, "Email/set", "request");
+    asked.release();
+    await set.reached;
+    expect(total()).toBe(before);
+    set.release();
+    expect(await destroying).toBe(1);
+    await store.openMailbox(MAILBOX.trash);
     // Nor when the server cannot be asked.
     const left = store.getState().ids[0]!;
     const send = client.send.bind(client);
@@ -244,29 +316,72 @@ describe("a long list", () => {
     expect(store.getState().selectedId).toBe("Efill399");
   });
 
-  it("is read again from the start when it changes between two pages", async () => {
+  it("is read once, however much changes meanwhile, and shows no row twice", async () => {
     const { client, server, store } = await long();
-    const before = store.getState().ids;
+    const there = () => server.emails.filter((email) => email.mailboxIds[MAILBOX.archive]).map((email) => email.id);
     let added = 0;
-    const add = () => server.mutateEmails((emails) => [...emails, { ...server.emails[0]!, id: `Enew${++added}`, threadId: `Tnew${added}`, mailboxIds: { [MAILBOX.archive]: true as const }, receivedAt: new Date(Date.now() + 1000).toISOString() }]);
+    const add = () =>
+      server.mutateEmails((emails) => [...emails, { ...server.emails[0]!, id: `Enew${++added}`, threadId: `Tnew${added}`, mailboxIds: { [MAILBOX.archive]: true as const }, receivedAt: new Date(Date.now() + added * 1000).toISOString() }]);
     const send = client.send.bind(client);
     let queries = 0;
+    // Mail arrives before every request.
     client.send = async (calls, signal) => {
-      if (calls.some(([name]) => name === "Email/query") && ++queries === 2) add();
+      if (calls.some(([name]) => name === "Email/query")) queries++;
+      add();
       return send(calls, signal);
     };
-    server.mutateEmails((emails) => emails.map((email) => (email.id === "Efill1" ? { ...email, keywords: { $flagged: true } } : email)));
+    const unique = () => {
+      const { ids } = store.getState();
+      expect(new Set(ids).size).toBe(ids.length);
+    };
     await store.refresh();
-    expect(queries).toBe(4);
-    expect(store.getState().ids).toEqual(["Enew1", ...before.slice(0, 399)]);
-
-    // The same for its next page, which comes for another version of it.
-    queries = 2;
-    add();
+    expect(queries).toBe(2);
+    unique();
+    queries = 0;
     await store.loadMore();
-    const there = server.emails.filter((email) => email.mailboxIds[MAILBOX.archive]).map((email) => email.id);
-    expect(there.length).toBeGreaterThan(422);
-    expect([...store.getState().ids].sort()).toEqual(there.sort());
+    expect(queries).toBeLessThanOrEqual(4);
+    expect(store.getState().loadingMore).toBe(false);
+    unique();
+    // Once nothing changes, the next refresh shows it whole.
+    client.send = send;
+    await store.refresh();
+    unique();
+    expect(store.getState().ids.length).toBeGreaterThan(400);
+    expect(there()).toEqual(expect.arrayContaining(store.getState().ids));
+  });
+
+  it("gets no page that was asked for when it had fewer rows", async () => {
+    const { client, store } = await long();
+    const set = hold(client, "Email/set", "answer");
+    const moving = store.move(store.getState().ids.slice(0, 250), MAILBOX.projects);
+    await set.reached;
+    // The server has moved them, which the list does not know yet.
+    const page = hold(client, "Email/query", "answer");
+    const more = store.loadMore();
+    await page.reached;
+    set.release();
+    await moving;
+    await vi.waitFor(() => expect(store.getState().ids.length).toBeGreaterThan(150));
+    page.release();
+    await more;
+    const { ids } = store.getState();
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("does not make the folder opened after it long", async () => {
+    const { client, store } = await long();
+    const limits: unknown[] = [];
+    const send = client.send.bind(client);
+    client.send = (calls, signal) => {
+      for (const [name, args] of calls) if (name === "Email/query") limits.push((args as { limit?: number }).limit);
+      return send(calls, signal);
+    };
+    const reads = vi.spyOn(store, "refresh");
+    const moving = store.move(["Efill0"], MAILBOX.trash);
+    await store.openMailbox(MAILBOX.inbox);
+    await moving;
+    await reads.mock.results.at(-1)!.value;
+    expect(limits.every((limit) => limit === 100)).toBe(true);
   });
 
   it("keeps its last row, selected meanwhile, when the server refuses to move the first", async () => {

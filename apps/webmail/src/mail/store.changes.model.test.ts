@@ -4,14 +4,19 @@ import { MailStore } from "./store.ts";
 
 /**
  * A model test of moves and deletions that show before the server answers
- * (store.ts, "Changes", rules 1 to 3). A fake server, driven by a seeded
+ * (store.ts, "Changes", rules 1 to 4; rule 5 has direct tests). A fake server, driven by a seeded
  * random number generator, answers requests in any order; a change may be
- * lost before or after the server made it. Meanwhile the user opens folders,
- * selects, moves, undoes and deletes, and the list refreshes. A failure
+ * lost before or after the server made it, and a query answers only so many
+ * rows. Meanwhile the user opens folders, selects, flags, moves, undoes and
+ * deletes, and the list refreshes. Whenever everything is over, with no
+ * answer to a read lost, the list must be the server's, without waiting for
+ * the next refresh. A failure
  * prints the seed and the trace. Set MODEL_SEED to run one seed.
  */
 
 const FOLDERS = ["I", "A", "T"] as const;
+/** The most rows a query answers. */
+const LIMIT = 3;
 type Args = Record<string, unknown>;
 interface Call {
   name: string;
@@ -43,7 +48,7 @@ class World {
   readonly trace: string[] = [];
   readonly failures: string[] = [];
   requests: Request[] = [];
-  mail = new Map<Id, { folder: Id; at: number }>();
+  mail = new Map<Id, { folder: Id; at: number; flagged: boolean }>();
   /** The folders that ever held a message. */
   readonly held = new Map<Id, Set<Id>>();
   #seq = 0;
@@ -53,12 +58,14 @@ class World {
   events = 0;
   /** The message the user selected, until something else could change that. */
   picked: Id | null = null;
+  /** A read was lost: the list may wait for the next refresh. */
+  lost = false;
 
   constructor(seed: number) {
     this.next = random(seed);
     for (let i = 0; i < 12; i++) {
       const id = `${FOLDERS[i % 3]}${i}`;
-      this.mail.set(id, { folder: FOLDERS[i % 3]!, at: i });
+      this.mail.set(id, { folder: FOLDERS[i % 3]!, at: i, flagged: false });
       this.held.set(id, new Set([FOLDERS[i % 3]!]));
     }
     const send = (calls: Call[]) =>
@@ -121,11 +128,12 @@ class World {
         answers.push({ state, list } as never);
       } else if (name === "Email/query") {
         const all = this.listed((args.filter as { inMailbox: Id }).inMailbox);
-        answers.push({ queryState: state, ids: all, total: all.length } as never);
+        const { position = 0, limit = LIMIT } = args as { position?: number; limit?: number };
+        answers.push({ queryState: state, ids: all.slice(position, position + Math.min(limit, LIMIT)), total: all.length } as never);
       } else if (name === "Email/get") {
         const list = ids.flatMap((id) => {
           const mail = this.mail.get(id);
-          return mail ? [{ id, threadId: id, mailboxIds: { [mail.folder]: true }, keywords: {}, receivedAt: String(mail.at).padStart(3, "0") }] : [];
+          return mail ? [{ id, threadId: id, mailboxIds: { [mail.folder]: true }, keywords: mail.flagged ? { $flagged: true } : {}, receivedAt: String(mail.at).padStart(3, "0") }] : [];
         });
         answers.push({ state, list } as never);
       } else {
@@ -146,6 +154,7 @@ class World {
         mail.folder = to;
         this.held.get(id)!.add(to);
       }
+      if (mail && "keywords/$flagged" in patch) mail.flagged = patch["keywords/$flagged"] === true;
     }
     for (const id of (args.destroy ?? []) as Id[]) this.mail.delete(id);
     return { oldState: "", newState: String(this.#version), updated: {}, destroyed: args.destroy ?? [] };
@@ -173,6 +182,17 @@ class World {
     // Rule 1: no row in a folder that never held it.
     const strangers = ids.filter((id) => !this.held.get(id)!.has(mailboxId!));
     if (strangers.length > 0) this.fail(`rule 1: ${mailboxId} lists ${strangers.join(", ")}, which it never held`);
+    if (new Set(ids).size !== ids.length) this.fail(`${mailboxId} lists a row twice: ${ids.join()}`);
+    // Rules 3 and 4: all over, the list is the server's.
+    if (this.requests.length === 0 && this.changing === 0 && !this.lost) {
+      seen.add("all over");
+      const server = this.listed(mailboxId!);
+      if (ids.join() !== server.join()) this.fail(`rule 3: ${mailboxId} shows ${ids.join()} when all is over, the server has ${server.join()}`);
+      for (const id of ids) {
+        const flagged = Boolean(this.store.getState().emails[id]!.keywords.$flagged);
+        if (flagged !== this.mail.get(id)!.flagged) this.fail(`rule 4: ${id} shows ${flagged ? "" : "not "}flagged when all is over`);
+      }
+    }
   }
 }
 
@@ -188,6 +208,7 @@ async function step(world: World) {
     const folder = world.choose(FOLDERS);
     world.events++;
     world.picked = null;
+    world.lost = false;
     world.log(`open ${folder}`);
     void store.openMailbox(folder);
     if (world.changing > 0 && folder !== mailboxId) seen.add("a folder opened during a change");
@@ -208,7 +229,11 @@ async function step(world: World) {
         moving.then((receipt) => (receipt ? store.undoMove(receipt) : undefined)),
       );
     }
-  } else if (roll < 0.38 && mailboxId === "T" && ids.length > 0) {
+  } else if (roll < 0.36 && ids.length > 0) {
+    const id = world.choose(ids);
+    const { emails } = store.getState();
+    world.start(`flag ${id}`, store.setKeyword([id], "$flagged", !emails[id]!.keywords.$flagged));
+  } else if (roll < 0.39 && mailboxId === "T" && ids.length > 0) {
     const id = world.choose(ids);
     // What the user deletes for good is a message this folder held.
     if (!world.held.get(id)!.has("T")) world.fail(`rule 1: ${id} would be deleted for good from a folder that never held it`);
@@ -241,6 +266,7 @@ async function step(world: World) {
       if (made) world.answer(request.calls);
       if (change) seen.add(made ? "a change made whose answer was lost" : "a change lost");
       world.log(`error #${request.seq}${made ? ", though made" : ""}`);
+      if (!change) world.lost = true;
       const before = store.getState();
       request.settle(new Error("no answer"));
       await deliver();
@@ -277,7 +303,7 @@ describe("changes that show before the server answers, model", () => {
     const seeds = one ? [Number(one)] : Array.from({ length: Number(process.env.MODEL_RUNS ?? 400) }, (_, i) => i + 1);
     for (const seed of seeds) await run(seed, 120);
     if (one) return;
-    const cases = ["a folder opened during a change", "a quiet refresh", "a change made whose answer was lost", "a change lost"];
+    const cases = ["all over", "a folder opened during a change", "a quiet refresh", "a change made whose answer was lost", "a change lost"];
     expect(cases.filter((what) => !seen.has(what))).toEqual([]);
   }, 60_000);
 });
