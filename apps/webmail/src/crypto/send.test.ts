@@ -93,7 +93,7 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     await store.unlock(DEMO_KEY_PASSPHRASE);
     const before = server.emails.length;
     expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
-    expect(server.emails).toHaveLength(before);
+    await vi.waitFor(() => expect(server.emails).toHaveLength(before));
   }, 60_000);
 
   it("says that a message to a Bcc recipient went out, whatever becomes of its copy in Sent", async () => {
@@ -102,6 +102,24 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     const call = store.client.call.bind(store.client);
     vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => (name === "Email/set" ? new Promise(() => {}) : call(name, args, signal)));
     expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it("says that a message was refused, whatever becomes of what it left behind", async () => {
+    const { store, input } = await setup({ canSend: false });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const call = store.client.call.bind(store.client);
+    vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => (name === "Email/set" ? new Promise(() => {}) : call(name, args, signal)));
+    expect(await sendProtected(store, input({}))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
+  }, 60_000);
+
+  it("looks up no keys once it is given up", async () => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const late = new AbortController();
+    const lookup = vi.spyOn(store, "lookup");
+    vi.spyOn(store, "loadPeers").mockImplementation(async () => late.abort());
+    await sendProtected(store, input({}), late.signal).catch(() => {});
+    expect(lookup).not.toHaveBeenCalled();
   }, 60_000);
 
   it.each(["send", "save"] as const)("asks nothing more of the server once it is given up (%s)", async (what) => {

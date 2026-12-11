@@ -483,6 +483,12 @@ describe("composer", () => {
     // At once, before the server has destroyed it.
     await waitFor(() => expect(composer()).toBeNull());
     expect(screen.queryByText("Draft discarded")).toBeNull();
+    // Nor is it opened again meanwhile.
+    await user.click(screen.getByRole("treeitem", { name: /Drafts/ }));
+    await user.click(await screen.findByRole("option", { name: /Never mind/ }));
+    await user.click(within(await screen.findByRole("article")).getByRole("button", { name: "Edit draft" }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(composer()).toBeNull();
     gate.reject(new TypeError("offline"));
     expect(await screen.findByText("The draft could not be deleted.")).toBeInTheDocument();
     expect(jmapCalls(server).some(([name]) => name === "EmailSubmission/set")).toBe(false);

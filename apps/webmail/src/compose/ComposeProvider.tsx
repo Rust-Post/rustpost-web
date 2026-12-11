@@ -273,8 +273,8 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       repliesToEncrypted={session.encryptedOriginal}
       onToggleMinimized={() => toggleMinimized(session.key)}
       onToggleMaximized={() => updateSettings({ composeMode: maximized ? "docked" : "maximized" })}
-      onClosed={(outcome) => {
-        composers.remove(session.key);
+      onClosed={(outcome, settled) => {
+        composers.remove(session.key, settled);
         if (outcome === "saved") toast(t`Draft saved in Drafts`);
       }}
       onSent={() => {

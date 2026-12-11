@@ -85,9 +85,15 @@ function fieldsOf(input: ProtectedInput, messageId: string, date: Date): Message
   };
 }
 
+/** Tidies up after an attempt, whose answer does not wait for it. */
+function tidyUp(store: CryptoStore, change: { update?: Record<Id, Record<string, true | null>>; destroy?: Id[] }): void {
+  store.client.call("Email/set", { accountId: store.accountId, ...change }, AbortSignal.timeout(30_000)).catch(() => {});
+}
+
 /** Recipients' keys for this message, chosen by the rule of section 7.2 (remote lookups included). */
-export async function recipientKeys(store: CryptoStore, type: KeyType, addresses: string[]): Promise<Map<string, RecipientKey>> {
+export async function recipientKeys(store: CryptoStore, type: KeyType, addresses: string[], signal?: AbortSignal): Promise<Map<string, RecipientKey>> {
   if (store.getState().peersStatus === "idle") await store.loadPeers().catch(() => {});
+  stopIfGivenUp(signal);
   const pins = new Set(store.getState().peers.filter((peer) => peer.source === "lookup").map((peer) => peer.id));
   const lookups = await store.lookup(addresses, true);
   return new Map(addresses.map((address) => [address.toLowerCase(), selectKey(lookups.get(address.toLowerCase()), type, pins)]));
@@ -201,7 +207,9 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
   const recipients = new Map<string, KeyCandidate>();
   if (input.encrypt) {
     const addresses = [...input.to, ...input.cc, ...input.bcc].map((address) => address.email.toLowerCase());
-    const keys = await recipientKeys(store, input.type, addresses);
+    stopIfGivenUp(signal);
+    const keys = await recipientKeys(store, input.type, addresses, signal);
+    stopIfGivenUp(signal);
     const missing: string[] = [];
     const changed: RecipientKey[] = [];
     for (const address of addresses) {
@@ -253,17 +261,17 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
     const [first] = Object.keys(create);
     if (!main || !Object.keys(create).some((id) => submission.created?.[id])) {
       // The message did not go out: remove what was stored, keep the composer open (section 5.6).
-      if (createdIds.length > 0) await store.client.call("Email/set", { accountId, destroy: createdIds }).catch(() => {});
+      if (createdIds.length > 0) tidyUp(store, { destroy: createdIds });
       return { ok: false, setError: importResponse.notCreated?.d1 ?? submission.notCreated?.[first!] ?? { type: "serverFail" } };
     }
     // It went out, at least to some: nothing after this may hold up the answer, or the person would send it again.
     // Submitting `d1` moves it to Sent. With Bcc recipients only, or when To and Cc were refused, it goes there on its own.
-    if (!submission.created?.s1) void store.client.call("Email/set", { accountId, update: { [main.id]: sentPatch } }).catch(() => {});
+    if (!submission.created?.s1) tidyUp(store, { update: { [main.id]: sentPatch } });
     const bccFailed = copies.filter((_, index) => !submission.created?.[`s${index + 2}`]).map((copy) => copy.address);
     const failed = [...(create.s1 && !submission.created?.s1 ? visible.map((address) => address.email) : []), ...bccFailed];
     if (bccFailed.length > 0) {
       const leftovers = copies.map((_, index) => importResponse.created?.[`b${index + 1}`]?.id).filter((id, index): id is string => Boolean(id) && !submission.created?.[`s${index + 2}`]);
-      if (leftovers.length > 0) void store.client.call("Email/set", { accountId, destroy: leftovers }).catch(() => {});
+      if (leftovers.length > 0) tidyUp(store, { destroy: leftovers });
     }
     // Pin looked-up keys (section 7.5); local users' keys are never pinned.
     for (const [address, candidate] of recipients) {

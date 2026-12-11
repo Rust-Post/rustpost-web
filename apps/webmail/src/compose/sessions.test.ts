@@ -149,6 +149,24 @@ describe("ComposeSessions", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["done", "failed"])("does not open a draft that is being discarded, until that is %s", async (end) => {
+    const { sessions, add, keyOf } = setup();
+    const draft = fake(undefined, "D7");
+    await add(draft);
+    const gate = deferred<void>();
+    sessions.remove(keyOf(draft), gate.promise);
+    const open = vi.fn(async () => {});
+    await sessions.openDraft("D7", open);
+    expect(open).not.toHaveBeenCalled();
+    await sessions.openDraft("D8", open);
+    expect(open).toHaveBeenCalledTimes(1);
+    if (end === "done") gate.resolve();
+    else gate.reject(new Error("offline"));
+    await new Promise((resolve) => setTimeout(resolve));
+    await sessions.openDraft("D7", open);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
   it("opens a draft after an attempt that failed", async () => {
     const { sessions } = setup();
     await expect(sessions.openDraft("D7", () => Promise.reject(new Error("offline")))).rejects.toThrow("offline");

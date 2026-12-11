@@ -189,10 +189,10 @@ export class DraftController {
   #saving: Promise<boolean> | null = null;
   #sending: Promise<SendOutcome> | null = null;
   #sent = false;
-  /** The version that was sent without an answer (rule 6). */
-  #doubt: Id | null = null;
-  /** It turned out to have gone out, and the person still has to be told. */
-  #untold = false;
+  /** The version that was sent without an answer (rule 6), and the folder that sending it takes it out of. */
+  #doubt: { id: Id; from: Id | null } | null = null;
+  /** That version, when it turned out to have gone out and the person still has to be told. */
+  #untold: Id | null = null;
   #securityChosen = false;
   #disposed = false;
   /** The versions in Drafts, each with the keys of the attachments it holds (rule 5). */
@@ -358,25 +358,37 @@ export class DraftController {
 
   /** Destroys the stored versions that `pick` answers, asked again after a wait (rule 8). Fails when one is left. */
   async #destroy(pick: () => Id[]): Promise<void> {
-    if (this.#doubt && pick().includes(this.#doubt) && (await this.#wentOut())) this.#untold = true;
+    if (this.#doubt && pick().includes(this.#doubt.id)) await this.#lookUp();
     const doomed = pick();
     if (doomed.length === 0) return;
     const response = await within(DESTROY_TIMEOUT_MS, (signal) => this.#env.client.call("Email/set", { accountId: this.#env.accountId, destroy: doomed }, signal));
     const gone = (id: Id) => response.destroyed?.includes(id) || response.notDestroyed?.[id]?.type === "notFound";
-    for (const id of doomed) if (gone(id)) this.#stored.delete(id);
+    for (const id of doomed.filter(gone)) {
+      this.#stored.delete(id);
+      if (this.#doubt?.id === id) this.#doubt = null;
+    }
     if (doomed.some((id) => this.#stored.has(id))) throw new Error("a stored version is left");
   }
 
-  /** Whether the version sent without an answer went out; it is no draft then. Fails while that cannot be told. */
-  async #wentOut(): Promise<boolean> {
-    const id = this.#doubt!;
+  /** Looks up the version that was sent without an answer: if it went out, it is no draft, and the person has to be told. Fails while that cannot be known. */
+  async #lookUp(): Promise<void> {
+    if (!this.#doubt) return;
+    const { id, from } = this.#doubt;
     const { list } = await within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("Email/get", { accountId: this.#env.accountId, ids: [id], properties: ["id", "keywords", "mailboxIds"] }, signal));
-    // Sending takes `$draft` off and moves it to Sent. Another program can have stored a draft without `$draft`.
-    const drafts = this.#env.mailbox("sent") && this.#env.mailbox("drafts");
-    if (!list.some((email) => !email.keywords.$draft && !(drafts && email.mailboxIds[drafts]))) return false;
+    // Another program can have stored a draft without `$draft`, so it has to be out of Drafts too.
+    if (!list.some((email) => !email.keywords.$draft && !(from && email.mailboxIds[from]))) return;
     this.#doubt = null;
+    this.#untold = id;
     this.#stored.delete(id);
-    return true;
+  }
+
+  /** Whether an earlier send went out after all: as the message is now, or before it was changed. Null when it did not. */
+  async #earlierSend(): Promise<SendOutcome | null> {
+    await this.#lookUp();
+    const id = this.#untold;
+    this.#untold = null;
+    if (!id) return null;
+    return id === this.#state.draftId && !this.#state.dirty ? { ok: true, emailId: id } : { ok: false, problem: "alreadySent" };
   }
 
   /** What a message cannot be stored or sent without. */
@@ -541,16 +553,11 @@ export class DraftController {
     this.#cancelTimer();
     this.#set({ sending: true });
     if (this.#saving) await this.#saving.catch(() => {});
-    const doubt = this.#doubt;
-    if (doubt && (await this.#wentOut())) this.#untold = true;
     if (this.#lacking()) await this.#prepare();
+    const earlier = this.#doubt || this.#untold ? await this.#earlierSend() : null;
+    if (earlier) return earlier;
     // From here to the request nothing waits (rule 8).
     if (this.#disposed) throw new Error("the message is over");
-    if (this.#untold) {
-      this.#untold = false;
-      if (doubt && doubt === this.#state.draftId && !this.#state.dirty) return { ok: true, emailId: doubt };
-      return { ok: false, problem: "alreadySent" };
-    }
     const problem = this.problem();
     if (problem) return { ok: false, problem };
     if ((this.#state.sign || this.#state.encrypt) && this.#env.protected) return within(PROTECTED_TIMEOUT_MS, (signal) => this.#env.protected!.send(this, signal));
@@ -573,13 +580,15 @@ export class DraftController {
         },
       },
     });
-    const result = await within(SEND_TIMEOUT_MS, (signal) => batch.send(signal)).catch(async (error: unknown) => {
-      if (!current) throw error;
-      this.#doubt = state.draftId;
-      if (await this.#wentOut().catch(() => false)) return null;
+    let result: Awaited<ReturnType<typeof batch.send>>;
+    try {
+      result = await within(SEND_TIMEOUT_MS, (signal) => batch.send(signal));
+    } catch (error) {
+      if (current) this.#doubt = { id: state.draftId!, from: sent ? drafts : null };
+      const now = await this.#earlierSend().catch(() => null);
+      if (now) return now;
       throw error;
-    });
-    if (!result) return { ok: true, emailId: state.draftId! };
+    }
     let emailId = state.draftId;
     if (store) {
       const stored = result.get(store);
@@ -608,8 +617,8 @@ export class DraftController {
     if (this.#saving) await this.#saving.catch(() => {});
     if (this.#sent) return;
     if (this.#stored.size === 0) return;
-    await this.#destroy(() => [...this.#stored.keys()]);
-    this.#env.onSaved?.();
+    // The list catches up also when only some of them are gone.
+    await this.#destroy(() => [...this.#stored.keys()]).finally(() => this.#env.onSaved?.());
   }
 
   /** Saves pending changes and closes, or says why the composer has to stay open (rule 2). */

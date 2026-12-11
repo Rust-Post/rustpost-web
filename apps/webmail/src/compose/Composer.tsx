@@ -48,7 +48,8 @@ export interface ComposerProps {
   focus: "to" | "body";
   onToggleMinimized: () => void;
   onToggleMaximized: () => void;
-  onClosed: (outcome: "saved" | "discarded" | "empty") => void;
+  /** `settled`: when a discarded draft is gone, or could not be destroyed. */
+  onClosed: (outcome: "saved" | "discarded" | "empty", settled?: Promise<unknown>) => void;
   onSent: () => void;
   /** Replying to or forwarding an encrypted message (Encrypt starts on, crypto.md 7.2). */
   repliesToEncrypted?: boolean;
@@ -162,12 +163,13 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
 
   const discard = () => {
     setConfirm(null);
-    controller.discard().then(
+    const settled = controller.discard();
+    settled.then(
       () => toast(t`Draft discarded`),
       () => toast(t`The draft could not be deleted.`),
     );
     // At once: what is written from now on would go nowhere.
-    onClosed("discarded");
+    onClosed("discarded", settled);
   };
 
   const addFiles = (files: File[]) => {

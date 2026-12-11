@@ -716,7 +716,7 @@ describe("DraftController", () => {
 
   describe("when the answer to sending the stored draft is lost", () => {
     /** `arrived`: the server had sent it. `look`: how the question about it ends. */
-    async function lost({ arrived, look = "answers" }: { arrived: boolean; look?: "answers" | "fails" }, prepare?: (context: ReturnType<typeof setup>) => Promise<void>) {
+    async function lost({ arrived, look = "answers" }: { arrived: boolean; look?: "answers" | "fails" }, prepare?: (context: ReturnType<typeof setup>) => Promise<void>, firstLook: (() => Promise<void>) | null = null) {
       const context = setup();
       await prepare?.(context);
       const { controller, client, server } = context;
@@ -727,7 +727,7 @@ describe("DraftController", () => {
       const lookups = vi.spyOn(client, "batch");
       let lose = true;
       let fail = look === "fails";
-      let slow: (() => Promise<void>) | null = null;
+      let slow = firstLook;
       lookups.mockImplementation(() => {
         const real = batch();
         const send = real.send.bind(real);
@@ -837,6 +837,47 @@ describe("DraftController", () => {
       expect(isThere()).toBe(true);
     });
 
+    it("keeps what is changed while it looks right after the answer is lost", async () => {
+      let change = () => {};
+      const { controller, outcome } = await lost({ arrived: true }, async (context) => {
+        change = () => context.controller.update({ subject: "Lost, changed" });
+      }, async () => change());
+      expect(outcome).toEqual({ ok: false, problem: "alreadySent" });
+      expect(controller.getState()).toMatchObject({ subject: "Lost, changed", dirty: true });
+    });
+
+    it("looks up a draft no more once it is destroyed", async () => {
+      const { controller, online, client } = await lost({ arrived: false, look: "fails" });
+      online();
+      controller.update({ subject: "Lost, changed" });
+      await controller.save();
+      const call = vi.spyOn(client, "call").mockRejectedValue(new TypeError("offline"));
+      expect((await controller.send()).ok).toBe(true);
+      expect(call.mock.calls.some(([name]) => name === "Email/get")).toBe(false);
+    });
+
+    it.each([true, false])("goes by the folders there were when it was sent (it went out: %s)", async (arrived) => {
+      // Without a Sent folder it stays in Drafts; the folder turns up later.
+      const { client, server, clock } = setup();
+      let sentFolder: string | undefined;
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: (role) => (role === "drafts" ? MAILBOX.drafts : sentFolder), identities: () => identities(), timers: clock.timers });
+      controller.update({ to: [recipient({ name: null, email: "ana@example.org" })], subject: "No Sent" });
+      await controller.save();
+      const batch = client.batch.bind(client);
+      vi.spyOn(client, "batch").mockImplementationOnce(() => {
+        const real = batch();
+        const send = real.send.bind(real);
+        real.send = async (...args) => {
+          if (arrived) await send(...args);
+          sentFolder = MAILBOX.sent;
+          throw new TypeError("network");
+        };
+        return real;
+      });
+      expect((await controller.send()).ok).toBe(arrived);
+      expect(server.requests.flatMap((request) => request.methodCalls).filter(([name]) => name === "EmailSubmission/set")).toHaveLength(arrived ? 1 : 0);
+    });
+
     it("does not destroy it before it knows, when it was changed and saved", async () => {
       const { controller, isThere, online, server } = await lost({ arrived: true, look: "fails" });
       controller.update({ html: "<p>Again</p>" });
@@ -871,10 +912,10 @@ describe("DraftController", () => {
         online();
         if (change === "gone") await client.call("Email/set", { accountId: ACCOUNT_ID, destroy: [draftId] });
         else await client.call("Email/set", { accountId: ACCOUNT_ID, update: { [draftId]: { "keywords/$draft": null } } });
-        // Whatever it answers, it went out if and only if it says so.
-        const sent = async () => (await controller.send()).ok === server.emails.some((email) => email.subject === "Lost" && email.mailboxIds[MAILBOX.sent]);
-        expect(await sent(), change).toBe(true);
-        expect((await controller.send()).ok, change).toBe(change === "gone");
+        const outcome = await controller.send();
+        // Says so if and only if it went out now.
+        expect(outcome.ok, change).toBe(change === "plain");
+        expect(server.emails.some((email) => email.subject === "Lost" && email.mailboxIds[MAILBOX.sent]), change).toBe(outcome.ok);
       }
     });
 
@@ -1024,12 +1065,14 @@ describe("DraftController", () => {
   });
 
   it("fails to discard when a version is left", async () => {
-    const { controller, client } = setup();
+    const { controller, client, savedCount } = setup();
     controller.update({ subject: "Never mind" });
     await controller.save();
     const draftId = controller.getState().draftId!;
     vi.spyOn(client, "call").mockResolvedValueOnce({ notDestroyed: { [draftId]: { type: "forbidden" } } } as never);
+    const before = savedCount();
     await expect(controller.discard()).rejects.toThrow();
+    expect(savedCount()).toBe(before + 1); // the list is read again
   });
 
   it("is not sent any more after it was discarded", async () => {

@@ -28,7 +28,8 @@ let counter = 0;
  * 2. Opening one more than `MAX_OPEN` closes the oldest one that is folded. One
  *    that refuses to close, or is unfolded meanwhile, stays, and the next one is
  *    tried: the one the person is writing in never goes away by itself.
- * 3. A draft is open once at most, even when opening it takes a while.
+ * 3. A draft is open once at most, even when opening it takes a while. One that
+ *    is being discarded is not opened again.
  * 4. After `dispose`, at the end of the mailbox, nothing is saved any more: the
  *    next one can be another account's.
  */
@@ -36,6 +37,8 @@ export class ComposeSessions {
   #list: Session[] = [];
   #listeners = new Set<() => void>();
   #opening = new Set<Id>();
+  /** Off the screen, but their drafts are still being destroyed. */
+  #leaving = new Set<DraftController>();
 
   getState = (): Session[] => this.#list;
 
@@ -67,10 +70,15 @@ export class ComposeSessions {
     return this.#list.find((session) => session.key === key);
   }
 
-  /** Takes a composer that is over off the screen. */
-  remove(key: string): void {
+  /** Takes a composer that is over off the screen. `settled`: when discarding it is done, or failed. */
+  remove(key: string, settled?: Promise<unknown>): void {
     const session = this.#find(key);
     if (!session) return;
+    if (settled) {
+      const release = () => void this.#leaving.delete(session.controller);
+      this.#leaving.add(session.controller);
+      settled.then(release, release);
+    }
     session.controller.releasePreviews();
     this.#set(this.#list.filter((other) => other !== session));
   }
@@ -88,7 +96,7 @@ export class ComposeSessions {
       if (existing.minimized) this.toggle(existing.key);
       return;
     }
-    if (this.#opening.has(id)) return;
+    if (this.#opening.has(id) || [...this.#leaving].some((controller) => controller.holds(id))) return;
     this.#opening.add(id);
     try {
       await open();
