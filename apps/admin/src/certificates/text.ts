@@ -53,6 +53,7 @@ export const LEFT_OUT: Record<string, MessageDescriptor> = {
   "dns.missing": msg`It doesn't exist in DNS.`,
   "dns.failed": msg`Its DNS lookup failed.`,
   "validation.failed": msg`The authority couldn't validate it.`,
+  "identifier.refused": msg`The authority refuses to issue a certificate for it.`,
 };
 
 export const UNKNOWN_LEFT_OUT = msg`Left out for a reason this version of the console doesn't know.`;

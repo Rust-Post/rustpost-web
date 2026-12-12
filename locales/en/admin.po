@@ -3840,6 +3840,10 @@ msgid "The authority refused to issue for these names, for example because of a 
 msgstr "The authority refused to issue for these names, for example because of a CAA record that names another authority."
 
 #: apps/admin/src/certificates/text.ts
+msgid "The authority refuses to issue a certificate for it."
+msgstr "The authority refuses to issue a certificate for it."
+
+#: apps/admin/src/certificates/text.ts
 msgid "The authority requires an external account binding (EAB). Enter the key ID and HMAC key it gave you."
 msgstr "The authority requires an external account binding (EAB). Enter the key ID and HMAC key it gave you."
 

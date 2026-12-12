@@ -60,6 +60,15 @@ describe("certificates page", () => {
     expect(within(nav).getByRole("link", { name: "Certificates" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("says when the authority refuses a name", async () => {
+    await open((server) => {
+      server.tls.acme!.leftOut = [{ name: "autoconfig.example.org", reason: "identifier.refused", detail: null, until: null }];
+    });
+    const acme = region("Automatic certificate (ACME)");
+    const status = within(acme).getByRole("list", { name: "Names left out" });
+    expect(status).toHaveTextContent("autoconfig.example.org: The authority refuses to issue a certificate for it.");
+  });
+
   it("shows the ACME status in plain words: phase, renewal, last error and names left out", async () => {
     await open((server) => server.tls.failed("acme.validation", "Timeout during connect (likely firewall problem)", ["autoconfig.example.org"]));
     const acme = region("Automatic certificate (ACME)");

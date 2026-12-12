@@ -34,7 +34,7 @@ export interface AcmeError {
 /** An optional name the last order left out (docs/acme.md, section 4). */
 export interface LeftOutName {
   name: string;
-  /** `dns.elsewhere`, `dns.missing`, `validation.failed`, … */
+  /** `dns.elsewhere`, `dns.missing`, `validation.failed`, `identifier.refused`, … */
   reason: string;
   detail: string | null;
   /** When it is tried again by itself; null when only the administrator puts it back. */
