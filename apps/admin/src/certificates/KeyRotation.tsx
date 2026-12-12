@@ -2,7 +2,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -60,6 +59,23 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
   // The dialog closes once the key is gone, also when its answer was lost.
   if (discarding && !next) setDiscarding(false);
 
+  // The server stages and switches keys only for automatic certificates (tls.not_acme).
+  const rotating = tls.source === "acme";
+  const discardButton = (
+    <Button
+      color="error"
+      startIcon={<DeleteOutlineIcon />}
+      onClick={() => {
+        // A new dialog starts without the error of the last attempt.
+        if (failure?.action === "discardKey") controller.dismissFailure();
+        setDiscarding(true);
+      }}
+      disabled={state.busy !== null}
+    >
+      <Trans>Discard the new key</Trans>
+    </Button>
+  );
+
   let wait: ReactNode;
   // The server sets the time only once the switch is allowed (docs/acme.md,
   // section 11), so the client's clock doesn't decide.
@@ -114,7 +130,36 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
           />
         </Box>
       )}
-      {!next ? (
+      {!rotating ? (
+        <>
+          <Typography variant="body2" color="text.secondary">
+            <Trans>
+              Changing the key is part of automatic certificates. An uploaded certificate brings its own key: upload one
+              with the new key instead.
+            </Trans>
+          </Typography>
+          {next && (
+            <Box sx={{ mt: 2 }}>
+              <Typography sx={{ fontWeight: 700 }}>
+                <Trans>A new key staged earlier</Trans>
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                <Trans>
+                  It can't be switched to while the certificate isn't automatic. Discard it, and remove its TLSA record
+                  from DNS if you published it.
+                </Trans>
+              </Typography>
+              <RecordValue
+                name={recordName}
+                value={next.tlsa}
+                copyName={t`Copy the name of the new key's TLSA record`}
+                copyValue={t`Copy the value of the new key's TLSA record`}
+              />
+              <Box sx={{ mt: 1 }}>{discardButton}</Box>
+            </Box>
+          )}
+        </>
+      ) : !next ? (
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
           <Button variant="outlined" startIcon={spinner("stageKey") ?? <AddIcon />} onClick={() => void stage()} disabled={state.busy !== null}>
             <Trans>Make a new key</Trans>
@@ -166,23 +211,12 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
               >
                 <Trans>Switch now</Trans>
               </Button>
-              <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => {
-                  // A new dialog starts without the error of the last attempt.
-                  if (failure?.action === "discardKey") controller.dismissFailure();
-                  setDiscarding(true);
-                }} disabled={state.busy !== null}>
-                <Trans>Discard the new key</Trans>
-              </Button>
+              {discardButton}
             </Box>
           </li>
         </Box>
       )}
       {failure && !discarding ? <FailureAlert error={failure.error} onClose={controller.dismissFailure} sx={{ mt: 2 }} /> : null}
-      {tls.source !== "acme" && next && (
-        <Alert severity="info" role="note" sx={{ mt: 2 }}>
-          <Trans>The certificate isn't automatic now, so switching only takes effect with the next automatic certificate.</Trans>
-        </Alert>
-      )}
       <ConfirmDialog
         open={discarding}
         title={t`Discard the new key?`}

@@ -72,7 +72,8 @@ function useTlsController() {
   return { controller, state };
 }
 
-const keysShown = (tls: TlsState) => tls.source === "acme" || Boolean(tls.keys.next);
+/** The key section: its steps for automatic certificates; otherwise the keys there are, and a staged key's discard. */
+const keysShown = (tls: TlsState) => tls.source === "acme" || Boolean(tls.keys.next) || Boolean(tls.keys.current);
 
 /**
  * A failed change whose section the state read after it hides (the file took

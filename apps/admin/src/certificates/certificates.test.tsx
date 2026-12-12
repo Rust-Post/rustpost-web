@@ -394,7 +394,7 @@ describe("certificates page", () => {
     const { user, server } = await open();
     server.tls.selfSigned();
     await user.click(within(region("Automatic certificate (ACME)")).getByRole("button", { name: "Renew now" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The certificate isn't automatic now, so there is nothing to renew.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates");
   });
 
   it("shows no TLSA value the server doesn't know, and assumes no authority it didn't send (review D7)", async () => {
@@ -517,6 +517,33 @@ describe("certificates page", () => {
     await user.click(within(rotation).getByRole("button", { name: "Discard the new key" }));
     dialog = await screen.findByRole("dialog", { name: "Discard the new key?" });
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers no key change for an uploaded certificate, only the discard of a staged key (server e452327)", async () => {
+    const { user, server } = await open((server) => {
+      server.tls.source = "uploaded";
+      server.tls.acme = null;
+      server.tls.keys.next = { keyType: "ecdsa-p256", tlsa: TLSA_NEXT, createdAt: "2026-12-01T00:00:00Z", firstSeenInDns: null, switchAllowedAt: "2026-12-02T00:00:00Z" };
+    });
+    const rotation = region("Key rotation");
+    expect(within(rotation).getByText(/Changing the key is part of automatic certificates/)).toBeInTheDocument();
+    expect(within(rotation).queryByRole("button", { name: "Make a new key" })).not.toBeInTheDocument();
+    expect(within(rotation).queryByRole("button", { name: "Switch now" })).not.toBeInTheDocument();
+    expect(within(rotation).getByText(TLSA_SERVED)).toBeInTheDocument();
+    expect(within(rotation).getByText(TLSA_NEXT)).toBeInTheDocument();
+    await user.click(within(rotation).getByRole("button", { name: "Discard the new key" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Discard the new key?" })).getByRole("button", { name: "Discard key" }));
+    expect(await screen.findByText("New key discarded. Remove its TLSA record from DNS if you published it.")).toBeInTheDocument();
+    expect(server.tls.keys.next).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // The current key's record stays on the page.
+    expect(within(region("Key rotation")).getByText(TLSA_SERVED)).toBeInTheDocument();
+    // The mock refuses as the server does.
+    for (const path of ["/api/admin/tls/key/next", "/api/admin/tls/key/switch"]) {
+      const answer = await server.handle(path, { method: "POST", headers: CSRF, body: "{}" });
+      expect(answer?.status).toBe(409);
+      expect(((await answer!.json()) as { code: string }).code).toBe("tls.not_acme");
+    }
   });
 
   it("keeps what it showed when a refresh fails, and says so", async () => {

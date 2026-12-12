@@ -159,9 +159,10 @@ export class MockTls {
       case "PUT /upload":
         return this.#upload(body);
       case "POST /key/next":
-        return this.#stage();
       case "POST /key/switch":
-        return this.#switch();
+        // As the server: an uploaded certificate brings its own key.
+        if (this.source !== "acme") return { status: 409, code: "tls.not_acme", detail: "the certificate is not from ACME" };
+        return route === "POST /key/next" ? this.#stage() : this.#switch();
       case "DELETE /key/next":
         this.keys.next = null;
         return { status: 200, body: this.view() };

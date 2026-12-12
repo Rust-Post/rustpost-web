@@ -290,6 +290,10 @@ msgstr "Un mensaje que alcanza esta puntuación se rechaza: no se entrega nada y
 msgid "A new {nextType} key was made on {nextMade}. Add this record next to the current one; don't remove the current one yet."
 msgstr "Se creó una clave {nextType} nueva el {nextMade}. Añade este registro junto al actual; no quites todavía el actual."
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "A new key staged earlier"
+msgstr "Una clave nueva preparada antes"
+
 #: apps/admin/src/api/problems.ts
 msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
 msgstr "Un número de teléfono solo puede tener dígitos, espacios y + ( ) - . /, con 40 caracteres como máximo."
@@ -759,6 +763,10 @@ msgstr "Certificado subido. El servidor lo presenta a partir de ahora."
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Certificates"
 msgstr "Certificados"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Changing the key is part of automatic certificates. An uploaded certificate brings its own key: upload one with the new key instead."
+msgstr "Cambiar la clave forma parte de los certificados automáticos. Un certificado subido trae su propia clave: en su lugar, sube uno con la clave nueva."
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Check again"
@@ -1902,6 +1910,10 @@ msgstr "Solo IPv4"
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Issuer"
 msgstr "Emisor"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "It can't be switched to while the certificate isn't automatic. Discard it, and remove its TLSA record from DNS if you published it."
+msgstr "No se puede cambiar a ella mientras el certificado no sea automático. Descártala y, si publicaste su registro TLSA, quítalo del DNS."
 
 #: apps/admin/src/certificates/text.ts
 msgid "It doesn't exist in DNS."
@@ -3901,12 +3913,16 @@ msgid "The certificate has a different key from the one a published TLSA record 
 msgstr "El certificado tiene una clave distinta de la que nombra un registro TLSA publicado. Confirma el cambio de clave para continuar."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The certificate isn't automatic now, so switching only takes effect with the next automatic certificate."
-msgstr "Ahora el certificado no es automático, así que el cambio solo tendrá efecto con el próximo certificado automático."
+#~ msgid "The certificate isn't automatic now, so switching only takes effect with the next automatic certificate."
+#~ msgstr "Ahora el certificado no es automático, así que el cambio solo tendrá efecto con el próximo certificado automático."
 
 #: apps/admin/src/api/problems.ts
-msgid "The certificate isn't automatic now, so there is nothing to renew. Set up automatic certificates first."
-msgstr "Ahora el certificado no es automático, así que no hay nada que renovar. Configura primero los certificados automáticos."
+#~ msgid "The certificate isn't automatic now, so there is nothing to renew. Set up automatic certificates first."
+#~ msgstr "Ahora el certificado no es automático, así que no hay nada que renovar. Configura primero los certificados automáticos."
+
+#: apps/admin/src/api/problems.ts
+msgid "The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates: set them up first."
+msgstr "Ahora el certificado no es automático. Renovarlo y cambiar su clave forman parte de los certificados automáticos: configúralos primero."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The certificate keeps its current key. If you already published the new key's TLSA record, remove it from DNS."
