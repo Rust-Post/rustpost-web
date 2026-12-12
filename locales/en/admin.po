@@ -1414,6 +1414,10 @@ msgstr "ECDSA P-256"
 msgid "ECDSA P-256 (recommended)"
 msgstr "ECDSA P-256 (recommended)"
 
+#: apps/admin/src/certificates/text.ts
+msgid "ECDSA P-384"
+msgstr "ECDSA P-384"
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Ed25519"
 msgstr "Ed25519"
@@ -2549,6 +2553,10 @@ msgstr "No messages match"
 msgid "No new order before"
 msgstr "No new order before"
 
+#: apps/admin/src/api/problems.ts
+msgid "No published TLSA record names this certificate's key. Confirm to use it anyway."
+msgstr "No published TLSA record names this certificate's key. Confirm to use it anyway."
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "No subject"
@@ -3168,8 +3176,8 @@ msgid "Renewals keep the certificate's key, so a TLSA record keeps matching. To 
 msgstr "Renewals keep the certificate's key, so a TLSA record keeps matching. To change the key, stage a new one, publish its TLSA record next to the current one, and switch once DNS has it."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Replace the key that DANE names?"
-msgstr "Replace the key that DANE names?"
+#~ msgid "Replace the key that DANE names?"
+#~ msgstr "Replace the key that DANE names?"
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Replies go at most once per sender in each period, never to mailing lists, automated mail or junk, and never to people who wrote to the user only in Bcc."
@@ -3244,6 +3252,14 @@ msgstr "RSA"
 #: apps/admin/src/certificates/text.ts
 msgid "RSA 2048"
 msgstr "RSA 2048"
+
+#: apps/admin/src/certificates/text.ts
+msgid "RSA 3072"
+msgstr "RSA 3072"
+
+#: apps/admin/src/certificates/text.ts
+msgid "RSA 4096"
+msgstr "RSA 4096"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Rule {number}: first address"
@@ -3960,8 +3976,8 @@ msgstr "The certificate and key load. The certificate names {names}."
 #~ msgstr "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
 
 #: apps/admin/src/api/problems.ts
-msgid "The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead."
-msgstr "The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead."
+#~ msgid "The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead."
+#~ msgstr "The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 #~ msgid "The certificate isn't automatic now, so switching only takes effect with the next automatic certificate."
@@ -4286,6 +4302,10 @@ msgstr "The new key changed meanwhile (another one was staged, or it was switche
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
 msgstr "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The new key with this TLSA record:"
+msgstr "The new key with this TLSA record:"
 
 #: apps/admin/src/certificates/text.ts
 msgid "The order took too long and expired. The server starts a new one."
@@ -4673,6 +4693,10 @@ msgstr "The TLSA records are signed, but they describe a different key from the 
 msgid "The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here."
 msgstr "The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here."
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
+msgstr "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The two passwords are different."
 msgstr "The two passwords are different."
@@ -4830,8 +4854,8 @@ msgid "This blocklist lists it as {meanings} (it answered {answers})."
 msgstr "This blocklist lists it as {meanings} (it answered {answers})."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "This certificate has a different key from the one the server uses now, and a TLSA record that names the current key is published. Mail servers that use DANE will refuse to deliver mail here until the TLSA record names the new key."
-msgstr "This certificate has a different key from the one the server uses now, and a TLSA record that names the current key is published. Mail servers that use DANE will refuse to deliver mail here until the TLSA record names the new key."
+#~ msgid "This certificate has a different key from the one the server uses now, and a TLSA record that names the current key is published. Mail servers that use DANE will refuse to deliver mail here until the TLSA record names the new key."
+#~ msgstr "This certificate has a different key from the one the server uses now, and a TLSA record that names the current key is published. Mail servers that use DANE will refuse to deliver mail here until the TLSA record names the new key."
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "This certificate is self-signed: browsers and mail apps warn about it, and other servers may refuse it. Replace it with one from a certificate authority."
@@ -5128,6 +5152,10 @@ msgstr "us-east-1 when empty; Cloudflare R2 uses auto."
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
 msgstr "Use a full path that starts with /."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use a key that no TLSA record names?"
+msgstr "Use a key that no TLSA record names?"
 
 #: apps/admin/src/setup/messages.ts
 msgid "Use a PostgreSQL address that starts with postgres://"

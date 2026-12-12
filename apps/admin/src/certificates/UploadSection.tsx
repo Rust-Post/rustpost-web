@@ -170,7 +170,7 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
       </Box>
       <ConfirmDialog
         open={Boolean(confirming)}
-        title={t`Replace the key that DANE names?`}
+        title={t`Use a key that no TLSA record names?`}
         confirmLabel={t`Use the new key anyway`}
         destructive
         busy={uploading}
@@ -180,9 +180,8 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
       >
         <p>
           <Trans>
-            This certificate has a different key from the one the server uses now, and a TLSA record that names the
-            current key is published. Mail servers that use DANE will refuse to deliver mail here until the TLSA record
-            names the new key.
+            The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE
+            will refuse to deliver mail here until a TLSA record names it.
           </Trans>
         </p>
         <p>

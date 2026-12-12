@@ -37,9 +37,11 @@ import type { AcmeSettings, Preflight, TlsState } from "../api/tls.ts";
  *    seconds while an order runs; at the next allowed attempt while a
  *    renewal asked for waits for it; every minute while a staged key waits
  *    for DNS (the server looks its record up when the state is read); for
- *    a minute after saving the ACME settings, every few seconds until the
- *    order shows (the server may answer before its worker has started it);
- *    otherwise not at all. A hidden page is not polled; it reads at once
+ *    a minute after saving the ACME settings, or after a save whose outcome
+ *    is unknown, every few seconds until the order shows (the server may
+ *    answer before its worker has started it); for a minute after a new
+ *    certificate shows as stored but not served yet (pendingGeneration),
+ *    every few seconds until it is served; otherwise not at all. A hidden page is not polled; it reads at once
  *    when it is shown again while there is something to follow. A read
  *    that a change cancelled is sent again once the change ends without a
  *    state of its own (the DANE warning).
@@ -136,14 +138,19 @@ function orderShown(tls: TlsState | null): boolean {
   return Boolean(acme && (acme.phase !== "idle" || acme.renewRequested));
 }
 
-/**
- * When to read the state again (rule 7), in ms from `now`, or null for
- * never. `followUntil`: after saving the ACME settings, until when to
- * follow the server while the state shows no order yet.
- */
-export function pollDelay(tls: TlsState | null, now: number, followUntil: number | null = null): number | null {
+/** Until when the page follows the server for something it is waiting to see (rule 7). */
+export interface Follow {
+  /** After an ACME save: until the state shows an order. */
+  order: number | null;
+  /** After a new stored certificate showed up: until it is served. */
+  pending: number | null;
+}
+
+/** When to read the state again (rule 7), in ms from `now`, or null for never. */
+export function pollDelay(tls: TlsState | null, now: number, follow: Follow = { order: null, pending: null }): number | null {
   const delays: number[] = [];
-  if (followUntil !== null && now < followUntil && !orderShown(tls)) delays.push(timing.pollMs);
+  if (follow.order !== null && now < follow.order && !orderShown(tls)) delays.push(timing.pollMs);
+  if (follow.pending !== null && now < follow.pending && tls?.pendingGeneration != null) delays.push(timing.pollMs);
   const acme = tls?.acme;
   if (acme && ACTIVE_PHASES.has(acme.phase)) delays.push(timing.pollMs);
   else if (acme?.renewRequested) {
@@ -183,7 +190,9 @@ export class TlsController {
   #poll: unknown = null;
   #hidden = false;
   /** Rule 7: until when to follow the server after an ACME save. */
-  #followUntil: number | null = null;
+  #follow: Follow = { order: null, pending: null };
+  /** The stored-not-served generation last seen, to follow each new one once. */
+  #lastPending: number | null = null;
 
   constructor(io: TlsIo, clock: Clock = realClock) {
     this.#io = io;
@@ -237,6 +246,7 @@ export class TlsController {
         if (this.#read !== pending) return;
         this.#read = null;
         this.#end(pending);
+        this.#seen(tls);
         this.#set({ tls, loading: false, loadError: null });
         this.#schedulePoll();
       },
@@ -269,7 +279,8 @@ export class TlsController {
         if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
-        if (mutation.kind === "acme") this.#followUntil = this.#clock.now() + timing.followMs;
+        if (mutation.kind === "acme") this.#follow.order = this.#clock.now() + timing.followMs;
+        this.#seen(tls);
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
         this.#set({ tls, busy: null, loadError: null, keyChange });
         this.#schedulePoll();
@@ -287,6 +298,9 @@ export class TlsController {
           else this.#schedulePoll();
           return "confirm";
         }
+        // The settings may have been stored although the answer was lost (rule 7).
+        const unknown = !(failure instanceof ProblemError) || failure.status >= 500;
+        if (mutation.kind === "acme" && unknown) this.#follow.order = this.#clock.now() + timing.followMs;
         // Whatever became of an upload, a pending confirmation no longer holds (rule 4).
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
         this.#set({ busy: null, failure: { action: mutation.kind, error: failure }, keyChange });
@@ -374,7 +388,14 @@ export class TlsController {
 
   /** Rule 7. Called once nothing is on its way. */
   #delay(): number | null {
-    return pollDelay(this.#state.tls, this.#clock.now(), this.#followUntil);
+    return pollDelay(this.#state.tls, this.#clock.now(), this.#follow);
+  }
+
+  /** Rule 7: a newly stored certificate is followed until it is served, for a while. */
+  #seen(tls: TlsState): void {
+    const pending = tls.pendingGeneration ?? null;
+    if (pending !== null && pending !== this.#lastPending) this.#follow.pending = this.#clock.now() + timing.followMs;
+    this.#lastPending = pending;
   }
 
   #schedulePoll(): void {

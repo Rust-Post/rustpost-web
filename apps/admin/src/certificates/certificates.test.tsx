@@ -287,14 +287,15 @@ describe("certificates page", () => {
     // Another key while a TLSA record is published: the server warns, and the console asks.
     await fill(user, cert, "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    let dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
+    let dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
+    expect(dialog).toHaveTextContent("The TLSA records published for this server don't name this certificate's key.");
     expect(dialog).toHaveTextContent("Nothing was changed yet.");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(server.tls.source).toBe("acme");
 
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
+    dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
     await user.click(within(dialog).getByRole("button", { name: "Use the new key anyway" }));
     expect(await screen.findByText("Certificate uploaded. The server presents it from now on.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -305,7 +306,10 @@ describe("certificates page", () => {
     });
     const served = region("Served certificate");
     expect(await within(served).findByText("Uploaded in the console")).toBeInTheDocument();
-    expect(within(served).getByText("CN=Example Issuing CA, O=Example Trust, C=US")).toBeInTheDocument();
+    // As the server: stored first, served once the listener loads it (review D1).
+    expect(within(served).getByRole("status")).toHaveTextContent("A new certificate is being loaded.");
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await within(served).findByText("CN=Example Issuing CA, O=Example Trust, C=US")).toBeInTheDocument();
     expect(within(form).getByLabelText("Certificate chain (PEM)")).toHaveValue("");
   });
 
@@ -472,7 +476,7 @@ describe("certificates page", () => {
     await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    const dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
+    const dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
     lose = true;
     await user.click(within(dialog).getByRole("button", { name: "Use the new key anyway" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -585,14 +589,11 @@ describe("certificates page", () => {
     await waitFor(() => expect(within(form).getByLabelText("Contact address (optional)")).toHaveValue("hostmaster@rustpost.test"));
     // An edit of another field keeps the server's contact.
     await user.click(within(form).getByRole("radio", { name: /RSA 2048/ }));
-    // The other administrator changes the key type too: that one conflicts with the edit.
+    // The server comes to the very value of the edit (the administrator's own save, its answer lost): no conflict (review R3-E).
     server.tls.acme!.keyType = "rsa-2048";
-    server.tls.acme!.challenge = "tls-alpn-01";
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(await within(form).findByText(/The server's settings changed while you edited them \(kind of key\)/)).toBeInTheDocument();
-    server.tls.acme!.keyType = "ecdsa-p256";
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(within(form).queryByText(/The server's settings changed/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    expect(within(form).queryByText(/The server's settings changed/)).not.toBeInTheDocument();
     await user.click(within(form).getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
     expect(lastBody(fetchMock, "PUT", "/api/admin/tls/acme")).toMatchObject({ contact: "hostmaster@rustpost.test", keyType: "rsa-2048" });
@@ -675,7 +676,7 @@ describe("certificates page", () => {
     await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    const dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
+    const dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
     expect(dialog).toHaveTextContent("wait for as long as the old TLSA records' TTL was before you added it");
     expect(dialog).toHaveTextContent("Remove the old record only once the new certificate is served here");
   });
@@ -738,6 +739,34 @@ describe("certificates page", () => {
     await user.click(within(form).getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
     expect(server.tls.keys.current?.tlsa).toBe(TLSA_SERVED);
+  });
+
+  it("names the other kinds of key an uploaded certificate may have, and offers only two for ACME (server c4969b4)", async () => {
+    await open((server) => {
+      server.tls.certificate!.keyType = "rsa-4096";
+      server.tls.keys.current!.keyType = "ecdsa-p384";
+    });
+    expect(within(region("Served certificate")).getByText("RSA 4096")).toBeInTheDocument();
+    expect(within(region("Key rotation")).getByText(/Current key \(ECDSA P-384, made/)).toBeInTheDocument();
+    const kinds = within(within(region("Automatic certificate (ACME)")).getByRole("group", { name: "Kind of key" })).getAllByRole("radio");
+    expect(kinds).toHaveLength(2);
+  });
+
+  it("explains tls.not_acme on a key step when an upload landed meanwhile, and reads again (server c4969b4)", async () => {
+    const { user, requests } = await open(undefined, (url, init) =>
+      url.endsWith("/api/admin/tls/key/next") && init.method === "POST" ? problem(409, "tls.not_acme") : null,
+    );
+    const reads = requests().filter((request) => request === "GET /api/admin/tls").length;
+    await user.click(within(region("Key rotation")).getByRole("button", { name: "Make a new key" }));
+    expect(await within(region("Key rotation")).findByRole("alert")).toHaveTextContent("The certificate isn't automatic now.");
+    await waitFor(() => expect(requests().filter((request) => request === "GET /api/admin/tls").length).toBe(reads + 1));
+  });
+
+  it("starts no new order when the settings saved are the same (server c4969b4)", async () => {
+    const { user, server } = await open();
+    await user.click(within(region("Automatic certificate (ACME)")).getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
+    expect(server.tls.acme!.phase).toBe("idle");
   });
 
   it("keeps what it showed when a refresh fails, and says so", async () => {
@@ -918,5 +947,253 @@ describe("certificate API client", () => {
     const answer = await tlsApi.preflight(names);
     expect(answer.results.map((result) => result.name)).toEqual(names);
     expect(answer.hostnameAddresses).toEqual(["192.0.2.10", "2001:db8::10"]);
+  });
+});
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+describe("review round 3, UI", () => {
+  it("R3-C: a second DNS check ticks the names that point here now, while nothing was ticked by hand", async () => {
+    let checks = 0;
+    const pointing = [["autoconfig.example.org"], ["autoconfig.example.org", "autodiscover.example.org"]];
+    const { user } = await open(
+      (server) => server.tls.selfSigned(),
+      (url, init) => {
+        if (!url.endsWith("/api/admin/tls/preflight")) return null;
+        const ok = pointing[Math.min(checks++, 1)]!;
+        const names = (JSON.parse(String(init.body)) as { names: string[] }).names;
+        return json({
+          results: names.map((name) => (ok.includes(name) ? { name, status: "ok", addresses: ["192.0.2.10"] } : { name, status: "dns.missing", addresses: [] })),
+          hostnameAddresses: ["192.0.2.10"],
+        });
+      },
+    );
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    const exampleOrg = () => within(form).getByRole("group", { name: "example.org" });
+    await user.click(within(form).getByRole("button", { name: "Check DNS" }));
+    await waitFor(() => expect(within(exampleOrg()).getByRole("checkbox", { name: "autoconfig.example.org" })).toBeChecked());
+    expect(within(exampleOrg()).getByRole("checkbox", { name: "autodiscover.example.org" })).not.toBeChecked();
+    // The administrator fixes DNS for autodiscover and checks again, without ticking anything by hand.
+    await user.click(within(form).getByRole("button", { name: "Check DNS" }));
+    await waitFor(() => expect(checks).toBe(2));
+    await waitFor(() => expect(within(exampleOrg()).getByText("autodiscover.example.org").closest("div")!.parentElement!).toHaveTextContent("Points here"));
+    expect(within(exampleOrg()).getByRole("checkbox", { name: "autodiscover.example.org" })).toBeChecked();
+  });
+
+  it("R3-D: the discard confirmed in the dialog names the key shown when it was opened, not one a poll brought in", async () => {
+    const slow = timing.slowPollMs;
+    timing.slowPollMs = 50;
+    const other = `3 1 1 ${"ab".repeat(32)}`;
+    try {
+      let held: MockAdminServer | null = null;
+      const { user, server, fetchMock } = await open((s) => (held = s), (url, init) => {
+        if (url !== "/api/admin/tls" || (init.method ?? "GET") !== "GET" || !held) return null;
+        const server = held;
+        // Keep the staged key waiting for DNS, so the page keeps polling.
+        return (async () => {
+          const answer = await server.handle(url, init);
+          const body = (await answer!.json()) as { keys: { next: { switchAllowedAt: string | null } | null } };
+          if (body.keys.next) body.keys.next.switchAllowedAt = null;
+          return json(body);
+        })() as unknown as Response;
+      });
+      const rotation = region("Key rotation");
+      await user.click(within(rotation).getByRole("button", { name: "Make a new key" }));
+      await within(rotation).findAllByText(TLSA_NEXT);
+      await user.click(within(rotation).getByRole("button", { name: "Discard the new key" }));
+      const dialog = await screen.findByRole("dialog", { name: "Discard the new key?" });
+      // Another administrator discards that key and stages another one; the page's poll brings it in.
+      server.tls.keys.next = { ...server.tls.keys.next!, tlsa: other };
+      await waitFor(() => expect(screen.getAllByText(other).length).toBeGreaterThan(0));
+      await user.click(within(dialog).getByRole("button", { name: "Discard key" }));
+      await waitFor(() => expect(lastBody(fetchMock, "DELETE", "/api/admin/tls/key/next")).toBeDefined());
+      expect(lastBody(fetchMock, "DELETE", "/api/admin/tls/key/next")).toEqual({ tlsa: TLSA_NEXT });
+    } finally {
+      timing.slowPollMs = slow;
+    }
+  });
+
+  it("R3-E: does not name the administrator's own saved edit as someone else's change after a lost answer", async () => {
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+      // The server stores the settings; the answer is lost on the way back.
+      return (async () => {
+        await server.handle(url, init);
+        return problem(502, "server.unavailable");
+      })() as unknown as Response;
+    });
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(server.tls.acme!.contact).toBe("mailto:mine@rustpost.test"));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(within(form).queryByText(/The server's settings changed while you edited them/)).not.toBeInTheDocument();
+  });
+
+  it("R3-F: keeps the EAB key typed for a custom directory when the directory address is typed after it", async () => {
+    const { user } = await open((server) => server.tls.selfSigned());
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("radio", { name: /Another ACME authority/ }));
+    await fill(user, within(form).getByLabelText("EAB key ID"), "kid-1");
+    await fill(user, within(form).getByLabelText("EAB HMAC key"), "aG1hYw");
+    await fill(user, within(form).getByLabelText("Directory address"), "https://acme.example.net/directory");
+    expect(within(form).getByLabelText("EAB key ID")).toHaveValue("kid-1");
+  });
+});
+
+describe("review round 3, overview", () => {
+  const NOW = Date.parse("2026-12-11T12:00:00Z");
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  const automatic = (age: number, left: number, renewIn: number) => (server: MockAdminServer) => {
+    const iso = (time: number) => new Date(time).toISOString();
+    Object.assign(server.tls.certificate!, { notBefore: iso(NOW - age), notAfter: iso(NOW + left) });
+    server.tls.acme!.renewAt = iso(NOW + renewIn);
+  };
+
+  it("R3-G: doesn't call a renewal late when the read after it was due failed (only the old snapshot is known)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    let reads = 0;
+    const view = renderApp({
+      signedInAs: ADMIN,
+      path: "/",
+      intercept: (url) => (url === "/api/admin/tls" && ++reads >= 2 ? problem(503, "server.unavailable") : null),
+    });
+    automatic(30 * DAY, 15 * DAY, 60_000)(view.server);
+    await screen.findByText("Version");
+    await waitFor(() => expect(reads).toBe(1));
+    // The server renews on time; the page can't read it.
+    automatic(0, 90 * DAY, 60 * DAY)(view.server);
+    await act(async () => {
+      vi.advanceTimersByTime(3 * 60_000);
+    });
+    await waitFor(() => expect(reads).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText(/Automatic renewal should have replaced it by now/)).not.toBeInTheDocument();
+  });
+});
+
+describe("review round 3, guards found by the mutation check", () => {
+  const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+  const refresh = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+  };
+  const conflict = (form: HTMLElement) => within(form).queryByText(/The server's settings changed while you edited them/);
+
+  it("binds a terms tick to the directory it was given for", async () => {
+    const { user } = await open((server) => server.tls.selfSigned());
+    const form = settings();
+    await user.click(within(form).getByRole("radio", { name: /Another ACME authority/ }));
+    await fill(user, within(form).getByLabelText("Directory address"), "https://a.example.net/directory");
+    const terms = () => within(form).getByRole("checkbox", { name: "I accept the terms of service of this certificate authority" });
+    await user.click(terms());
+    expect(terms()).toBeChecked();
+    await fill(user, within(form).getByLabelText("Directory address"), "https://b.example.net/directory");
+    expect(terms()).not.toBeChecked();
+  });
+
+  it("doesn't carry terms ticked for one authority to another", async () => {
+    const { user } = await open((server) => server.tls.selfSigned());
+    const form = settings();
+    await user.click(within(form).getByRole("radio", { name: /Another ACME authority/ }));
+    // Ticked before the address is complete: it goes with the address being typed, not with another authority.
+    await user.click(within(form).getByRole("checkbox", { name: "I accept the terms of service of this certificate authority" }));
+    await user.click(within(form).getByRole("radio", { name: /^Let's Encrypt\s*Free/ }));
+    expect(within(form).getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" })).not.toBeChecked();
+  });
+
+  it("keeps an edit's starting point while the edit goes on", async () => {
+    const { user, server } = await open();
+    const form = settings();
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    server.tls.acme!.contact = "mailto:theirs@rustpost.test";
+    await refresh(user);
+    expect(conflict(form)).toBeInTheDocument();
+    await user.type(within(form).getByLabelText("Contact address (optional)"), "x");
+    expect(conflict(form)).toBeInTheDocument();
+  });
+
+  it("doesn't take a new order of the same names for a change", async () => {
+    const { user, server } = await open();
+    const form = settings();
+    await user.click(within(within(form).getByRole("group", { name: "example.org" })).getByRole("checkbox", { name: "mta-sts.example.org" }));
+    server.tls.acme!.names = [...server.tls.acme!.names].reverse();
+    await refresh(user);
+    expect(conflict(form)).not.toBeInTheDocument();
+  });
+
+  it("names a change of the authority made while the authority was edited", async () => {
+    const { user, server } = await open();
+    const form = settings();
+    await user.click(within(form).getByRole("radio", { name: /Let's Encrypt staging/ }));
+    server.tls.acme!.directory = "https://acme.example.net/directory";
+    await refresh(user);
+    expect(conflict(form)).toHaveTextContent("certificate authority");
+  });
+
+  it("names a change of the directory made while its address was edited", async () => {
+    const { user, server } = await open((server) => (server.tls.acme!.directory = "https://a.example.net/directory"));
+    const form = settings();
+    await fill(user, within(form).getByLabelText("Directory address"), "https://b.example.net/directory");
+    server.tls.acme!.directory = "https://c.example.net/directory";
+    await refresh(user);
+    expect(conflict(form)).toHaveTextContent("certificate authority");
+  });
+
+  it("names a change of the names made while names were ticked", async () => {
+    const { user, server } = await open();
+    const form = settings();
+    await user.click(within(within(form).getByRole("group", { name: "example.org" })).getByRole("checkbox", { name: "mta-sts.example.org" }));
+    server.tls.acme!.names = ["autoconfig.rustpost.test"];
+    await refresh(user);
+    expect(conflict(form)).toHaveTextContent("names");
+  });
+
+  it("names a change of the names after a DNS check ticked them", async () => {
+    const { user, server } = await open((server) => server.tls.selfSigned());
+    const form = settings();
+    await user.click(within(form).getByRole("button", { name: "Check DNS" }));
+    await waitFor(() => expect(within(within(form).getByRole("group", { name: "example.org" })).getByRole("checkbox", { name: "autoconfig.example.org" })).toBeChecked());
+    // Another administrator sets up automatic certificates with other names meanwhile.
+    await server.handle("/api/admin/tls/acme", {
+      method: "PUT",
+      headers: CSRF,
+      body: JSON.stringify({ directory: "https://acme-v02.api.letsencrypt.org/directory", contact: null, challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: ["mta-sts.example.org"], agreeTerms: true, eab: null }),
+    });
+    await refresh(user);
+    expect(conflict(form)).toHaveTextContent("names");
+  });
+
+  it("refuses to save more names than a certificate holds", async () => {
+    const { user, server, requests } = await open();
+    for (let index = 0; index < 50; index += 1) {
+      await server.handle("/api/admin/domains", { method: "POST", headers: CSRF, body: JSON.stringify({ name: `d${index}.example.net` }) });
+    }
+    server.tls.acme!.names = Array.from({ length: 50 }, (_, index) => [`autoconfig.d${index}.example.net`, `autodiscover.d${index}.example.net`]).flat();
+    await refresh(user);
+    const form = settings();
+    const sent = requests().length;
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByText("Too many names: a certificate holds at most 99 besides the host name. Untick some.")).toBeInTheDocument();
+    expect(requests().slice(sent).some((request) => request.startsWith("PUT"))).toBe(false);
+  });
+
+  it("drops a file read error that comes after a newer edit", async () => {
+    const { user } = await open();
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    let fail: (error: Error) => void = () => {};
+    const slow = new File(["x"], "old.pem", { type: "text/plain" });
+    Object.defineProperty(slow, "text", { value: () => new Promise<string>((_resolve, reject) => (fail = reject)) });
+    await user.upload(form.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!, slow);
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ntyped\n-----END CERTIFICATE-----");
+    fail(new Error("gone"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(within(form).queryByText("The file couldn't be read.")).not.toBeInTheDocument();
+  });
+
+  it("shows no TLSA value for a certificate the server couldn't read (empty)", async () => {
+    await open((server) => (server.tls.certificate!.tlsa = ""));
+    expect(within(region("Served certificate")).getByText("The server can't tell this key's TLSA record yet. Reload the page later.")).toBeInTheDocument();
   });
 });

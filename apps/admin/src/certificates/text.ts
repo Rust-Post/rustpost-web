@@ -17,6 +17,10 @@ export const SOURCES: Record<string, MessageDescriptor> = {
 export const KEY_TYPES: Record<string, MessageDescriptor> = {
   "ecdsa-p256": msg`ECDSA P-256`,
   "rsa-2048": msg`RSA 2048`,
+  // Uploaded or imported certificates only: the ACME settings offer the two above.
+  "ecdsa-p384": msg`ECDSA P-384`,
+  "rsa-3072": msg`RSA 3072`,
+  "rsa-4096": msg`RSA 4096`,
 };
 
 /** What the server is doing about the certificate right now. */

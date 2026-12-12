@@ -59,7 +59,7 @@ test("certificates: status, DNS check, upload with the DANE warning, key rotatio
   await upload.getByLabel("Certificate chain (PEM)").fill("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----");
   await upload.getByLabel("Private key (PEM)").fill("-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----");
   await upload.getByRole("button", { name: "Upload certificate" }).click();
-  const dialog = page.getByRole("dialog", { name: "Replace the key that DANE names?" });
+  const dialog = page.getByRole("dialog", { name: "Use a key that no TLSA record names?" });
   await expect(dialog).toBeVisible();
   await shot(page, "certificates-03-dane-warning");
   await dialog.getByRole("button", { name: "Cancel" }).click();

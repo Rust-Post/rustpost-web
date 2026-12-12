@@ -6,7 +6,10 @@ import { request } from "./http.ts";
  */
 
 export type TlsSource = "acme" | "uploaded" | "files" | "selfSigned" | "none";
+/** The kinds of key the ACME settings take. */
 export type KeyType = "ecdsa-p256" | "rsa-2048";
+/** Every kind a served or stored key may have (uploaded and imported certificates bring others). */
+export type AnyKeyType = KeyType | "ecdsa-p384" | "rsa-3072" | "rsa-4096";
 export type AcmeChallenge = "tls-alpn-01" | "http-01";
 export type AcmePhase = "idle" | "ordering" | "authorizing" | "finalizing" | "downloading" | "installing" | "backoff";
 
@@ -18,7 +21,7 @@ export interface ServedCertificate {
   notBefore: string;
   notAfter: string;
   /** null for any other kind of key. */
-  keyType: KeyType | null | (string & {});
+  keyType: AnyKeyType | null | (string & {});
   /** The `3 1 1` TLSA value of the certificate's key; null when the server can't tell. */
   tlsa: string | null;
   selfSigned: boolean;
@@ -61,7 +64,7 @@ export interface AcmeStatus {
 }
 
 export interface TlsKey {
-  keyType: KeyType | (string & {});
+  keyType: AnyKeyType | (string & {});
   tlsa: string | null;
   createdAt: string;
 }

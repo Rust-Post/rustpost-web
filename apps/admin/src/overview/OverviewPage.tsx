@@ -98,8 +98,9 @@ function CertificateExpiry() {
   if (!data || !certificate) return null;
   const level = expiryLevel(certificate, now, data);
   if (level === "ok") return null;
-  // An automatic renewal is late only by a state read after it was due.
-  if (level === "warning" && data.source === "acme" && (tls.loading || checkpoint !== due)) return null;
+  // An automatic renewal is late only by a state read after it was due, and
+  // read successfully: after a failed read only the older state is known.
+  if (level === "warning" && data.source === "acme" && (tls.loading || Boolean(tls.error) || checkpoint !== due)) return null;
   const date = formatDate(certificate.notAfter, intl);
   const days = daysLeft(certificate, now);
   const automatic = data.source === "acme";

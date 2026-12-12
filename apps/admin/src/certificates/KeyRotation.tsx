@@ -7,7 +7,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
-import { ConfirmDialog } from "@rustpost/ui";
+import { ConfirmDialog, MONO_STACK } from "@rustpost/ui";
 import { useState, type ReactNode } from "react";
 import { tlsaName, type TlsState } from "../api/tls.ts";
 import { Surface } from "../components/Surface.tsx";
@@ -30,7 +30,8 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
   const { intl } = useLocale();
   const toast = useToast();
   const now = useNow(15_000);
-  const [discarding, setDiscarding] = useState(false);
+  /** The staged key the dialog asks about, as shown when it opened. */
+  const [discarding, setDiscarding] = useState<{ tlsa: string } | null>(null);
   const { current, next } = tls.keys;
   const failure = state.failure && KEY_ACTIONS.includes(state.failure.action) ? state.failure : null;
   const busy = (action: ActionKind) => state.busy === action;
@@ -52,14 +53,16 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
     }
   };
   const discard = async () => {
-    if ((await controller.run({ kind: "discardKey", tlsa: next?.tlsa ?? null })) === "done") {
-      setDiscarding(false);
+    if (!discarding) return;
+    // The key the administrator confirmed, not one a poll brought in meanwhile (tls.key_changed then).
+    if ((await controller.run({ kind: "discardKey", tlsa: discarding.tlsa })) === "done") {
+      setDiscarding(null);
       toast(t`New key discarded. Remove its TLSA record from DNS if you published it.`);
     }
   };
 
   // The dialog closes once the key is gone, also when its answer was lost.
-  if (discarding && !next) setDiscarding(false);
+  if (discarding && !next) setDiscarding(null);
 
   // The current key isn't the served certificate's yet: only a served
   // certificate with the new key allows removing the old record.
@@ -74,7 +77,7 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
       onClick={() => {
         // A new dialog starts without the error of the last attempt.
         if (failure?.action === "discardKey") controller.dismissFailure();
-        setDiscarding(true);
+        if (next?.tlsa) setDiscarding({ tlsa: next.tlsa });
       }}
       // Both name the key by its TLSA record; without one the server refuses.
       disabled={state.busy !== null || !next?.tlsa}
@@ -237,15 +240,21 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
       )}
       {failure && !discarding ? <FailureAlert error={failure.error} onClose={controller.dismissFailure} sx={{ mt: 2 }} /> : null}
       <ConfirmDialog
-        open={discarding}
+        open={discarding !== null}
         title={t`Discard the new key?`}
         confirmLabel={t`Discard key`}
         destructive
         busy={busy("discardKey")}
         error={failure?.action === "discardKey" ? <FailureAlert error={failure.error} /> : null}
         onConfirm={() => void discard()}
-        onClose={() => setDiscarding(false)}
+        onClose={() => setDiscarding(null)}
       >
+        <Typography component="p" sx={{ mb: 1 }}>
+          <Trans>The new key with this TLSA record:</Trans>
+        </Typography>
+        <Box component="p" dir="ltr" sx={{ fontFamily: MONO_STACK, fontSize: 13, overflowWrap: "anywhere", textAlign: "start", mt: 0 }}>
+          {discarding?.tlsa}
+        </Box>
         <Trans>The certificate keeps its current key. If you already published the new key's TLSA record, remove it from DNS.</Trans>
       </ConfirmDialog>
     </Surface>

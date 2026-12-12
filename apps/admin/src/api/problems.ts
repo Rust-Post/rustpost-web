@@ -39,7 +39,7 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   // The server's certificate (docs/acme.md, section 11).
   "tls.managed_by_file": msg`The configuration file names the certificate files, so the certificate can't be changed here. To manage it here, replace the cert and key lines of the [tls] section with managed = true and restart the server.`,
   "tls.invalid": msg`The server refused the certificate.`,
-  "tls.dane_key_change": msg`The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead.`,
+  "tls.dane_key_change": msg`No published TLSA record names this certificate's key. Confirm to use it anyway.`,
   "tls.key_switch_early": msg`It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns "Switch now" on once it has.`,
   "tls.changed": msg`Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again.`,
   "tls.key_changed": msg`The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done. The page now shows the current state.`,

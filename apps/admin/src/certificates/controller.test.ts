@@ -77,6 +77,8 @@ type Status = {
   nextAttempt?: string | null;
   /** A staged key: waiting for DNS, or switchable. */
   next?: "waiting" | "allowed" | null;
+  /** A stored certificate the listener doesn't serve yet. */
+  pendingGeneration?: number | null;
 };
 
 function tlsAt(version: number, active: boolean | Status): TlsState {
@@ -88,6 +90,7 @@ function tlsAt(version: number, active: boolean | Status): TlsState {
     editable: true,
     httpChallengeAvailable: false,
     certificate: null,
+    pendingGeneration: status.pendingGeneration ?? null,
     acme: {
       directory: "https://acme.test/directory",
       contact: null,
@@ -114,12 +117,15 @@ function tlsAt(version: number, active: boolean | Status): TlsState {
 }
 
 /** The model's own reading of rule 7: when the page should read again, or null. */
-function expectedDelay(tls: TlsState | null, at: number, followUntil: number | null): number | null {
+function expectedDelay(tls: TlsState | null, at: number, follow: { order: number | null; pending: number | null }): number | null {
+  const followUntil = follow.order;
   const acme = tls?.acme;
   const options: number[] = [];
   // After an ACME save: follow the server until an order shows.
   const orderShown = Boolean(acme && (acme.phase !== "idle" || acme.renewRequested));
   if (followUntil !== null && at < followUntil && !orderShown) options.push(timing.pollMs);
+  // A new stored certificate: follow it until it is served, for a while.
+  if (follow.pending !== null && at < follow.pending && tls?.pendingGeneration != null) options.push(timing.pollMs);
   if (acme && ["ordering", "authorizing", "finalizing", "downloading", "installing"].includes(acme.phase)) options.push(timing.pollMs);
   else if (acme?.renewRequested) {
     const next = acme.nextAttempt ? Date.parse(acme.nextAttempt) : null;
@@ -195,7 +201,14 @@ async function runModel(seed: number, steps: number): Promise<void> {
   /** The controller is running its callbacks. */
   let flushing = false;
   /** Rule 7: after an ACME save answered at t, follow until t + followMs. */
-  let followUntil: number | null = null;
+  const follow: { order: number | null; pending: number | null } = { order: null, pending: null };
+  let lastPending: number | null = null;
+  /** A state the controller shows now: a new pending generation starts following it. */
+  const seen = (tls: TlsState) => {
+    const pending = tls.pendingGeneration ?? null;
+    if (pending !== null && pending !== lastPending) follow.pending = now + timing.followMs;
+    lastPending = pending;
+  };
   let latestCheck: Flight | null = null;
   /** Bumped when the page closes; a change of an earlier page must end as refused. */
   let page = 0;
@@ -280,6 +293,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
           readOwed = true;
           failureExpected = extra.mutation!.kind;
           if (extra.mutation?.kind === "upload") ask = null;
+          // A time limit: the settings may have been stored.
+          if (extra.mutation?.kind === "acme" && firing !== null) follow.order = now + timing.followMs;
         }
         // Only a time limit aborts while a timer fires (a poll cancels nothing).
         const timedOut = firing !== null;
@@ -305,6 +320,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (random.chance(0.1)) {
       flight.outcome = { ok: false, error: random.chance(0.5) ? new ProblemError(500, { code: "server.error" }) : new ProblemError(401, { code: "auth.required" }) };
     } else if (flight.kind === "get") {
+      // The listener may have loaded the stored certificate meanwhile.
+      if (status.pendingGeneration != null && random.chance(0.1)) status = { ...status, pendingGeneration: null };
       flight.outcome = { ok: true, value: tlsAt(version, status) };
     } else if (flight.kind === "check") {
       flight.outcome = { ok: true, value: { results: [], hostnameAddresses: [`192.0.2.${flight.id % 250}`] } };
@@ -323,6 +340,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
           renewRequested: random.chance(0.3),
           nextAttempt: random.chance(0.5) ? new Date(now + offset).toISOString() : null,
           next: random.pick([null, null, "waiting", "allowed"] as const),
+          pendingGeneration: random.pick([null, null, version]),
         };
         flight.outcome = { ok: true, value: tlsAt(version, status) };
       }
@@ -345,7 +363,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
       effects.push(() => {
         if (!heard()) return;
         if (flight.kind === "change") replaceOwed = false;
-        if (flight.mutation?.kind === "acme") followUntil = now + timing.followMs;
+        if (flight.mutation?.kind === "acme") follow.order = now + timing.followMs;
+        if (flight.kind !== "check") seen(outcome.value as TlsState);
         if (flight.mutation?.kind === "upload") ask = null;
         if (flight.kind !== "check") loadErrorExpected = false;
         if (flight.kind === "check") checkErrorExpected = false;
@@ -368,6 +387,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
       } else {
         if (readsSent === readsBefore) readOwed = true;
         failureExpected = flight.mutation!.kind;
+        // A failure that doesn't say whether the settings were stored (rule 7).
+        if (flight.mutation?.kind === "acme" && error instanceof ProblemError && error.status >= 500) follow.order = now + timing.followMs;
         if (flight.mutation?.kind === "upload") ask = null;
       }
     });
@@ -383,6 +404,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (flight.cancelled) return;
       if (flight.kind === "change" && readsSent === readsBefore) readOwed = true;
       if (flight.kind === "change") failureExpected = flight.mutation!.kind;
+      if (flight.mutation?.kind === "acme") follow.order = now + timing.followMs;
       if (flight.mutation?.kind === "upload") ask = null;
       if (flight.kind === "get") loadErrorExpected = true;
       if (flight.kind === "check") checkErrorExpected = true;
@@ -446,13 +468,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
       // and nothing is on its way, and it waits as long as the rule says.
       const polls = timers.filter((timer) => !isRequestTimer(timer.ms));
       const idle = inFlight("get").length === 0 && changes.length === 0;
-      const due = idle && visible && expectedDelay(state.tls, now, followUntil) !== null;
+      const due = idle && visible && expectedDelay(state.tls, now, follow) !== null;
       if (polls.length > 1) fail("rule 7: more than one poll pending");
       if (due && polls.length === 0) fail("rule 7: something to follow and nothing follows it");
       if (polls.length > 0 && (!idle || !visible)) fail("rule 7: polls while it should not");
       for (const poll of polls) {
         // What the rule says at the moment the poll was planned.
-        const wanted = expectedDelay(state.tls, poll.at - poll.ms, followUntil);
+        const wanted = expectedDelay(state.tls, poll.at - poll.ms, follow);
         if (poll.ms !== wanted) fail(`rule 7: polls after ${poll.ms} ms, expected ${wanted}`);
       }
       if (replaceOwed && changes.length === 0) fail("rule 7: a read a change cancelled was not replaced");
@@ -567,7 +589,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         const before = readsSent;
         controller.setVisible(visible);
         // Rule 7: no more reads than following the server needs.
-        if (readsSent > before && expectedDelay(state.tls, now, followUntil) === null) violations.push("rule 7: read on showing the page with nothing to follow");
+        if (readsSent > before && expectedDelay(state.tls, now, follow) === null) violations.push("rule 7: read on showing the page with nothing to follow");
       } else {
         trace.push(`t=${now} user dismisses the failure`);
         controller.dismissFailure();
@@ -939,6 +961,78 @@ describe("certificates controller, cases", () => {
     expect(reads).toBeLessThanOrEqual(2 + timing.followMs / timing.pollMs);
     await advance(timing.followMs * 2);
     expect(calls).toHaveLength(reads);
+  });
+
+  it("follows the server after an ACME save whose answer was lost (review R3-A)", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    await flush();
+    const outcome = controller.run({
+      kind: "acme",
+      settings: { directory: "https://acme.test/directory", contact: null, challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: [], agreeTerms: true, eab: null },
+    });
+    // The server stored the settings; the answer is lost and the time limit ends the save.
+    await advance(timing.acmeMs);
+    expect(await outcome).toBe("failed");
+    const read = calls.length - 1;
+    expect(calls[read]?.kind).toBe("get");
+    calls[read]!.resolve(tlsAt(1, false));
+    await flush();
+    await advance(timing.pollMs);
+    expect(calls).toHaveLength(read + 2);
+  });
+
+  it("doesn't follow a save the server refused", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    await flush();
+    const outcome = controller.run({
+      kind: "acme",
+      settings: { directory: "https://acme.test/directory", contact: null, challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: [], agreeTerms: true, eab: null },
+    });
+    calls[1]!.reject(new ProblemError(422, { code: "acme.terms" }));
+    expect(await outcome).toBe("failed");
+    calls[2]!.resolve(tlsAt(1, false));
+    await flush();
+    await advance(timing.pollMs * 3);
+    expect(calls).toHaveLength(3);
+  });
+
+  it("follows a stored certificate until it is served, for a minute at most (review R3-B)", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    await flush();
+    const outcome = controller.run({ kind: "upload", cert: "C", key: "K", confirmKeyChange: false });
+    // As the server: the upload's answer still shows the old certificate, the new one pending.
+    calls[1]!.resolve(tlsAt(2, { phase: "idle", renewRequested: false, pendingGeneration: 8 }));
+    expect(await outcome).toBe("done");
+    await advance(timing.pollMs);
+    expect(calls[2]?.kind).toBe("get");
+    calls[2]!.resolve(tlsAt(2, { phase: "idle", renewRequested: false, pendingGeneration: 8 }));
+    await flush();
+    let index = 3;
+    // Still pending after a minute (a listener that refused it): the page stops asking.
+    for (; index < 30; index += 1) {
+      await advance(timing.pollMs);
+      if (!calls[index]) break;
+      calls[index]!.resolve(tlsAt(2, { phase: "idle", renewRequested: false, pendingGeneration: 8 }));
+      await flush();
+    }
+    expect(index).toBeLessThanOrEqual(2 + timing.followMs / timing.pollMs + 1);
+    await advance(timing.followMs);
+    expect(calls).toHaveLength(index);
+  });
+
+  it("follows a stored certificate a read shows, as after an installed renewal", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, { phase: "idle", renewRequested: false, pendingGeneration: 9 }));
+    await flush();
+    await advance(timing.pollMs);
+    expect(calls[1]?.kind).toBe("get");
   });
 
   it("shows only the latest DNS check", async () => {

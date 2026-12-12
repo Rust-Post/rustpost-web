@@ -287,6 +287,21 @@ export class MockTls {
       return { status: 502, code: "acme.unreachable", detail: `error sending request for url (${directory}): connection refused` };
     }
     const keyType = body.keyType as "ecdsa-p256" | "rsa-2048";
+    // As the server: the very same settings change nothing (no new epoch, no order).
+    const same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+    const current = this.acme;
+    if (
+      this.source === "acme" &&
+      current &&
+      !eab &&
+      current.directory === directory &&
+      current.contact === (typeof contact === "string" ? `mailto:${contact}` : null) &&
+      current.challenge === body.challenge &&
+      current.keyType === keyType &&
+      same(current.names, names as string[])
+    ) {
+      return { status: 200, body: this.view() };
+    }
 
     this.acme = {
       directory,
@@ -346,7 +361,8 @@ export class MockTls {
     const now = this.#now();
     const tlsa = sameKey ? (this.keys.current?.tlsa ?? TLSA_SERVED) : OTHER_TLSA;
     this.#generation += 1;
-    this.certificate = {
+    // As the server: stored now, served once the listener loads it (pendingGeneration).
+    this.#pending = {
       generation: this.#generation,
       names: [this.hostname],
       issuer: "CN=Example Issuing CA, O=Example Trust, C=US",

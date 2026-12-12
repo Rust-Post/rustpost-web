@@ -308,6 +308,7 @@ describe("setup wizard", () => {
     expect(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /staging service/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "Make a self-signed certificate now" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Certificate files on this server" })).toBeDisabled();
     expect(screen.getByLabelText("Contact address (optional)")).toBeDisabled();
     hold = false;
     release!();
@@ -318,6 +319,31 @@ describe("setup wizard", () => {
     await user.click(await screen.findByRole("button", { name: "Finish setup" }));
     await screen.findByRole("heading", { name: "RustPost is set up" });
     expect(server.setup.finished?.tls).toEqual({ mode: "acme", contact: null, agreeTerms: true });
+  });
+
+  it("keeps the certificate files fixed while their check runs (review round 3)", async () => {
+    let release: (() => void) | null = null;
+    let hold = false;
+    const { user } = renderApp({
+      path: LINK,
+      intercept: (url) => {
+        if (!hold || !url.endsWith("/api/setup/tls")) return null;
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(json({ selfSigned: false, names: ["mail.example.org"], coversHostname: true, expiresAt: null }));
+        }) as unknown as Response;
+      },
+    });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    for (const step of ["Step 2 of 6: Server and domain", "Step 3 of 6: Message storage", "Step 4 of 6: Certificate"]) {
+      await next(user);
+      await screen.findByRole("heading", { name: step });
+    }
+    hold = true;
+    await user.click(screen.getByRole("button", { name: "Check certificate" }));
+    expect(screen.getByLabelText("Certificate chain (PEM)")).toBeDisabled();
+    expect(screen.getByLabelText("Private key (PEM)")).toBeDisabled();
+    release!();
+    await waitFor(() => expect(screen.getByLabelText("Certificate chain (PEM)")).toBeEnabled());
   });
 
   it("sends the agreement as ticked, not as assumed (CodeRabbit 4897626126)", () => {
