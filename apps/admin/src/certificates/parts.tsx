@@ -35,7 +35,8 @@ export function Fact({ label, children }: { label: ReactNode; children: ReactNod
 
 /** A TLSA record's name and value, each with a copy button. */
 export function RecordValue({ name, value, copyName, copyValue }: { name: string; value: string | null; copyName: string; copyValue: string }) {
-  if (value === null) {
+  // Null or empty: the server couldn't read the key or the certificate.
+  if (!value) {
     return (
       <Typography variant="body2" color="text.secondary">
         <Trans>The server can't tell this key's TLSA record yet. Reload the page later.</Trans>

@@ -521,9 +521,10 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                 setFields({});
               }}
             >
-              {state.acme && <FormControlLabel value="acme" control={<Radio />} label={t`Get a certificate from Let's Encrypt`} />}
-              <FormControlLabel value="files" control={<Radio />} label={t`Certificate files on this server`} />
-              <FormControlLabel value="selfSigned" control={<Radio />} label={t`Make a self-signed certificate now`} />
+              {/* The values being checked can't change under the check. */}
+              {state.acme && <FormControlLabel value="acme" control={<Radio />} disabled={busy} label={t`Get a certificate from Let's Encrypt`} />}
+              <FormControlLabel value="files" control={<Radio />} disabled={busy} label={t`Certificate files on this server`} />
+              <FormControlLabel value="selfSigned" control={<Radio />} disabled={busy} label={t`Make a self-signed certificate now`} />
             </RadioGroup>
           </FormControl>
           {form.tlsMode === "acme" ? (
@@ -539,6 +540,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                 label={t`Contact address (optional)`}
                 type="email"
                 value={form.acmeContact}
+                disabled={busy}
                 onChange={(event) => update({ acmeContact: event.target.value })}
                 error={Boolean(fields[FIELDS.contact])}
                 helperText={fieldError(FIELDS.contact) ?? t`Let's Encrypt may write here about the account, for example when its terms change.`}
@@ -546,7 +548,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
               />
               <FormControl error={Boolean(fields[FIELDS.agreeTerms])} sx={{ display: "block", mt: 1 }}>
                 <FormControlLabel
-                  control={<Checkbox checked={form.agreeTerms} onChange={(event) => update({ agreeTerms: event.target.checked })} />}
+                  control={<Checkbox checked={form.agreeTerms} disabled={busy} onChange={(event) => update({ agreeTerms: event.target.checked })} />}
                   label={t`I accept Let's Encrypt's subscriber agreement`}
                 />
                 <Box sx={{ ml: 4 }}>
@@ -563,6 +565,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                 control={
                   <Checkbox
                     checked={form.acmeStaging}
+                    disabled={busy}
                     onChange={(event) => update({ acmeStaging: event.target.checked })}
                   />
                 }
@@ -582,6 +585,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
               <Field
                 label={t`Certificate chain (PEM)`}
                 value={form.cert}
+                disabled={busy}
                 onChange={(event) => update({ cert: event.target.value })}
                 error={Boolean(fields[FIELDS.cert])}
                 helperText={fieldError(FIELDS.cert) ?? t`The full chain, server certificate first, such as fullchain.pem.`}
@@ -590,6 +594,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
               <Field
                 label={t`Private key (PEM)`}
                 value={form.key}
+                disabled={busy}
                 onChange={(event) => update({ key: event.target.value })}
                 error={Boolean(fields[FIELDS.key])}
                 helperText={fieldError(FIELDS.key)}

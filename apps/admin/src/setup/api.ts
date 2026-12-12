@@ -46,7 +46,7 @@ export type TlsAnswer =
   | { mode: "files"; cert: string; key: string }
   | { mode: "selfSigned" }
   /** Let's Encrypt, or the directory given (its staging service); ordered when the server starts. */
-  | { mode: "acme"; contact: string | null; agreeTerms: true; directory?: string };
+  | { mode: "acme"; contact: string | null; agreeTerms: boolean; directory?: string };
 
 export interface AdminAnswer {
   email: string;

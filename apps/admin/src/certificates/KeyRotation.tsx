@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -45,12 +46,13 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
     if ((await controller.run({ kind: "stageKey" })) === "done") toast(t`New key made. Publish its TLSA record next.`);
   };
   const switchKey = async () => {
-    if ((await controller.run({ kind: "switchKey" })) === "done") {
-      toast(t`Switched. The server renews the certificate with the new key now.`);
+    // Bound to the key shown: another key staged meanwhile is refused (tls.key_changed).
+    if ((await controller.run({ kind: "switchKey", tlsa: next?.tlsa ?? null })) === "done") {
+      toast(t`Switched. The server gets a certificate with the new key now.`);
     }
   };
   const discard = async () => {
-    if ((await controller.run({ kind: "discardKey" })) === "done") {
+    if ((await controller.run({ kind: "discardKey", tlsa: next?.tlsa ?? null })) === "done") {
       setDiscarding(false);
       toast(t`New key discarded. Remove its TLSA record from DNS if you published it.`);
     }
@@ -59,6 +61,10 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
   // The dialog closes once the key is gone, also when its answer was lost.
   if (discarding && !next) setDiscarding(false);
 
+  // The current key isn't the served certificate's yet: only a served
+  // certificate with the new key allows removing the old record.
+  const served = tls.certificate?.tlsa ?? null;
+  const deploying = Boolean(current?.tlsa && served && current.tlsa !== served);
   // The server stages and switches keys only for automatic certificates (tls.not_acme).
   const rotating = tls.source === "acme";
   const discardButton = (
@@ -70,7 +76,8 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
         if (failure?.action === "discardKey") controller.dismissFailure();
         setDiscarding(true);
       }}
-      disabled={state.busy !== null}
+      // Both name the key by its TLSA record; without one the server refuses.
+      disabled={state.busy !== null || !next?.tlsa}
     >
       <Trans>Discard the new key</Trans>
     </Button>
@@ -92,15 +99,15 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
     } else if (next.firstSeenInDns) {
       wait = (
         <Trans>
-          The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since
-          then; this page asks the server again every minute.
+          The record was found in DNS on {seen} ({since}). The switch is allowed once it has been there for a day and
+          for its TTL; this page asks the server again every minute.
         </Trans>
       );
     } else {
       wait = (
         <Trans>
           Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record
-          up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed.
+          up with DNSSEC; once it has been there for a day and for its TTL, the switch is allowed.
         </Trans>
       );
     }
@@ -117,6 +124,15 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
       }
       padded
     >
+      {deploying && (
+        <Alert severity="info" role="status" sx={{ mb: 2 }}>
+          <Trans>
+            The server is getting a certificate with the new key, and still serves the one with the old key. Keep the
+            TLSA records of both keys until the new certificate is served here, and remove the old one only a TTL
+            after that.
+          </Trans>
+        </Alert>
+      )}
       {current && (
         <Box sx={{ mb: 3 }}>
           <Typography component="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
@@ -200,14 +216,17 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
               <Trans>Switch to the new key</Trans>
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              <Trans>The server renews the certificate with the new key at once. Remove the old TLSA record after another TTL.</Trans>
+              <Trans>
+                The server then gets a certificate with the new key. Keep the old TLSA record until this page shows that
+                certificate as served, and for its TTL after that.
+              </Trans>
             </Typography>
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
               <Button
                 variant="contained"
                 startIcon={spinner("switchKey") ?? <SwapHorizIcon />}
                 onClick={() => void switchKey()}
-                disabled={!allowed || state.busy !== null}
+                disabled={!allowed || state.busy !== null || !next.tlsa}
               >
                 <Trans>Switch now</Trans>
               </Button>

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LETS_ENCRYPT_STAGING, tlsApi } from "../api/tls.ts";
@@ -344,9 +344,17 @@ describe("certificates page", () => {
     expect(await within(rotation).findByRole("alert")).toHaveTextContent("It is too early to switch to the new key");
     early = false;
     await user.click(within(steps).getByRole("button", { name: "Switch now" }));
-    expect(await screen.findByText("Switched. The server renews the certificate with the new key now.")).toBeInTheDocument();
+    expect(await screen.findByText("Switched. The server gets a certificate with the new key now.")).toBeInTheDocument();
     expect(within(rotation).queryByRole("list", { name: "Steps to change the key" })).not.toBeInTheDocument();
     expect(server.tls.keys.current?.tlsa).toBe(TLSA_NEXT);
+    // The old record stays until the certificate with the new key is served (CodeRabbit 4897626106).
+    expect(within(rotation).getByRole("status")).toHaveTextContent("still serves the one with the old key. Keep the TLSA records of both keys");
+    for (let read = 0; read < 8 && within(region("Served certificate")).queryByText(TLSA_SERVED); read += 1) {
+      await user.click(screen.getByRole("button", { name: "Refresh" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    }
+    expect(within(region("Served certificate")).getByText(TLSA_NEXT)).toBeInTheDocument();
+    expect(within(rotation).queryByText(/still serves the one with the old key/)).not.toBeInTheDocument();
 
     // Stage another and discard it.
     await user.click(within(rotation).getByRole("button", { name: "Make a new key" }));
@@ -419,11 +427,14 @@ describe("certificates page", () => {
   it("shows no TLSA value the server doesn't know, and assumes no authority it didn't send (review D7)", async () => {
     const { user, requests } = await open((server) => {
       server.tls.keys.current!.tlsa = null;
-      server.tls.keys.next = { keyType: "ecdsa-p256", tlsa: null, createdAt: "2026-12-01T00:00:00Z", firstSeenInDns: null, switchAllowedAt: null };
+      server.tls.keys.next = { keyType: "ecdsa-p256", tlsa: null, createdAt: "2026-12-01T00:00:00Z", firstSeenInDns: null, switchAllowedAt: "2026-12-02T00:00:00Z" };
       server.tls.acme!.directory = null;
     });
     expect(screen.queryByText(/null/)).not.toBeInTheDocument();
     expect(within(region("Key rotation")).getAllByText("The server can't tell this key's TLSA record yet. Reload the page later.")).toHaveLength(2);
+    // Switch and discard name the key by its record: without one there is nothing to send (server: 422).
+    expect(within(region("Key rotation")).getByRole("button", { name: "Discard the new key" })).toBeDisabled();
+    expect(within(region("Key rotation")).getByRole("button", { name: "Switch now" })).toBeDisabled();
     const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
     for (const radio of within(within(form).getByRole("group", { name: "Certificate authority" })).getAllByRole("radio")) expect(radio).not.toBeChecked();
     const sent = requests().length;
@@ -436,7 +447,7 @@ describe("certificates page", () => {
     let lose = false;
     const { user, server } = await open(undefined, (url, init) => {
       if (!lose || !url.endsWith("/api/admin/tls/key/next") || init.method !== "DELETE") return null;
-      server.tls.handle("DELETE", ["key", "next"], {});
+      server.tls.handle("DELETE", ["key", "next"], JSON.parse(String(init.body)) as Record<string, unknown>);
       return problem(504, "server.error");
     });
     const rotation = region("Key rotation");
@@ -559,10 +570,174 @@ describe("certificates page", () => {
     expect(within(region("Key rotation")).getByText(TLSA_SERVED)).toBeInTheDocument();
     // The mock refuses as the server does.
     for (const path of ["/api/admin/tls/key/next", "/api/admin/tls/key/switch"]) {
-      const answer = await server.handle(path, { method: "POST", headers: CSRF, body: "{}" });
+      const answer = await server.handle(path, { method: "POST", headers: CSRF, body: JSON.stringify({ tlsa: TLSA_NEXT }) });
       expect(answer?.status).toBe(409);
       expect(((await answer!.json()) as { code: string }).code).toBe("tls.not_acme");
     }
+  });
+
+  it("follows the server's settings in untouched fields, and names a conflict with an edit (CodeRabbit 4897626083)", async () => {
+    const { user, server, fetchMock } = await open();
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    // Another administrator changes the contact; a refresh brings it in.
+    server.tls.acme!.contact = "mailto:hostmaster@rustpost.test";
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(within(form).getByLabelText("Contact address (optional)")).toHaveValue("hostmaster@rustpost.test"));
+    // An edit of another field keeps the server's contact.
+    await user.click(within(form).getByRole("radio", { name: /RSA 2048/ }));
+    // The other administrator changes the key type too: that one conflicts with the edit.
+    server.tls.acme!.keyType = "rsa-2048";
+    server.tls.acme!.challenge = "tls-alpn-01";
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await within(form).findByText(/The server's settings changed while you edited them \(kind of key\)/)).toBeInTheDocument();
+    server.tls.acme!.keyType = "ecdsa-p256";
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(within(form).queryByText(/The server's settings changed/)).not.toBeInTheDocument());
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
+    expect(lastBody(fetchMock, "PUT", "/api/admin/tls/acme")).toMatchObject({ contact: "hostmaster@rustpost.test", keyType: "rsa-2048" });
+  });
+
+  it("lets the administrator discard an edit that conflicts with the server", async () => {
+    const { user, server } = await open();
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    server.tls.acme!.contact = "mailto:theirs@rustpost.test";
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    const note = await within(form).findByText(/The server's settings changed while you edited them \(contact address\)/);
+    await user.click(within(note.closest<HTMLElement>(".MuiAlert-root")!).getByRole("button", { name: "Discard my changes" }));
+    expect(within(form).getByLabelText("Contact address (optional)")).toHaveValue("theirs@rustpost.test");
+  });
+
+  it("asks for the terms and the EAB key again for another directory (CodeRabbit 4897626086)", async () => {
+    const { user, fetchMock } = await open((server) => Object.assign(server.tls.acme!, { directory: "https://acme.example.net/directory" }));
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    const terms = () => within(form).getByRole("checkbox", { name: "I accept the terms of service of this certificate authority" });
+    expect(terms()).toBeChecked();
+    await fill(user, within(form).getByLabelText("EAB key ID"), "kid-a");
+    await fill(user, within(form).getByLabelText("EAB HMAC key"), "aG1hYy1h");
+    // Another directory: neither the acceptance nor the key carries over.
+    await fill(user, within(form).getByLabelText("Directory address"), "https://other.example.net/directory");
+    expect(terms()).not.toBeChecked();
+    expect(within(form).getByLabelText("EAB key ID")).toHaveValue("");
+    expect(within(form).getByLabelText("EAB HMAC key")).toHaveValue("");
+    await user.click(terms());
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
+    expect(lastBody(fetchMock, "PUT", "/api/admin/tls/acme")).toMatchObject({ directory: "https://other.example.net/directory", eab: null, agreeTerms: true });
+  });
+
+  it("ticks no names after a DNS check when more point here than a certificate holds (CodeRabbit 4897626084)", async () => {
+    const { user, server } = await open((server) => server.tls.selfSigned());
+    for (let index = 0; index < 50; index += 1) {
+      await server.handle("/api/admin/domains", { method: "POST", headers: CSRF, body: JSON.stringify({ name: `d${index}.example.net` }) });
+    }
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await within(form).findByRole("group", { name: "d49.example.net" });
+    await user.click(within(form).getByRole("button", { name: "Check DNS" }));
+    expect(await within(form).findByText(/names point here, more than the 99 a certificate holds/)).toBeInTheDocument();
+    expect(within(within(form).getByRole("group", { name: "d0.example.net" })).getByRole("checkbox", { name: "autoconfig.d0.example.net" })).not.toBeChecked();
+  });
+
+  it("shows a failure whose Retry-After lies beyond any date (CodeRabbit 4897626109)", async () => {
+    const { user } = await open(undefined, (url, init) =>
+      url.endsWith("/api/admin/tls/acme/renew") && init.method === "POST"
+        ? new Response(JSON.stringify({ type: "about:blank", title: "x", status: 429, code: "acme.rate_limited" }), {
+            status: 429,
+            headers: { "Content-Type": "application/problem+json", "Retry-After": "8640000000001" },
+          })
+        : null,
+    );
+    const acme = region("Automatic certificate (ACME)");
+    await user.click(within(acme).getByRole("button", { name: "Renew now" }));
+    const alert = await within(acme).findByRole("alert");
+    expect(alert).toHaveTextContent("Too many attempts");
+    expect(alert).not.toHaveTextContent("Try again after");
+  });
+
+  it("keeps an edit made while a file was still being read (CodeRabbit 4897626113)", async () => {
+    const { user } = await open();
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    let finish: (text: string) => void = () => {};
+    const slow = new File(["x"], "old.pem", { type: "text/plain" });
+    Object.defineProperty(slow, "text", { value: () => new Promise<string>((resolve) => (finish = resolve)) });
+    await user.upload(form.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!, slow);
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ntyped\n-----END CERTIFICATE-----");
+    finish("-----BEGIN CERTIFICATE-----\nold\n-----END CERTIFICATE-----");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(within(form).getByLabelText("Certificate chain (PEM)")).toHaveValue("-----BEGIN CERTIFICATE-----\ntyped\n-----END CERTIFICATE-----");
+  });
+
+  it("tells to wait out the old TLSA TTL before an upload changes the key (CodeRabbit 4897626114)", async () => {
+    const { user } = await open();
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
+    await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
+    expect(dialog).toHaveTextContent("wait for as long as the old TLSA records' TTL was before you added it");
+    expect(dialog).toHaveTextContent("Remove the old record only once the new certificate is served here");
+  });
+
+  it("switches and discards only the staged key shown (server PR #34)", async () => {
+    const { user, server, fetchMock } = await open();
+    const rotation = region("Key rotation");
+    await user.click(within(rotation).getByRole("button", { name: "Make a new key" }));
+    const steps = await within(rotation).findByRole("list", { name: "Steps to change the key" });
+    server.tls.allowSwitch();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(within(steps).getByRole("button", { name: "Switch now" })).toBeEnabled());
+    // Another administrator discards it and stages another one meanwhile.
+    const other = `3 1 1 ${"ab".repeat(32)}`;
+    server.tls.keys.next = { ...server.tls.keys.next!, tlsa: other };
+    await user.click(within(steps).getByRole("button", { name: "Switch now" }));
+    expect(await within(rotation).findByRole("alert")).toHaveTextContent("The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done.");
+    expect(lastBody(fetchMock, "POST", "/api/admin/tls/key/switch")).toEqual({ tlsa: TLSA_NEXT });
+    expect(server.tls.keys.current?.tlsa).toBe(TLSA_SERVED);
+    expect(await within(rotation).findByText(other)).toBeInTheDocument();
+    await user.click(within(rotation).getByRole("button", { name: "Discard the new key" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Discard the new key?" })).getByRole("button", { name: "Discard key" }));
+    expect(await screen.findByText("New key discarded. Remove its TLSA record from DNS if you published it.")).toBeInTheDocument();
+    expect(lastBody(fetchMock, "DELETE", "/api/admin/tls/key/next")).toEqual({ tlsa: other });
+  });
+
+  it("says when a new certificate is stored but not served yet (server PR #34)", async () => {
+    // The first read installs a renewed certificate, which the listener picks up only later.
+    const { user } = await open((server) => (server.tls.acme!.phase = "installing"));
+    const served = region("Served certificate");
+    expect(await within(served).findByText("A new certificate is being loaded. Until it is, the server presents the one below.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(within(served).queryByText(/A new certificate is being loaded/)).not.toBeInTheDocument());
+  });
+
+  it("explains tls.changed: other certificates kept arriving (server lane C)", async () => {
+    const { user } = await open(undefined, (url) => (url.endsWith("/api/admin/tls/upload") ? problem(409, "tls.changed") : null));
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nSAME\n-----END PRIVATE KEY-----");
+    await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again.");
+    expect(within(form).getByRole("button", { name: "Upload certificate" })).toBeEnabled();
+  });
+
+  it("refuses a switch or a discard that names no key, as the server does", async () => {
+    const { server } = await open();
+    const answer = await server.handle("/api/admin/tls/key/next", { method: "DELETE", headers: CSRF, body: "{}" });
+    expect(answer?.status).toBe(422);
+    expect(await answer!.json()).toMatchObject({ code: "request.invalid", errors: [{ field: "tlsa", code: "value.required" }] });
+    const none = await server.handle("/api/admin/tls/key/switch", { method: "POST", headers: CSRF, body: JSON.stringify({ tlsa: TLSA_NEXT }) });
+    expect(((await none!.json()) as { code: string }).code).toBe("tls.key_changed");
+  });
+
+  it("says a key type change applies to the next key, and keeps the current key (architecture finding 2)", async () => {
+    const { user, server } = await open();
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("radio", { name: /RSA 2048/ }));
+    expect(within(form).getByRole("note")).toHaveTextContent("The kind of key applies to the next key: the current key, and its TLSA record, stay as they are.");
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
+    expect(server.tls.keys.current?.tlsa).toBe(TLSA_SERVED);
   });
 
   it("keeps what it showed when a refresh fails, and says so", async () => {
@@ -670,11 +845,67 @@ describe("certificate expiry on the overview", () => {
     expect((await screen.findByText(/The server's certificate expires in 1 day/)).closest(".MuiAlert-root")).toHaveClass("MuiAlert-colorError");
   });
 
+  it("reads the state again before calling a renewal late (CodeRabbit 4897626121)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    let release: (() => void) | null = null;
+    let reads = 0;
+    const view = renderApp({
+      signedInAs: ADMIN,
+      path: "/",
+      intercept: (url) => {
+        if (url !== "/api/admin/tls" || ++reads < 2) return null;
+        // Hold the second read: until it answers, the page only has the old state.
+        return new Promise<Response>((resolve) => {
+          release = () => void view.server.handle(url, {}).then((answer) => resolve(answer!));
+        }) as unknown as Response;
+      },
+    });
+    // Due for renewal in a minute.
+    automatic(30 * DAY, 15 * DAY, 60_000)(view.server);
+    await screen.findByText("Version");
+    await waitFor(() => expect(reads).toBe(1));
+    // The server renews meanwhile; the page still holds the old state.
+    automatic(0, 90 * DAY, 60 * DAY)(view.server);
+    await act(async () => {
+      vi.advanceTimersByTime(3 * 60_000);
+    });
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.queryByText(/The server's certificate/)).not.toBeInTheDocument();
+    release!();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/The server's certificate/)).not.toBeInTheDocument();
+  });
+
+  it("calls a renewal late once a read after it was due still shows it", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    const view = renderApp({ signedInAs: ADMIN, path: "/" });
+    automatic(30 * DAY, 15 * DAY, 60_000)(view.server);
+    await screen.findByText("Version");
+    await waitFor(() => expect(view.requests()).toContain("GET /api/admin/tls"));
+    await act(async () => {
+      vi.advanceTimersByTime(3 * 60_000);
+    });
+    expect(await screen.findByText(/Automatic renewal should have replaced it by now/)).toBeInTheDocument();
+    expect(view.requests().filter((request) => request === "GET /api/admin/tls")).toHaveLength(2);
+  });
+
   it("doesn't ask a domain admin", async () => {
     const { requests } = await overview(3, DOMAIN_ADMIN);
     await screen.findByText("Version");
     expect(requests().some((request) => request.includes("/api/admin/tls"))).toBe(false);
     expect(screen.queryByText(/The server's certificate/)).not.toBeInTheDocument();
+  });
+});
+
+describe("certificate mock", () => {
+  it("starts an accepted renewal once the backoff is over (CodeRabbit 4897626119)", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    server.tls.failed("acme.validation", null, []);
+    server.tls.acme!.nextAttempt = new Date(Date.now() - 1000).toISOString();
+    expect((await server.handle("/api/admin/tls/acme/renew", { method: "POST", headers: CSRF, body: "{}" }))?.status).toBe(200);
+    const state = (await (await server.handle("/api/admin/tls", {}))!.json()) as { acme: { phase: string } };
+    expect(state.acme.phase).toBe("ordering");
   });
 });
 

@@ -90,6 +90,8 @@ export interface TlsState {
   acme: AcmeStatus | null;
   keys: { current: TlsKey | null; next: NextTlsKey | null };
   candidates: CandidateNames[];
+  /** A newer certificate is stored but not served yet (its generation), or null. */
+  pendingGeneration?: number | null;
 }
 
 export interface AcmeSettings {
@@ -155,6 +157,7 @@ export const tlsApi = {
   },
   upload: (upload: CertificateUpload, signal?: AbortSignal) => request<TlsState>("PUT", "/api/admin/tls/upload", upload, signal),
   stageKey: (signal?: AbortSignal) => request<TlsState>("POST", "/api/admin/tls/key/next", {}, signal),
-  switchKey: (signal?: AbortSignal) => request<TlsState>("POST", "/api/admin/tls/key/switch", {}, signal),
-  discardKey: (signal?: AbortSignal) => request<TlsState>("DELETE", "/api/admin/tls/key/next", undefined, signal),
+  /** Both name the staged key shown, so they never act on another one (tls.key_changed). */
+  switchKey: (tlsa: string | null, signal?: AbortSignal) => request<TlsState>("POST", "/api/admin/tls/key/switch", { tlsa }, signal),
+  discardKey: (tlsa: string | null, signal?: AbortSignal) => request<TlsState>("DELETE", "/api/admin/tls/key/next", { tlsa }, signal),
 };

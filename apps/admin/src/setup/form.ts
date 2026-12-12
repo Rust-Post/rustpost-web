@@ -117,7 +117,8 @@ export function tlsAnswer(form: SetupForm): TlsAnswer {
     return {
       mode: "acme",
       contact: blank(form.acmeContact) ?? null,
-      agreeTerms: true,
+      // What the administrator ticked now: the server refuses an ACME answer without it.
+      agreeTerms: form.agreeTerms,
       ...(form.acmeStaging ? { directory: LETS_ENCRYPT_STAGING } : {}),
     };
   }

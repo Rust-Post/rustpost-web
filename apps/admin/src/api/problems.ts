@@ -41,6 +41,8 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "tls.invalid": msg`The server refused the certificate.`,
   "tls.dane_key_change": msg`The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead.`,
   "tls.key_switch_early": msg`It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns "Switch now" on once it has.`,
+  "tls.changed": msg`Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again.`,
+  "tls.key_changed": msg`The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done. The page now shows the current state.`,
   "tls.not_acme": msg`The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates: set them up first.`,
   "acme.rate_limited": msg`Too many attempts: the limits of the server and of the authority allow no new order now.`,
   "acme.terms": msg`Accept the authority's terms of service to go on.`,

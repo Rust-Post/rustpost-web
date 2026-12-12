@@ -31,9 +31,9 @@ function send(mutation: Mutation, signal: AbortSignal) {
     case "stageKey":
       return tlsApi.stageKey(signal);
     case "switchKey":
-      return tlsApi.switchKey(signal);
+      return tlsApi.switchKey(mutation.tlsa, signal);
     case "discardKey":
-      return tlsApi.discardKey(signal);
+      return tlsApi.discardKey(mutation.tlsa, signal);
   }
 }
 

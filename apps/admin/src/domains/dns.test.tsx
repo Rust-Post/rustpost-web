@@ -4,7 +4,7 @@ import type { DnsCheck, DnsRecordCheck } from "../api/types.ts";
 import { MockAdminServer } from "../mock/server.ts";
 import { problem, renderApp } from "../test/renderApp.tsx";
 import { groupRecords } from "./DnsCheck.tsx";
-import { DETAILS } from "./dnsStatus.tsx";
+import { DETAILS, explanation } from "./dnsStatus.tsx";
 import { TLSA_NEXT, TLSA_SERVED } from "../mock/dns.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +29,11 @@ async function checkOf(server: MockAdminServer, domain: string): Promise<DnsChec
 }
 
 describe("DNS check", () => {
+  it("explains the served key's record while another key is on its way (dane.in_use)", () => {
+    expect(explanation({ status: "warning", detail: "dane.in_use", purpose: "dane" })).toBe(DETAILS["dane.in_use"]);
+    expect(DETAILS["dane.in_use"]!.message).toContain("still in use: keep it until the new certificate is served everywhere");
+  });
+
   it("shows each record's status, what DNS answered and what to change", async () => {
     const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
@@ -145,7 +150,7 @@ describe("DNS check", () => {
     expect(within(current!).getByRole("note")).toHaveTextContent("they describe a different key from the certificate this server uses");
     expect(within(next!).getByText("Needs attention")).toBeInTheDocument();
     expect(within(next!).getByText(TLSA_NEXT)).toBeInTheDocument();
-    expect(within(next!).getByRole("note")).toHaveTextContent("Publish this record next to the current one and wait at least the record's TTL before switching to it");
+    expect(within(next!).getByRole("note")).toHaveTextContent("Publish this record next to the current one, and keep both until the certificate with the new key is served.");
   });
 
   it("explains an unsigned domain", async () => {
@@ -183,7 +188,7 @@ describe("DNS check", () => {
     renderApp({ signedInAs: ADMIN, path: "/domains/example.org", intercept: (url) => (url.endsWith("/dns/check") ? json(check) : null) });
     await screen.findByRole("list", { name: "Required for mail" });
 
-    expect(codes).toHaveLength(24);
+    expect(codes).toHaveLength(25);
     for (const code of codes) {
       const entry = screen.getByText(`${code}.example.org.`).closest<HTMLElement>("ul[aria-label] > li")!;
       expect(within(entry).getByRole("note")).toHaveTextContent(DETAILS[code]!.message!);
@@ -298,7 +303,7 @@ describe("DNS mock", () => {
     const statuses = new Set<string>();
     const details = new Set<string>();
     for (const domain of ["rustpost.test", "example.org", "acme.example"]) {
-      for (let round = 0; round < 5; round += 1) {
+      for (let round = 0; round < 6; round += 1) {
         const check = await checkOf(server, domain);
         for (const entry of [...check.records, ...check.server]) {
           statuses.add(entry.status);

@@ -38,20 +38,26 @@ function PemField({
   const { t } = useLingui();
   const input = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // A read that ends after a newer choice or edit is dropped.
+  const reads = useRef(0);
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    const ticket = ++reads.current;
     if (file.size > MAX_FILE_BYTES) {
       setFileError(t`This file is too large to be a PEM file.`);
       return;
     }
+    setFileError(null);
+    let text: string;
     try {
-      setFileError(null);
-      onChange(await file.text());
+      text = await file.text();
     } catch {
-      setFileError(t`The file couldn't be read.`);
+      if (ticket === reads.current) setFileError(t`The file couldn't be read.`);
+      return;
     }
+    if (ticket === reads.current) onChange(text);
   };
   return (
     <Box>
@@ -59,6 +65,7 @@ function PemField({
         label={label}
         value={value}
         onChange={(event) => {
+          reads.current += 1;
           setFileError(null);
           onChange(event.target.value);
         }}
@@ -180,8 +187,10 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
         </p>
         <p>
           <Trans>
-            The safe order: publish a TLSA record for the new key next to the current one, wait for at least its TTL,
-            then upload. Nothing was changed yet.
+            The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as
+            the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has
+            passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after
+            that. Nothing was changed yet.
           </Trans>
         </p>
       </ConfirmDialog>

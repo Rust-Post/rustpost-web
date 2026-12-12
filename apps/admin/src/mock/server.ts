@@ -154,7 +154,8 @@ export class MockAdminServer {
       }
       // `activate` may come without a body; everything else needs JSON.
       const bodiless = init.body == null && /\/dkim\/[^/]+\/activate$/.test(pathname);
-      if ((method === "POST" || method === "PATCH" || (method === "PUT" && init.body != null)) && !bodiless) {
+      const withBody = (method === "PUT" || method === "DELETE") && init.body != null;
+      if ((method === "POST" || method === "PATCH" || withBody) && !bodiless) {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
           return problem(400, "request.invalid", "Expected a JSON body");
         }

@@ -81,7 +81,9 @@ export function noteFailure(error: unknown): never {
 /** When the server allows the request again, from its `Retry-After`. */
 export function retryAt(error: unknown): number | null {
   if (!(error instanceof ProblemError) || error.retryAfter === null) return null;
-  return (receivedAt.get(error) ?? Date.now()) + error.retryAfter * 1000;
+  const at = (receivedAt.get(error) ?? Date.now()) + error.retryAfter * 1000;
+  // Beyond what a Date can hold (year 275760): no time to show.
+  return Number.isFinite(new Date(at).getTime()) ? at : null;
 }
 
 /** The server's own explanation (English), for a box below the message. */

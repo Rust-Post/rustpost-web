@@ -36,9 +36,14 @@ import type { AcmeSettings, Preflight, TlsState } from "../api/tls.ts";
  *    reload, and polls no more than that needs (`pollDelay`): every few
  *    seconds while an order runs; at the next allowed attempt while a
  *    renewal asked for waits for it; every minute while a staged key waits
- *    for DNS (the server looks its record up when the state is read);
+ *    for DNS (the server looks its record up when the state is read); for
+ *    a minute after saving the ACME settings, every few seconds until the
+ *    order shows (the server may answer before its worker has started it);
  *    otherwise not at all. A hidden page is not polled; it reads at once
- *    when it is shown again while there is something to follow.
+ *    when it is shown again while there is something to follow. A read
+ *    that a change cancelled is sent again once the change ends without a
+ *    state of its own (the DANE warning).
+ * 8. A failed DNS check cancels what is left of it (its other batches).
  */
 
 export type Mutation =
@@ -46,8 +51,9 @@ export type Mutation =
   | { kind: "renew" }
   | { kind: "upload"; cert: string; key: string; confirmKeyChange: boolean }
   | { kind: "stageKey" }
-  | { kind: "switchKey" }
-  | { kind: "discardKey" };
+  /** Bound to the staged key shown: the server answers tls.key_changed if another one is staged meanwhile. */
+  | { kind: "switchKey"; tlsa: string | null }
+  | { kind: "discardKey"; tlsa: string | null };
 
 export type ActionKind = Mutation["kind"];
 
@@ -78,6 +84,8 @@ export const timing = {
   pollMs: 5_000,
   /** Between reads while a staged key waits for DNS, in ms. */
   slowPollMs: 60_000,
+  /** How long the page follows the server after saving the ACME settings, in ms. */
+  followMs: 60_000,
 };
 
 /** A request that hit its time limit. */
@@ -122,9 +130,20 @@ export function orderActive(tls: TlsState | null): boolean {
   return Boolean(acme && (ACTIVE_PHASES.has(acme.phase) || acme.renewRequested));
 }
 
-/** When to read the state again (rule 7), in ms from `now`, or null for never. */
-export function pollDelay(tls: TlsState | null, now: number): number | null {
+/** The state shows an order: running, waiting to retry, or asked for. */
+function orderShown(tls: TlsState | null): boolean {
+  const acme = tls?.acme;
+  return Boolean(acme && (acme.phase !== "idle" || acme.renewRequested));
+}
+
+/**
+ * When to read the state again (rule 7), in ms from `now`, or null for
+ * never. `followUntil`: after saving the ACME settings, until when to
+ * follow the server while the state shows no order yet.
+ */
+export function pollDelay(tls: TlsState | null, now: number, followUntil: number | null = null): number | null {
   const delays: number[] = [];
+  if (followUntil !== null && now < followUntil && !orderShown(tls)) delays.push(timing.pollMs);
   const acme = tls?.acme;
   if (acme && ACTIVE_PHASES.has(acme.phase)) delays.push(timing.pollMs);
   else if (acme?.renewRequested) {
@@ -163,6 +182,8 @@ export class TlsController {
   #check: Pending | null = null;
   #poll: unknown = null;
   #hidden = false;
+  /** Rule 7: until when to follow the server after an ACME save. */
+  #followUntil: number | null = null;
 
   constructor(io: TlsIo, clock: Clock = realClock) {
     this.#io = io;
@@ -200,7 +221,7 @@ export class TlsController {
   setVisible = (visible: boolean): void => {
     this.#hidden = !visible;
     if (this.#hidden) return this.#clearPoll();
-    if (pollDelay(this.#state.tls, this.#clock.now()) !== null) this.refresh();
+    if (this.#delay() !== null) this.refresh();
   };
 
   /** Reads the state again, unless a read or a change is on its way (rule 2). */
@@ -233,6 +254,7 @@ export class TlsController {
   run = (mutation: Mutation): Promise<Outcome> => {
     if (this.#stopped || this.#change) return Promise.resolve("refused");
     // A read on its way would answer from before this change (rule 1).
+    const cancelledRead = this.#read !== null;
     if (this.#read) {
       this.#end(this.#read, true);
       this.#read = null;
@@ -247,6 +269,7 @@ export class TlsController {
         if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
+        if (mutation.kind === "acme") this.#followUntil = this.#clock.now() + timing.followMs;
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
         this.#set({ tls, busy: null, loadError: null, keyChange });
         this.#schedulePoll();
@@ -257,9 +280,11 @@ export class TlsController {
         this.#change = null;
         this.#end(pending);
         if (mutation.kind === "upload" && failure instanceof ProblemError && failure.code === "tls.dane_key_change") {
-          // The warning is an answer about this certificate and key (rule 4).
+          // The warning is an answer about this certificate and key (rule 4),
+          // but it brings no state: a read it cancelled is sent again (rule 7).
           this.#set({ busy: null, keyChange: { cert: mutation.cert, key: mutation.key } });
-          this.#schedulePoll();
+          if (cancelledRead) this.refresh();
+          else this.#schedulePoll();
           return "confirm";
         }
         // Whatever became of an upload, a pending confirmation no longer holds (rule 4).
@@ -302,7 +327,8 @@ export class TlsController {
       },
       (failure: unknown) => {
         if (this.#check !== pending) return;
-        this.#end(pending);
+        // What is left of the check (its other batches) is cancelled (rule 8).
+        this.#end(pending, true);
         this.#set({ preflight: { names, answer: null, busy: false, error: failure } });
       },
     );
@@ -347,8 +373,12 @@ export class TlsController {
   }
 
   /** Rule 7. Called once nothing is on its way. */
+  #delay(): number | null {
+    return pollDelay(this.#state.tls, this.#clock.now(), this.#followUntil);
+  }
+
   #schedulePoll(): void {
-    const delay = this.#hidden ? null : pollDelay(this.#state.tls, this.#clock.now());
+    const delay = this.#hidden ? null : this.#delay();
     if (delay === null) return;
     this.#poll = this.#clock.setTimeout(() => {
       this.#poll = null;

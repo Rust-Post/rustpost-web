@@ -194,6 +194,10 @@ msgstr "{name} no está vacío"
 msgid "{others, plural, one {# stored, not active} other {# stored, not active}}"
 msgstr "{others, plural, one {# guardado, no activo} other {# guardados, no activos}}"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "{pointingCount} names point here, more than the 99 a certificate holds besides the host name, so none was ticked. Tick the ones to include."
+msgstr "{pointingCount} nombres apuntan aquí, más de los 99 que admite un certificado además del nombre de host, así que no se ha marcado ninguno. Marca los que quieras incluir."
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "{removingValue} removed."
 msgstr "{removingValue} eliminado."
@@ -278,6 +282,10 @@ msgstr "Hay guardada una clave de vinculación de cuenta externa (EAB). Escribe 
 msgid "A key is 10 to 63 letters and digits, without dots or spaces."
 msgstr "Una clave tiene de 10 a 63 letras y dígitos, sin puntos ni espacios."
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, and keep both until the certificate with the new key is served."
+msgstr "Una clave que el servidor usará pero que aún no sirve: preparada o elegida en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y conserva ambos hasta que se sirva el certificado con la clave nueva."
+
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "A message that reaches this score is accepted and delivered to the recipient's Junk folder instead of the inbox. Lower it to catch more spam, raise it if good mail lands in Junk."
 msgstr "Un mensaje que alcanza esta puntuación se acepta y se entrega en la carpeta Correo no deseado del destinatario en lugar de en la bandeja de entrada. Bájala para atrapar más spam; súbela si correo legítimo acaba en Correo no deseado."
@@ -289,6 +297,10 @@ msgstr "Un mensaje que alcanza esta puntuación se rechaza: no se entrega nada y
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "A new {nextType} key was made on {nextMade}. Add this record next to the current one; don't remove the current one yet."
 msgstr "Se creó una clave {nextType} nueva el {nextMade}. Añade este registro junto al actual; no quites todavía el actual."
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "A new certificate is being loaded. Until it is, the server presents the one below."
+msgstr "Se está cargando un certificado nuevo. Hasta entonces, el servidor presenta el de abajo."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "A new key staged earlier"
@@ -572,8 +584,12 @@ msgid "Another kind of key"
 msgstr "Otro tipo de clave"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "Another kind of key means a new key: a published TLSA record stops matching. Use the key rotation steps below instead if you publish one."
-msgstr "Otro tipo de clave supone una clave nueva: un registro TLSA publicado deja de coincidir. Si publicas uno, usa en su lugar los pasos de cambio de clave de más abajo."
+#~ msgid "Another kind of key means a new key: a published TLSA record stops matching. Use the key rotation steps below instead if you publish one."
+#~ msgstr "Otro tipo de clave supone una clave nueva: un registro TLSA publicado deja de coincidir. Si publicas uno, usa en su lugar los pasos de cambio de clave de más abajo."
+
+#: apps/admin/src/api/problems.ts
+#~ msgid "Another new key was staged meanwhile, so nothing was done. The page now shows that key."
+#~ msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
@@ -739,6 +755,10 @@ msgid "Certificate"
 msgstr "Certificado"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
+msgid "certificate authority"
+msgstr "autoridad de certificación"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Certificate authority"
 msgstr "Autoridad de certificación"
 
@@ -844,6 +864,10 @@ msgstr "Conectado, y las tablas están al día. La base de datos está vacía."
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Connected, and the tables are up to date. This database already has {domains} and {users}; setup adds to them."
 msgstr "Conectado, y las tablas están al día. Esta base de datos ya tiene {domains} y {users}; lo que configures se añadirá a lo que ya hay."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "contact address"
+msgstr "dirección de contacto"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -1245,6 +1269,10 @@ msgstr "Descartar cambios"
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "Discard key"
 msgstr "Descartar la clave"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Discard my changes"
+msgstr "Descartar mis cambios"
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "Discard the new key"
@@ -1838,6 +1866,10 @@ msgstr "Cómo comprueba la autoridad los nombres"
 msgid "How the blocklist is called in this console."
 msgstr "Cómo se llama la lista de bloqueo en esta consola."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "how the names are checked"
+msgstr "cómo se comprueban los nombres"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "How these lists are used"
 msgstr "Cómo se usan estas listas"
@@ -2002,6 +2034,10 @@ msgstr "Tipo"
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Kind of entry"
 msgstr "Tipo de entrada"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "kind of key"
+msgstr "tipo de clave"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -2343,6 +2379,10 @@ msgstr "Nombre y directorio"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Name and directory details saved."
 msgstr "Nombre y datos del directorio guardados."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "names"
+msgstr "nombres"
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Names"
@@ -2745,6 +2785,10 @@ msgstr "Opcional. {typed} de 200 caracteres."
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Optional. Spamhaus gives you this key when you register for its Data Query Service. With it, queries go to your own zone under {dqsZone} and work through any DNS resolver, also a public one. Leave it empty to use the public zone."
 msgstr "Opcional. Spamhaus te da esta clave al registrarte en su Data Query Service. Con ella, las consultas van a tu propia zona bajo {dqsZone} y funcionan a través de cualquier resolvedor DNS, también uno público. Déjala vacía para usar la zona pública."
+
+#: apps/admin/src/api/problems.ts
+msgid "Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again."
+msgstr "Seguían llegando otros certificados mientras el servidor intentaba instalar este, así que no se cambió nada. Vuelve a intentarlo."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Other mail servers can deliver to this domain and trust the mail it sends."
@@ -3740,8 +3784,12 @@ msgid "Switch to the new key"
 msgstr "Cambia a la clave nueva"
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "Switched. The server renews the certificate with the new key now."
-msgstr "Cambiado. El servidor renueva ahora el certificado con la clave nueva."
+msgid "Switched. The server gets a certificate with the new key now."
+msgstr "Cambiado. El servidor obtiene ahora un certificado con la clave nueva."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+#~ msgid "Switched. The server renews the certificate with the new key now."
+#~ msgstr "Cambiado. El servidor renueva ahora el certificado con la clave nueva."
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Temporary error"
@@ -4045,6 +4093,10 @@ msgid "The key's record isn't in DNS yet, so it can't be activated."
 msgstr "El registro de la clave todavía no está en el DNS, así que no se puede activar."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The kind of key applies to the next key: the current key, and its TLSA record, stay as they are. To move to the new kind, make a new key with the key rotation steps below once this is saved."
+msgstr "El tipo de clave se aplica a la próxima clave: la clave actual y su registro TLSA se quedan como están. Para pasar al nuevo tipo, crea una clave nueva con los pasos de cambio de clave de más abajo una vez guardado esto."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The last attempt failed ({failedAt})."
 msgstr "El último intento falló ({failedAt})."
 
@@ -4228,6 +4280,10 @@ msgstr "El nombre con el que se presentó el servidor que envía no existe en DN
 msgid "The name the sending server introduced itself with doesn't exist in DNS."
 msgstr "El nombre con el que se presentó el servidor emisor no existe en DNS."
 
+#: apps/admin/src/api/problems.ts
+msgid "The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done. The page now shows the current state."
+msgstr "Mientras tanto, la clave nueva cambió (se preparó otra, o se cambió a ella o se descartó), así que no se hizo nada. La página muestra ahora el estado actual."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
 msgstr "La clave nueva empieza como pendiente: no se firma nada con ella hasta que publiques su registro y la actives."
@@ -4329,8 +4385,12 @@ msgid "The record holds a different key from the one this server signs with, so 
 msgstr "El registro contiene una clave distinta de la que usa este servidor para firmar, así que los servidores de destino rechazan las firmas. Sustituye su valor por el que se muestra aquí."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then; this page asks the server again every minute."
-msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando haya pasado desde entonces el TTL del registro; esta página vuelve a preguntar al servidor cada minuto."
+msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once it has been there for a day and for its TTL; this page asks the server again every minute."
+msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando lleve ahí un día y el tiempo de su TTL; esta página vuelve a preguntar al servidor cada minuto."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+#~ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then; this page asks the server again every minute."
+#~ msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando haya pasado desde entonces el TTL del registro; esta página vuelve a preguntar al servidor cada minuto."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 #~ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
@@ -4353,8 +4413,12 @@ msgid "The rules users set for their incoming mail, and their automatic replies.
 msgstr "Las reglas que los usuarios ponen a su correo entrante y sus respuestas automáticas. Los dominios pueden cambiar algunos de estos valores. Los cambios se aplican al momento, sin reiniciar."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "The safe order: publish a TLSA record for the new key next to the current one, wait for at least its TTL, then upload. Nothing was changed yet."
-msgstr "El orden seguro: publica un registro TLSA para la clave nueva junto al actual, espera al menos su TTL y después sube el certificado. Todavía no se ha cambiado nada."
+msgid "The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
+msgstr "El orden seguro: publica un registro TLSA para la clave nueva junto al actual, espera tanto como fuera el TTL de los registros TLSA antiguos antes de añadirlo (bajar el TTL solo cuenta cuando haya pasado el valor antiguo) y después sube el certificado. Quita el registro antiguo solo cuando el certificado nuevo se sirva aquí, y pasado su TTL. Todavía no se ha cambiado nada."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+#~ msgid "The safe order: publish a TLSA record for the new key next to the current one, wait for at least its TTL, then upload. Nothing was changed yet."
+#~ msgstr "El orden seguro: publica un registro TLSA para la clave nueva junto al actual, espera al menos su TTL y después sube el certificado. Todavía no se ha cambiado nada."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The score for refusing can't be lower than the score for Junk."
@@ -4458,8 +4522,12 @@ msgid "The server had a problem. Try again; the details below may say why."
 msgstr "El servidor tuvo un problema. Inténtalo de nuevo; los detalles de abajo pueden decir por qué."
 
 #: apps/admin/src/domains/dnsStatus.tsx
-msgid "The server has a new key ready: staged on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one and wait at least the record's TTL before switching to it (or restarting); switching first makes DANE senders hold back mail until DNS catches up."
-msgstr "El servidor tiene una clave nueva lista: preparada en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y espera al menos el TTL del registro antes de cambiar a ella (o de reiniciar); si cambias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice."
+#~ msgid "The server has a new key ready: staged on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one and wait at least the record's TTL before switching to it (or restarting); switching first makes DANE senders hold back mail until DNS catches up."
+#~ msgstr "El servidor tiene una clave nueva lista: preparada en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y espera al menos el TTL del registro antes de cambiar a ella (o de reiniciar); si cambias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The server is getting a certificate with the new key, and still serves the one with the old key. Keep the TLSA records of both keys until the new certificate is served here, and remove the old one only a TTL after that."
+msgstr "El servidor está obteniendo un certificado con la clave nueva y aún sirve el de la clave antigua. Conserva los registros TLSA de ambas claves hasta que el certificado nuevo se sirva aquí, y quita el antiguo solo pasado un TTL desde entonces."
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "The server keeps these records for a limited time (30 days unless its configuration says otherwise) and writes them in the background. Under heavy load or after a crash a record can be missing or incomplete even though the mail itself is safe."
@@ -4486,8 +4554,8 @@ msgid "The server refused the request for the log, so the lines shown so far wer
 msgstr "El servidor rechazó la solicitud del registro, así que se borraron las líneas que se mostraban. Vuelve a intentarlo para empezar de nuevo desde las líneas más recientes."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The server renews the certificate with the new key at once. Remove the old TLSA record after another TTL."
-msgstr "El servidor renueva enseguida el certificado con la clave nueva. Quita el registro TLSA antiguo cuando pase otro TTL."
+#~ msgid "The server renews the certificate with the new key at once. Remove the old TLSA record after another TTL."
+#~ msgstr "El servidor renueva enseguida el certificado con la clave nueva. Quita el registro TLSA antiguo cuando pase otro TTL."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The server reported a problem this version of the console can't explain. Compare what DNS answered with the expected value."
@@ -4509,6 +4577,10 @@ msgstr "El servidor se reinició, respondió otro nodo o el registro avanzó má
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "The server stops asking this blocklist at once. You can add it again later."
 msgstr "El servidor deja de consultar esta lista de bloqueo al momento. Puedes volver a añadirla más adelante."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The server then gets a certificate with the new key. Keep the old TLSA record until this page shows that certificate as served, and for its TTL after that."
+msgstr "Después el servidor obtiene un certificado con la clave nueva. Conserva el registro TLSA antiguo hasta que esta página muestre ese certificado en uso, y durante su TTL después."
 
 #: apps/admin/src/certificates/text.ts
 msgid "The server took too long to answer. It may still have done it: the page now shows the latest state."
@@ -4549,6 +4621,10 @@ msgstr "El nombre de host del servidor siempre está incluido. Añade los nombre
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server."
 msgstr "El nombre del servidor no tiene registro de dirección, así que otros servidores de correo no pueden encontrarlo. Añade para este nombre un registro A (o AAAA para IPv6) que apunte al servidor."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with yours."
+msgstr "Los ajustes del servidor cambiaron mientras los editabas ({clashedParts}). Al guardar, esos cambios se sustituyen por los tuyos."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The spam filter accepted the message (score {score})."
@@ -4811,6 +4887,10 @@ msgstr "Esta clave nunca se usó para firmar correo. Si ya publicaste su registr
 msgid "This page needs the setup link from the server's log. Open that link, or paste its token below."
 msgstr "Esta página necesita el enlace de configuración del registro del servidor. Abre ese enlace o pega su token abajo."
 
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "This record names the key the server serves now, and another key is on its way. It is still in use: keep it until the new certificate is served everywhere, and remove it only a TTL after that."
+msgstr "Este registro nombra la clave que el servidor sirve ahora, y hay otra clave en camino. Sigue en uso: consérvalo hasta que el certificado nuevo se sirva en todas partes, y quítalo solo pasado un TTL desde entonces."
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "This sender already got a reply in the current period."
 msgstr "Este remitente ya recibió una respuesta en el periodo actual."
@@ -4945,6 +5025,10 @@ msgstr "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
 #: apps/admin/src/api/problems.ts
 msgid "Too many names: a certificate holds at most 100, the host name included."
 msgstr "Demasiados nombres: un certificado admite como máximo 100, incluido el nombre de host."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Too many names: a certificate holds at most 99 besides the host name. Untick some."
+msgstr "Demasiados nombres: un certificado admite como máximo 99 además del nombre de host. Desmarca algunos."
 
 #: apps/admin/src/setup/messages.ts
 msgid "Too many wrong setup tokens came from this address. Wait a few minutes and try again."
@@ -5173,8 +5257,12 @@ msgid "Waiting for the next renewal"
 msgstr "Esperando la próxima renovación"
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed."
-msgstr "Esperando a que el registro aparezca en el DNS. Cada minuto esta página pregunta al servidor, que entonces busca el registro con DNSSEC; cuando lo haya encontrado y haya pasado su TTL, se podrá cambiar."
+#~ msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed."
+#~ msgstr "Esperando a que el registro aparezca en el DNS. Cada minuto esta página pregunta al servidor, que entonces busca el registro con DNSSEC; cuando lo haya encontrado y haya pasado su TTL, se podrá cambiar."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been there for a day and for its TTL, the switch is allowed."
+msgstr "Esperando a que el registro aparezca en el DNS. Cada minuto esta página pregunta al servidor, que entonces busca el registro con DNSSEC; cuando lleve ahí un día y el tiempo de su TTL, se podrá cambiar."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 #~ msgid "Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is found, the switch is allowed after the record's TTL."

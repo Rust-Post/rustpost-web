@@ -46,6 +46,11 @@ export function ServedCertificate({ tls }: { tls: TlsState }) {
           </Trans>
         </Alert>
       )}
+      {tls.pendingGeneration != null && (
+        <Alert severity="info" role="status" sx={{ mb: 2 }}>
+          <Trans>A new certificate is being loaded. Until it is, the server presents the one below.</Trans>
+        </Alert>
+      )}
       {!certificate ? (
         <Alert severity="error" role="status">
           <Trans>No certificate is served. Mail apps and other servers can't connect securely until one is set up below.</Trans>

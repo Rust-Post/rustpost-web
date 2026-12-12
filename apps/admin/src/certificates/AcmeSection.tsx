@@ -86,6 +86,8 @@ function domainOf(name: string, tls: TlsState): string | null {
 }
 
 const ADDRESS = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/** The optional names one certificate holds besides the host name (server limit). */
+const MAX_OPTIONAL_NAMES = 99;
 
 function authorityOf(acme: TlsState["acme"]): Authority {
   if (!acme) return "letsencrypt";
@@ -102,25 +104,104 @@ function directoryOf(form: AcmeForm): string {
   return form.url.trim();
 }
 
-function initialForm(tls: TlsState): AcmeForm {
+/** What the server has saved, as the form shows it (what an untouched field follows). */
+function savedForm(tls: TlsState): Omit<AcmeForm, "known" | "touched" | "eabKeyId" | "eabHmacKey" | "agreeTerms"> {
   const acme = tls.acme;
   const authority = authorityOf(acme);
-  const saved = acme?.names ?? [];
-  const offered = new Set(tls.candidates.flatMap((candidate) => candidate.names));
   return {
     authority,
     url: authority === "custom" ? (acme?.directory ?? "") : "",
     contact: (acme?.contact ?? "").replace(/^mailto:/i, ""),
-    ticked: saved,
-    known: saved.filter((name) => !offered.has(name)),
-    touched: Boolean(acme),
+    ticked: acme?.names ?? [],
     challenge: acme?.challenge === "http-01" && tls.httpChallengeAvailable ? "http-01" : "tls-alpn-01",
     keyType: acme?.keyType === "rsa-2048" ? "rsa-2048" : "ecdsa-p256",
+  };
+}
+
+/** The parts of the settings an edit can conflict on. */
+type Part = "directory" | "contact" | "names" | "challenge" | "keyType";
+
+/** The server's value of a part, to compare. */
+function savedPart(tls: TlsState, part: Part): string {
+  const saved = savedForm(tls);
+  switch (part) {
+    case "directory":
+      return tls.acme?.directory ?? "";
+    case "names":
+      return JSON.stringify([...saved.ticked].sort());
+    default:
+      return saved[part];
+  }
+}
+
+const DIRECTORY_PART: Part = "directory";
+const NAMES_PART: Part = "names";
+
+/** The part of the settings a draft field edits, if any. */
+function partOf(key: keyof Draft): Part | null {
+  switch (key) {
+    case "authority":
+    case "url":
+      return DIRECTORY_PART;
+    case "ticked":
+      return NAMES_PART;
+    case "contact":
+    case "challenge":
+    case "keyType":
+      return key;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Only what the administrator changed. Every other field follows the state
+ * shown now, so a refresh brings another administrator's changes in, and an
+ * edit is checked against the server value it started from (`base`).
+ */
+interface Draft {
+  authority?: Authority;
+  url?: string;
+  contact?: string;
+  ticked?: string[];
+  challenge?: AcmeChallenge;
+  keyType?: KeyType;
+  /** Typed for one directory: another directory doesn't get them. */
+  eab?: { directory: string; keyId: string; hmacKey: string };
+  /** Accepted (or not) for one directory: another directory asks again. */
+  agreed?: { directory: string; value: boolean };
+  base: Partial<Record<Part, string>>;
+}
+
+/** The form as shown: the draft over the saved settings. */
+function effectiveForm(draft: Draft, tls: TlsState): AcmeForm {
+  const saved = savedForm(tls);
+  const offered = new Set(tls.candidates.flatMap((candidate) => candidate.names));
+  const ticked = draft.ticked ?? saved.ticked;
+  const form = {
+    authority: draft.authority ?? saved.authority,
+    url: draft.url ?? saved.url,
+    contact: draft.contact ?? saved.contact,
+    ticked,
+    known: [...new Set([...saved.ticked, ...ticked])].filter((name) => !offered.has(name)),
+    touched: draft.ticked !== undefined || Boolean(tls.acme),
+    challenge: draft.challenge ?? saved.challenge,
+    keyType: draft.keyType ?? saved.keyType,
     eabKeyId: "",
     eabHmacKey: "",
-    // Accepted when these settings were saved; asked again for another authority.
-    agreeTerms: Boolean(acme) && authority !== "",
+    agreeTerms: false,
   };
+  const directory = directoryOf(form);
+  if (draft.eab?.directory === directory) Object.assign(form, { eabKeyId: draft.eab.keyId, eabHmacKey: draft.eab.hmacKey });
+  // Accepted when the settings of this very directory were saved; any other directory asks again.
+  const acceptedBefore = Boolean(tls.acme?.directory) && tls.acme?.directory === directory && form.authority !== "";
+  form.agreeTerms = draft.agreed?.directory === directory ? draft.agreed.value : acceptedBefore;
+  return form;
+}
+
+/** The edited parts whose server value changed since the edit began. */
+function conflicts(draft: Draft, tls: TlsState): Part[] {
+  return (Object.keys(draft.base) as Part[]).filter((part) => draft.base[part] !== savedPart(tls, part));
 }
 
 /**
@@ -157,6 +238,9 @@ function validate(form: AcmeForm, tls: TlsState): { settings: AcmeSettings } | {
   if (eab && !keyId) errors["eab.keyId"] = msg`Enter both the key ID and the HMAC key, or neither.`;
   if (eab && !hmacKey) errors["eab.hmacKey"] = msg`Enter both the key ID and the HMAC key, or neither.`;
   if (!form.agreeTerms) errors.agreeTerms = msg`Accept the authority's terms of service to go on.`;
+  if (splitNames(form, tls).names.length > MAX_OPTIONAL_NAMES) {
+    errors.names = msg`Too many names: a certificate holds at most 99 besides the host name. Untick some.`;
+  }
   if (Object.keys(errors).length > 0) return { errors };
   const settings: AcmeSettings = {
     directory,
@@ -299,7 +383,10 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const { t, i18n } = useLingui();
   const toast = useToast();
   const id = useId();
-  const [form, setForm] = useState<AcmeForm>(() => initialForm(tls));
+  const { intl } = useLocale();
+  const [draft, setDraft] = useState<Draft>({ base: {} });
+  const form = effectiveForm(draft, tls);
+  const clashes = conflicts(draft, tls);
   const [errors, setErrors] = useState<Partial<Record<Field, MessageDescriptor>>>({});
   const saving = state.busy === "acme";
   const failure = state.failure?.action === "acme" ? state.failure.error : null;
@@ -318,22 +405,43 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const droppedNames = dropped.join(", ");
   const results = new Map((preflight.answer?.results ?? []).map((result) => [result.name, result]));
 
-  const update = (patch: Partial<AcmeForm>) => {
-    setForm((now) => ({ ...now, ...patch }));
+  /** Records an edit, with the server value it started from. */
+  const update = (patch: Partial<Omit<Draft, "base">>) => {
+    setDraft((now) => {
+      const base = { ...now.base };
+      for (const key of Object.keys(patch) as (keyof Draft)[]) {
+        const part = partOf(key);
+        if (part && base[part] === undefined) base[part] = savedPart(tls, part);
+      }
+      return { ...now, ...patch, base };
+    });
     setErrors({});
     // The server's verdict was about the values before this edit.
     if (failure) controller.dismissFailure();
   };
+  const PART_LABELS: Record<Part, string> = {
+    directory: t`certificate authority`,
+    contact: t`contact address`,
+    names: t`names`,
+    challenge: t`how the names are checked`,
+    keyType: t`kind of key`,
+  };
+  const clashedParts = new Intl.ListFormat(intl, { type: "conjunction" }).format(clashes.map((part) => PART_LABELS[part]));
   const toggle = (name: string, on: boolean) =>
-    update({ ticked: on ? [...form.ticked.filter((other) => other !== name), name] : form.ticked.filter((other) => other !== name), touched: true });
+    update({ ticked: on ? [...form.ticked.filter((other) => other !== name), name] : form.ticked.filter((other) => other !== name) });
+  const directory = directoryOf(form);
 
   const check = () => controller.checkDns(allNames);
-  // Names that point here are ticked by a check, until the administrator ticks by hand.
+  // Names that point here are ticked by a check, until the administrator
+  // ticks by hand, and only as many as a certificate holds.
+  const pointing = (preflight.answer?.results ?? []).filter((result) => result.status === "ok").map((result) => result.name);
+  const tooMany = pointing.length > MAX_OPTIONAL_NAMES;
+  const pointingCount = pointing.length;
   const [applied, setApplied] = useState(preflight.answer);
   if (preflight.answer !== applied) {
     setApplied(preflight.answer);
-    if (preflight.answer && !form.touched) {
-      setForm((now) => ({ ...now, ticked: preflight.answer!.results.filter((result) => result.status === "ok").map((result) => result.name) }));
+    if (preflight.answer && !form.touched && !tooMany) {
+      setDraft((now) => ({ ...now, ticked: pointing, base: { ...now.base, names: now.base.names ?? savedPart(tls, "names") } }));
     }
   }
 
@@ -387,7 +495,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         <FormLabel component="legend" id={`${id}-authority`} sx={{ fontWeight: 700, color: "text.primary" }}>
           <Trans>Certificate authority</Trans>
         </FormLabel>
-        <RadioGroup aria-labelledby={`${id}-authority`} value={form.authority} onChange={(_event, value) => update({ authority: value as Authority, agreeTerms: false })}>
+        <RadioGroup aria-labelledby={`${id}-authority`} value={form.authority} onChange={(_event, value) => update({ authority: value as Authority })}>
           {radio("letsencrypt", t`Let's Encrypt`, t`Free, trusted everywhere. Certificates last 90 days and are renewed automatically.`)}
           {radio("staging", t`Let's Encrypt staging`, t`For trying the setup out: higher limits, but its certificates are not trusted by anyone.`)}
           {radio("custom", t`Another ACME authority`, t`Such as ZeroSSL, Google Trust Services or a private step-ca.`)}
@@ -417,7 +525,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             <TextField
               label={t`EAB key ID`}
               value={form.eabKeyId}
-              onChange={(event) => update({ eabKeyId: event.target.value })}
+              onChange={(event) => update({ eab: { directory, keyId: event.target.value, hmacKey: form.eabHmacKey } })}
               error={Boolean(fieldError("eab.keyId") ?? fieldError("eab"))}
               helperText={fieldError("eab.keyId") ?? fieldError("eab")}
               disabled={saving}
@@ -428,7 +536,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
               label={t`EAB HMAC key`}
               type="password"
               value={form.eabHmacKey}
-              onChange={(event) => update({ eabHmacKey: event.target.value })}
+              onChange={(event) => update({ eab: { directory, keyId: form.eabKeyId, hmacKey: event.target.value } })}
               error={Boolean(fieldError("eab.hmacKey") ?? fieldError("eab"))}
               helperText={fieldError("eab.hmacKey") ?? t`Base64url, as the authority gave it.`}
               disabled={saving}
@@ -494,6 +602,14 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             </Trans>
           </Alert>
         )}
+        {tooMany && !form.touched && (
+          <Alert severity="info" role="note" sx={{ mt: 1 }}>
+            <Trans>
+              {pointingCount} names point here, more than the 99 a certificate holds besides the host name, so none was
+              ticked. Tick the ones to include.
+            </Trans>
+          </Alert>
+        )}
         {fieldError("names") && <FormHelperText>{fieldError("names")}</FormHelperText>}
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mt: 1.5 }}>
           <Button variant="outlined" onClick={check} disabled={preflight.busy} startIcon={preflight.busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : null}>
@@ -544,14 +660,17 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         {fieldError("keyType") && <FormHelperText>{fieldError("keyType")}</FormHelperText>}
         {keyTypeChanged && (
           <Alert severity="warning" role="note" sx={{ mt: 1 }}>
-            <Trans>Another kind of key means a new key: a published TLSA record stops matching. Use the key rotation steps below instead if you publish one.</Trans>
+            <Trans>
+              The kind of key applies to the next key: the current key, and its TLSA record, stay as they are. To move
+              to the new kind, make a new key with the key rotation steps below once this is saved.
+            </Trans>
           </Alert>
         )}
       </FormControl>
 
       <FormControl error={Boolean(fieldError("agreeTerms"))} sx={{ display: "block", mb: 2 }}>
         <FormControlLabel
-          control={<Checkbox checked={form.agreeTerms} onChange={(event) => update({ agreeTerms: event.target.checked })} disabled={saving} />}
+          control={<Checkbox checked={form.agreeTerms} onChange={(event) => update({ agreed: { directory, value: event.target.checked } })} disabled={saving} />}
           label={
             !letsEncrypt ? (
               <Trans>I accept the terms of service of this certificate authority</Trans>
@@ -564,6 +683,23 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         {fieldError("agreeTerms") && <FormHelperText>{fieldError("agreeTerms")}</FormHelperText>}
       </FormControl>
 
+      {clashes.length > 0 && (
+        <Alert
+          severity="warning"
+          role="status"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => setDraft({ base: {} })} disabled={saving}>
+              <Trans>Discard my changes</Trans>
+            </Button>
+          }
+        >
+          <Trans>
+            The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with
+            yours.
+          </Trans>
+        </Alert>
+      )}
       {failure && server.form ? <FailureAlert error={failure} onClose={controller.dismissFailure} sx={{ mb: 2 }} /> : null}
       <Button
         type="submit"

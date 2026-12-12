@@ -53,6 +53,8 @@ export class MockTls {
   #generation = 7;
   #orders: number[] = [];
   #readsSinceStaged = 0;
+  /** Stored, not served yet: the listener picks it up at the next read (pendingGeneration). */
+  #pending: ServedCertificate | null = null;
   /** A secure TLSA record is published for the served key (the upload warns). */
   danePublished = true;
   hostname = SERVER_HOSTNAME;
@@ -135,6 +137,7 @@ export class MockTls {
       acme: this.acme,
       keys: this.keys,
       candidates: this.candidates(),
+      pendingGeneration: this.#pending?.generation ?? null,
     });
   }
 
@@ -159,13 +162,21 @@ export class MockTls {
       case "PUT /upload":
         return this.#upload(body);
       case "POST /key/next":
-      case "POST /key/switch":
         // As the server: an uploaded certificate brings its own key.
         if (this.source !== "acme") return { status: 409, code: "tls.not_acme", detail: "the certificate is not from ACME" };
-        return route === "POST /key/next" ? this.#stage() : this.#switch();
-      case "DELETE /key/next":
-        this.keys.next = null;
-        return { status: 200, body: this.view() };
+        return this.#stage();
+      case "POST /key/switch":
+      case "DELETE /key/next": {
+        if (route === "POST /key/switch" && this.source !== "acme") return { status: 409, code: "tls.not_acme", detail: "the certificate is not from ACME" };
+        // Both name the staged key the page showed (server PR #34).
+        if (typeof body.tlsa !== "string") return { status: 422, code: "request.invalid", errors: [{ field: "tlsa", code: "value.required" }] };
+        if (!this.keys.next || this.keys.next.tlsa !== body.tlsa) return { status: 409, code: "tls.key_changed", detail: "another key is staged" };
+        if (route === "DELETE /key/next") {
+          this.keys.next = null;
+          return { status: 200, body: this.view() };
+        }
+        return this.#switch();
+      }
     }
     return { status: 404, code: "not_found" };
   }
@@ -173,16 +184,24 @@ export class MockTls {
   /** An order moves on by one phase with every read; a staged key gets seen in DNS. */
   #advance(): void {
     const now = this.#now();
+    // A stored certificate is served from the next read on.
+    if (this.#pending) {
+      this.certificate = this.#pending;
+      this.#pending = null;
+    }
     const next = this.keys.next;
     if (next && !next.switchAllowedAt) {
-      // Found in DNS at the second read; its TTL has passed at the fourth.
+      // Found in DNS at the second read; at the fourth it has been there a day
+      // (the server waits at least 24 h, and the TTL).
       this.#readsSinceStaged += 1;
-      if (this.#readsSinceStaged === 2) next.firstSeenInDns = iso(now);
+      if (this.#readsSinceStaged === 2) next.firstSeenInDns = iso(now - DAY + 60_000);
       if (this.#readsSinceStaged >= 4) next.switchAllowedAt = iso(now);
     }
     const acme = this.acme;
     if (!acme) return;
-    if (acme.renewRequested && acme.phase === "idle") {
+    // An accepted renewal starts once any backoff is over.
+    const waited = !acme.nextAttempt || Date.parse(acme.nextAttempt) <= now;
+    if (acme.renewRequested && (acme.phase === "idle" || (acme.phase === "backoff" && waited))) {
       acme.renewRequested = false;
       acme.phase = "ordering";
       return;
@@ -200,7 +219,7 @@ export class MockTls {
       .map((result) => ({ name: result.name, reason: result.status, detail: null, until: null }));
     this.#generation += 1;
     const key = this.keys.current;
-    this.certificate = {
+    this.#pending = {
       generation: this.#generation,
       names: [this.hostname, ...kept],
       issuer: acme.directory === LETS_ENCRYPT ? "CN=E7, O=Let's Encrypt, C=US" : "CN=(STAGING) Ersatz Edamame E1, O=(STAGING) Let's Encrypt, C=US",
@@ -268,7 +287,7 @@ export class MockTls {
       return { status: 502, code: "acme.unreachable", detail: `error sending request for url (${directory}): connection refused` };
     }
     const keyType = body.keyType as "ecdsa-p256" | "rsa-2048";
-    const changedKey = this.acme?.keyType !== undefined && this.acme.keyType !== keyType;
+
     this.acme = {
       directory,
       contact: typeof contact === "string" ? `mailto:${contact}` : null,
@@ -283,8 +302,9 @@ export class MockTls {
       lastError: null,
       leftOut: [],
     };
-    if (this.source !== "acme" || changedKey || !this.keys.current) {
-      this.keys.current = { keyType, tlsa: changedKey ? OTHER_TLSA : (this.keys.current?.tlsa ?? TLSA_SERVED), createdAt: iso(this.#now()) };
+    // As the server: the key type applies to the next key; the current key stays.
+    if (!this.keys.current) {
+      this.keys.current = { keyType, tlsa: TLSA_SERVED, createdAt: iso(this.#now()) };
     }
     this.source = "acme";
     this.#orders.push(this.#now());

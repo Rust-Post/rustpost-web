@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { SvgIconComponent } from "@mui/icons-material";
 import { PageHeader } from "@rustpost/ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { adminApi } from "../api/admin.ts";
 import { tlsApi } from "../api/tls.ts";
 import { useSession } from "../auth/session.tsx";
@@ -85,13 +85,21 @@ function InfoRow({ label, children }: { label: ReactNode; children: ReactNode })
 function CertificateExpiry() {
   const { intl } = useLocale();
   const link = useLinkProps();
-  const tls = useLoad((signal) => tlsApi.get(signal), "tls");
   const now = useNow(60_000);
+  // A snapshot read before the renewal was due may be out of date by then:
+  // once it is due, read again before calling the renewal late.
+  const [checkpoint, setCheckpoint] = useState("");
+  const tls = useLoad((signal) => tlsApi.get(signal), `tls:${checkpoint}`);
   const data = tls.data;
+  const renewAt = data?.acme?.renewAt ?? null;
+  const due = renewAt !== null && Date.parse(renewAt) <= now ? renewAt : "";
+  if (due !== checkpoint && due !== "") setCheckpoint(due);
   const certificate = data?.certificate;
   if (!data || !certificate) return null;
   const level = expiryLevel(certificate, now, data);
   if (level === "ok") return null;
+  // An automatic renewal is late only by a state read after it was due.
+  if (level === "warning" && data.source === "acme" && (tls.loading || checkpoint !== due)) return null;
   const date = formatDate(certificate.notAfter, intl);
   const days = daysLeft(certificate, now);
   const automatic = data.source === "acme";

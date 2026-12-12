@@ -4,6 +4,7 @@ import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { MOCK_SETUP_TOKEN } from "../mock/setup.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import type { SetupState } from "./api.ts";
+import { initialForm, tlsAnswer } from "./form.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -281,14 +282,14 @@ describe("setup wizard", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("doesn't show a check of one service as the answer for another (review S1)", async () => {
+  it("keeps the TLS choice and the agreement fixed while their check runs (review S1, CodeRabbit 4897626126)", async () => {
     let release: (() => void) | null = null;
     let hold = false;
-    const { user } = renderApp({
+    const { user, server } = renderApp({
       path: LINK,
       intercept: (url) => {
         if (!hold || !url.endsWith("/api/setup/tls")) return null;
-        const answer = { selfSigned: false, names: ["mail.example.org"], coversHostname: true, expiresAt: null, addresses: ["192.0.2.10"], termsOfService: "https://production.example/terms.pdf" };
+        const answer = { selfSigned: false, names: ["mail.example.org"], coversHostname: true, expiresAt: null, addresses: ["192.0.2.10"] };
         return new Promise<Response>((resolve) => {
           release = () => resolve(json(answer));
         }) as unknown as Response;
@@ -302,13 +303,36 @@ describe("setup wizard", () => {
     await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
     await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
     hold = true;
-    await user.click(screen.getByRole("button", { name: "Check DNS" }));
-    // While the check of the production service runs, the administrator ticks staging.
-    await user.click(screen.getByRole("checkbox", { name: /staging service/ }));
+    await next(user);
+    // While the check runs, nothing it checks can change: not the agreement, not the service.
+    expect(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /staging service/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Make a self-signed certificate now" })).toBeDisabled();
+    expect(screen.getByLabelText("Contact address (optional)")).toBeDisabled();
+    hold = false;
     release!();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Check DNS" })).toBeEnabled());
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Read the subscriber agreement" })).not.toHaveAttribute("href", "https://production.example/terms.pdf");
+    await screen.findByRole("heading", { name: "Step 5 of 6: Administrator" });
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.type(screen.getByLabelText("Password again"), "correct horse battery");
+    await next(user);
+    await user.click(await screen.findByRole("button", { name: "Finish setup" }));
+    await screen.findByRole("heading", { name: "RustPost is set up" });
+    expect(server.setup.finished?.tls).toEqual({ mode: "acme", contact: null, agreeTerms: true });
+  });
+
+  it("sends the agreement as ticked, not as assumed (CodeRabbit 4897626126)", () => {
+    const state: SetupState = {
+      configPath: "/c",
+      configWritable: true,
+      layout: "container",
+      defaults: { storeUrl: "postgres://x@db/y", hostname: "mail.example.org", domain: "example.org", blobPath: "/b", tlsCert: "/c", tlsKey: "/k" },
+      acme: true,
+      pgPasswordFromEnv: false,
+      s3CredentialsFromEnv: false,
+      minPasswordLength: 10,
+    };
+    const form = { ...initialForm(state), tlsMode: "acme" as const, agreeTerms: false };
+    expect(tlsAnswer(form)).toMatchObject({ mode: "acme", agreeTerms: false });
   });
 
   it("is translated into Spanish", async () => {
