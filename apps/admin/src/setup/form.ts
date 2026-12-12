@@ -1,9 +1,10 @@
+import { LETS_ENCRYPT_STAGING } from "../api/tls.ts";
 import type { Answers, SetupState, StorageAnswer, TlsAnswer } from "./api.ts";
 
 /** The wizard's form and how it becomes the answers the API takes. No interface text here. */
 
 export type Backend = "fs" | "s3";
-export type TlsMode = "files" | "selfSigned";
+export type TlsMode = "files" | "selfSigned" | "acme";
 
 /** The setup API's field names, as its field errors use them. */
 export const FIELDS = {
@@ -14,6 +15,8 @@ export const FIELDS = {
   bucket: "storage.bucket",
   cert: "tls.cert",
   key: "tls.key",
+  contact: "tls.contact",
+  agreeTerms: "tls.agreeTerms",
   email: "admin.email",
   password: "admin.password",
   confirm: "admin.confirm",
@@ -36,6 +39,11 @@ export interface SetupForm {
   tlsMode: TlsMode;
   cert: string;
   key: string;
+  /** ACME: an address for the authority, optional. */
+  acmeContact: string;
+  /** ACME: Let's Encrypt's staging service, for tests. */
+  acmeStaging: boolean;
+  agreeTerms: boolean;
   email: string;
   name: string;
   password: string;
@@ -67,6 +75,9 @@ export function initialForm(state: SetupState): SetupForm {
     tlsMode: "files",
     cert: defaults.tlsCert,
     key: defaults.tlsKey,
+    acmeContact: "",
+    acmeStaging: false,
+    agreeTerms: false,
     email: defaults.domain ? `${ADMIN_LOCAL_PART}@${defaults.domain}` : "",
     name: "",
     password: "",
@@ -101,7 +112,26 @@ export function storageLocation(form: SetupForm): string {
 const S3_SCHEME = "s3://";
 
 export function tlsAnswer(form: SetupForm): TlsAnswer {
-  return form.tlsMode === "selfSigned" ? { mode: "selfSigned" } : { mode: "files", cert: form.cert.trim(), key: form.key.trim() };
+  if (form.tlsMode === "selfSigned") return { mode: "selfSigned" };
+  if (form.tlsMode === "acme") {
+    return {
+      mode: "acme",
+      contact: blank(form.acmeContact) ?? null,
+      agreeTerms: true,
+      ...(form.acmeStaging ? { directory: LETS_ENCRYPT_STAGING } : {}),
+    };
+  }
+  return { mode: "files", cert: form.cert.trim(), key: form.key.trim() };
+}
+
+/**
+ * What a TLS check was made for: its answer belongs to these values only
+ * (another service, other files or another host name need a check of their own).
+ */
+export function tlsCheckKey(form: SetupForm): string {
+  const acme = form.tlsMode === "acme" ? form.acmeStaging : null;
+  const files = form.tlsMode === "files" ? [form.cert.trim(), form.key.trim()] : null;
+  return JSON.stringify([form.hostname.trim(), form.tlsMode, acme, files]);
 }
 
 export function answers(form: SetupForm): Answers {

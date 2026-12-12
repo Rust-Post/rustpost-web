@@ -97,7 +97,7 @@ export const DETAILS: Record<string, MessageDescriptor> = {
   "dane.insecure": msg`There is a TLSA record, but its zone isn't signed with DNSSEC, so other servers ignore it. Sign the zone and publish its DS record at the registrar.`,
   "dane.other_key": msg`The TLSA records are signed, but they describe a different key from the certificate this server uses, so servers that check DANE refuse to deliver mail here and keep it waiting. Publish the record shown here, and remove the old one once the new one is in DNS.`,
   "dane.unusable": msg`The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here.`,
-  "dane.next_key": msg`The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up.`,
+  "dane.next_key": msg`The server has a new key ready: staged on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one and wait at least the record's TTL before switching to it (or restarting); switching first makes DANE senders hold back mail until DNS catches up.`,
 };
 
 /** `missing` means something more specific for some purposes. */

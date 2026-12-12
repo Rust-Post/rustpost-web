@@ -11,9 +11,11 @@ import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
+import Link from "@mui/material/Link";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Step from "@mui/material/Step";
@@ -25,12 +27,14 @@ import Typography from "@mui/material/Typography";
 import { MONO_STACK } from "@rustpost/ui";
 import { ProblemError } from "@rustpost/jmap-client";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { LETS_ENCRYPT_TERMS } from "../api/tls.ts";
 import { AuthLayout } from "../auth/LoginPage.tsx";
 import { formatDate } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { Done } from "./Done.tsx";
 import {
   forgetToken,
+  isAcmeReport,
   problemDetail,
   saveToken,
   setupApi,
@@ -51,6 +55,7 @@ import {
   storageAnswer,
   storageLocation,
   tlsAnswer,
+  tlsCheckKey,
   type Backend,
   type SetupForm,
   type StepName,
@@ -228,7 +233,8 @@ export default function SetupWizard() {
   );
 }
 
-type Reports = { database?: DatabaseReport; storage?: StorageReport; tls?: TlsReport };
+/** The TLS check comes with the values it was made for (`tlsCheckKey`). */
+type Reports = { database?: DatabaseReport; storage?: StorageReport; tls?: { key: string; report: TlsReport } };
 
 function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
   const { t, i18n } = useLingui();
@@ -280,8 +286,13 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
           break;
         }
         case "tls": {
-          const tls = await api.tls(form.hostname, tlsAnswer(form));
-          setReports((now) => ({ ...now, tls }));
+          if (form.tlsMode === "acme" && !form.agreeTerms) {
+            setFields({ [FIELDS.agreeTerms]: msg`Accept Let's Encrypt's subscriber agreement to get a certificate from it.` });
+            return;
+          }
+          const key = tlsCheckKey(form);
+          const report = await api.tls(form.hostname, tlsAnswer(form));
+          setReports((now) => ({ ...now, tls: { key, report } }));
           break;
         }
         case "admin": {
@@ -483,25 +494,90 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
       break;
     }
     case "tls": {
-      const report = reports.tls;
+      // An answer for other values (another service, other files) isn't this choice's.
+      const checked = reports.tls?.key === tlsCheckKey(form) ? reports.tls.report : undefined;
+      const report = checked && !isAcmeReport(checked) ? checked : null;
+      const acmeReport = checked && isAcmeReport(checked) ? checked : null;
       const names = report?.names.join(", ") || "-";
       const expires = report?.expiresAt ? formatDate(new Date(report.expiresAt * 1000).toISOString(), intl) : "";
+      const addresses = acmeReport?.addresses.join(", ") ?? "";
       const hostname = form.hostname;
       body = (
         <>
-          <Alert severity="info" role="note" sx={{ my: 1 }}>
-            <Trans>Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now.</Trans>
-          </Alert>
+          {!state.acme && (
+            <Alert severity="info" role="note" sx={{ my: 1 }}>
+              <Trans>Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now.</Trans>
+            </Alert>
+          )}
           <FormControl sx={{ mt: 1 }}>
             <FormLabel id={tlsLabel}>
               <Trans>Certificate for {hostname}</Trans>
             </FormLabel>
-            <RadioGroup aria-labelledby={tlsLabel} value={form.tlsMode} onChange={(_event, value) => update({ tlsMode: value as TlsMode })}>
+            <RadioGroup
+              aria-labelledby={tlsLabel}
+              value={form.tlsMode}
+              onChange={(_event, value) => {
+                update({ tlsMode: value as TlsMode });
+                setFields({});
+              }}
+            >
+              {state.acme && <FormControlLabel value="acme" control={<Radio />} label={t`Get a certificate from Let's Encrypt`} />}
               <FormControlLabel value="files" control={<Radio />} label={t`Certificate files on this server`} />
               <FormControlLabel value="selfSigned" control={<Radio />} label={t`Make a self-signed certificate now`} />
             </RadioGroup>
           </FormControl>
-          {form.tlsMode === "files" ? (
+          {form.tlsMode === "acme" ? (
+            <>
+              <Typography color="text.secondary" sx={{ mt: 1 }}>
+                <Trans>
+                  The server gets a free certificate for {hostname} as it starts, and renews it by itself. Let's Encrypt
+                  checks that the name points to this server by connecting to it on port 443, so its DNS record must
+                  already point here. Until the certificate arrives, the server uses a self-signed one.
+                </Trans>
+              </Typography>
+              <Field
+                label={t`Contact address (optional)`}
+                type="email"
+                value={form.acmeContact}
+                onChange={(event) => update({ acmeContact: event.target.value })}
+                error={Boolean(fields[FIELDS.contact])}
+                helperText={fieldError(FIELDS.contact) ?? t`Let's Encrypt may write here about the account, for example when its terms change.`}
+                slotProps={technical}
+              />
+              <FormControl error={Boolean(fields[FIELDS.agreeTerms])} sx={{ display: "block", mt: 1 }}>
+                <FormControlLabel
+                  control={<Checkbox checked={form.agreeTerms} onChange={(event) => update({ agreeTerms: event.target.checked })} />}
+                  label={t`I accept Let's Encrypt's subscriber agreement`}
+                />
+                <Box sx={{ ml: 4 }}>
+                  <Link href={acmeReport?.termsOfService ?? LETS_ENCRYPT_TERMS} target="_blank" rel="noopener noreferrer">
+                    <Trans>Read the subscriber agreement</Trans>
+                  </Link>
+                </Box>
+                {fields[FIELDS.agreeTerms] && <FormHelperText>{fieldError(FIELDS.agreeTerms)}</FormHelperText>}
+              </FormControl>
+              <Typography component="h3" sx={{ fontWeight: 700, mt: 2 }}>
+                <Trans>Advanced</Trans>
+              </Typography>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={form.acmeStaging}
+                    onChange={(event) => update({ acmeStaging: event.target.checked })}
+                  />
+                }
+                label={t`Use Let's Encrypt's staging service, to try the setup out. Its certificates are not trusted by anyone.`}
+              />
+              {acmeReport &&
+                (acmeReport.addresses.length > 0 ? (
+                  success(<Trans>{hostname} resolves to {addresses}. Make sure that is this server's public address.</Trans>)
+                ) : (
+                  <Alert severity="warning" role="status" sx={{ my: 2 }}>
+                    <Trans>{hostname} doesn't resolve to an address yet, so Let's Encrypt can't reach it. Add its A or AAAA record; you can still finish setup now.</Trans>
+                  </Alert>
+                ))}
+            </>
+          ) : form.tlsMode === "files" ? (
             <>
               <Field
                 label={t`Certificate chain (PEM)`}
@@ -547,6 +623,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
         </>
       );
       if (form.tlsMode === "files") test = testButton(t`Check certificate`);
+      if (form.tlsMode === "acme") test = testButton(t`Check DNS`);
       break;
     }
     case "admin": {
@@ -595,7 +672,11 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
         [t`Server host name`, form.hostname, true],
         [t`Mail domain`, form.domain, true],
         [t`Message storage`, storageLocation(form), true],
-        form.tlsMode === "selfSigned" ? [t`Certificate`, t`Self-signed, made now`, false] : [t`Certificate`, form.cert, true],
+        form.tlsMode === "selfSigned"
+          ? [t`Certificate`, t`Self-signed, made now`, false]
+          : form.tlsMode === "acme"
+            ? [t`Certificate`, form.acmeStaging ? t`From Let's Encrypt's staging service, ordered when the server starts` : t`From Let's Encrypt, ordered when the server starts`, false]
+            : [t`Certificate`, form.cert, true],
         [t`Administrator`, form.email, true],
         [t`Configuration file`, state.configPath, true],
       ];

@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
 import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
@@ -7,6 +8,7 @@ import PersonAddOutlinedIcon from "@mui/icons-material/PersonAddOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Skeleton from "@mui/material/Skeleton";
@@ -16,11 +18,14 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import { PageHeader } from "@rustpost/ui";
 import type { ReactNode } from "react";
 import { adminApi } from "../api/admin.ts";
+import { tlsApi } from "../api/tls.ts";
 import { useSession } from "../auth/session.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Surface } from "../components/Surface.tsx";
 import { useLoad } from "../components/useLoad.ts";
-import { formatBytes, formatDuration, formatNumber } from "../format.ts";
+import { useNow } from "../components/useNow.ts";
+import { daysLeft, expiryLevel } from "../certificates/expiry.ts";
+import { formatBytes, formatDate, formatDuration, formatNumber } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { WEBMAIL_URL } from "../links.ts";
 import { useLinkProps } from "../router.tsx";
@@ -72,6 +77,53 @@ function InfoRow({ label, children }: { label: ReactNode; children: ReactNode })
   );
 }
 
+/**
+ * A warning or an error as the served certificate nears its end (see
+ * `expiryLevel`: late renewal for automatic ones, 21 and 7 days for the
+ * others). Server admins only.
+ */
+function CertificateExpiry() {
+  const { intl } = useLocale();
+  const link = useLinkProps();
+  const tls = useLoad((signal) => tlsApi.get(signal), "tls");
+  const now = useNow(60_000);
+  const data = tls.data;
+  const certificate = data?.certificate;
+  if (!data || !certificate) return null;
+  const level = expiryLevel(certificate, now, data);
+  if (level === "ok") return null;
+  const date = formatDate(certificate.notAfter, intl);
+  const days = daysLeft(certificate, now);
+  const automatic = data.source === "acme";
+  return (
+    <Alert
+      severity={level === "warning" ? "warning" : "error"}
+      role={level === "warning" ? "status" : "alert"}
+      sx={{ mb: 3 }}
+      action={
+        <Button color="inherit" size="small" {...link({ page: "certificates" })}>
+          <Trans>Open Certificates</Trans>
+        </Button>
+      }
+    >
+      {level === "expired" ? (
+        <Trans>The server's certificate expired on {date}. Mail apps and other mail servers can't connect to it securely.</Trans>
+      ) : (
+        plural(days, {
+          one: `The server's certificate expires in # day, on ${date}.`,
+          other: `The server's certificate expires in # days, on ${date}.`,
+        })
+      )}{" "}
+      {level !== "expired" &&
+        (automatic ? (
+          <Trans>Automatic renewal should have replaced it by now: see what went wrong.</Trans>
+        ) : (
+          <Trans>Renew or replace it before then.</Trans>
+        ))}
+    </Alert>
+  );
+}
+
 export function OverviewPage() {
   const { t } = useLingui();
   const { intl } = useLocale();
@@ -94,6 +146,7 @@ export function OverviewPage() {
             : t`Welcome back, ${name}. These numbers cover the domains you manage.`
         }
       />
+      {can.serverAdmin && <CertificateExpiry />}
       {overview.error ? <LoadError error={overview.error} onRetry={overview.reload} /> : null}
       <Box
         component="section"

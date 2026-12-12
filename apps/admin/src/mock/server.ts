@@ -13,6 +13,7 @@ import { MockAntispam } from "./antispam.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
+import { MockTls } from "./tls.ts";
 import { MockTracking } from "./tracking.ts";
 
 /**
@@ -86,6 +87,7 @@ export class MockAdminServer {
   #tracking: MockTracking;
   #sieve: MockSieve;
   #setup = new MockSetup();
+  #tls: MockTls;
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
@@ -95,6 +97,7 @@ export class MockAdminServer {
     this.#aliases = buildAliases(this.#users);
     this.#session = options.storage?.getItem(SESSION_KEY) ?? null;
     this.#tracking = new MockTracking({ now: () => this.#now(), liveLog: options.liveLog });
+    this.#tls = new MockTls(() => this.#now(), () => this.#domains.map((domain) => domain.name));
   }
 
   #now(): number {
@@ -118,6 +121,11 @@ export class MockAdminServer {
   /** The first-run setup API, as a server in setup mode answers it. */
   get setup(): MockSetup {
     return this.#setup;
+  }
+
+  /** The server's certificate, with its test helpers. */
+  get tls(): MockTls {
+    return this.#tls;
   }
 
   /** The tracking center and the log, with their test helpers. */
@@ -203,6 +211,16 @@ export class MockAdminServer {
       if (key !== "settings" || sub !== undefined) return problem(404, "not_found", "Not found");
       if (!actor.serverAdmin) return this.#forbidden();
       return this.#answer(this.#sieve.handleSettings(method, body));
+    }
+    if (collection === "tls") {
+      // The certificate is the server's.
+      if (!actor.serverAdmin) return this.#forbidden();
+      const answer = this.#tls.handle(method, segments.slice(1), body);
+      if ("body" in answer) return json(answer.body, answer.status);
+      const { status, code, detail, errors, headers } = answer;
+      const response = problem(status, code, code, { ...(detail ? { detail } : {}), ...(errors ? { errors } : {}) });
+      for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
+      return response;
     }
     if (collection === "tracking" || collection === "logs") return this.#tracking.handle(actor, method, segments, searchParams);
 

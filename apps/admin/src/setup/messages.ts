@@ -12,6 +12,9 @@ export const SETUP_PROBLEMS: Record<string, MessageDescriptor> = {
   "storage.failed": msg`The test write to the message storage failed.`,
   "storage.invalid": msg`The storage settings aren't valid.`,
   "tls.failed": msg`The certificate or its key couldn't be loaded.`,
+  "dns.failed": msg`Looking the host name up in DNS failed. Try again in a moment.`,
+  "acme.unreachable": msg`The server couldn't read the authority's directory. Check the address, and that the server can reach it.`,
+  "acme.eab_required": msg`This authority needs an external account key. Finish with a self-signed certificate and choose it in the admin console.`,
   "config.unwritable": msg`The configuration file couldn't be written.`,
   "request.invalid": msg`Some of the values aren't valid. Check the fields marked below.`,
   "server.error": msg`The server had a problem. Try again; the details below may say why.`,
@@ -29,6 +32,7 @@ export const SETUP_FIELDS: Record<string, MessageDescriptor> = {
   "address.taken": msg`An account with this address exists already. Choose another address.`,
   "password.weak": msg`Too short for a password.`,
   "password.long": msg`Too long for a password.`,
+  "acme.terms": msg`Accept the authority's terms of service to go on.`,
 };
 
 /** The wizard's text for a failed call. */

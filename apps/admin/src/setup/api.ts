@@ -22,7 +22,7 @@ export interface SetupState {
   configWritable: boolean;
   layout: "standard" | "container";
   defaults: SetupDefaults;
-  /** Certificates from ACME: not built yet, always false for now. */
+  /** The server can get its certificate from an ACME authority (docs/acme.md). */
   acme: boolean;
   pgPasswordFromEnv: boolean;
   s3CredentialsFromEnv: boolean;
@@ -42,7 +42,11 @@ export type StorageAnswer =
       secretAccessKey?: string;
     };
 
-export type TlsAnswer = { mode: "files"; cert: string; key: string } | { mode: "selfSigned" };
+export type TlsAnswer =
+  | { mode: "files"; cert: string; key: string }
+  | { mode: "selfSigned" }
+  /** Let's Encrypt, or the directory given (its staging service); ordered when the server starts. */
+  | { mode: "acme"; contact: string | null; agreeTerms: true; directory?: string };
 
 export interface AdminAnswer {
   email: string;
@@ -69,12 +73,28 @@ export interface StorageReport {
   elapsedMs: number;
 }
 
-export interface TlsReport {
+export interface CertificateReport {
   selfSigned: boolean;
   names: string[];
   coversHostname: boolean;
   /** Unix seconds. */
   expiresAt: number | null;
+}
+
+/**
+ * The check of an ACME answer (docs/setup.md, step 4): the addresses the host
+ * name resolves to (empty while it has none: setup may still finish), and the
+ * authority's terms.
+ */
+export interface AcmeReport extends CertificateReport {
+  addresses: string[];
+  termsOfService?: string;
+}
+
+export type TlsReport = CertificateReport | AcmeReport;
+
+export function isAcmeReport(report: TlsReport): report is AcmeReport {
+  return "addresses" in report;
 }
 
 export interface Finished {

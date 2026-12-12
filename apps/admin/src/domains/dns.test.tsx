@@ -145,7 +145,7 @@ describe("DNS check", () => {
     expect(within(current!).getByRole("note")).toHaveTextContent("they describe a different key from the certificate this server uses");
     expect(within(next!).getByText("Needs attention")).toBeInTheDocument();
     expect(within(next!).getByText(TLSA_NEXT)).toBeInTheDocument();
-    expect(within(next!).getByRole("note")).toHaveTextContent("Publish this record next to the current one, wait at least the record's TTL, then restart");
+    expect(within(next!).getByRole("note")).toHaveTextContent("Publish this record next to the current one and wait at least the record's TTL before switching to it");
   });
 
   it("explains an unsigned domain", async () => {

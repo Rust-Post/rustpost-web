@@ -18,8 +18,8 @@ export function SettingsPage() {
           title={<Trans>Coming soon</Trans>}
           description={
             <Trans>
-              Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the
-              server's configuration file for now. They will be editable here in a later version.
+              Server settings such as the hostname and limits are configured in the server's configuration file for
+              now. They will be editable here in a later version.
             </Trans>
           }
         />
