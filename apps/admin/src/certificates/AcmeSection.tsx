@@ -57,11 +57,14 @@ interface AcmeForm {
   authority: Authority;
   url: string;
   contact: string;
-  names: string[];
-  /** Saved names under a hosted domain that the page doesn't offer by itself (such as webmail.example.org). */
-  extras: string[];
-  /** Saved names of domains this server no longer hosts: saving drops them. */
-  dropped: string[];
+  /**
+   * Every name ticked, whether or not its domain is still hosted: which of
+   * them are sent is decided against the state shown now (`splitNames`), as
+   * domains can come and go while the page is open.
+   */
+  ticked: string[];
+  /** Saved names the page doesn't offer by itself (such as webmail.example.org), shown under their domain. */
+  known: string[];
   /** The administrator changed the ticks: a DNS check no longer sets them. */
   touched: boolean;
   challenge: AcmeChallenge;
@@ -104,15 +107,12 @@ function initialForm(tls: TlsState): AcmeForm {
   const authority = authorityOf(acme);
   const saved = acme?.names ?? [];
   const offered = new Set(tls.candidates.flatMap((candidate) => candidate.names));
-  // Names of a domain still hosted stay, offered or not; others can't be shown under a domain, so they go.
-  const kept = saved.filter((name) => domainOf(name, tls) !== null);
   return {
     authority,
     url: authority === "custom" ? (acme?.directory ?? "") : "",
     contact: (acme?.contact ?? "").replace(/^mailto:/i, ""),
-    names: kept,
-    extras: kept.filter((name) => !offered.has(name)),
-    dropped: saved.filter((name) => domainOf(name, tls) === null),
+    ticked: saved,
+    known: saved.filter((name) => !offered.has(name)),
     touched: Boolean(acme),
     challenge: acme?.challenge === "http-01" && tls.httpChallengeAvailable ? "http-01" : "tls-alpn-01",
     keyType: acme?.keyType === "rsa-2048" ? "rsa-2048" : "ecdsa-p256",
@@ -123,8 +123,20 @@ function initialForm(tls: TlsState): AcmeForm {
   };
 }
 
+/**
+ * The ticked names the server takes now (under a hosted domain, offered or
+ * not), and those it can't (their domain is no longer hosted): saving drops
+ * them, and the form says so.
+ */
+function splitNames(form: AcmeForm, tls: TlsState): { names: string[]; dropped: string[] } {
+  return {
+    names: form.ticked.filter((name) => domainOf(name, tls) !== null),
+    dropped: form.ticked.filter((name) => domainOf(name, tls) === null),
+  };
+}
+
 /** Checks the form; answers the settings to send, or what is wrong per field. */
-function validate(form: AcmeForm): { settings: AcmeSettings } | { errors: Partial<Record<Field, MessageDescriptor>> } {
+function validate(form: AcmeForm, tls: TlsState): { settings: AcmeSettings } | { errors: Partial<Record<Field, MessageDescriptor>> } {
   const errors: Partial<Record<Field, MessageDescriptor>> = {};
   if (form.authority === "") errors.authority = msg`Choose a certificate authority.`;
   const directory = directoryOf(form);
@@ -151,7 +163,7 @@ function validate(form: AcmeForm): { settings: AcmeSettings } | { errors: Partia
     contact: contact || null,
     challenge: form.challenge,
     keyType: form.keyType,
-    names: form.names,
+    names: splitNames(form, tls).names,
     agreeTerms: true,
     eab: eab ? { keyId, hmacKey } : null,
   };
@@ -261,7 +273,8 @@ function AcmeStatusView({ tls, state, controller }: SectionProps) {
         <Button
           variant="outlined"
           startIcon={busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : <AutorenewIcon />}
-          disabled={state.busy !== null || acme.renewRequested || running}
+          // The server refuses an order before the next allowed attempt (acme.rate_limited).
+          disabled={state.busy !== null || acme.renewRequested || running || nextAttempt !== null}
           onClick={() => void renew()}
         >
           <Trans>Renew now</Trans>
@@ -270,7 +283,7 @@ function AcmeStatusView({ tls, state, controller }: SectionProps) {
           {acme.renewRequested ? (
             <Trans>A renewal was asked for and starts as soon as the limits allow.</Trans>
           ) : nextAttempt ? (
-            <Trans>The limits allow the next order {allowedIn}; a renewal asked for now waits until then.</Trans>
+            <Trans>The limits allow the next order {allowedIn}; "Renew now" comes back then.</Trans>
           ) : (
             <Trans>Renewal is automatic. Renew by hand only after changing something the authority checks, such as DNS.</Trans>
           )}
@@ -297,11 +310,12 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     const message = errors[field] ?? server.fields[field];
     return message ? i18n._(message) : undefined;
   };
-  const namesOf = (domain: string, offered: string[]) => [...offered, ...form.extras.filter((name) => !offered.includes(name) && domainOf(name, tls) === domain)];
+  const namesOf = (domain: string, offered: string[]) => [...offered, ...form.known.filter((name) => !offered.includes(name) && domainOf(name, tls) === domain)];
+  const { dropped } = splitNames(form, tls);
   const allNames = tls.candidates.flatMap((candidate) => namesOf(candidate.domain, candidate.names));
   const preflight = state.preflight;
   const hostnameAddresses = preflight.answer?.hostnameAddresses.join(", ") ?? "";
-  const droppedNames = form.dropped.join(", ");
+  const droppedNames = dropped.join(", ");
   const results = new Map((preflight.answer?.results ?? []).map((result) => [result.name, result]));
 
   const update = (patch: Partial<AcmeForm>) => {
@@ -311,7 +325,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     if (failure) controller.dismissFailure();
   };
   const toggle = (name: string, on: boolean) =>
-    update({ names: on ? [...form.names.filter((other) => other !== name), name] : form.names.filter((other) => other !== name), touched: true });
+    update({ ticked: on ? [...form.ticked.filter((other) => other !== name), name] : form.ticked.filter((other) => other !== name), touched: true });
 
   const check = () => controller.checkDns(allNames);
   // Names that point here are ticked by a check, until the administrator ticks by hand.
@@ -319,13 +333,13 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   if (preflight.answer !== applied) {
     setApplied(preflight.answer);
     if (preflight.answer && !form.touched) {
-      setForm((now) => ({ ...now, names: preflight.answer!.results.filter((result) => result.status === "ok").map((result) => result.name) }));
+      setForm((now) => ({ ...now, ticked: preflight.answer!.results.filter((result) => result.status === "ok").map((result) => result.name) }));
     }
   }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const checked = validate(form);
+    const checked = validate(form, tls);
     if ("errors" in checked) {
       setErrors(checked.errors);
       return;
@@ -392,7 +406,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             slotProps={{ htmlInput: { dir: "ltr", spellCheck: false, autoCapitalize: "none", inputMode: "url" } }}
           />
           <Typography variant="body2" color="text.secondary">
-            {tls.acme?.eab ? (
+            {/* The server keeps a stored key only for the directory it was given for. */}
+            {tls.acme?.eab && form.url.trim() === tls.acme.directory ? (
               <Trans>A key for external account binding (EAB) is stored. Enter one only to replace it.</Trans>
             ) : (
               <Trans>Some authorities require external account binding (EAB): enter the key ID and HMAC key they gave you. Leave both empty otherwise.</Trans>
@@ -415,7 +430,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
               value={form.eabHmacKey}
               onChange={(event) => update({ eabHmacKey: event.target.value })}
               error={Boolean(fieldError("eab.hmacKey") ?? fieldError("eab"))}
-              helperText={fieldError("eab.hmacKey")}
+              helperText={fieldError("eab.hmacKey") ?? t`Base64url, as the authority gave it.`}
               disabled={saving}
               autoComplete="off"
               slotProps={{ htmlInput: { dir: "ltr", spellCheck: false, autoCapitalize: "none" } }}
@@ -457,7 +472,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
               return (
                 <Box key={name} sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
                   <FormControlLabel
-                    control={<Checkbox checked={form.names.includes(name)} onChange={(event) => toggle(name, event.target.checked)} disabled={saving} />}
+                    control={<Checkbox checked={form.ticked.includes(name)} onChange={(event) => toggle(name, event.target.checked)} disabled={saving} />}
                     label={<span dir="ltr">{name}</span>}
                   />
                   {result && <PreflightBadge result={result} />}
@@ -471,7 +486,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             })}
           </Box>
         ))}
-        {form.dropped.length > 0 && (
+        {dropped.length > 0 && (
           <Alert severity="info" role="note" sx={{ mt: 1 }}>
             <Trans>
               No longer on the list: <span dir="ltr">{droppedNames}</span>. They belong to domains this server no longer

@@ -71,7 +71,7 @@ export function ServedCertificate({ tls }: { tls: TlsState }) {
             </Fact>
             <Fact label={<Trans>Expires</Trans>}>
               <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                <ExpiryBadge level={expiryLevel(certificate, now)} />
+                <ExpiryBadge level={expiryLevel(certificate, now, tls)} />
                 <span>
                   {formatDateTime(certificate.notAfter, intl)} ({formatRelativeDays(certificate.notAfter, intl, now)})
                 </span>

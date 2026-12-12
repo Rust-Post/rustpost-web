@@ -664,6 +664,10 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Base64url, as the authority gave it."
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Block a sender"
 msgstr ""
@@ -1904,7 +1908,11 @@ msgid "It doesn't exist in DNS."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
-msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
+#~ msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
+#~ msgstr ""
+
+#: apps/admin/src/api/problems.ts
+msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns \"Switch now\" on once it has."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -4025,8 +4033,12 @@ msgid "The last attempt failed. The details below say why."
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
+msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
 msgstr ""
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+#~ msgid "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
+#~ msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "The log is empty"
@@ -4297,8 +4309,12 @@ msgid "The record holds a different key from the one this server signs with, so 
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
+msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then; this page asks the server again every minute."
 msgstr ""
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+#~ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
+#~ msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The record was found in DNS on {seen} and has been there long enough. You can switch now."
@@ -5137,8 +5153,12 @@ msgid "Waiting for the next renewal"
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is found, the switch is allowed after the record's TTL."
+msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed."
 msgstr ""
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+#~ msgid "Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is found, the switch is allowed after the record's TTL."
+#~ msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Warnings and errors"

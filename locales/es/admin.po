@@ -664,6 +664,10 @@ msgstr "Configuración automática"
 msgid "Back"
 msgstr "Atrás"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Base64url, as the authority gave it."
+msgstr "En base64url, tal como te la dio la autoridad."
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Block a sender"
 msgstr "Bloquear un remitente"
@@ -1904,8 +1908,12 @@ msgid "It doesn't exist in DNS."
 msgstr "No existe en el DNS."
 
 #: apps/admin/src/api/problems.ts
-msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
-msgstr "Todavía es pronto para cambiar a la clave nueva: su registro TLSA aún no lleva en el DNS el tiempo de su TTL. El botón «Cambiar ahora» se activará cuando lo lleve."
+#~ msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
+#~ msgstr "Todavía es pronto para cambiar a la clave nueva: su registro TLSA aún no lleva en el DNS el tiempo de su TTL. El botón «Cambiar ahora» se activará cuando lo lleve."
+
+#: apps/admin/src/api/problems.ts
+msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns \"Switch now\" on once it has."
+msgstr "Todavía es pronto para cambiar a la clave nueva: su registro TLSA aún no lleva en el DNS el tiempo de su TTL. La página vuelve a preguntar al servidor cada minuto y activa «Cambiar ahora» cuando lo lleve."
 
 #: apps/admin/src/api/problems.ts
 #~ msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed."
@@ -4025,8 +4033,12 @@ msgid "The last attempt failed. The details below say why."
 msgstr "El último intento falló. Los detalles de abajo explican por qué."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
-msgstr "Los límites permiten el próximo pedido {allowedIn}; una renovación pedida ahora espera hasta entonces."
+msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
+msgstr "Los límites permiten el próximo pedido {allowedIn}; «Renovar ahora» vuelve a estar disponible entonces."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+#~ msgid "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
+#~ msgstr "Los límites permiten el próximo pedido {allowedIn}; una renovación pedida ahora espera hasta entonces."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "The log is empty"
@@ -4297,8 +4309,12 @@ msgid "The record holds a different key from the one this server signs with, so 
 msgstr "El registro contiene una clave distinta de la que usa este servidor para firmar, así que los servidores de destino rechazan las firmas. Sustituye su valor por el que se muestra aquí."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
-msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando haya pasado desde entonces el TTL del registro."
+msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then; this page asks the server again every minute."
+msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando haya pasado desde entonces el TTL del registro; esta página vuelve a preguntar al servidor cada minuto."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+#~ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
+#~ msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando haya pasado desde entonces el TTL del registro."
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The record was found in DNS on {seen} and has been there long enough. You can switch now."
@@ -5137,8 +5153,12 @@ msgid "Waiting for the next renewal"
 msgstr "Esperando la próxima renovación"
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-msgid "Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is found, the switch is allowed after the record's TTL."
-msgstr "Esperando a que el registro aparezca en el DNS. El servidor lo busca con DNSSEC de vez en cuando; cuando lo encuentre, se podrá cambiar pasado el TTL del registro."
+msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed."
+msgstr "Esperando a que el registro aparezca en el DNS. Cada minuto esta página pregunta al servidor, que entonces busca el registro con DNSSEC; cuando lo haya encontrado y haya pasado su TTL, se podrá cambiar."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+#~ msgid "Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is found, the switch is allowed after the record's TTL."
+#~ msgstr "Esperando a que el registro aparezca en el DNS. El servidor lo busca con DNSSEC de vez en cuando; cuando lo encuentre, se podrá cambiar pasado el TTL del registro."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Warnings and errors"

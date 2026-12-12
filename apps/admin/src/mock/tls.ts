@@ -253,10 +253,13 @@ export class MockTls {
       });
     }
     const eab = body.eab as { keyId?: unknown; hmacKey?: unknown } | null | undefined;
-    if (eab !== null && eab !== undefined && (typeof eab !== "object" || typeof eab.keyId !== "string" || typeof eab.hmacKey !== "string")) {
+    // As the server: the object itself, then each part; the HMAC key is base64url.
+    if (eab !== null && eab !== undefined && typeof eab !== "object") {
       errors.push({ field: "eab", code: "value.invalid" });
-    } else if (eab && (!eab.keyId || !eab.hmacKey)) {
-      errors.push({ field: "eab", code: "value.required" });
+    } else if (eab) {
+      if (typeof eab.keyId !== "string" || !eab.keyId) errors.push({ field: "eab.keyId", code: "value.required" });
+      if (typeof eab.hmacKey !== "string" || !eab.hmacKey) errors.push({ field: "eab.hmacKey", code: "value.required" });
+      else if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) errors.push({ field: "eab.hmacKey", code: "value.invalid" });
     }
     if (errors.length > 0) return { status: 422, code: "request.invalid", errors };
     if (body.agreeTerms !== true) return { status: 422, code: "acme.terms", detail: "the terms of service must be agreed to" };
@@ -291,6 +294,12 @@ export class MockTls {
     const acme = this.acme;
     if (!acme) return { status: 409, code: "tls.not_acme", detail: "the certificate is not from ACME" };
     const now = this.#now();
+    // As the server: no order before the next allowed attempt (backoff, limits).
+    const next = acme.nextAttempt ? Date.parse(acme.nextAttempt) : Number.NaN;
+    if (Number.isFinite(next) && next > now) {
+      const retry = Math.ceil((next - now) / 1000);
+      return { status: 429, code: "acme.rate_limited", detail: "the next attempt is not allowed yet", headers: { "Retry-After": String(retry) } };
+    }
     this.#orders = this.#orders.filter((time) => time > now - 3_600_000);
     if (this.#orders.length >= 3) {
       const retry = Math.ceil((this.#orders[0]! + 3_600_000 - now) / 1000);

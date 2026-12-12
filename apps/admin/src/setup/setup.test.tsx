@@ -281,6 +281,36 @@ describe("setup wizard", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("doesn't show a check of one service as the answer for another (review S1)", async () => {
+    let release: (() => void) | null = null;
+    let hold = false;
+    const { user } = renderApp({
+      path: LINK,
+      intercept: (url) => {
+        if (!hold || !url.endsWith("/api/setup/tls")) return null;
+        const answer = { selfSigned: false, names: ["mail.example.org"], coversHostname: true, expiresAt: null, addresses: ["192.0.2.10"], termsOfService: "https://production.example/terms.pdf" };
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(json(answer));
+        }) as unknown as Response;
+      },
+    });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    for (const step of ["Step 2 of 6: Server and domain", "Step 3 of 6: Message storage", "Step 4 of 6: Certificate"]) {
+      await next(user);
+      await screen.findByRole("heading", { name: step });
+    }
+    await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
+    await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
+    hold = true;
+    await user.click(screen.getByRole("button", { name: "Check DNS" }));
+    // While the check of the production service runs, the administrator ticks staging.
+    await user.click(screen.getByRole("checkbox", { name: /staging service/ }));
+    release!();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Check DNS" })).toBeEnabled());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read the subscriber agreement" })).not.toHaveAttribute("href", "https://production.example/terms.pdf");
+  });
+
   it("is translated into Spanish", async () => {
     renderApp({ path: LINK, locale: "es" });
     expect(await screen.findByRole("heading", { name: "Paso 1 de 6: Base de datos" })).toBeInTheDocument();

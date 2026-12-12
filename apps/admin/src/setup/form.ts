@@ -124,6 +124,16 @@ export function tlsAnswer(form: SetupForm): TlsAnswer {
   return { mode: "files", cert: form.cert.trim(), key: form.key.trim() };
 }
 
+/**
+ * What a TLS check was made for: its answer belongs to these values only
+ * (another service, other files or another host name need a check of their own).
+ */
+export function tlsCheckKey(form: SetupForm): string {
+  const acme = form.tlsMode === "acme" ? form.acmeStaging : null;
+  const files = form.tlsMode === "files" ? [form.cert.trim(), form.key.trim()] : null;
+  return JSON.stringify([form.hostname.trim(), form.tlsMode, acme, files]);
+}
+
 export function answers(form: SetupForm): Answers {
   return {
     database: { url: form.url.trim() },

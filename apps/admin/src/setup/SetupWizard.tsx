@@ -55,6 +55,7 @@ import {
   storageAnswer,
   storageLocation,
   tlsAnswer,
+  tlsCheckKey,
   type Backend,
   type SetupForm,
   type StepName,
@@ -232,7 +233,8 @@ export default function SetupWizard() {
   );
 }
 
-type Reports = { database?: DatabaseReport; storage?: StorageReport; tls?: TlsReport };
+/** The TLS check comes with the values it was made for (`tlsCheckKey`). */
+type Reports = { database?: DatabaseReport; storage?: StorageReport; tls?: { key: string; report: TlsReport } };
 
 function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
   const { t, i18n } = useLingui();
@@ -288,8 +290,9 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
             setFields({ [FIELDS.agreeTerms]: msg`Accept Let's Encrypt's subscriber agreement to get a certificate from it.` });
             return;
           }
-          const tls = await api.tls(form.hostname, tlsAnswer(form));
-          setReports((now) => ({ ...now, tls }));
+          const key = tlsCheckKey(form);
+          const report = await api.tls(form.hostname, tlsAnswer(form));
+          setReports((now) => ({ ...now, tls: { key, report } }));
           break;
         }
         case "admin": {
@@ -491,7 +494,8 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
       break;
     }
     case "tls": {
-      const checked = reports.tls;
+      // An answer for other values (another service, other files) isn't this choice's.
+      const checked = reports.tls?.key === tlsCheckKey(form) ? reports.tls.report : undefined;
       const report = checked && !isAcmeReport(checked) ? checked : null;
       const acmeReport = checked && isAcmeReport(checked) ? checked : null;
       const names = report?.names.join(", ") || "-";
@@ -514,7 +518,6 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
               value={form.tlsMode}
               onChange={(_event, value) => {
                 update({ tlsMode: value as TlsMode });
-                setReports((now) => ({ ...now, tls: undefined }));
                 setFields({});
               }}
             >
@@ -560,11 +563,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                 control={
                   <Checkbox
                     checked={form.acmeStaging}
-                    onChange={(event) => {
-                      update({ acmeStaging: event.target.checked });
-                      // The check was of the other service.
-                      setReports((now) => ({ ...now, tls: undefined }));
-                    }}
+                    onChange={(event) => update({ acmeStaging: event.target.checked })}
                   />
                 }
                 label={t`Use Let's Encrypt's staging service, to try the setup out. Its certificates are not trusted by anyone.`}

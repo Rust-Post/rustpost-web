@@ -74,12 +74,17 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
         <Trans>No TLSA record is published for this server, so there is nothing to wait for. You can switch now.</Trans>
       );
     } else if (next.firstSeenInDns) {
-      wait = <Trans>The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then.</Trans>;
+      wait = (
+        <Trans>
+          The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since
+          then; this page asks the server again every minute.
+        </Trans>
+      );
     } else {
       wait = (
         <Trans>
-          Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is
-          found, the switch is allowed after the record's TTL.
+          Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record
+          up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed.
         </Trans>
       );
     }
@@ -161,7 +166,11 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
               >
                 <Trans>Switch now</Trans>
               </Button>
-              <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setDiscarding(true)} disabled={state.busy !== null}>
+              <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => {
+                  // A new dialog starts without the error of the last attempt.
+                  if (failure?.action === "discardKey") controller.dismissFailure();
+                  setDiscarding(true);
+                }} disabled={state.busy !== null}>
                 <Trans>Discard the new key</Trans>
               </Button>
             </Box>

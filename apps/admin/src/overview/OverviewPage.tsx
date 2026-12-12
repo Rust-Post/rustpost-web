@@ -78,21 +78,23 @@ function InfoRow({ label, children }: { label: ReactNode; children: ReactNode })
 }
 
 /**
- * A warning from 21 days before the served certificate expires, an error
- * from 7 (server docs/acme.md, section 11). Server admins only.
+ * A warning or an error as the served certificate nears its end (see
+ * `expiryLevel`: late renewal for automatic ones, 21 and 7 days for the
+ * others). Server admins only.
  */
 function CertificateExpiry() {
   const { intl } = useLocale();
   const link = useLinkProps();
   const tls = useLoad((signal) => tlsApi.get(signal), "tls");
   const now = useNow(60_000);
-  const certificate = tls.data?.certificate;
-  if (!certificate) return null;
-  const level = expiryLevel(certificate, now);
+  const data = tls.data;
+  const certificate = data?.certificate;
+  if (!data || !certificate) return null;
+  const level = expiryLevel(certificate, now, data);
   if (level === "ok") return null;
   const date = formatDate(certificate.notAfter, intl);
   const days = daysLeft(certificate, now);
-  const automatic = tls.data?.source === "acme";
+  const automatic = data.source === "acme";
   return (
     <Alert
       severity={level === "warning" ? "warning" : "error"}

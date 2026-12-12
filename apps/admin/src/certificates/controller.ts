@@ -32,11 +32,13 @@ import type { AcmeSettings, Preflight, TlsState } from "../api/tls.ts";
  *    is sent until `start()`.
  * 6. Only the latest DNS check counts. Starting a check cancels the one
  *    before; an answer of an older check is never shown.
- * 7. While an order runs (any phase between ordering and installing) or a
- *    renewal was asked for, the state is read again every few seconds, so
- *    the page follows it without a reload; otherwise it is not polled. A
- *    hidden page is not polled either; it reads at once when it is shown
- *    again while an order runs.
+ * 7. The page follows what changes on the server by itself, without a
+ *    reload, and polls no more than that needs (`pollDelay`): every few
+ *    seconds while an order runs; at the next allowed attempt while a
+ *    renewal asked for waits for it; every minute while a staged key waits
+ *    for DNS (the server looks its record up when the state is read);
+ *    otherwise not at all. A hidden page is not polled; it reads at once
+ *    when it is shown again while there is something to follow.
  */
 
 export type Mutation =
@@ -56,11 +58,13 @@ export interface TlsIo {
 }
 
 export interface Clock {
+  now: () => number;
   setTimeout: (callback: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;
 }
 
 export const realClock: Clock = {
+  now: () => Date.now(),
   setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
   clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
@@ -72,6 +76,8 @@ export const timing = {
   acmeMs: 45_000,
   /** Between reads while an order runs, in ms. */
   pollMs: 5_000,
+  /** Between reads while a staged key waits for DNS, in ms. */
+  slowPollMs: 60_000,
 };
 
 /** A request that hit its time limit. */
@@ -110,10 +116,24 @@ export type Outcome = "done" | "failed" | "confirm" | "refused";
 
 const ACTIVE_PHASES = new Set(["ordering", "authorizing", "finalizing", "downloading", "installing"]);
 
-/** An order runs, or one was asked for (rule 7). */
+/** An order runs, or one was asked for. */
 export function orderActive(tls: TlsState | null): boolean {
   const acme = tls?.acme;
   return Boolean(acme && (ACTIVE_PHASES.has(acme.phase) || acme.renewRequested));
+}
+
+/** When to read the state again (rule 7), in ms from `now`, or null for never. */
+export function pollDelay(tls: TlsState | null, now: number): number | null {
+  const delays: number[] = [];
+  const acme = tls?.acme;
+  if (acme && ACTIVE_PHASES.has(acme.phase)) delays.push(timing.pollMs);
+  else if (acme?.renewRequested) {
+    // A renewal asked for during a backoff starts at the next allowed attempt.
+    const next = acme.nextAttempt ? Date.parse(acme.nextAttempt) : Number.NaN;
+    delays.push(Number.isFinite(next) && next > now ? Math.max(timing.pollMs, next - now) : timing.pollMs);
+  }
+  if (tls?.keys.next && !tls.keys.next.switchAllowedAt) delays.push(timing.slowPollMs);
+  return delays.length > 0 ? Math.min(...delays) : null;
 }
 
 interface Pending {
@@ -178,10 +198,9 @@ export class TlsController {
 
   /** The page became visible or hidden (rule 7). */
   setVisible = (visible: boolean): void => {
-    if (visible !== this.#hidden) return;
     this.#hidden = !visible;
     if (this.#hidden) return this.#clearPoll();
-    if (!this.#read && !this.#change && orderActive(this.#state.tls)) this.refresh();
+    if (pollDelay(this.#state.tls, this.#clock.now()) !== null) this.refresh();
   };
 
   /** Reads the state again, unless a read or a change is on its way (rule 2). */
@@ -193,14 +212,14 @@ export class TlsController {
     this.#set({ loading: true });
     this.#limit(pending, this.#io.get(pending.controller.signal)).then(
       (tls) => {
-        // A cancelled read ends in the failure branch (see #limit): this one is current.
+        // A change or a stop cancels and forgets the read on its way (rule 1).
+        if (this.#read !== pending) return;
         this.#read = null;
         this.#end(pending);
         this.#set({ tls, loading: false, loadError: null });
         this.#schedulePoll();
       },
       (failure: unknown) => {
-        // A change cancels and forgets the read on its way (rule 1).
         if (this.#read !== pending) return;
         this.#read = null;
         this.#end(pending);
@@ -224,6 +243,8 @@ export class TlsController {
     this.#set({ busy: mutation.kind, failure: null, loading: false });
     return this.#limit(pending, this.#io.mutate(mutation, pending.controller.signal)).then(
       (tls): Outcome => {
+        // Stopped since (and maybe started again): not this page's change any more.
+        if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
@@ -232,7 +253,6 @@ export class TlsController {
         return "done";
       },
       (failure: unknown): Outcome => {
-        // Stopped since (and maybe started again): not this page's change any more.
         if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
@@ -276,13 +296,12 @@ export class TlsController {
     this.#set({ preflight: { names, answer: null, busy: true, error: null } });
     this.#limit(pending, this.#io.preflight(names, pending.controller.signal)).then(
       (answer) => {
-        this.#check = null;
+        if (this.#check !== pending) return;
         this.#end(pending);
         this.#set({ preflight: { names, answer, busy: false, error: null } });
       },
       (failure: unknown) => {
         if (this.#check !== pending) return;
-        this.#check = null;
         this.#end(pending);
         this.#set({ preflight: { names, answer: null, busy: false, error: failure } });
       },
@@ -304,9 +323,11 @@ export class TlsController {
   }
 
   /**
-   * The request's answer, or its time limit (rule 5). A cancelled request
-   * always ends in the failure branch, even when the I/O answers anyway, so
-   * only a request still current ever reaches the success branch.
+   * The request's answer, or its time limit (rule 5). A request cancelled
+   * before its I/O answered ends in the failure branch, even when the I/O
+   * answers anyway. One cancelled after its I/O answered, but before this
+   * race settled, still ends in the success branch: both branches check that
+   * the request is still the current one.
    */
   #limit<T>(pending: Pending, request: Promise<T>): Promise<T> {
     return Promise.race([request, pending.expired]);
@@ -325,13 +346,14 @@ export class TlsController {
     this.#poll = null;
   }
 
-  /** Rule 7: poll while an order runs. Called once nothing is on its way. */
+  /** Rule 7. Called once nothing is on its way. */
   #schedulePoll(): void {
-    if (this.#hidden || !orderActive(this.#state.tls)) return;
+    const delay = this.#hidden ? null : pollDelay(this.#state.tls, this.#clock.now());
+    if (delay === null) return;
     this.#poll = this.#clock.setTimeout(() => {
       this.#poll = null;
       this.refresh();
-    }, timing.pollMs);
+    }, delay);
   }
 
   #set(patch: Partial<ControllerState>): void {
