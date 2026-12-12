@@ -597,6 +597,10 @@ msgstr "Ya existe una carpeta con este nombre aquí."
 msgid "A letter"
 msgstr "Una letra"
 
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "A message you are writing is not saved yet. If you sign out now, you will lose what is not saved."
+msgstr "Estás escribiendo un mensaje que aún no se ha guardado. Si cierras sesión ahora, perderás lo que no esté guardado."
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "A script with this name exists already."
 msgstr "Ya existe un script con este nombre."
@@ -5166,8 +5170,13 @@ msgid "Sign or not (in a message)"
 msgstr "Firmar o no (en un mensaje)"
 
 #: apps/webmail/src/shell/AccountMenu.tsx
+#: apps/webmail/src/shell/useSignOut.tsx
 msgid "Sign out"
 msgstr "Cerrar sesión"
+
+#: apps/webmail/src/shell/useSignOut.tsx
+msgid "Sign out without saving?"
+msgstr "¿Cerrar sesión sin guardar?"
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
@@ -5291,6 +5300,10 @@ msgstr "Menor que {size}"
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr "Algunas direcciones no son válidas. Corrige o quita las que aparecen en rojo."
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
+msgstr "No se pudieron subir algunos adjuntos o imágenes. Quítalos o vuelve a añadirlos."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/people/PeopleModule.tsx
@@ -5646,9 +5659,17 @@ msgstr "el directorio"
 msgid "The directory"
 msgstr "El directorio"
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The draft could not be deleted."
+msgstr "No se pudo eliminar el borrador."
+
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an attachment is no longer available."
 msgstr "No se pudo guardar el borrador: un adjunto ya no está disponible."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
+msgstr "No se pudo guardar el borrador: un borrador cifrado necesita tu propia clave. Desactiva Cifrar o añade una clave."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: the From address is not yours."
@@ -5791,6 +5812,10 @@ msgstr "El mensaje es demasiado grande para enviarlo."
 msgid "The message is too long."
 msgstr "El mensaje es demasiado largo."
 
+#: apps/webmail/src/compose/ComposeProvider.tsx
+msgid "The message was sent, but it is still in Drafts."
+msgstr "El mensaje se envió, pero sigue en Borradores."
+
 #. placeholder {0}: outcome.bccFailed.join(", ")
 #: apps/webmail/src/compose/Composer.tsx
 msgid "The message was sent, but not to {0}."
@@ -5893,6 +5918,10 @@ msgstr "No se pudo contactar con el servidor. Inténtalo de nuevo."
 #: apps/webmail/src/auth/problems.ts
 msgid "The server could not get the app's details from its website. Try again later from the app."
 msgstr "El servidor no pudo obtener los datos de la aplicación desde su sitio web. Vuelve a intentarlo más tarde desde la aplicación."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The server did not answer, so the message may have been sent. Look in Sent before you send it again."
+msgstr "El servidor no respondió, así que puede que el mensaje se haya enviado. Mira en Enviados antes de enviarlo otra vez."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The server does not accept this sender address. Choose another one in From."
@@ -6212,6 +6241,10 @@ msgstr "Este mensaje está en Correo no deseado; muévelo para responder."
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "This message no longer exists."
 msgstr "Este mensaje ya no existe."
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "This message was already sent, without your last changes. To send it again with them, press Send."
+msgstr "Este mensaje ya se envió, sin tus últimos cambios. Para enviarlo otra vez con ellos, pulsa Enviar."
 
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx
 msgid "This message was encrypted for keys you don't have here"

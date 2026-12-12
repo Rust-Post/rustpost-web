@@ -1,6 +1,7 @@
-import { ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
+import { NetworkError, ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
-import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml } from "./html.ts";
+import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml, shownCids } from "./html.ts";
+import { isStateMismatch, moves, moveToSent, sentPatch, type SentFolders } from "./moveToSent.ts";
 
 export interface DraftAttachment {
   key: string;
@@ -47,14 +48,26 @@ export interface DraftState extends DraftFields {
   /** Changed since the last save. */
   dirty: boolean;
   sending: boolean;
+  /** What the composer has to tell. Kept here because a composer is mounted anew when it is maximized or docked. */
+  notice: Notice | null;
 }
 
-export type SendProblem = "noRecipients" | "invalidRecipients" | "uploading" | "noIdentity" | "noDrafts";
+export type SendProblem = "noRecipients" | "invalidRecipients" | "uploading" | "attachmentFailed" | "noIdentity" | "noDrafts" | "alreadySent";
+
+/** Closing is refused when something would be lost; the composer then stays open. */
+export type CloseOutcome =
+  | { ok: true; /** It had been sent meanwhile. */ sent?: boolean; /** Nobody has said so yet, nor whom it did not go out to. */ untold?: boolean; failed?: string[] }
+  /** Null: closing is given up with nothing to say. The send that failed meanwhile says why, or closing is not wanted any more. */
+  | { ok: false; problem: SendProblem | null; failed?: string[] }
+  | { ok: false; setError: SetError };
+
+/** A text (with the problem it is about), or a problem of a protected send, which has its own dialog. */
+export type Notice = { text: string; kind?: SendProblem } | { crypto: CryptoProblem };
 
 export type SendOutcome =
-  | { ok: true; emailId: Id; bccFailed?: string[] }
+  | { ok: true; emailId: Id; /** Recipients it did not go out to. */ failed?: string[] }
   | { ok: false; crypto: CryptoProblem }
-  | { ok: false; problem: SendProblem }
+  | { ok: false; problem: SendProblem; /** Recipients that the message sent before the changes did not go out to. */ failed?: string[] }
   | { ok: false; setError: SetError }
   | { ok: false; error: unknown };
 
@@ -64,9 +77,29 @@ export interface Timers {
 }
 
 /** Sending and saving signed or encrypted messages (crypto/send.ts, loaded on first use). */
+/** The emails of a message that were stored to be sent. */
+export interface Imported {
+  /** The sender's copy. */
+  main: Id;
+  /** Those that were submitted, and whom each goes to. */
+  submitted: { emailId: Id; to: string[] }[];
+}
+
+/** A message that was sent without an answer (rule 9): the state that its submission asked for, and what it says. */
+interface Doubt extends Imported {
+  asked: string;
+  content: string;
+}
+
 export interface ProtectedHooks {
-  send(controller: DraftController): Promise<SendOutcome>;
-  save(controller: DraftController): Promise<{ ok: true; draftId: Id } | { ok: false; error: SetError }>;
+  /** Once `signal` is aborted they ask nothing more of the server. */
+  /**
+   * Sends it if the server's record of what it sent is still in the state
+   * `asked`, and fails with `stateMismatch` if not. With an error, `imported`
+   * is what may have gone out all the same.
+   */
+  send(controller: DraftController, signal: AbortSignal, asked: string): Promise<SendOutcome | { ok: false; error: unknown; imported: Imported }>;
+  save(controller: DraftController, signal: AbortSignal): Promise<Stored>;
 }
 
 export interface DraftEnvironment {
@@ -75,6 +108,8 @@ export interface DraftEnvironment {
   /** Role mailboxes, read when needed (they can load late). */
   mailbox: (role: "drafts" | "sent") => Id | undefined;
   identities: () => Identity[];
+  /** Asks for the identities and the role mailboxes again, when one that is needed is missing. */
+  prepare?: () => Promise<unknown>;
   /** From the session (`maxSizeUpload`); the contract's limit is 50 MB. */
   maxUploadBytes?: number;
   /** How long after a change the draft is saved. */
@@ -83,16 +118,53 @@ export interface DraftEnvironment {
   now?: () => number;
   /** After a save or a send, so lists and counts catch up. */
   onSaved?: () => void;
+  /** A message went out and stays in Drafts: it could not be moved to Sent. */
+  onNotMoved?: () => void;
+  /** Reads the folders again, when the ones known may be out of date. */
+  refreshFolders?: (signal: AbortSignal) => Promise<void>;
   protected?: ProtectedHooks;
   /** The bytes of an uploaded attachment (signing downloads what it signs). */
-  download?: (blobId: Id, name: string, type: string) => Promise<Blob>;
+  download?: (blobId: Id, name: string, type: string, signal?: AbortSignal) => Promise<Blob>;
   /** Encrypted drafts are saved less often (section 2.4). */
   encryptedAutosaveMs?: number;
 }
 
+type Stored = { ok: true; draftId: Id } | { ok: false; error: SetError };
+
 export const DEFAULT_MAX_UPLOAD = 50_000_000;
 export const AUTOSAVE_MS = 3000;
 export const ENCRYPTED_AUTOSAVE_MS = 30_000;
+
+/** Time limits of requests: the person waits for them when closing. */
+const SAVE_TIMEOUT_MS = 60_000;
+const DESTROY_TIMEOUT_MS = 30_000;
+const LOOK_TIMEOUT_MS = 10_000;
+/** How often something is tried again because something else changed first. */
+const TRIES = 5;
+/** Pauses between tries to remove the drafts of a message that went out: longer each time, up to a limit. */
+const CLEANUP_PAUSE_MS = 2000;
+const CLEANUP_PAUSE_MAX_MS = 60_000;
+/** A send that takes this long counts as one without an answer (rule 6). */
+const SEND_TIMEOUT_MS = 120_000;
+/** A protected message carries its attachments: it is built and uploaded first. */
+const PROTECTED_TIMEOUT_MS = 600_000;
+
+/** Fails when `ask` takes longer than `ms`, whatever it waits for; its request is given up then. */
+async function within<T>(ms: number, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new NetworkError("no answer in time"));
+    }, ms);
+  });
+  try {
+    return await Promise.race([ask(controller.signal), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const DEFAULT_TIMERS: Timers = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -110,9 +182,38 @@ export function newContentId(): string {
 
 /**
  * One message being written. Keeps the fields, uploads attachments, saves
- * the draft a few seconds after each change (a new version and the
- * destruction of the previous one, in one request) and sends it with one
- * request (`EmailSubmission/set` with `onSuccessUpdateEmail`).
+ * the draft a few seconds after each change (a new version, and then the
+ * destruction of the previous one), stores the last one before it sends it and
+ * sends it (`EmailSubmission/set` with `onSuccessUpdateEmail`).
+ *
+ * 1. What the composer shows is what goes out. While an attachment, or an
+ *    image in the body, is still uploading or could not be uploaded, the
+ *    message is not sent.
+ * 2. Closing loses nothing. The composer closes once the stored draft holds
+ *    everything in it; until then closing is refused, with the reason. Only
+ *    `discard` throws work away.
+ * 3. A refusal always has a way out: removing the attachment or the image
+ *    that causes it. An inline image that is not in the body causes none.
+ * 4. A file the person adds is a change from that moment, not from the end of
+ *    its upload. The parts of a draft or a forward coming back from the server,
+ *    and the person's default security, are not a change: until the person makes
+ *    one, closing keeps the stored draft as it is.
+ * 5. A stored version is destroyed only once another one holds everything it
+ *    holds, except what the person took out. Until then both stay in Drafts.
+ * 6. While the message is on its way it is not sent again, saved or closed.
+ *    A message that went out leaves no draft behind, and nothing destroys it.
+ *    What was changed while it was on its way stays, as a message of its own.
+ * 7. Over is over: after it was sent, discarded or closed, nothing is sent or
+ *    saved any more. The same goes for an attempt that took too long.
+ * 8. What to send or destroy is decided after the last wait, not before: the
+ *    person goes on writing while the controller waits.
+ * 9. A message goes out once, whatever answers are lost. Every submission asks
+ *    for the state that the server's record of what it sent had when it was last
+ *    looked at (`ifInState`), so of two that may both arrive the server refuses
+ *    one. A version whose answer is lost is in doubt: it is sent, destroyed or
+ *    followed by another only after a look at that record. If it went out and
+ *    was changed since, the person is told before it goes again. A reopened
+ *    draft is stored anew to be sent, as it can have been sent before.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -121,9 +222,22 @@ export class DraftController {
   #listeners = new Set<() => void>();
   #timer: unknown = null;
   #version = 0;
-  #savedVersion = 0;
-  #saving: Promise<void> | null = null;
+  #saving: Promise<boolean> | null = null;
+  #sending: Promise<SendOutcome> | null = null;
+  #sent = false;
+  /** What the send on its way says. */
+  #going = "";
+  #discarded = false;
+  #doubts: Doubt[] = [];
+  /** One of them that turned out to have gone out, but not to `failed`, when the person still has to be told. */
+  #untold: { id: Id; content: string; failed: string[] } | null = null;
+  readonly #reopened: Id | null;
+  #securityChosen = false;
+  /** The default security that came while the message was on its way: then it would look like a change of the person's. */
+  #defaultSecurity: Parameters<DraftController["setSecurity"]>[0] | null = null;
   #disposed = false;
+  /** The versions in Drafts, each with the keys of the attachments it holds (rule 5). */
+  readonly #stored = new Map<Id, Set<string>>();
   #uploads = new Map<string, AbortController>();
 
   constructor(env: DraftEnvironment, initial: Partial<DraftFields> & { draftId?: Id | null; attachments?: DraftAttachment[] } = {}) {
@@ -148,7 +262,10 @@ export class DraftController {
       saveError: null,
       dirty: false,
       sending: false,
+      notice: null,
     };
+    this.#reopened = initial.draftId ?? null;
+    if (initial.draftId) this.#stored.set(initial.draftId, new Set());
   }
 
   getState = (): DraftState => this.#state;
@@ -169,6 +286,10 @@ export class DraftController {
     this.#version++;
     this.#set({ ...fields, dirty: true });
     this.#schedule();
+  }
+
+  setNotice(notice: Notice | null): void {
+    this.#set({ notice });
   }
 
   /** Whether the draft holds anything worth keeping. */
@@ -195,13 +316,30 @@ export class DraftController {
     this.#timer = null;
   }
 
-  /** Turns Sign or Encrypt on or off. Turning Encrypt off uploads the attachments kept in the browser. */
-  setSecurity(patch: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>): void {
+  /**
+   * Turns Sign or Encrypt on or off. Turning Encrypt off uploads the attachments
+   * kept in the browser. A `byDefault` change comes from the settings (rule 4),
+   * and is too late once the person has chosen.
+   */
+  setSecurity(patch: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>, byDefault = false): void {
+    if (byDefault && this.#securityChosen) return;
+    if (byDefault && this.#sending) {
+      this.#defaultSecurity = { ...this.#defaultSecurity, ...patch };
+      return;
+    }
+    if (!byDefault) this.#securityChosen = true;
     const wasEncrypted = this.#state.encrypt;
-    this.update(patch);
+    if (byDefault && this.#version === 0) this.#set(patch);
+    else this.update(patch);
+    if (this.#keepsLocal()) {
+      // Their upload failed, but nothing has to be uploaded any more.
+      for (const attachment of this.#state.attachments) {
+        if (attachment.local && attachment.status === "error") this.#patchAttachment(attachment.key, { status: "ready", error: undefined });
+      }
+    }
     if (wasEncrypted && patch.encrypt === false) {
       for (const attachment of this.#state.attachments) {
-        if (attachment.local && !attachment.blobId) {
+        if (attachment.local && !attachment.blobId && !this.#uploads.has(attachment.key)) {
           this.#patchAttachment(attachment.key, { status: "uploading" });
           void this.#upload(attachment.key, attachment.local);
         }
@@ -210,24 +348,176 @@ export class DraftController {
   }
 
   /** Bytes of an attachment for a protected message: kept here, or downloaded. */
-  async attachmentBytes(attachment: DraftAttachment): Promise<Uint8Array> {
+  async attachmentBytes(attachment: DraftAttachment, signal?: AbortSignal): Promise<Uint8Array> {
     if (attachment.local) return new Uint8Array(await attachment.local.arrayBuffer());
     if (!attachment.blobId || !this.#env.download) throw new Error("attachment not available");
-    return new Uint8Array(await (await this.#env.download(attachment.blobId, attachment.name, attachment.type)).arrayBuffer());
+    return new Uint8Array(await (await this.#env.download(attachment.blobId, attachment.name, attachment.type, signal)).arrayBuffer());
+  }
+
+  /** Whether the person chose what to sign or encrypt; the defaults do not apply then. */
+  get securityChosen(): boolean {
+    return this.#securityChosen;
   }
 
   get environment(): DraftEnvironment {
     return this.#env;
   }
 
-  /** Marks the state saved after a protected save stored `draftId`. */
-  protectedSaved(draftId: Id, version: number): void {
-    this.#savedVersion = version;
-    this.#set({ draftId, saveStatus: "saved", saveError: null, savedAt: this.#env.now?.() ?? Date.now(), dirty: this.#version !== this.#savedVersion });
+  /** Whether `id` is a stored version of this message, or the message that went out, while it may still look like a draft. */
+  holds(id: Id): boolean {
+    return this.#stored.has(id) || this.#inDrafts.has(id);
   }
 
-  get version(): number {
-    return this.#version;
+  /** What went out and is in Drafts until it is moved; it stays there if that fails. */
+  readonly #inDrafts = new Set<Id>();
+
+  /** Whether leaving now would lose something: closing would be refused or would have to save first. */
+  get unsaved(): boolean {
+    if (this.#disposed) return false;
+    if (this.#sending) return true;
+    return this.#version > 0 && !this.#worthless() && (this.#state.dirty || this.unfinished() !== null);
+  }
+
+  /** Nothing in it, and nothing stored that would come back. */
+  #worthless(): boolean {
+    return this.isEmpty() && this.#stored.size === 0;
+  }
+
+  /** `draftId` now holds `version` of the message, with the attachments `keys`. */
+  #saved(draftId: Id, version: number, keys: Set<string>): void {
+    this.#stored.set(draftId, keys);
+    this.#set({ draftId, saveStatus: "saved", saveError: null, savedAt: this.#env.now?.() ?? Date.now(), dirty: this.#version !== version });
+  }
+
+  /** The attachments a version stored now would hold. */
+  #storable(): Set<string> {
+    return new Set(this.#parts().flatMap((attachment) => (attachment.status === "ready" ? [attachment.key] : [])));
+  }
+
+  /** Destroys the versions that `current` makes unnecessary (rule 5). One that could not be destroyed is tried again after the next save. */
+  async #sweep(current: Id): Promise<void> {
+    const outdated = () => {
+      if (current !== this.#state.draftId) return []; // Another one by now.
+      const held = this.#stored.get(current);
+      const wanted = new Set(this.#parts().map((attachment) => attachment.key));
+      const lacks = (keys: Set<string>) => [...keys].some((key) => wanted.has(key) && !held?.has(key));
+      return [...this.#stored].flatMap(([id, keys]) => (id === current || lacks(keys) ? [] : [id]));
+    };
+    await this.#destroy(outdated).catch(() => {});
+  }
+
+  /** Destroys the stored versions that `pick` answers, asked again after a wait (rule 8). Fails when one is left. */
+  async #destroy(pick: () => Id[]): Promise<void> {
+    const { client, accountId } = this.#env;
+    for (let tries = 1; ; tries++) {
+      let ifInState: string | undefined;
+      if (pick().some((id) => id === this.#reopened || this.#doubts.some(({ main }) => main === id))) {
+        // Read before the look: one that goes out after it changes the mail (rule 9).
+        const mail = await within(LOOK_TIMEOUT_MS, (signal) => client.call("Email/get", { accountId, ids: this.#reopened ? [this.#reopened] : [], properties: ["id", "mailboxIds", "keywords"] }, signal));
+        ifInState = mail.state;
+        // The reopened draft can be sent from elsewhere: the server's record tells, as it does not tell one put away.
+        const { drafts } = this.#folders();
+        if (drafts && mail.list.some((email) => !email.mailboxIds[drafts] && !email.keywords.$draft)) {
+          const { list } = await within(LOOK_TIMEOUT_MS, (signal) => client.call("EmailSubmission/get", { accountId, ids: null, properties: ["id", "emailId"] }, signal));
+          if (list.some(({ emailId }) => emailId === this.#reopened)) this.#stored.delete(this.#reopened!);
+        }
+        if (this.#doubts.length > 0) await this.#look();
+      }
+      const doomed = pick();
+      if (doomed.length === 0) return;
+      try {
+        const response = await within(DESTROY_TIMEOUT_MS, (signal) => client.call("Email/set", { accountId, ...(ifInState ? { ifInState } : {}), destroy: doomed }, signal));
+        const gone = (id: Id) => response.destroyed?.includes(id) || response.notDestroyed?.[id]?.type === "notFound";
+        for (const id of doomed.filter(gone)) this.#stored.delete(id);
+        this.#doubts = this.#doubts.filter(({ submitted }) => submitted.some(({ emailId }) => this.#stored.has(emailId)));
+      } catch (error) {
+        if (isStateMismatch(error) && tries < TRIES) continue;
+        throw error;
+      }
+      if (doomed.some((id) => this.#stored.has(id))) throw new Error("a stored version is left");
+      return;
+    }
+  }
+
+  /**
+   * The state of the server's record of what it sent, for the next submission
+   * to ask for (rule 9). Settles the versions in doubt that it can. The folder
+   * and keywords of an email prove nothing: other programs change them too.
+   */
+  async #look(): Promise<string> {
+    const ask = (ids: Id[] | null) => within(LOOK_TIMEOUT_MS, (signal) => this.#env.client.call("EmailSubmission/get", { accountId: this.#env.accountId, ids, properties: ["id", "emailId"] }, signal));
+    // Those in doubt now: one that comes meanwhile is for the next look.
+    const settled = [...this.#doubts];
+    const { state } = await ask([]);
+    // Nothing went out since they were sent. They still can.
+    if (settled.every(({ asked }) => asked === state)) return state;
+    const record = await ask(null);
+    const sent = new Set(record.list.map(({ emailId }) => emailId));
+    for (const { main, submitted, content } of this.#doubts) {
+      if (!submitted.some(({ emailId }) => sent.has(emailId))) continue;
+      this.#untold = { id: main, content, failed: submitted.flatMap(({ emailId, to }) => (sent.has(emailId) ? [] : to)) };
+      this.#stored.delete(main);
+      this.#moveToSent(main);
+    }
+    // The server refuses the others from now on.
+    this.#doubts = this.#doubts.filter((doubt) => !settled.includes(doubt) || doubt.asked === record.state);
+    return record.state;
+  }
+
+  #folders(): SentFolders {
+    return { drafts: this.#env.mailbox("drafts"), sent: this.#env.mailbox("sent") };
+  }
+
+  /** Moves what went out to Sent, if the server did not; the drafts of the message stay reserved until then (`settled`), and for good if it fails. */
+  #moveToSent(id: Id): void {
+    this.#inDrafts.add(id);
+    const moving = within(DESTROY_TIMEOUT_MS, (signal) => moveToSent(this.#env.client, this.#env.accountId, id, () => this.#folders(), signal, this.#env.refreshFolders))
+      .then(
+        () => void this.#inDrafts.delete(id),
+        () => {
+          this.#env.onNotMoved?.();
+          // It stays in Drafts, and held, while the page does: opened, it would be sent again.
+          return new Promise<never>(() => {});
+        },
+      )
+      .then(() => this.#env.onSaved?.());
+    this.#moving = Promise.all([this.#moving, moving]).then(() => {});
+  }
+
+  #moving: Promise<void> = Promise.resolve();
+
+  /** Whether an earlier send turned out to have gone out: as the message is now, or before it was changed. */
+  #earlierSend(): SendOutcome | null {
+    const untold = this.#untold;
+    this.#untold = null;
+    if (!untold) return null;
+    const failed = untold.failed.length > 0 ? { failed: untold.failed } : {};
+    return untold.content === this.#content() ? { ok: true, emailId: untold.id, ...failed } : { ok: false, problem: "alreadySent", ...failed };
+  }
+
+  /** How the message is sent when it is to be signed or encrypted. */
+  #protected(): ProtectedHooks | null {
+    return this.#state.sign || this.#state.encrypt ? (this.#env.protected ?? null) : null;
+  }
+
+  /** What the person wrote and chose, to tell whether it changed. */
+  #content(): string {
+    const { identityId, subject, html, sign, encrypt, cryptoType } = this.#state;
+    const { to, cc, bcc } = this.emailObject();
+    const security = sign || encrypt ? [sign, encrypt, cryptoType] : [];
+    return JSON.stringify([identityId, to, cc, bcc, subject, html, this.#parts().map((attachment) => attachment.key), security]);
+  }
+
+  /** What a message cannot be stored or sent without. */
+  #lacking(): "noIdentity" | "noDrafts" | null {
+    if (!this.identity()) return "noIdentity";
+    return this.#env.mailbox("drafts") ? null : "noDrafts";
+  }
+
+  /** Tries to get what is lacking, and answers what still is. */
+  async #prepare(): Promise<"noIdentity" | "noDrafts" | null> {
+    await within(LOOK_TIMEOUT_MS, async () => this.#env.prepare?.()).catch(() => {});
+    return this.#lacking();
   }
 
   identity(): Identity | undefined {
@@ -273,66 +563,75 @@ export class DraftController {
     };
   }
 
-  /** Saves now (or after the save in flight). Resolves when the draft is stored or failed. */
-  save(): Promise<void> {
+  /** Saves now (or after the save in flight). Resolves when the draft is stored (true) or failed (false). */
+  save(): Promise<boolean> {
     this.#cancelTimer();
+    // Once it is known whether the message went out (rule 6).
+    if (this.#sending) return this.#sending.then(() => this.save());
     if (this.#saving) {
       // Coalesce: one more save after the current one, if anything changed.
-      return this.#saving.then(() => (this.#state.dirty ? this.save() : undefined));
+      return this.#saving.then(() => (this.#state.dirty ? this.save() : true));
     }
-    if (!this.#state.dirty || this.#disposed) return Promise.resolve();
+    if (!this.#state.dirty || this.#disposed) return Promise.resolve(true);
     this.#saving = this.#save().finally(() => {
       this.#saving = null;
     });
     return this.#saving;
   }
 
-  async #save(): Promise<void> {
-    const version = this.#version;
-    const previous = this.#state.draftId;
-    if (!this.#env.mailbox("drafts") || !this.identity()) return;
-    if (this.#state.encrypt) {
-      // Never a plain draft of an encrypted message (section 7.2).
-      if (!this.#env.protected) return;
-      this.#set({ saveStatus: "saving" });
-      try {
-        const result = await this.#env.protected.save(this);
-        if (!result.ok) {
-          this.#set({ saveStatus: "error", saveError: result.error });
-          return;
-        }
-        this.protectedSaved(result.draftId, version);
-        this.#env.onSaved?.();
-        if (this.#state.dirty) this.#schedule();
-      } catch (error) {
-        this.#set({ saveStatus: "error", saveError: { type: error instanceof ProblemError ? error.code : "serverFail" } });
-      }
-      return;
+  async #save(): Promise<boolean> {
+    const lacking = this.#lacking() && (await this.#prepare());
+    if (this.#disposed) return true; // over meanwhile
+    // Never a plain draft of an encrypted message (section 7.2).
+    if (lacking || (this.#state.encrypt && !this.#env.protected)) {
+      this.#set({ saveStatus: "error", saveError: { type: "serverFail" } });
+      return false;
     }
+    const version = this.#version;
+    const keys = this.#storable();
     this.#set({ saveStatus: "saving" });
     try {
-      const response = await this.#env.client.call("Email/set", {
-        accountId: this.#env.accountId,
-        create: { d1: this.emailObject() },
-        ...(previous ? { destroy: [previous] } : {}),
-      });
-      const created = response.created?.d1;
-      if (!created) {
-        this.#set({ saveStatus: "error", saveError: response.notCreated?.d1 ?? { type: "serverFail" } });
-        return;
+      const result = await (this.#state.encrypt ? this.#storing(PROTECTED_TIMEOUT_MS, keys, (signal) => this.#env.protected!.save(this, signal)) : this.#store(keys));
+      if (!result.ok) {
+        this.#set({ saveStatus: "error", saveError: result.error });
+        return false;
       }
-      this.#savedVersion = version;
-      this.#set({
-        draftId: created.id,
-        saveStatus: "saved",
-        saveError: null,
-        savedAt: this.#env.now?.() ?? Date.now(),
-        dirty: this.#version !== this.#savedVersion,
-      });
+      this.#saved(result.draftId, version, keys);
+      await this.#sweep(result.draftId);
       this.#env.onSaved?.();
       if (this.#state.dirty) this.#schedule();
+      return true;
     } catch (error) {
       this.#set({ saveStatus: "error", saveError: { type: error instanceof ProblemError ? error.code : "serverFail" } });
+      return false;
+    }
+  }
+
+  #store(keys: Set<string>): Promise<Stored> {
+    return this.#storing(SAVE_TIMEOUT_MS, keys, async () => {
+      // Not given up: the answer, late as it is, tells which version it stored.
+      const response = await this.#env.client.call("Email/set", { accountId: this.#env.accountId, create: { d1: this.emailObject() } });
+      const created = response.created?.d1;
+      return created ? { ok: true, draftId: created.id } : { ok: false, error: response.notCreated?.d1 ?? { type: "serverFail" } };
+    });
+  }
+
+  /** Stores a version within `ms`. One that is stored later is one too many: it goes when the next one is stored. */
+  async #storing(ms: number, keys: Set<string>, ask: (signal: AbortSignal) => Promise<Stored>): Promise<Stored> {
+    let storing: Promise<Stored> | undefined;
+    try {
+      return await within(ms, (signal) => (storing = ask(signal)));
+    } catch (error) {
+      storing?.then(
+        (late) => {
+          if (!late.ok) return;
+          this.#stored.set(late.draftId, keys);
+          if (this.#sent || this.#discarded) return this.#destroy(() => [late.draftId]).catch(() => {});
+          if (this.#state.draftId && !this.#state.dirty && !this.#disposed) return this.#sweep(this.#state.draftId);
+        },
+        () => {},
+      );
+      throw error;
     }
   }
 
@@ -340,108 +639,274 @@ export class DraftController {
   problem(): SendProblem | null {
     const state = this.#state;
     const recipients = [...state.to, ...state.cc, ...state.bcc];
-    if (!this.identity()) return "noIdentity";
-    if (!this.#env.mailbox("drafts")) return "noDrafts";
+    const lacking = this.#lacking();
+    if (lacking) return lacking;
     if (recipients.length === 0) return "noRecipients";
     if (recipients.some((address) => "valid" in address && address.valid === false)) return "invalidRecipients";
-    if (state.attachments.some((attachment) => attachment.status === "uploading")) return "uploading";
-    return null;
+    return this.unfinished();
+  }
+
+  /** The attachments that belong to the message: an inline image counts while the body shows it. */
+  #parts(shown = shownCids(this.#state.html)): DraftAttachment[] {
+    return this.#state.attachments.filter((attachment) => !attachment.inline || shown.has(attachment.cid ?? ""));
+  }
+
+  /** Why the message is not complete yet: something the composer shows would be missing from it (rule 1). */
+  unfinished(): "uploading" | "attachmentFailed" | null {
+    const shown = shownCids(this.#state.html);
+    const parts = this.#parts(shown);
+    if (parts.some((attachment) => attachment.status === "uploading")) return "uploading";
+    if (parts.some((attachment) => attachment.status === "error")) return "attachmentFailed";
+    const cids = new Set(inlineCids(parts));
+    return [...shown].every((cid) => cids.has(cid)) ? null : "attachmentFailed";
   }
 
   /**
-   * Sends in one request: the latest version is stored (unless the saved
-   * draft is already current) and submitted, and on success the server moves
-   * it from Drafts to Sent and removes `$draft`.
+   * Sends: the latest version is stored (unless the saved draft is already
+   * current) and submitted, and on success the server moves it from Drafts to
+   * Sent and removes `$draft`.
    */
-  async send(): Promise<SendOutcome> {
+  send(): Promise<SendOutcome> {
+    this.#sending ??= this.#send()
+      .catch((error: unknown): SendOutcome => ({ ok: false, error }))
+      .then((outcome) => {
+        this.#sending = null;
+        if (outcome.ok && !this.#disposed && this.#content() !== this.#going) {
+          // The message is sent, and what was changed since is not.
+          this.#stored.delete(outcome.emailId);
+          this.#set({ sending: false, draftId: null, saveStatus: "idle", savedAt: null });
+          this.update({});
+          this.#takeDefaultSecurity();
+          this.#env.onSaved?.();
+          return { ok: false, problem: "alreadySent", failed: outcome.failed };
+        }
+        if (outcome.ok) {
+          this.#over(outcome.emailId);
+          return outcome;
+        }
+        this.#set({ sending: false });
+        this.#takeDefaultSecurity();
+        // What could not go out and is stored nowhere is to be saved like any change.
+        if (("setError" in outcome || "error" in outcome) && !this.#state.draftId) this.update({});
+        else if (this.#state.dirty) this.#schedule();
+        return outcome;
+      });
+    return this.#sending;
+  }
+
+  /** The message went out: no draft stays. */
+  #over(emailId: Id): void {
+    this.#sent = true;
+    this.dispose();
+    // Until they are gone they are not to be opened: they would be sent again.
+    const destroying = (async () => {
+      for (let tries = 1; ; tries++) {
+        try {
+          return await this.#destroy(() => [...this.#stored.keys()].filter((id) => id !== emailId));
+        } catch (error) {
+          this.#env.onSaved?.();
+          // Refused: they stay, and so does the reservation, while the page does.
+          if (!(error instanceof NetworkError || error instanceof TypeError)) return new Promise<never>(() => {});
+          // Without an answer: tried again a little later, as long as the page is open.
+          await new Promise((resolve) => setTimeout(resolve, Math.min(CLEANUP_PAUSE_MS * tries, CLEANUP_PAUSE_MAX_MS)));
+        }
+      }
+    })().then(() => this.#env.onSaved?.());
+    this.#cleanup = Promise.all([destroying, this.#moving]).then(() => {});
+  }
+
+  #cleanup: Promise<void> = Promise.resolve();
+
+  /** Once the drafts of a message that went out are gone, or could not be: until then they are not to be opened. */
+  get settled(): Promise<void> {
+    return this.#cleanup;
+  }
+
+  #takeDefaultSecurity(): void {
+    const patch = this.#defaultSecurity;
+    this.#defaultSecurity = null;
+    if (patch) this.setSecurity(patch, true);
+  }
+
+  async #send(): Promise<SendOutcome> {
     this.#cancelTimer();
+    this.#set({ sending: true });
     if (this.#saving) await this.#saving.catch(() => {});
+    if (this.#lacking()) await this.#prepare();
+    for (let tries = 0; tries < TRIES; tries++) {
+      const outcome = await this.#attempt();
+      if (outcome) return outcome;
+    }
+    return { ok: false, setError: { type: "serverFail" } };
+  }
+
+  /** Sends it, or answers null when something else was sent first and it was not. */
+  async #attempt(): Promise<SendOutcome | null> {
+    let asked: string;
+    try {
+      asked = await this.#look();
+    } catch (error) {
+      return this.#notSent(error);
+    }
+    this.#going = this.#content();
+    const earlier = this.#earlierSend();
+    if (earlier) return earlier;
+    // From here to the first request nothing waits (rule 8).
+    if (this.#disposed) throw new Error("the message is over");
     const problem = this.problem();
     if (problem) return { ok: false, problem };
-    if ((this.#state.sign || this.#state.encrypt) && this.#env.protected) {
-      this.#set({ sending: true });
-      try {
-        const outcome = await this.#env.protected.send(this);
-        this.#set({ sending: false });
-        if (outcome.ok) this.dispose();
-        return outcome;
-      } catch (error) {
-        this.#set({ sending: false });
-        return { ok: false, error };
-      }
-    }
-    const state = this.#state;
-    const drafts = this.#env.mailbox("drafts")!;
-    const sent = this.#env.mailbox("sent");
+    const hooks = this.#protected();
+    if (hooks) return this.#attemptProtected(hooks, asked);
+    const { accountId, client } = this.#env;
+    const version = this.#version;
+    const keys = this.#storable();
     const identity = this.identity()!;
-    const current = Boolean(state.draftId) && !state.dirty;
-    this.#set({ sending: true });
+    // What the server is asked to do once it sent it: without a Sent folder, no move.
+    const patch = sentPatch(this.#folders());
+    let id = this.#state.draftId;
+    if (!id || this.#state.dirty || id === this.#reopened) {
+      let stored: Stored;
+      try {
+        stored = await this.#store(keys);
+      } catch (error) {
+        return this.#notSent(error);
+      }
+      if (!stored.ok) return { ok: false, setError: stored.error };
+      id = stored.draftId;
+      // The fields can change while the message is on its way.
+      this.#saved(id, version, keys);
+      if (this.#disposed) throw new Error("the message is over");
+      // Encrypt was turned on meanwhile: not in the clear.
+      if (this.#protected()) return null;
+    }
+    const batch = client.batch();
+    const submit = batch.call("EmailSubmission/set", {
+      accountId,
+      ifInState: asked,
+      create: { s1: { identityId: identity.id, emailId: id } },
+      onSuccessUpdateEmail: { "#s1": patch },
+    });
     try {
-      const batch = this.#env.client.batch();
-      const store = current
-        ? null
-        : batch.call("Email/set", {
-            accountId: this.#env.accountId,
-            create: { d1: this.emailObject() },
-            ...(state.draftId ? { destroy: [state.draftId] } : {}),
-          });
-      const submit = batch.call("EmailSubmission/set", {
-        accountId: this.#env.accountId,
-        create: { s1: { identityId: identity.id, emailId: current ? state.draftId! : "#d1" } },
-        onSuccessUpdateEmail: {
-          "#s1": {
-            ...(sent ? { [`mailboxIds/${drafts}`]: null, [`mailboxIds/${sent}`]: true } : {}),
-            "keywords/$draft": null,
-          },
-        },
-      });
-      const result = await batch.send();
-      let emailId = state.draftId;
-      if (store) {
-        const stored = result.get(store);
-        const created = stored.created?.d1;
-        if (!created) {
-          // The previous version may be gone already; the composer still holds the text.
-          if (state.draftId && stored.destroyed?.includes(state.draftId)) this.#set({ draftId: null });
-          this.#set({ sending: false, dirty: true });
-          return { ok: false, setError: stored.notCreated?.d1 ?? { type: "serverFail" } };
-        }
-        emailId = created.id;
-        this.#savedVersion = this.#version;
-        this.#set({ draftId: created.id, dirty: false });
-      }
+      const result = await within(SEND_TIMEOUT_MS, (signal) => batch.send(signal));
       const submission = result.get(submit);
-      const refused = submission.notCreated?.s1;
-      this.#env.onSaved?.();
-      if (refused || !submission.created?.s1) {
-        this.#set({ sending: false });
-        return { ok: false, setError: refused ?? { type: "serverFail" } };
+      if (submission.created?.s1) {
+        this.#doubts = this.#doubts.filter(({ main }) => main !== id);
+        if (!(id in (result.implicit(submit, "Email/set")?.updated ?? {})) || !moves(patch)) this.#moveToSent(id);
+        return { ok: true, emailId: id };
       }
-      this.#set({ sending: false });
-      this.dispose();
-      return { ok: true, emailId: emailId! };
-    } catch (error) {
-      this.#set({ sending: false });
-      return { ok: false, error };
-    }
-  }
-
-  /** Deletes the saved copy, if there is one, and stops everything. */
-  async discard(): Promise<void> {
-    this.#cancelTimer();
-    if (this.#saving) await this.#saving.catch(() => {});
-    const draftId = this.#state.draftId;
-    this.dispose();
-    if (draftId) {
-      await this.#env.client.call("Email/set", { accountId: this.#env.accountId, destroy: [draftId] });
+      const refused = submission.notCreated?.s1 ?? { type: "serverFail" };
+      if (refused.properties?.includes("emailId")) {
+        // The stored draft is gone, destroyed elsewhere: the message is stored nowhere now.
+        this.#stored.delete(id);
+        this.#set({ draftId: null });
+      } else await this.#sweep(id); // Not sent, but stored.
       this.#env.onSaved?.();
+      return { ok: false, setError: refused };
+    } catch (error) {
+      if (isStateMismatch(error)) return null;
+      const outcome = await this.#unanswered({ main: id, submitted: [{ emailId: id, to: [] }], asked, content: this.#going }, error);
+      if (!outcome.ok) void this.#sweep(id); // It holds everything.
+      return outcome;
     }
   }
 
-  /** Saves pending changes (closing the composer keeps the draft). */
-  async close(): Promise<void> {
-    if (this.#state.dirty && !this.isEmpty()) await this.save();
+  /** The outcome of a send that may have gone out all the same (rule 9). */
+  async #unanswered(doubt: Doubt, error: unknown): Promise<SendOutcome> {
+    this.#doubts.push(doubt);
+    await this.#look().catch(() => {});
+    return this.#earlierSend() ?? this.#notSent(error);
+  }
+
+  async #attemptProtected(hooks: ProtectedHooks, asked: string): Promise<SendOutcome | null> {
+    const { encrypt } = this.#state;
+    const content = this.#going;
+    const doubt = (imported: Imported): Doubt => {
+      // They are in Drafts.
+      for (const id of [imported.main, ...imported.submitted.map(({ emailId }) => emailId)]) this.#stored.set(id, new Set());
+      return { ...imported, asked, content };
+    };
+    let sending: ReturnType<ProtectedHooks["send"]> | undefined;
+    let outcome: Awaited<ReturnType<ProtectedHooks["send"]>>;
+    try {
+      outcome = await within(PROTECTED_TIMEOUT_MS, (signal) => (sending = hooks.send(this, signal, asked).catch((error: unknown) => ({ ok: false as const, error }))));
+    } catch (error) {
+      // Its answer, late as it is, tells whether it went out.
+      void sending?.then((late) => {
+        if (late.ok) this.#untold = { id: late.emailId, content, failed: late.failed ?? [] };
+        else if ("imported" in late) this.#doubts.push(doubt(late.imported));
+      });
+      throw error;
+    }
+    if (outcome.ok || !("error" in outcome)) return outcome;
+    if ("imported" in outcome) return this.#unanswered(doubt(outcome.imported), outcome.error);
+    // Something else was sent first, or Encrypt was turned on: not in the clear.
+    if (isStateMismatch(outcome.error) || (!encrypt && this.#state.encrypt)) return null;
+    return this.#notSent(outcome.error);
+  }
+
+  /** The outcome of a send that failed before the message could go out: the request that got no answer was another one. */
+  #notSent(error: unknown): SendOutcome {
+    if (this.#doubts.length > 0 || (error instanceof ProblemError && error.status < 500)) return { ok: false, error };
+    return { ok: false, setError: { type: "serverFail" } };
+  }
+
+  /** Deletes the saved copy, if there is one, and stops everything. A message that went out stays sent: the answer tells. */
+  async discard(): Promise<{ sent: boolean; /** Whom it did not go out to. */ failed?: string[] }> {
+    this.#discarded = true;
+    this.dispose(); // First: no other save starts now.
+    if (this.#sending) await this.#sending;
+    if (this.#saving) await this.#saving.catch(() => {});
+    if (this.#sent) return { sent: true };
+    // The list catches up also when only some of them are gone.
+    if (this.#stored.size > 0) await this.#destroy(() => [...this.#stored.keys()]).finally(() => this.#env.onSaved?.());
+    return this.#untold ? { sent: true, failed: this.#untold.failed } : { sent: false };
+  }
+
+  /** Saves pending changes and closes, or says why the composer has to stay open (rule 2). */
+  close(): Promise<CloseOutcome> {
+    return this.closeWhile(() => true, true);
+  }
+
+  /** Closes unless `wanted` stops being true meanwhile, or there is something to tell and nobody is told. */
+  async closeWhile(wanted: () => boolean, tells = false): Promise<CloseOutcome> {
+    let looked = false;
+    // Again after each wait: the person can go on writing meanwhile.
+    for (;;) {
+      if (this.#sending) {
+        if (!(await this.#sending).ok) return { ok: false, problem: null };
+        continue;
+      }
+      // What it stores decides whether an emptied message is worth anything.
+      if (this.#saving) {
+        await this.#saving.catch(() => {});
+        continue;
+      }
+      // It may have gone out (rule 9). Closing does not depend on the answer.
+      if (this.#doubts.length > 0 && !looked) {
+        looked = true;
+        await this.#look().catch(() => {});
+        continue;
+      }
+      if (!wanted()) return { ok: false, problem: null };
+      if (this.#untold) {
+        if (!tells) return { ok: false, problem: null };
+        const { failed } = this.#untold;
+        const earlier = this.#earlierSend()!;
+        if (!earlier.ok) return { ok: false, problem: "alreadySent", failed };
+        this.#over(earlier.emailId);
+        return { ok: true, sent: true, untold: true, failed };
+      }
+      if (this.#version === 0 || this.#disposed || this.#worthless()) break;
+      // Checked even when nothing is left to save: a draft saved while a part was missing is stored without it.
+      const unfinished = this.unfinished();
+      if (unfinished) return { ok: false, problem: unfinished };
+      if (!this.#state.dirty) break;
+      const lacking = this.#lacking() && (await this.#prepare());
+      if (lacking) return { ok: false, problem: lacking };
+      if (!(await this.save())) return { ok: false, setError: this.#state.saveError ?? { type: "serverFail" } };
+    }
     this.dispose();
+    return this.#sent ? { ok: true, sent: true } : { ok: true };
   }
 
   // Attachments ----------------------------------------------------------------
@@ -455,7 +920,7 @@ export class DraftController {
    * preview URL for the editor. Returns the new entries.
    */
   addFiles(files: { blob: Blob; name: string; type: string }[], inline = false): DraftAttachment[] {
-    const keep = this.#state.encrypt && Boolean(this.#env.protected);
+    const keep = this.#keepsLocal();
     const added = files.map(({ blob, name, type }): DraftAttachment => {
       const tooLarge = blob.size > this.maxUploadBytes;
       if (keep && !tooLarge) {
@@ -478,8 +943,9 @@ export class DraftController {
         size: blob.size,
         status: tooLarge ? "error" : "uploading",
         loaded: 0,
-        inline,
-        ...(inline ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {}),
+        // An image over the limit never gets into the body: it is listed like any file that failed.
+        inline: inline && !tooLarge,
+        ...(inline && !tooLarge ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {}),
         ...(tooLarge ? { error: "tooLarge" as const } : {}),
       };
     });
@@ -487,7 +953,7 @@ export class DraftController {
     added.forEach((attachment, index) => {
       if (attachment.status === "uploading") void this.#upload(attachment.key, files[index]!.blob);
     });
-    if (keep) this.update({});
+    if (added.length > 0) this.update({});
     return added;
   }
 
@@ -508,13 +974,26 @@ export class DraftController {
       previewUrl: entry.previewUrl,
     }));
     this.#set({ attachments: [...this.#state.attachments, ...added] });
-    const keep = this.#state.encrypt && Boolean(this.#env.protected);
+    const stored = this.#stored.get(this.#state.draftId ?? "");
+    for (const attachment of added) stored?.add(attachment.key);
     added.forEach((attachment, index) => {
       entries[index]!.bytes.then(
-        (blob) => (keep ? this.#patchAttachment(attachment.key, { status: "ready", local: blob, loaded: blob.size }) : this.#upload(attachment.key, blob)),
+        // Encrypt may have changed since: where the bytes go is decided now.
+        (blob) => (this.#keepsLocal() ? this.#arrived(attachment.key, { local: blob, loaded: blob.size }) : this.#upload(attachment.key, blob)),
         () => this.#patchAttachment(attachment.key, { status: "error", error: "failed" }),
       );
     });
+  }
+
+  /** Encrypted messages carry their attachments inside, so the bytes stay here. */
+  #keepsLocal(): boolean {
+    return this.#state.encrypt && Boolean(this.#env.protected);
+  }
+
+  /** An attachment is ready. A save made before lacks it, unless nothing was changed yet (rule 4). */
+  #arrived(key: string, patch: Partial<DraftAttachment>) {
+    this.#patchAttachment(key, { ...patch, status: "ready" });
+    if (this.#version > 0) this.update({});
   }
 
   #patchAttachment(key: string, patch: Partial<DraftAttachment>) {
@@ -522,6 +1001,7 @@ export class DraftController {
   }
 
   async #upload(key: string, blob: Blob): Promise<void> {
+    if (this.#disposed) return;
     const controller = new AbortController();
     this.#uploads.set(key, controller);
     const attachment = this.#state.attachments.find((candidate) => candidate.key === key);
@@ -531,10 +1011,14 @@ export class DraftController {
         onProgress: (loaded) => this.#patchAttachment(key, { loaded }),
       });
       if (!this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
-      this.#patchAttachment(key, { status: "ready", blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
-      this.update({});
+      this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
     } catch (error) {
       if (controller.signal.aborted) return;
+      // Encrypt was turned on again meanwhile: the bytes kept here are enough.
+      if (this.#keepsLocal() && this.#state.attachments.some((candidate) => candidate.key === key && candidate.local)) {
+        this.#arrived(key, { loaded: blob.size });
+        return;
+      }
       const tooLarge = error instanceof ProblemError && error.status === 413;
       this.#patchAttachment(key, { status: "error", error: tooLarge ? "tooLarge" : "failed" });
     } finally {

@@ -1,8 +1,9 @@
 import type { Email } from "@rustpost/jmap-client";
+import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import { AddressBook, parseAddresses, SeenAddressSource } from "./addresses.ts";
-import { normalizeLink } from "./extensions.ts";
-import { cleanPastedHtml, htmlToText, inlineCids, prepareEmailHtml } from "./html.ts";
+import { editorExtensions, normalizeLink, removeImage } from "./extensions.ts";
+import { cleanPastedHtml, htmlToText, inlineCids, prepareEmailHtml, shownCids } from "./html.ts";
 import { forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { signatureHtml } from "./signature.ts";
 
@@ -145,6 +146,50 @@ const original: Email = {
 };
 
 const own = [{ email: "demo@rustpost.test" }, { email: "support@rustpost.test" }];
+
+describe("images in the editor", () => {
+  const image = (cid: string) => `<img src="blob:x/${cid}" data-cid="${cid}">`;
+  const editorWith = (content: string) => new Editor({ extensions: editorExtensions(""), content });
+
+  it("shownCids names the images the editor keeps, and no others", () => {
+    const html = `<p>${image("a@c")}<img src="https://x.example/p.gif" data-cid="b@c"><img src="blob:x/1"><img src="cid:d@c" data-cid="d@c"></p>`;
+    expect([...shownCids(html)]).toEqual(["a@c"]);
+    const editor = editorWith(html);
+    expect([...shownCids(editor.getHTML())]).toEqual(["a@c"]);
+    editor.destroy();
+  });
+
+  it("removeImage takes out every copy of one image, and Undo does not bring it back", () => {
+    const editor = editorWith(`<p>One ${image("a@c")} two ${image("b@c")} three ${image("a@c")}${image("a@c")} four</p>`);
+    removeImage(editor, "a@c");
+    expect(editor.getText()).toBe("One  two  three  four");
+    expect([...shownCids(editor.getHTML())]).toEqual(["b@c"]);
+    editor.commands.undo();
+    expect([...shownCids(editor.getHTML())]).toEqual(["b@c"]);
+    editor.destroy();
+  });
+
+  it("Undo brings back an image deleted from the body, until its attachment is removed", () => {
+    const editor = editorWith(`<p>One ${image("a@c")} two ${image("b@c")}</p>`);
+    editor.commands.selectAll();
+    editor.commands.deleteSelection();
+    expect([...shownCids(editor.getHTML())]).toEqual([]);
+    removeImage(editor, "a@c");
+    editor.commands.undo();
+    expect([...shownCids(editor.getHTML())]).toEqual(["b@c"]);
+    editor.destroy();
+
+    const other = editorWith(`<p>One ${image("a@c")} two ${image("b@c")}</p>`);
+    other.commands.selectAll();
+    other.commands.deleteSelection();
+    removeImage(other, "a@c");
+    removeImage(other, "b@c");
+    other.commands.undo();
+    expect([...shownCids(other.getHTML())]).toEqual([]);
+    expect(other.getText()).toContain("One");
+    other.destroy();
+  });
+});
 
 describe("reply and forward", () => {
   it("adds Re: and Fwd: without stacking prefixes", () => {

@@ -16,16 +16,10 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { NOTE_KINDS, startPolling, type Id, type Mailbox, type NoteKind } from "@rustpost/jmap-client";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { jmap } from "../api.ts";
-import { requestErrorMessage } from "../auth/problems.ts";
-import { useAuthLost, useSession } from "../auth/session.tsx";
-import { ComposeProvider } from "../compose/ComposeProvider.tsx";
 import { useCompose } from "../compose/context.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { OutOfOfficeBar } from "../settings/out-of-office/OutOfOfficeBar.tsx";
 import { updateSettings, useSettings } from "../settings/store.ts";
-import { onIdentityChanged } from "../shell/identityEvents.ts";
-import { onNotesRemoved } from "../shell/noteEvents.ts";
 import { useShell } from "../shell/ShellContext.tsx";
 import { Splitter } from "../shell/Splitter.tsx";
 import { useToast } from "../shell/toasts.tsx";
@@ -33,11 +27,12 @@ import { MailActionsProvider, useMailActions } from "./actions.tsx";
 import { CommandBar } from "./CommandBar.tsx";
 import { FolderPane } from "./FolderPane.tsx";
 import { folderLabel, sortMailboxes } from "./folders.tsx";
+import { useMailStore } from "./MailProvider.tsx";
 import { MessageList, type MessageListHandle } from "./MessageList.tsx";
 import { NOTE_TAB_LABELS } from "./noteLabels.ts";
 import { BulkPane, EmptyReadingPane, ReadingPane } from "./ReadingPane.tsx";
 import { shortcutFor } from "./shortcuts.ts";
-import { MailStore, useMailState } from "./store.ts";
+import { useMailState, type MailStore } from "./store.ts";
 import { threadRows } from "./threads.ts";
 
 type NarrowView = "folders" | "list" | "message";
@@ -45,35 +40,27 @@ type NarrowView = "folders" | "list" | "message";
 export default function MailModule() {
   const { i18n } = useLingui();
   const { locale } = useLocale();
-  const { me } = useSession();
-  const authLost = useAuthLost();
-  const toast = useToast();
-
-  const onError = useCallback(
-    (error: unknown) => {
-      if (!authLost(error)) toast(i18n._(requestErrorMessage(error)));
-    },
-    [authLost, toast, i18n],
-  );
-  const [store] = useState(() => new MailStore(jmap, me.accountId));
-  useEffect(() => store.setErrorHandler(onError), [store, onError]);
+  const store = useMailStore();
   const rawMailboxes = useMailState(store, (state) => state.mailboxes);
   const mailboxes = useMemo(() => sortMailboxes(rawMailboxes, locale), [rawMailboxes, locale]);
   const folderName = useCallback((mailbox: Pick<Mailbox, "role" | "name" | "isNotes">) => folderLabel(i18n, mailbox), [i18n]);
 
   useEffect(() => {
-    store.start().catch(store.report);
-    return startPolling({ refresh: () => store.refresh(), onError: store.report });
+    // Back from another module: what was loaded before may be old.
+    if (store.getState().mailboxStatus === "ready") store.refresh().catch(store.report);
+    else store.start().catch(store.report);
+    const stop = startPolling({ refresh: () => store.refresh(), onError: store.report });
+    return () => {
+      stop();
+      // On the way out: coming back, the reading pane asks for them before this effect runs.
+      store.forgetThreads();
+    };
   }, [store]);
-  useEffect(() => onIdentityChanged((identity) => store.applyIdentity(identity)), [store]);
-  useEffect(() => onNotesRemoved(() => store.notesRemoved()), [store]);
 
   return (
-    <ComposeProvider store={store}>
-      <MailActionsProvider store={store} mailboxes={mailboxes} folderName={folderName}>
-        <MailView store={store} mailboxes={mailboxes} folderName={folderName} />
-      </MailActionsProvider>
-    </ComposeProvider>
+    <MailActionsProvider store={store} mailboxes={mailboxes} folderName={folderName}>
+      <MailView store={store} mailboxes={mailboxes} folderName={folderName} />
+    </MailActionsProvider>
   );
 }
 

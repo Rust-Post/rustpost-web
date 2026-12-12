@@ -17,4 +17,13 @@ describe("protected original", () => {
     expect(carried.cid).toMatch(/^[a-zA-Z0-9]+@rustpost$/);
     expect(localParts!.pending).toEqual([expect.objectContaining({ inline: true, cid: carried.cid, previewUrl: carried.url, name: "logo.png" })]);
   });
+
+  it("keeps a signed message that is opened as a draft signed, without a draft marker", () => {
+    const signed = { ...email, security: "smime-signed" } as Email;
+    expect(protectedOriginal(signed, true).protection).toEqual({ sign: true, cryptoType: "smime" });
+    expect(protectedOriginal(signed).protection).toEqual({});
+    storeRead("E1", { encrypted: true, signature: { status: "valid" }, innerHeaders: [], email, parts: [] } as unknown as ReadReport);
+    expect(protectedOriginal(email, true).protection).toEqual({ encrypt: true, cryptoType: "openpgp", sign: true });
+    expect(protectedOriginal(email).protection).toEqual({ encrypt: true, cryptoType: "openpgp" });
+  });
 });

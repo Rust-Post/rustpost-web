@@ -1,5 +1,6 @@
 import type { Identity } from "@rustpost/jmap-client";
-import { describe, expect, it } from "vitest";
+import type { Imported } from "../compose/draft.ts";
+import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { DEMO_KEY_PASSPHRASE } from "../mock/crypto.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
@@ -13,8 +14,8 @@ import { readProtected } from "./reading/pipeline.ts";
 import { saveEncryptedDraft, sendProtected, type ProtectedInput } from "./send.ts";
 import { CryptoStore } from "./store.ts";
 
-async function setup() {
-  const { server, client } = mockClient({ crypto: {} });
+async function setup(options: { canSend?: boolean } = {}) {
+  const { server, client } = mockClient({ crypto: {}, ...options });
   const store = new CryptoStore(client, ACCOUNT_ID, new CryptoClient(), new MemoryKeyStorage());
   await store.load();
   const identity = (await client.call("Identity/get", { accountId: ACCOUNT_ID, ids: null })).list[0] as Identity;
@@ -33,7 +34,6 @@ async function setup() {
     attachments: [],
     drafts: MAILBOX.drafts,
     sent: MAILBOX.sent,
-    previousDraftId: null,
     ...patch,
   });
   const raw = async (blobId: string) => {
@@ -50,7 +50,7 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(await sendProtected(store, message)).toMatchObject({ ok: false, problem: { kind: "locked" } });
     await store.unlock(DEMO_KEY_PASSPHRASE);
     const sent = await sendProtected(store, message);
-    expect(sent).toMatchObject({ ok: true, bccFailed: [] });
+    expect(sent).toMatchObject({ ok: true, failed: [] });
     const calls = server.requests.flatMap((request) => request.methodCalls);
     const imported = calls.find(([name]) => name === "Email/import")!;
     expect(Object.keys((imported[1] as { emails: object }).emails)).toEqual(["d1", "b1"]);
@@ -81,6 +81,208 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     ]);
   }, 60_000);
 
+  it("sends to Bcc recipients only, and keeps the message in Sent", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, failed: [] });
+    const stored = () => server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    await vi.waitFor(() => expect(stored().map((email) => [Object.keys(email.mailboxIds), email.keywords.$draft])).toEqual([[[MAILBOX.sent], undefined]]));
+  }, 60_000);
+
+  it("says so when a message to Bcc recipients only is refused, and leaves nothing behind", async () => {
+    const { server, store, input } = await setup({ canSend: false });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const before = server.emails.length;
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
+    await vi.waitFor(() => expect(server.emails).toHaveLength(before));
+  }, 60_000);
+
+  it("says that a message to a Bcc recipient went out, whatever becomes of its copy in Sent", async () => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const call = store.client.call.bind(store.client);
+    vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => (name === "Email/set" ? new Promise(() => {}) : call(name, args, signal)));
+    expect(await sendProtected(store, input({ to: [], bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it("says that a message was refused, whatever becomes of what it left behind", async () => {
+    const { store, input } = await setup({ canSend: false });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const call = store.client.call.bind(store.client);
+    vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => (name === "Email/set" ? new Promise(() => {}) : call(name, args, signal)));
+    expect(await sendProtected(store, input({}))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
+  }, 60_000);
+
+  it.each(["send", "save"] as const)("reads no more attachments once it is given up (%s)", async (what) => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const late = new AbortController();
+    const first = vi.fn(async () => (late.abort(), new Uint8Array([1])));
+    const second = vi.fn(async () => new Uint8Array([2]));
+    const attachments = [first, second].map((bytes, index) => ({ name: `${index}.pdf`, type: "application/pdf", size: 1, inline: false, bytes }));
+    await (what === "send" ? sendProtected : saveEncryptedDraft)(store, input({ attachments }), late.signal).catch(() => {});
+    expect(first).toHaveBeenCalledWith(late.signal);
+    expect(second).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it.each(["d1", "b1"])("sends nothing when one of its emails cannot be stored (%s)", async (key) => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const call = store.client.call.bind(store.client);
+    vi.spyOn(store.client, "call").mockImplementation((name, args, signal) => {
+      const { emails } = args as { emails?: Record<string, object> };
+      return call(name, (emails ? { ...args, emails: { ...emails, [key]: { ...emails[key], blobId: "gone" } } } : args) as never, signal);
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: false, setError: expect.anything() as unknown });
+    expect(server.submissions).toHaveLength(0);
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+  }, 60_000);
+
+  it("is not sent when another message was sent since it was asked", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    expect(await sendProtected(store, input({}), undefined, "old")).toMatchObject({ ok: false, error: { type: "stateMismatch" } });
+    expect(server.submissions).toHaveLength(0);
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+    expect(await sendProtected(store, input({}), undefined, "s0")).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it.each(["Email/import", "EmailSubmission/set"])("says what may have gone out when there is no answer to %s", async (lost) => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const send = store.client.send.bind(store.client);
+    vi.spyOn(store.client, "send").mockImplementation((calls, signal) => (calls.some(([name]) => name === lost || name === "EmailSubmission/get") ? Promise.reject(new TypeError("network")) : send(calls, signal)));
+    const outcome = await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }));
+    expect(outcome.ok).toBe(false);
+    if (lost === "Email/import") return expect(outcome).not.toHaveProperty("imported");
+    const { imported } = outcome as { imported: Imported };
+    expect(imported.submitted.map(({ to }) => to)).toEqual([["bo@remote.test"], ["cy@remote.test"]]);
+    expect(imported.submitted.findIndex(({ emailId }) => emailId === imported.main)).toBe(0);
+  }, 60_000);
+
+  it("tidies Drafts when the server sent the message and did not", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const batch = store.client.batch.bind(store.client);
+    vi.spyOn(store.client, "batch").mockImplementation(() => {
+      const real = batch();
+      const call = real.call.bind(real);
+      real.call = ((name: never, args: object) => call(name, { ...args, onSuccessUpdateEmail: undefined, onSuccessDestroyEmail: undefined } as never)) as typeof real.call;
+      return real;
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, failed: [] });
+    const stored = () => server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    await vi.waitFor(() => expect(stored().map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.sent]]));
+  }, 60_000);
+
+  it("does not go out in the clear when Encrypt was turned on meanwhile", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const methods = () => server.requests.flatMap((request) => request.methodCalls).map(([name]) => name);
+    expect(await sendProtected(store, input({ encrypt: false, encryptNow: () => true }))).toMatchObject({ ok: false });
+    expect(methods()).not.toContain("Email/import");
+    // Turned on while it was stored.
+    const late = vi.fn(() => methods().includes("Email/import"));
+    expect(await sendProtected(store, input({ encrypt: false, encryptNow: late }))).toMatchObject({ ok: false });
+    expect(methods()).toContain("Email/import");
+    expect(server.submissions).toHaveLength(0);
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-signed" && email.mailboxIds[MAILBOX.drafts])).toEqual([]));
+    expect(await sendProtected(store, input({ encrypt: false, encryptNow: () => false }))).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it("moves the message to Sent with the folders as they are by then, or says that it could not", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    // Sent was gone when the message was put together.
+    const notMoved = vi.fn();
+    expect(await sendProtected(store, input({ sent: "Mgone", folders: () => ({ drafts: MAILBOX.drafts, sent: MAILBOX.sent }), notMoved }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.sent])).toHaveLength(1));
+    expect(await sendProtected(store, input({ sent: "Mgone", folders: () => ({ drafts: MAILBOX.drafts, sent: "Mgone" }), notMoved }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(notMoved).toHaveBeenCalledTimes(1));
+    // A Sent folder that turns up while it is sent.
+    expect(await sendProtected(store, input({ sent: undefined, folders: () => ({ drafts: MAILBOX.drafts, sent: MAILBOX.sent }), notMoved }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(server.emails.filter((email) => email.security === "pgp-encrypted" && email.mailboxIds[MAILBOX.sent])).toHaveLength(2));
+    expect(notMoved).toHaveBeenCalledTimes(1);
+    // Without a Sent folder, after reading the folders again.
+    const refreshFolders = vi.fn(async () => {});
+    expect(await sendProtected(store, input({ sent: undefined, folders: () => ({ drafts: MAILBOX.drafts, sent: undefined }), notMoved, refreshFolders }))).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(notMoved).toHaveBeenCalledTimes(2));
+    expect(refreshFolders).toHaveBeenCalled();
+  }, 60_000);
+
+  it("gives up tidying after some time, also while it waits for the session", async () => {
+    const { store, input } = await setup({ canSend: false });
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    const send = store.client.send.bind(store.client);
+    let session: ReturnType<typeof vi.spyOn> | undefined;
+    vi.spyOn(store.client, "send").mockImplementation(async (calls, signal) => {
+      const result = await send(calls, signal);
+      if (calls.some(([name]) => name === "EmailSubmission/set")) {
+        // The session changed with this answer, and cannot be fetched.
+        store.client.forgetSession();
+        session = vi.spyOn(store.client.http, "get").mockImplementation(() => new Promise(() => {}));
+      }
+      return result;
+    });
+    expect(await sendProtected(store, input({}))).toMatchObject({ ok: false, setError: { type: "forbiddenToSend" } });
+    await vi.waitFor(() => expect(session).toHaveBeenCalledWith("/jmap/session", limit.signal));
+    timeout.mockRestore();
+  }, 60_000);
+
+  it("looks up no keys once it is given up", async () => {
+    const { store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const late = new AbortController();
+    const lookup = vi.spyOn(store, "lookup");
+    vi.spyOn(store, "loadPeers").mockImplementation(async () => late.abort());
+    await sendProtected(store, input({}), late.signal).catch(() => {});
+    expect(lookup).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it.each(["send", "save"] as const)("asks nothing more of the server once it is given up (%s)", async (what) => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const run = what === "send" ? sendProtected : saveEncryptedDraft;
+    const imports = () => server.requests.flatMap((request) => request.methodCalls).filter(([name]) => name === "Email/import").length;
+    const upload = store.client.upload.bind(store.client);
+    const uploads = vi.spyOn(store.client, "upload");
+
+    // Given up while it uploads: the upload can still arrive, the message is not stored.
+    const late = new AbortController();
+    uploads.mockImplementationOnce(async (body, type) => {
+      const answer = await upload(body, type);
+      late.abort();
+      return answer;
+    });
+    await run(store, input({ sign: false }), late.signal).catch(() => {});
+    expect(uploads.mock.calls[0]![2]?.signal).toBe(late.signal);
+    expect(imports()).toBe(0);
+
+    // Given up before that: it does not even upload.
+    uploads.mockClear();
+    await run(store, input({ sign: false }), AbortSignal.abort()).catch(() => {});
+    expect(uploads).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it("says whom it did not go out to when only the copies for Bcc did, and does not call it a failure", async () => {
+    const { server, store, input } = await setup();
+    await store.unlock(DEMO_KEY_PASSPHRASE);
+    const batch = store.client.batch.bind(store.client);
+    vi.spyOn(store.client, "batch").mockImplementation(() => {
+      const real = batch();
+      const call = real.call.bind(real);
+      // The server takes the copy for Bcc only.
+      real.call = ((name: string, args: { create?: Record<string, object> }) =>
+        call(name as never, (name === "EmailSubmission/set" ? { ...args, create: { ...args.create, s1: { ...args.create!.s1, identityId: "nobody" } } } : args) as never)) as typeof real.call;
+      return real;
+    });
+    expect(await sendProtected(store, input({ bcc: [{ name: null, email: "cy@remote.test" }] }))).toMatchObject({ ok: true, failed: ["bo@remote.test"] });
+    const stored = () => server.emails.filter((email) => email.security === "pgp-encrypted" && (email.mailboxIds[MAILBOX.drafts] || email.mailboxIds[MAILBOX.sent]));
+    await vi.waitFor(() => expect(stored().map((email) => Object.keys(email.mailboxIds))).toEqual([[MAILBOX.sent]]));
+  }, 60_000);
+
   it("stops for recipients without a key and for a changed key", async () => {
     const { store, input } = await setup();
     await store.unlock(DEMO_KEY_PASSPHRASE);
@@ -108,14 +310,15 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     expect(report.signature).toMatchObject({ status: "valid", matchesFrom: true });
   }, 60_000);
 
-  it("saves an encrypted draft to the sender only, replacing the previous one, and reads it back", async () => {
+  it("saves an encrypted draft to the sender only, leaving the previous one alone, and reads it back", async () => {
     const { server, store, input, raw } = await setup();
     const first = await saveEncryptedDraft(store, input({ sign: false }));
     expect(first.ok).toBe(true);
-    const second = await saveEncryptedDraft(store, input({ sign: false, subject: "Door code (v2)", previousDraftId: first.ok ? first.draftId : null }));
+    const second = await saveEncryptedDraft(store, input({ sign: false, subject: "Door code (v2)" }));
     if (!second.ok) throw new Error("not saved");
     const drafts = server.emails.filter((email) => email.mailboxIds[MAILBOX.drafts] && email.security === "pgp-encrypted");
-    expect(drafts.map((email) => email.id)).toEqual([second.draftId]);
+    // What becomes of the previous version is up to the draft controller.
+    expect(drafts.map((email) => email.id)).toEqual([second.draftId, first.ok && first.draftId]);
     expect(drafts[0]!.keywords).toMatchObject({ $draft: true });
     const bytes = await raw(drafts[0]!.blobId);
     expect(fromUtf8(bytes)).not.toContain("4711");

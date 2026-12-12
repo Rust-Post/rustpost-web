@@ -22,10 +22,12 @@ import { vacationStatus } from "../settings/out-of-office/text.ts";
 import { initials } from "../mail/format.ts";
 import { ADMIN_URL } from "./admin.ts";
 import { useShell } from "./ShellContext.tsx";
+import { useSignOut } from "./useSignOut.tsx";
 
 export function AccountMenu() {
   const { t, i18n } = useLingui();
-  const { me, signOut } = useSession();
+  const { me } = useSession();
+  const { signOut, question } = useSignOut();
   const { openSettings } = useShell();
   const outOfOffice = useOutOfOffice();
   const prefs = useCalendarPrefs();
@@ -110,7 +112,7 @@ export function AccountMenu() {
         <MenuItem
           onClick={() => {
             setAnchor(null);
-            void signOut();
+            signOut();
           }}
         >
           <ListItemIcon>
@@ -119,6 +121,7 @@ export function AccountMenu() {
           {t`Sign out`}
         </MenuItem>
       </Menu>
+      {question}
     </>
   );
 }

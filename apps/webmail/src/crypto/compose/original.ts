@@ -34,9 +34,12 @@ export function protectedOriginal(email: Email, isDraft = false): ProtectedOrigi
   const encrypted = ENCRYPTED.has(email.security);
   const read = cachedRead(email.id);
   const type: KeyType = email.security.startsWith("smime") ? "smime" : "openpgp";
-  if (!read?.email) return { email, protection: encrypted ? { encrypt: true, cryptoType: type } : {}, locked: encrypted && isDraft };
+  // A draft without a marker can be a message stored to be sent: what it is, it keeps.
+  const signed = isDraft && (email.security.includes("signed") || Boolean(read?.signature)) ? { sign: true } : {};
+  const kept = (isEncrypted: boolean) => (isEncrypted ? { encrypt: true, cryptoType: type, ...signed } : "sign" in signed ? { ...signed, cryptoType: type } : {});
+  if (!read?.email) return { email, protection: kept(encrypted), locked: encrypted && isDraft };
   const marker = isDraft ? draftMarker(read.innerHeaders) : null;
-  const protection = marker ? { sign: marker.sign, encrypt: marker.encrypt, cryptoType: marker.type } : read.encrypted ? { encrypt: true, cryptoType: type } : {};
+  const protection = marker ? { sign: marker.sign, encrypt: marker.encrypt, cryptoType: marker.type } : kept(read.encrypted);
   const inline = new Map<string, CarriedImage>();
   const pending: Pending = [];
   for (const part of read.parts) {

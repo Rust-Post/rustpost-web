@@ -5,7 +5,7 @@ import Paper from "@mui/material/Paper";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { Email, EmailAddress, EmailBodyPart, Id, Identity } from "@rustpost/jmap-client";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { protectedHooks } from "../crypto/compose/protectedHooks.ts";
 import { protectedOriginal } from "../crypto/compose/original.ts";
@@ -20,35 +20,25 @@ import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
 import { DEFAULT_MAX_UPLOAD, DraftController, newContentId, type DraftAttachment, type DraftFields } from "./draft.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
+import { shownCids } from "./html.ts";
+import { ComposeSessions, type Session } from "./sessions.ts";
 import { initialBody, signatureBlock } from "./signature.ts";
 
-interface Session {
-  key: string;
-  controller: DraftController;
-  initialHtml: string;
-  minimized: boolean;
-  focus: "to" | "body";
-  /** Marked `$answered` or `$forwarded` once sent. */
-  original?: { id: Id; keyword: "$answered" | "$forwarded" };
-  /** The original was encrypted: Encrypt starts on (crypto.md 7.2). */
-  encryptedOriginal?: boolean;
-}
-
-const MAX_OPEN = 3;
 const DOCKED_WIDTH = 560;
-let sessionCounter = 0;
+/** How long opening a composer waits for the images to show in it. */
+const IMAGE_TIMEOUT_MS = 30_000;
 
 /** Downloads a part through the page (same origin, cookie included). */
-async function fetchPart(store: MailStore, part: EmailBodyPart): Promise<Blob> {
+async function fetchPart(store: MailStore, part: EmailBodyPart, signal?: AbortSignal): Promise<Blob> {
   const url = part.blobId ? store.downloadUrl(part.blobId, part.name, part.type) : null;
   if (!url) throw new Error("no download url");
-  const response = await fetch(url, { credentials: "same-origin" });
+  const response = await fetch(url, { credentials: "same-origin", signal });
   if (!response.ok) throw new Error(`download failed: ${response.status}`);
   const blob = await response.blob();
   return blob.type === part.type ? blob : new Blob([blob], { type: part.type });
 }
 
-/** Composers for the whole mail module: docked windows, maximized, or full screen on phones. */
+/** Composers for the whole shell: docked windows, maximized, or full screen on phones. */
 export function ComposeProvider({ store, children, extraSources = [] }: { store: MailStore; children: ReactNode; extraSources?: AddressSource[] }) {
   const { t } = useLingui();
   const { locale } = useLocale();
@@ -57,7 +47,19 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   const toast = useToast();
   const settings = useSettings();
   const identities = useMailState(store, (state) => state.identities);
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const [composers] = useState(() => new ComposeSessions());
+  const sessions = useSyncExternalStore(composers.subscribe, composers.getState);
+  useEffect(() => () => composers.dispose(), [composers]);
+  useEffect(() => {
+    // The browser asks before it leaves a page where something would be lost.
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!composers.unsaved()) return;
+      event.preventDefault();
+      event.returnValue = true; // Chrome before 119 asks only for this.
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [composers]);
 
   const contacts = useMemo(() => new ContactsSource(store.client), [store]);
   const book = useMemo(
@@ -84,27 +86,30 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       accountId: store.accountId,
       mailbox: (role: "drafts" | "sent") => store.mailboxByRole(role)?.id,
       identities: () => store.getState().identities,
+      prepare: async () => {
+        if (store.getState().identities.length === 0) await store.loadIdentities();
+        if (!store.mailboxByRole("drafts")) await store.reloadMailboxes();
+      },
       maxUploadBytes:
         Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
       onSaved: () => store.touched(),
+      onNotMoved: () => toast(t`The message was sent, but it is still in Drafts.`, { lasting: true }),
+      refreshFolders: (signal: AbortSignal) => store.reloadMailboxes(signal),
       protected: protectedHooks(store.client, store.accountId, (role) => store.mailboxByRole(role)?.id),
-      download: async (blobId: Id, name: string, type: string) => fetchPart(store, { partId: null, blobId, size: 0, name, type, charset: null, disposition: null, cid: null }),
+      download: async (blobId: Id, name: string, type: string, signal?: AbortSignal) => fetchPart(store, { partId: null, blobId, size: 0, name, type, charset: null, disposition: null, cid: null }, signal),
     }),
-    [store],
+    [store, toast, t],
   );
 
   const open = useCallback(
     (fields: Partial<DraftFields> & { draftId?: Id | null }, html: string, focus: "to" | "body", original?: Session["original"], pending: Parameters<DraftController["addPending"]>[0] = []) => {
       const controller = new DraftController(environment(), { ...fields, html });
-      if (pending.length > 0) controller.addPending(pending);
-      const session: Session = { key: `s${++sessionCounter}`, controller, initialHtml: html, minimized: false, focus, original, encryptedOriginal: Boolean(fields.encrypt && original) };
-      setSessions((current) => {
-        // Older windows fold away so the new one has room.
-        const folded = current.map((other) => ({ ...other, minimized: true }));
-        return [...folded, session].slice(-MAX_OPEN);
-      });
+      // An inline image that the body does not show is listed, or nobody would know of it.
+      const shown = shownCids(html);
+      if (pending.length > 0) controller.addPending(pending.map((part) => (part.inline && !shown.has(part.cid ?? "") ? { ...part, inline: false, cid: undefined } : part)));
+      void composers.add({ controller, initialHtml: html, focus, original, encryptedOriginal: Boolean(fields.encrypt && original) }, () => toast(t`Draft saved in Drafts`));
     },
-    [environment],
+    [environment, composers, toast, t],
   );
 
   const loadIdentities = useCallback(async (): Promise<Identity[]> => {
@@ -125,14 +130,18 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       await Promise.all(
         referenced.map(async (part) => {
           try {
-            const blob = await fetchPart(store, part);
+            // The composer opens only with these in it.
+            const blob = await fetchPart(store, part, AbortSignal.timeout(IMAGE_TIMEOUT_MS));
             const received = stripCid(part.cid ?? "");
             const previewUrl = URL.createObjectURL(blob);
             const cid = newContentId();
             inline.set(received.toLowerCase(), { url: previewUrl, cid });
             pending.push({ name: part.name ?? received, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
-          } catch {
-            // The image is left out of the quote.
+          } catch (error) {
+            // It cannot be shown in the body, so it is listed as a file that failed: the message waits until the person has seen it.
+            const bytes = Promise.reject(error);
+            bytes.catch(() => {}); // Read only when all parts are in.
+            pending.push({ name: part.name ?? stripCid(part.cid ?? ""), type: part.type, size: part.size, bytes });
           }
         }),
       );
@@ -209,13 +218,9 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         });
       },
       editDraft: (id) => {
-        const existing = sessions.find((session) => session.controller.getState().draftId === id);
-        if (existing) {
-          setSessions((current) => current.map((session) => ({ ...session, minimized: session.key !== existing.key })));
-          return;
-        }
-        store.forgetMessage(id);
-        void Promise.all([loadIdentities(), store.loadMessage(id)]).then(async ([identitiesList, loaded]) => {
+        void composers.openDraft(id, async () => {
+          store.forgetMessage(id);
+          const [identitiesList, loaded] = await Promise.all([loadIdentities(), store.loadMessage(id)]);
           if (!loaded) return;
           // An encrypted draft is restored from its decrypted content (crypto.md 5.6).
           const { email, protection, localParts, locked } = protectedOriginal(loaded, true);
@@ -245,22 +250,12 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
           );
         });
       },
+      unsaved: () => composers.unsaved(),
     };
-  }, [loadIdentities, open, store, t, locale, carryParts, sessions, toast]);
-
-  const remove = (key: string) =>
-    setSessions((current) => {
-      const session = current.find((candidate) => candidate.key === key);
-      session?.controller.releasePreviews();
-      return current.filter((candidate) => candidate.key !== key);
-    });
+  }, [loadIdentities, open, store, t, locale, carryParts, composers, toast]);
 
   // One window open at a time; the others stay folded along the bottom.
-  const toggleMinimized = (key: string) =>
-    setSessions((current) => {
-      const opening = current.find((session) => session.key === key)?.minimized ?? false;
-      return current.map((session) => (session.key === key ? { ...session, minimized: !session.minimized } : opening ? { ...session, minimized: true } : session));
-    });
+  const toggleMinimized = (key: string) => composers.toggle(key);
 
   const maximized = settings.composeMode === "maximized";
   const visible = sessions.filter((session) => !session.minimized);
@@ -280,14 +275,15 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       repliesToEncrypted={session.encryptedOriginal}
       onToggleMinimized={() => toggleMinimized(session.key)}
       onToggleMaximized={() => updateSettings({ composeMode: maximized ? "docked" : "maximized" })}
-      onClosed={(outcome) => {
-        remove(session.key);
+      onClosed={(outcome, settled) => {
+        composers.remove(session.key, settled);
         if (outcome === "saved") toast(t`Draft saved in Drafts`);
-        if (outcome === "discarded") toast(t`Draft discarded`);
       }}
-      onSent={() => {
-        remove(session.key);
-        toast(t`Message sent`);
+      onSent={(stays) => {
+        if (!stays) {
+          composers.remove(session.key, session.controller.settled);
+          toast(t`Message sent`);
+        }
         if (session.original) void store.markOriginal(session.original.id, session.original.keyword);
         store.touched();
         // The server sends through a queue: mail to oneself (or a colleague's

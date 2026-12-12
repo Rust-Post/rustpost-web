@@ -55,10 +55,10 @@ export const SHORTCUT_KEYS = {
   contextMenu: "Shift+F10",
 } as const;
 
-/** Elements where letters are text, not shortcuts. */
+/** Elements where letters are text, not shortcuts. All of a composer counts: it is open over any module. */
 export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
+  if (target.isContentEditable || target.closest("[data-composer]")) return true;
   const tag = target.tagName;
   if (tag === "TEXTAREA" || tag === "SELECT") return true;
   if (tag === "INPUT") {

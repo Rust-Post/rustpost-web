@@ -99,7 +99,10 @@ export function RichEditor({ initialHtml, label, placeholder, onChange, onImages
         return true;
       },
     },
-    onUpdate: ({ editor: current }) => callbacks.current.onChange(current.getHTML()),
+    onUpdate: ({ editor: current, transaction }) => {
+      // Without a change in it, the editor only tidied up the body on its own (a last empty paragraph, on focus).
+      if (transaction.docChanged) callbacks.current.onChange(current.getHTML());
+    },
   });
 
   useEffect(() => {
