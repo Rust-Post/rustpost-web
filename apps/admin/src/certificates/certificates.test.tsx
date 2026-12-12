@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LETS_ENCRYPT_STAGING, tlsApi } from "../api/tls.ts";
 import { timing } from "./controller.ts";
@@ -30,6 +31,16 @@ async function open(prepare?: (server: MockAdminServer) => void, intercept?: (ur
 function lastBody(fetchMock: ReturnType<typeof renderApp>["fetchMock"], method: string, path: string): unknown {
   const call = fetchMock.mock.calls.filter(([url, init]) => String(url) === path && (init?.method ?? "GET") === method).at(-1);
   return call ? JSON.parse(String(call[1]?.body)) : undefined;
+}
+
+/**
+ * Puts `text` in a field in one paste: typing a PEM block key by key
+ * renders the form once per key, which CI runners take seconds over.
+ */
+async function fill(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string): Promise<void> {
+  await user.clear(field);
+  await user.click(field);
+  await user.paste(text);
 }
 
 describe("certificates page", () => {
@@ -266,16 +277,15 @@ describe("certificates page", () => {
     const cert = within(form).getByLabelText("Certificate chain (PEM)");
     const key = within(form).getByLabelText("Private key (PEM)");
     // The server's reason for refusing comes with the message.
-    await user.type(cert, "-----BEGIN CERTIFICATE-----\nexpired\n-----END CERTIFICATE-----");
-    await user.type(key, "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
+    await fill(user, cert, "-----BEGIN CERTIFICATE-----\nexpired\n-----END CERTIFICATE-----");
+    await fill(user, key, "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
     const refused = await within(form).findByRole("alert");
     expect(refused).toHaveTextContent("The server refused the certificate.");
     expect(refused).toHaveTextContent("the certificate expired on 2026-11-30T00:00:00Z");
 
     // Another key while a TLSA record is published: the server warns, and the console asks.
-    await user.clear(cert);
-    await user.type(cert, "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
+    await fill(user, cert, "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
     let dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
     expect(dialog).toHaveTextContent("Nothing was changed yet.");
@@ -448,8 +458,8 @@ describe("certificates page", () => {
       return problem(504, "server.error");
     });
     const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
-    await user.type(within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
-    await user.type(within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
     const dialog = await screen.findByRole("dialog", { name: "Replace the key that DANE names?" });
     lose = true;
