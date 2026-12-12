@@ -25,14 +25,18 @@ import type { AcmeSettings, Preflight, TlsState } from "../api/tls.ts";
  *    the warning, and only with the exact certificate and key that got the
  *    `tls.dane_key_change` answer. The confirmation is asked for until it is
  *    cancelled or the next upload ends, whatever its answer.
- * 5. Every request ends: each has a time limit, and `stop()` cancels every
+ * 5. Every request ends: each has a time limit (longer for saving the ACME
+ *    settings, which the server caps at 25 s, so its own answer arrives
+ *    first), and `stop()` cancels every
  *    pending request and timer. After `stop()` nothing changes and nothing
  *    is sent until `start()`.
  * 6. Only the latest DNS check counts. Starting a check cancels the one
  *    before; an answer of an older check is never shown.
  * 7. While an order runs (any phase between ordering and installing) or a
  *    renewal was asked for, the state is read again every few seconds, so
- *    the page follows it without a reload; otherwise it is not polled.
+ *    the page follows it without a reload; otherwise it is not polled. A
+ *    hidden page is not polled either; it reads at once when it is shown
+ *    again while an order runs.
  */
 
 export type Mutation =
@@ -64,6 +68,8 @@ export const realClock: Clock = {
 export const timing = {
   /** The time limit of every request, in ms. */
   requestMs: 30_000,
+  /** The time limit of saving the ACME settings, which reads the authority's directory and account. */
+  acmeMs: 45_000,
   /** Between reads while an order runs, in ms. */
   pollMs: 5_000,
 };
@@ -136,6 +142,7 @@ export class TlsController {
   #change: Pending | null = null;
   #check: Pending | null = null;
   #poll: unknown = null;
+  #hidden = false;
 
   constructor(io: TlsIo, clock: Clock = realClock) {
     this.#io = io;
@@ -167,6 +174,14 @@ export class TlsController {
     this.#read = this.#change = this.#check = null;
     if (this.#poll !== null) this.#clock.clearTimeout(this.#poll);
     this.#poll = null;
+  };
+
+  /** The page became visible or hidden (rule 7). */
+  setVisible = (visible: boolean): void => {
+    if (visible !== this.#hidden) return;
+    this.#hidden = !visible;
+    if (this.#hidden) return this.#clearPoll();
+    if (!this.#read && !this.#change && orderActive(this.#state.tls)) this.refresh();
   };
 
   /** Reads the state again, unless a read or a change is on its way (rule 2). */
@@ -204,7 +219,7 @@ export class TlsController {
       this.#read = null;
     }
     this.#clearPoll();
-    const pending = this.#begin();
+    const pending = this.#begin(mutation.kind === "acme" ? timing.acmeMs : timing.requestMs);
     this.#change = pending;
     this.#set({ busy: mutation.kind, failure: null, loading: false });
     return this.#limit(pending, this.#io.mutate(mutation, pending.controller.signal)).then(
@@ -274,7 +289,7 @@ export class TlsController {
     );
   };
 
-  #begin(): Pending {
+  #begin(limitMs = timing.requestMs): Pending {
     const controller = new AbortController();
     let expire: (error: Error) => void = () => {};
     const expired = new Promise<never>((_resolve, reject) => {
@@ -283,7 +298,7 @@ export class TlsController {
     const timer = this.#clock.setTimeout(() => {
       expire(new RequestTimeout());
       controller.abort();
-    }, timing.requestMs);
+    }, limitMs);
     const cancel = () => expire(new DOMException("The request was cancelled", "AbortError"));
     return { controller, timer, expired, cancel };
   }
@@ -312,7 +327,7 @@ export class TlsController {
 
   /** Rule 7: poll while an order runs. Called once nothing is on its way. */
   #schedulePoll(): void {
-    if (!orderActive(this.#state.tls)) return;
+    if (this.#hidden || !orderActive(this.#state.tls)) return;
     this.#poll = this.#clock.setTimeout(() => {
       this.#poll = null;
       this.refresh();

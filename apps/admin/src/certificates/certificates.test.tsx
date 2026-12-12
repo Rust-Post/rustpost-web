@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LETS_ENCRYPT_STAGING } from "../api/tls.ts";
+import { LETS_ENCRYPT_STAGING, tlsApi } from "../api/tls.ts";
 import { TLSA_NEXT, TLSA_SERVED } from "../mock/dns.ts";
 import { MockAdminServer } from "../mock/server.ts";
 import { problem, renderApp } from "../test/renderApp.tsx";
@@ -304,12 +304,79 @@ describe("certificates page", () => {
     expect(server.tls.keys.next).toBeNull();
   });
 
-  it("doesn't send a ticked name the page no longer offers (found in review)", async () => {
-    const { user, fetchMock } = await open((server) => server.tls.acme!.names.push("autoconfig.gone.example"));
+  it("keeps saved names of hosted domains, and says which names of gone domains it drops (review D5)", async () => {
+    const { user, fetchMock } = await open((server) => server.tls.acme!.names.push("webmail.example.org", "autoconfig.gone.example"));
     const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    const exampleOrg = within(form).getByRole("group", { name: "example.org" });
+    expect(within(exampleOrg).getByRole("checkbox", { name: "webmail.example.org" })).toBeChecked();
+    expect(within(form).getByRole("note")).toHaveTextContent("No longer on the list: autoconfig.gone.example.");
     await user.click(within(form).getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
-    expect((lastBody(fetchMock, "PUT", "/api/admin/tls/acme") as { names: string[] }).names).not.toContain("autoconfig.gone.example");
+    const names = (lastBody(fetchMock, "PUT", "/api/admin/tls/acme") as { names: string[] }).names;
+    expect(names).toContain("webmail.example.org");
+    expect(names).not.toContain("autoconfig.gone.example");
+  });
+
+  it("shows the server's field errors on the challenge and the key type (review D1)", async () => {
+    const { user } = await open(undefined, (url, init) =>
+      url.endsWith("/api/admin/tls/acme") && init.method === "PUT"
+        ? problem(422, "request.invalid", { errors: [{ field: "challenge", code: "challenge.unavailable" }, { field: "keyType", code: "value.invalid" }] })
+        : null,
+    );
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    const challenge = within(form).getByRole("group", { name: "How the authority checks the names" });
+    expect(await within(challenge).findByText("This way of checking isn't available on this server.")).toBeInTheDocument();
+    expect(within(within(form).getByRole("group", { name: "Kind of key" })).getByText("This value isn't valid.")).toBeInTheDocument();
+  });
+
+  it("puts a field error of a field not on screen into the alert (review D1)", async () => {
+    const { user } = await open(undefined, (url, init) =>
+      url.endsWith("/api/admin/tls/acme") && init.method === "PUT" ? problem(422, "request.invalid", { errors: [{ field: "directory", code: "url.invalid" }] }) : null,
+    );
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Some of the values aren't valid.");
+  });
+
+  it("marks both EAB fields when the server refuses the EAB key (review D2)", async () => {
+    const { user } = await open(undefined, (url, init) =>
+      url.endsWith("/api/admin/tls/acme") && init.method === "PUT" ? problem(422, "request.invalid", { errors: [{ field: "eab", code: "value.invalid" }] }) : null,
+    );
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("radio", { name: /Another ACME authority/ }));
+    await user.type(within(form).getByLabelText("Directory address"), "https://acme.example.net/directory");
+    await user.type(within(form).getByLabelText("EAB key ID"), "kid");
+    await user.type(within(form).getByLabelText("EAB HMAC key"), "bad");
+    await user.click(within(form).getByRole("checkbox", { name: "I accept the terms of service of this certificate authority" }));
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByText("This value isn't valid.")).toBeInTheDocument();
+    expect(within(form).getByLabelText("EAB key ID")).toHaveAttribute("aria-invalid", "true");
+    expect(within(form).getByLabelText("EAB HMAC key")).toHaveAttribute("aria-invalid", "true");
+    expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("explains a renewal refused because the certificate is no longer automatic (review D6)", async () => {
+    const { user, server } = await open();
+    server.tls.selfSigned();
+    await user.click(within(region("Automatic certificate (ACME)")).getByRole("button", { name: "Renew now" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The certificate isn't automatic now, so there is nothing to renew.");
+  });
+
+  it("shows no TLSA value the server doesn't know, and assumes no authority it didn't send (review D7)", async () => {
+    const { user, requests } = await open((server) => {
+      server.tls.keys.current!.tlsa = null;
+      server.tls.keys.next = { keyType: "ecdsa-p256", tlsa: null, createdAt: "2026-12-01T00:00:00Z", firstSeenInDns: null, switchAllowedAt: null };
+      server.tls.acme!.directory = null;
+    });
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument();
+    expect(within(region("Key rotation")).getAllByText("The server can't tell this key's TLSA record yet. Reload the page later.")).toHaveLength(2);
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    for (const radio of within(within(form).getByRole("group", { name: "Certificate authority" })).getAllByRole("radio")) expect(radio).not.toBeChecked();
+    const sent = requests().length;
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(within(form).getByText("Choose a certificate authority.")).toBeInTheDocument();
+    expect(requests()).toHaveLength(sent);
   });
 
   it("closes the discard dialog when the key is gone although the answer was lost (found in review)", async () => {
@@ -449,5 +516,17 @@ describe("certificate expiry on the overview", () => {
     await screen.findByText("Version");
     expect(requests().some((request) => request.includes("/api/admin/tls"))).toBe(false);
     expect(screen.queryByText(/The server's certificate/)).not.toBeInTheDocument();
+  });
+});
+
+describe("certificate API client", () => {
+  it("checks many names in batches the server accepts, and merges the answers (review D3)", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => server.handle(String(input), init).then((answer) => answer ?? new Response(null, { status: 404 })));
+    const names = Array.from({ length: 30 }, (_, index) => ["autoconfig", "autodiscover", "mta-sts", "openpgpkey"].map((label) => `${label}.d${index}.example.org`)).flat();
+    const answer = await tlsApi.preflight(names);
+    expect(answer.results.map((result) => result.name)).toEqual(names);
+    expect(answer.hostnameAddresses).toEqual(["192.0.2.10", "2001:db8::10"]);
   });
 });

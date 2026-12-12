@@ -29,6 +29,9 @@ export type MockTlsAnswer =
 const DAY = 86_400_000;
 const ACTIVE = ["ordering", "authorizing", "finalizing", "downloading", "installing"];
 const HOSTNAME_ADDRESSES = ["192.0.2.10", "2001:db8::10"];
+/** The most names the server takes in one request. */
+const MAX_NAMES = 99;
+const HOST_NAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const OTHER_TLSA = `3 1 1 ${"7e".repeat(32)}`;
 
 const iso = (time: number) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -216,11 +219,11 @@ export class MockTls {
     if (!Array.isArray(body.names) || body.names.some((name) => typeof name !== "string")) {
       return { status: 422, code: "request.invalid", errors: [{ field: "names", code: "value.invalid" }] };
     }
+    if (body.names.length > MAX_NAMES) return { status: 422, code: "request.invalid", errors: [{ field: "names", code: "names.too_many" }] };
     return { status: 200, body: { results: (body.names as string[]).map(lookup), hostnameAddresses: HOSTNAME_ADDRESSES } };
   }
 
   #setAcme(body: Json): MockTlsAnswer {
-    if (body.agreeTerms !== true) return { status: 422, code: "acme.terms", detail: "the terms of service must be agreed to" };
     const errors: FieldError[] = [];
     const directory = typeof body.directory === "string" ? body.directory : "";
     let url: URL | null = null;
@@ -229,23 +232,34 @@ export class MockTls {
     } catch {
       url = null;
     }
-    if (!url || url.protocol !== "https:") errors.push({ field: "directory", code: directory ? "value.invalid" : "value.required" });
+    if (!url || url.protocol !== "https:") errors.push({ field: "directory", code: directory ? "url.invalid" : "value.required" });
     const contact = body.contact;
     if (contact !== null && contact !== undefined && (typeof contact !== "string" || !/^[^@\s]+@[^@\s]+$/.test(contact))) {
       errors.push({ field: "contact", code: "address.invalid" });
     }
     if (body.challenge !== "tls-alpn-01" && !(body.challenge === "http-01" && this.httpChallengeAvailable)) {
-      errors.push({ field: "challenge", code: "value.invalid" });
+      errors.push({ field: "challenge", code: body.challenge === "http-01" ? "challenge.unavailable" : "value.invalid" });
     }
     if (body.keyType !== "ecdsa-p256" && body.keyType !== "rsa-2048") errors.push({ field: "keyType", code: "value.invalid" });
-    const offered = new Set(this.candidates().flatMap((candidate) => candidate.names));
+    // Any name under a hosted domain, as the server takes.
+    const domains = this.#domains();
     const names = Array.isArray(body.names) ? (body.names as unknown[]) : null;
-    if (!names || names.some((name) => typeof name !== "string" || !offered.has(name))) errors.push({ field: "names", code: "value.invalid" });
+    if (!names) errors.push({ field: "names", code: "value.invalid" });
+    else if (names.length > MAX_NAMES) errors.push({ field: "names", code: "names.too_many" });
+    else {
+      names.forEach((name, index) => {
+        if (typeof name !== "string" || !HOST_NAME.test(name)) errors.push({ field: `names[${index}]`, code: "name.invalid" });
+        else if (!domains.some((domain) => name === domain || name.endsWith(`.${domain}`))) errors.push({ field: `names[${index}]`, code: "name.unknown" });
+      });
+    }
     const eab = body.eab as { keyId?: unknown; hmacKey?: unknown } | null | undefined;
-    if (eab && (typeof eab.keyId !== "string" || !eab.keyId || typeof eab.hmacKey !== "string" || !eab.hmacKey)) {
-      errors.push({ field: "eab.keyId", code: "value.required" });
+    if (eab !== null && eab !== undefined && (typeof eab !== "object" || typeof eab.keyId !== "string" || typeof eab.hmacKey !== "string")) {
+      errors.push({ field: "eab", code: "value.invalid" });
+    } else if (eab && (!eab.keyId || !eab.hmacKey)) {
+      errors.push({ field: "eab", code: "value.required" });
     }
     if (errors.length > 0) return { status: 422, code: "request.invalid", errors };
+    if (body.agreeTerms !== true) return { status: 422, code: "acme.terms", detail: "the terms of service must be agreed to" };
     if (directory.includes("unreachable")) {
       return { status: 502, code: "acme.unreachable", detail: `error sending request for url (${directory}): connection refused` };
     }
@@ -275,7 +289,7 @@ export class MockTls {
 
   #renew(): MockTlsAnswer {
     const acme = this.acme;
-    if (!acme) return { status: 404, code: "not_found" };
+    if (!acme) return { status: 409, code: "tls.not_acme", detail: "the certificate is not from ACME" };
     const now = this.#now();
     this.#orders = this.#orders.filter((time) => time > now - 3_600_000);
     if (this.#orders.length >= 3) {

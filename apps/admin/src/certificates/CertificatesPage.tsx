@@ -47,6 +47,13 @@ const io: TlsIo = {
 function useTlsController() {
   const [controller] = useState(() => new TlsController(io));
   useEffect(() => controller.start(), [controller]);
+  // A hidden tab isn't polled (rule 7).
+  useEffect(() => {
+    const update = () => controller.setVisible(document.visibilityState !== "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [controller]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
 
   // A 401 or 403 may mean the session changed in another tab: the session

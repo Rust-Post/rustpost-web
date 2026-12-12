@@ -547,7 +547,7 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                   label={t`I accept Let's Encrypt's subscriber agreement`}
                 />
                 <Box sx={{ ml: 4 }}>
-                  <Link href={LETS_ENCRYPT_TERMS} target="_blank" rel="noopener noreferrer">
+                  <Link href={acmeReport?.termsOfService ?? LETS_ENCRYPT_TERMS} target="_blank" rel="noopener noreferrer">
                     <Trans>Read the subscriber agreement</Trans>
                   </Link>
                 </Box>
@@ -557,7 +557,16 @@ function Wizard({ api, state }: { api: SetupApi; state: SetupState }) {
                 <Trans>Advanced</Trans>
               </Typography>
               <FormControlLabel
-                control={<Checkbox checked={form.acmeStaging} onChange={(event) => update({ acmeStaging: event.target.checked })} />}
+                control={
+                  <Checkbox
+                    checked={form.acmeStaging}
+                    onChange={(event) => {
+                      update({ acmeStaging: event.target.checked });
+                      // The check was of the other service.
+                      setReports((now) => ({ ...now, tls: undefined }));
+                    }}
+                  />
+                }
                 label={t`Use Let's Encrypt's staging service, to try the setup out. Its certificates are not trusted by anyone.`}
               />
               {acmeReport &&

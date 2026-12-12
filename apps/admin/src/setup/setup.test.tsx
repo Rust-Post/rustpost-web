@@ -260,6 +260,27 @@ describe("setup wizard", () => {
     expect(server.setup.finished?.tls).toEqual({ mode: "acme", contact: null, agreeTerms: true });
   });
 
+  it("links the authority's own terms after a check, and checks again after switching to staging (review)", async () => {
+    const { user } = renderApp({ path: LINK });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 2 of 6: Server and domain" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 3 of 6: Message storage" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 4 of 6: Certificate" });
+    await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
+    await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
+    await user.click(screen.getByRole("button", { name: "Check DNS" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("mail.example.org resolves to 192.0.2.10.");
+    expect(screen.getByRole("link", { name: "Read the subscriber agreement" })).toHaveAttribute(
+      "href",
+      "https://letsencrypt.org/documents/LE-SA-v1.5-February-24-2025.pdf",
+    );
+    await user.click(screen.getByRole("checkbox", { name: /staging service/ }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("is translated into Spanish", async () => {
     renderApp({ path: LINK, locale: "es" });
     expect(await screen.findByRole("heading", { name: "Paso 1 de 6: Base de datos" })).toBeInTheDocument();

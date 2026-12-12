@@ -34,7 +34,14 @@ export function Fact({ label, children }: { label: ReactNode; children: ReactNod
 }
 
 /** A TLSA record's name and value, each with a copy button. */
-export function RecordValue({ name, value, copyName, copyValue }: { name: string; value: string; copyName: string; copyValue: string }) {
+export function RecordValue({ name, value, copyName, copyValue }: { name: string; value: string | null; copyName: string; copyValue: string }) {
+  if (value === null) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        <Trans>The server can't tell this key's TLSA record yet. Reload the page later.</Trans>
+      </Typography>
+    );
+  }
   return (
     <Box sx={{ display: "grid", columnGap: 3, rowGap: 1, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 2fr) minmax(0, 3fr)" } }}>
       <Box sx={{ minWidth: 0 }}>

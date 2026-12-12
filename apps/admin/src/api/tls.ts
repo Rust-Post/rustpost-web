@@ -19,8 +19,8 @@ export interface ServedCertificate {
   notAfter: string;
   /** null for any other kind of key. */
   keyType: KeyType | null | (string & {});
-  /** The `3 1 1` TLSA value of the certificate's key. */
-  tlsa: string;
+  /** The `3 1 1` TLSA value of the certificate's key; null when the server can't tell. */
+  tlsa: string | null;
   selfSigned: boolean;
 }
 
@@ -42,7 +42,7 @@ export interface LeftOutName {
 }
 
 export interface AcmeStatus {
-  directory: string;
+  directory: string | null;
   /** `mailto:` address, or null. */
   contact: string | null;
   challenge: AcmeChallenge | (string & {});
@@ -62,7 +62,7 @@ export interface AcmeStatus {
 
 export interface TlsKey {
   keyType: KeyType | (string & {});
-  tlsa: string;
+  tlsa: string | null;
   createdAt: string;
 }
 
@@ -123,6 +123,9 @@ export interface CertificateUpload {
   confirmKeyChange: boolean;
 }
 
+/** The most names the server checks in one preflight (names.too_many beyond). */
+export const PREFLIGHT_BATCH = 99;
+
 export const LETS_ENCRYPT = "https://acme-v02.api.letsencrypt.org/directory";
 export const LETS_ENCRYPT_STAGING = "https://acme-staging-v02.api.letsencrypt.org/directory";
 /** Let's Encrypt's agreements; the current one is linked from there. */
@@ -137,7 +140,19 @@ export const tlsApi = {
   get: (signal?: AbortSignal) => request<TlsState>("GET", "/api/admin/tls", undefined, signal),
   setAcme: (settings: AcmeSettings, signal?: AbortSignal) => request<TlsState>("PUT", "/api/admin/tls/acme", settings, signal),
   renew: (signal?: AbortSignal) => request<TlsState>("POST", "/api/admin/tls/acme/renew", {}, signal),
-  preflight: (names: string[], signal?: AbortSignal) => request<Preflight>("POST", "/api/admin/tls/preflight", { names }, signal),
+  /** Checks the names in batches the server accepts, and answers as if in one. */
+  preflight: async (names: string[], signal?: AbortSignal): Promise<Preflight> => {
+    const batches: string[][] = [];
+    for (let start = 0; start < names.length; start += PREFLIGHT_BATCH) batches.push(names.slice(start, start + PREFLIGHT_BATCH));
+    if (batches.length === 0) batches.push([]);
+    const answers = await Promise.all(
+      batches.map((batch) => request<Preflight>("POST", "/api/admin/tls/preflight", { names: batch }, signal)),
+    );
+    return {
+      results: answers.flatMap((answer) => answer.results),
+      hostnameAddresses: answers.find((answer) => answer.hostnameAddresses.length > 0)?.hostnameAddresses ?? [],
+    };
+  },
   upload: (upload: CertificateUpload, signal?: AbortSignal) => request<TlsState>("PUT", "/api/admin/tls/upload", upload, signal),
   stageKey: (signal?: AbortSignal) => request<TlsState>("POST", "/api/admin/tls/key/next", {}, signal),
   switchKey: (signal?: AbortSignal) => request<TlsState>("POST", "/api/admin/tls/key/switch", {}, signal),

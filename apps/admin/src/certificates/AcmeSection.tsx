@@ -50,13 +50,18 @@ interface SectionProps {
   controller: TlsController;
 }
 
-type Authority = "letsencrypt" | "staging" | "custom";
+/** `""` while none is chosen: saved settings without a directory. */
+type Authority = "letsencrypt" | "staging" | "custom" | "";
 
 interface AcmeForm {
   authority: Authority;
   url: string;
   contact: string;
   names: string[];
+  /** Saved names under a hosted domain that the page doesn't offer by itself (such as webmail.example.org). */
+  extras: string[];
+  /** Saved names of domains this server no longer hosts: saving drops them. */
+  dropped: string[];
   /** The administrator changed the ticks: a DNS check no longer sets them. */
   touched: boolean;
   challenge: AcmeChallenge;
@@ -66,14 +71,25 @@ interface AcmeForm {
   agreeTerms: boolean;
 }
 
-/** Field names, as the server's field errors name them. */
-type Field = "directory" | "contact" | "names" | "challenge" | "keyType" | "eab.keyId" | "eab.hmacKey" | "agreeTerms";
-const FIELDS: readonly Field[] = ["directory", "contact", "names", "challenge", "keyType", "eab.keyId", "eab.hmacKey", "agreeTerms"];
+/** Field names, as the server's field errors name them (`authority` is the form's own). */
+type Field = "authority" | "directory" | "contact" | "names" | "challenge" | "keyType" | "eab" | "eab.keyId" | "eab.hmacKey" | "agreeTerms";
+const ALWAYS_SHOWN: readonly Field[] = ["contact", "names", "challenge", "keyType", "agreeTerms"];
+const CUSTOM_ONLY: readonly Field[] = ["directory", "eab", "eab.keyId", "eab.hmacKey"];
+
+/** The hosted domain a name belongs to (the longest that matches), or null. */
+function domainOf(name: string, tls: TlsState): string | null {
+  const domains = tls.candidates.map((candidate) => candidate.domain).filter((domain) => name === domain || name.endsWith(`.${domain}`));
+  return domains.sort((a, b) => b.length - a.length)[0] ?? null;
+}
 
 const ADDRESS = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-function authorityOf(directory: string | undefined): Authority {
-  if (!directory || directory === LETS_ENCRYPT) return "letsencrypt";
+function authorityOf(acme: TlsState["acme"]): Authority {
+  if (!acme) return "letsencrypt";
+  const directory = acme.directory;
+  // Saved settings without a directory: the administrator chooses, nothing is assumed.
+  if (!directory) return "";
+  if (directory === LETS_ENCRYPT) return "letsencrypt";
   return directory === LETS_ENCRYPT_STAGING ? "staging" : "custom";
 }
 
@@ -85,26 +101,32 @@ function directoryOf(form: AcmeForm): string {
 
 function initialForm(tls: TlsState): AcmeForm {
   const acme = tls.acme;
-  const authority = authorityOf(acme?.directory);
+  const authority = authorityOf(acme);
+  const saved = acme?.names ?? [];
+  const offered = new Set(tls.candidates.flatMap((candidate) => candidate.names));
+  // Names of a domain still hosted stay, offered or not; others can't be shown under a domain, so they go.
+  const kept = saved.filter((name) => domainOf(name, tls) !== null);
   return {
     authority,
     url: authority === "custom" ? (acme?.directory ?? "") : "",
     contact: (acme?.contact ?? "").replace(/^mailto:/i, ""),
-    // Only names the page offers: a name of a deleted domain can't be unticked.
-    names: (acme?.names ?? []).filter((name) => tls.candidates.some((candidate) => candidate.names.includes(name))),
+    names: kept,
+    extras: kept.filter((name) => !offered.has(name)),
+    dropped: saved.filter((name) => domainOf(name, tls) === null),
     touched: Boolean(acme),
     challenge: acme?.challenge === "http-01" && tls.httpChallengeAvailable ? "http-01" : "tls-alpn-01",
     keyType: acme?.keyType === "rsa-2048" ? "rsa-2048" : "ecdsa-p256",
     eabKeyId: "",
     eabHmacKey: "",
     // Accepted when these settings were saved; asked again for another authority.
-    agreeTerms: Boolean(acme),
+    agreeTerms: Boolean(acme) && authority !== "",
   };
 }
 
 /** Checks the form; answers the settings to send, or what is wrong per field. */
 function validate(form: AcmeForm): { settings: AcmeSettings } | { errors: Partial<Record<Field, MessageDescriptor>> } {
   const errors: Partial<Record<Field, MessageDescriptor>> = {};
+  if (form.authority === "") errors.authority = msg`Choose a certificate authority.`;
   const directory = directoryOf(form);
   if (form.authority === "custom") {
     let url: URL | null = null;
@@ -268,14 +290,18 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const [errors, setErrors] = useState<Partial<Record<Field, MessageDescriptor>>>({});
   const saving = state.busy === "acme";
   const failure = state.failure?.action === "acme" ? state.failure.error : null;
-  const server = failure ? formErrors(failure, FIELDS) : { fields: {} as Record<string, MessageDescriptor>, form: null };
+  // Only fields on screen take the server's field errors; the others go to the alert.
+  const shown = form.authority === "custom" ? [...ALWAYS_SHOWN, ...CUSTOM_ONLY] : ALWAYS_SHOWN;
+  const server = failure ? formErrors(failure, shown) : { fields: {} as Record<string, MessageDescriptor>, form: null };
   const fieldError = (field: Field) => {
     const message = errors[field] ?? server.fields[field];
     return message ? i18n._(message) : undefined;
   };
-  const allNames = tls.candidates.flatMap((candidate) => candidate.names);
+  const namesOf = (domain: string, offered: string[]) => [...offered, ...form.extras.filter((name) => !offered.includes(name) && domainOf(name, tls) === domain)];
+  const allNames = tls.candidates.flatMap((candidate) => namesOf(candidate.domain, candidate.names));
   const preflight = state.preflight;
   const hostnameAddresses = preflight.answer?.hostnameAddresses.join(", ") ?? "";
+  const droppedNames = form.dropped.join(", ");
   const results = new Map((preflight.answer?.results ?? []).map((result) => [result.name, result]));
 
   const update = (patch: Partial<AcmeForm>) => {
@@ -333,8 +359,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   );
 
   const hostname = tls.hostname;
-  const termsLink =
-    form.authority === "custom" ? null : (
+  const letsEncrypt = form.authority === "letsencrypt" || form.authority === "staging";
+  const termsLink = !letsEncrypt ? null : (
       <Link href={LETS_ENCRYPT_TERMS} target="_blank" rel="noopener noreferrer">
         <Trans>Read Let's Encrypt's subscriber agreement</Trans>
       </Link>
@@ -352,6 +378,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
           {radio("staging", t`Let's Encrypt staging`, t`For trying the setup out: higher limits, but its certificates are not trusted by anyone.`)}
           {radio("custom", t`Another ACME authority`, t`Such as ZeroSSL, Google Trust Services or a private step-ca.`)}
         </RadioGroup>
+        {fieldError("authority") && <FormHelperText error>{fieldError("authority")}</FormHelperText>}
       </FormControl>
       {form.authority === "custom" && (
         <Box sx={{ mb: 2, display: "grid", gap: 2 }}>
@@ -376,8 +403,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
               label={t`EAB key ID`}
               value={form.eabKeyId}
               onChange={(event) => update({ eabKeyId: event.target.value })}
-              error={Boolean(fieldError("eab.keyId"))}
-              helperText={fieldError("eab.keyId")}
+              error={Boolean(fieldError("eab.keyId") ?? fieldError("eab"))}
+              helperText={fieldError("eab.keyId") ?? fieldError("eab")}
               disabled={saving}
               autoComplete="off"
               slotProps={{ htmlInput: { dir: "ltr", spellCheck: false, autoCapitalize: "none" } }}
@@ -387,7 +414,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
               type="password"
               value={form.eabHmacKey}
               onChange={(event) => update({ eabHmacKey: event.target.value })}
-              error={Boolean(fieldError("eab.hmacKey"))}
+              error={Boolean(fieldError("eab.hmacKey") ?? fieldError("eab"))}
               helperText={fieldError("eab.hmacKey")}
               disabled={saving}
               autoComplete="off"
@@ -425,7 +452,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             <Typography component="p" dir="ltr" sx={{ fontWeight: 600, textAlign: "start" }}>
               {candidate.domain}
             </Typography>
-            {candidate.names.map((name) => {
+            {namesOf(candidate.domain, candidate.names).map((name) => {
               const result = results.get(name);
               return (
                 <Box key={name} sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
@@ -444,6 +471,14 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             })}
           </Box>
         ))}
+        {form.dropped.length > 0 && (
+          <Alert severity="info" role="note" sx={{ mt: 1 }}>
+            <Trans>
+              No longer on the list: <span dir="ltr">{droppedNames}</span>. They belong to domains this server no longer
+              hosts, so saving removes them from the certificate.
+            </Trans>
+          </Alert>
+        )}
         {fieldError("names") && <FormHelperText>{fieldError("names")}</FormHelperText>}
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mt: 1.5 }}>
           <Button variant="outlined" onClick={check} disabled={preflight.busy} startIcon={preflight.busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : null}>
@@ -465,7 +500,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         {preflight.error ? <FailureAlert error={preflight.error} change={false} sx={{ mt: 1.5 }} /> : null}
       </FormControl>
 
-      <FormControl component="fieldset" sx={{ display: "block", mb: 3 }}>
+      <FormControl component="fieldset" sx={{ display: "block", mb: 3 }} error={Boolean(fieldError("challenge"))}>
         <FormLabel component="legend" id={`${id}-challenge`} sx={{ fontWeight: 700, color: "text.primary" }}>
           <Trans>How the authority checks the names</Trans>
         </FormLabel>
@@ -480,9 +515,10 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
             !tls.httpChallengeAvailable,
           )}
         </RadioGroup>
+        {fieldError("challenge") && <FormHelperText>{fieldError("challenge")}</FormHelperText>}
       </FormControl>
 
-      <FormControl component="fieldset" sx={{ display: "block", mb: 3 }}>
+      <FormControl component="fieldset" sx={{ display: "block", mb: 3 }} error={Boolean(fieldError("keyType"))}>
         <FormLabel component="legend" id={`${id}-key`} sx={{ fontWeight: 700, color: "text.primary" }}>
           <Trans>Kind of key</Trans>
         </FormLabel>
@@ -490,6 +526,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
           {radio("ecdsa-p256", t`ECDSA P-256 (recommended)`, t`Small and fast; every current mail server and app supports it.`)}
           {radio("rsa-2048", t`RSA 2048`, t`Only for very old mail servers that don't support ECDSA.`)}
         </RadioGroup>
+        {fieldError("keyType") && <FormHelperText>{fieldError("keyType")}</FormHelperText>}
         {keyTypeChanged && (
           <Alert severity="warning" role="note" sx={{ mt: 1 }}>
             <Trans>Another kind of key means a new key: a published TLSA record stops matching. Use the key rotation steps below instead if you publish one.</Trans>
@@ -501,7 +538,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
         <FormControlLabel
           control={<Checkbox checked={form.agreeTerms} onChange={(event) => update({ agreeTerms: event.target.checked })} disabled={saving} />}
           label={
-            form.authority === "custom" ? (
+            !letsEncrypt ? (
               <Trans>I accept the terms of service of this certificate authority</Trans>
             ) : (
               <Trans>I accept Let's Encrypt's subscriber agreement</Trans>

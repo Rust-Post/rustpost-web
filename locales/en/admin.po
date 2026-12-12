@@ -784,6 +784,10 @@ msgstr "Checking the DNS records…"
 msgid "Checking…"
 msgstr "Checking…"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Choose a certificate authority."
+msgstr "Choose a certificate authority."
+
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 msgid "Choose the user who receives the mail."
 msgstr "Choose the user who receives the mail."
@@ -1520,6 +1524,10 @@ msgstr "Enter an address such as 127.0.0.2, or remove this row."
 msgid "Enter an address such as postmaster@example.org, or leave it empty."
 msgstr "Enter an address such as postmaster@example.org, or leave it empty."
 
+#: apps/admin/src/api/problems.ts
+msgid "Enter an address that starts with https://."
+msgstr "Enter an address that starts with https://."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
 msgstr "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
@@ -1895,8 +1903,12 @@ msgid "It doesn't exist in DNS."
 msgstr "It doesn't exist in DNS."
 
 #: apps/admin/src/api/problems.ts
-msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed."
-msgstr "It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed."
+msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
+msgstr "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
+
+#: apps/admin/src/api/problems.ts
+#~ msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed."
+#~ msgstr "It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "It is tried again after {until}."
@@ -2453,6 +2465,10 @@ msgstr "No domains yet"
 msgid "No lines match"
 msgstr "No lines match"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "No longer on the list: <0>{droppedNames}</0>. They belong to domains this server no longer hosts, so saving removes them from the certificate."
+msgstr "No longer on the list: <0>{droppedNames}</0>. They belong to domains this server no longer hosts, so saving removes them from the certificate."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "No longer signs mail. Keep its record for about a week so mail already sent still verifies, then delete the key and the record."
 msgstr "No longer signs mail. Keep its record for about a week so mail already sent still verifies, then delete the key and the record."
@@ -2627,6 +2643,14 @@ msgstr "One e-mail address, such as name@example.org."
 #: apps/admin/src/api/problems.ts
 msgid "One of the admin roles isn't valid."
 msgstr "One of the admin roles isn't valid."
+
+#: apps/admin/src/api/problems.ts
+msgid "One of the names isn't a valid host name."
+msgstr "One of the names isn't a valid host name."
+
+#: apps/admin/src/api/problems.ts
+msgid "One of the names isn't in a domain this server hosts."
+msgstr "One of the names isn't in a domain this server hosts."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Only a server administrator can change admin roles."
@@ -3871,6 +3895,10 @@ msgstr "The certificate has a different key from the one a published TLSA record
 msgid "The certificate isn't automatic now, so switching only takes effect with the next automatic certificate."
 msgstr "The certificate isn't automatic now, so switching only takes effect with the next automatic certificate."
 
+#: apps/admin/src/api/problems.ts
+msgid "The certificate isn't automatic now, so there is nothing to renew. Set up automatic certificates first."
+msgstr "The certificate isn't automatic now, so there is nothing to renew. Set up automatic certificates first."
+
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The certificate keeps its current key. If you already published the new key's TLSA record, remove it from DNS."
 msgstr "The certificate keeps its current key. If you already published the new key's TLSA record, remove it from DNS."
@@ -4351,6 +4379,10 @@ msgstr "The sending server's address has no reverse DNS name."
 msgid "The sending server's address is on a blocklist."
 msgstr "The sending server's address is on a blocklist."
 
+#: apps/admin/src/certificates/parts.tsx
+msgid "The server can't tell this key's TLSA record yet. Reload the page later."
+msgstr "The server can't tell this key's TLSA record yet. Reload the page later."
+
 #: apps/admin/src/setup/SetupWizard.tsx
 #~ msgid "The server can't write its configuration file <0>{0}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
 #~ msgstr "The server can't write its configuration file <0>{0}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
@@ -4809,6 +4841,10 @@ msgid "This value isn't valid."
 msgstr "This value isn't valid."
 
 #: apps/admin/src/api/problems.ts
+msgid "This way of checking isn't available on this server."
+msgstr "This way of checking isn't available on this server."
+
+#: apps/admin/src/api/problems.ts
 msgid "This would leave you or the server without a server administrator. Ask another server administrator to do it."
 msgstr "This would leave you or the server without a server administrator. Ask another server administrator to do it."
 
@@ -4868,6 +4904,10 @@ msgstr "Too many attempts: the limits of the server and of the authority allow n
 #: apps/admin/src/api/problems.ts
 msgid "Too many attempts. Wait a few minutes and try again."
 msgstr "Too many attempts. Wait a few minutes and try again."
+
+#: apps/admin/src/api/problems.ts
+msgid "Too many names: a certificate holds at most 100, the host name included."
+msgstr "Too many names: a certificate holds at most 100, the host name included."
 
 #: apps/admin/src/setup/messages.ts
 msgid "Too many wrong setup tokens came from this address. Wait a few minutes and try again."
