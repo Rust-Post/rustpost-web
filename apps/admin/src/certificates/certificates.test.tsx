@@ -1262,3 +1262,105 @@ describe("review 4: the overview", () => {
     expect(await screen.findByText(/Automatic renewal should have replaced it by now/)).toBeInTheDocument();
   });
 });
+
+describe("CodeRabbit follow-ups", () => {
+  it("drops EAB values and a terms tick for good when the directory changes, also A → B → A (CodeRabbit 4935132401)", async () => {
+    const { user } = await open((server) => server.tls.selfSigned());
+    const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+    await user.click(within(form).getByRole("radio", { name: /Another ACME authority/ }));
+    await fill(user, within(form).getByLabelText("Directory address"), "https://a.example.net/directory");
+    const terms = () => within(form).getByRole("checkbox", { name: "I accept the terms of service of this certificate authority" });
+    await user.click(terms());
+    await fill(user, within(form).getByLabelText("EAB key ID"), "kid-a");
+    await fill(user, within(form).getByLabelText("EAB HMAC key"), "aG1hYw");
+    await fill(user, within(form).getByLabelText("Directory address"), "https://b.example.net/directory");
+    await fill(user, within(form).getByLabelText("Directory address"), "https://a.example.net/directory");
+    expect(terms()).not.toBeChecked();
+    expect(within(form).getByLabelText("EAB key ID")).toHaveValue("");
+    expect(within(form).getByLabelText("EAB HMAC key")).toHaveValue("");
+  });
+});
+
+describe("CodeRabbit follow-ups: kept edits over newer settings", () => {
+  const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+  const refusedThenKeep = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    await user.click(within(settings()).getByRole("button", { name: /^(Save settings|Use automatic certificates)$/ }));
+    const alert = await within(settings()).findByRole("alert");
+    await user.click(within(alert).getByRole("button", { name: "Keep editing" }));
+  };
+
+  it("doesn't show an EAB key typed for one directory under the directory saved meanwhile", async () => {
+    const { user, server } = await open((server) => (server.tls.acme!.directory = "https://a.example.net/directory"));
+    const form = settings();
+    await fill(user, within(form).getByLabelText("EAB key ID"), "kid-a");
+    await fill(user, within(form).getByLabelText("EAB HMAC key"), "aG1hYw");
+    server.tls.acme!.directory = "https://b.example.net/directory";
+    await refusedThenKeep(user);
+    expect(within(form).getByLabelText("Directory address")).toHaveValue("https://b.example.net/directory");
+    expect(within(form).getByLabelText("EAB key ID")).toHaveValue("");
+  });
+
+  it("doesn't carry a terms tick given for one directory to the one the form shows after Keep editing", async () => {
+    const { user, server } = await open((server) => (server.tls.acme!.directory = "https://a.example.net/directory"));
+    const form = settings();
+    const terms = () => within(form).getByRole("checkbox", { name: /^I accept/ });
+    await user.click(terms());
+    await user.click(terms());
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    // Another administrator uploads a certificate: no ACME settings any more.
+    server.tls.source = "uploaded";
+    server.tls.acme = null;
+    await refusedThenKeep(user);
+    expect(within(form).getByRole("radio", { name: /^Let's Encrypt\s*Free/ })).toBeChecked();
+    expect(terms()).not.toBeChecked();
+  });
+});
+
+describe("CodeRabbit follow-ups: the overview", () => {
+  const NOW = Date.parse("2026-12-11T12:00:00Z");
+  const DAY = 86_400_000;
+  const iso = (time: number) => new Date(time).toISOString();
+  const minutes = async (count: number) => {
+    for (let minute = 0; minute < count; minute += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+    }
+  };
+
+  it("reads again while a warning shows, so a renewal that succeeds later clears it (CodeRabbit 4935080497 a)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    const view = renderApp({ signedInAs: ADMIN, path: "/" });
+    // Renewal was due an hour ago and hasn't happened.
+    Object.assign(view.server.tls.certificate!, { notBefore: iso(NOW - 60 * DAY), notAfter: iso(NOW + 30 * DAY) });
+    view.server.tls.acme!.renewAt = iso(NOW - 3_600_000);
+    expect(await screen.findByText(/Automatic renewal should have replaced it by now/)).toBeInTheDocument();
+    // It succeeds now; the page reads again within a few minutes and the warning goes.
+    Object.assign(view.server.tls.certificate!, { notBefore: iso(NOW), notAfter: iso(NOW + 90 * DAY) });
+    view.server.tls.acme!.renewAt = iso(NOW + 60 * DAY);
+    await minutes(6);
+    await waitFor(() => expect(screen.queryByText(/Automatic renewal should have replaced it by now/)).not.toBeInTheDocument());
+  });
+
+  it("shows no error from a state only a failed read could have confirmed, and says it is old (CodeRabbit 4935080497 b)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    let reads = 0;
+    const view = renderApp({
+      signedInAs: ADMIN,
+      path: "/",
+      intercept: (url) => (url === "/api/admin/tls" && ++reads >= 2 ? problem(503, "server.unavailable") : null),
+    });
+    // A certificate from files: a warning now, an error from two minutes on (7 days left).
+    view.server.tls.managedByFile();
+    view.server.tls.certificate!.notAfter = iso(NOW + 7 * DAY + 120_000);
+    const warning = await screen.findByText(/The server's certificate expires in 8 days/);
+    expect(warning.closest(".MuiAlert-root")).toHaveClass("MuiAlert-colorWarning");
+    await minutes(4);
+    await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2));
+    const alert = (await screen.findByText(/The latest check of the certificate failed/)).closest<HTMLElement>(".MuiAlert-root")!;
+    expect(alert).toHaveClass("MuiAlert-colorWarning");
+    expect(document.querySelector(".MuiAlert-colorError")).toBeNull();
+  });
+});

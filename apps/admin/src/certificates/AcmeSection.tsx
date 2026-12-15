@@ -410,7 +410,10 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const update = (edits: Edits, extra: Partial<Pick<Draft, "ticksAuto" | "eab" | "agreed">> = {}) => {
     setDraft((now) => {
       const current = now ?? newDraft(tls);
-      return { ...current, ...extra, edits: { ...current.edits, ...edits } };
+      const next = { ...current, ...extra, edits: { ...current.edits, ...edits } };
+      // A change of the directory drops what was given for the one before, for good.
+      if (directoryOf(effectiveForm(next, tls)) !== directoryOf(effectiveForm(current, tls))) return { ...next, eab: null, agreed: null };
+      return next;
     });
     setErrors({});
     // The server's verdict was about the values before this edit.

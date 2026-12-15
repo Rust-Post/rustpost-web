@@ -24,8 +24,8 @@ import { LoadError } from "../components/LoadError.tsx";
 import { Surface } from "../components/Surface.tsx";
 import { useLoad } from "../components/useLoad.ts";
 import { useNow } from "../components/useNow.ts";
-import { daysLeft, expiryLevel } from "../certificates/expiry.ts";
-import { formatBytes, formatDate, formatDuration, formatNumber } from "../format.ts";
+import { daysLeft, expiryLevel, type ExpiryLevel } from "../certificates/expiry.ts";
+import { formatBytes, formatDate, formatDateTime, formatDuration, formatNumber } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { WEBMAIL_URL } from "../links.ts";
 import { useLinkProps } from "../router.tsx";
@@ -77,50 +77,61 @@ function InfoRow({ label, children }: { label: ReactNode; children: ReactNode })
   );
 }
 
+const NO_ALERT: ExpiryLevel = "ok";
+
 /**
  * A warning or an error as the served certificate nears its end (see
  * `expiryLevel`: late renewal for automatic ones, 21 and 7 days for the
  * others). Server admins only.
+ *
+ * Rules:
+ * 1. A level is shown only as a read confirmed it: the level at the time of
+ *    the last successful read. When the level due now is another one (a
+ *    threshold passed since), the page reads again at once (at most once a
+ *    minute) before it says so.
+ * 2. While a warning or an error shows, the page reads again every 5, 10,
+ *    20 … 30 minutes (visible page only), so a renewal that succeeds later
+ *    clears it.
+ * 3. A failed read is tried again after 1, 2, 4 … 30 minutes; meanwhile what
+ *    is shown says it is what was known at the last successful read.
  */
 function CertificateExpiry() {
   const { intl } = useLocale();
   const link = useLinkProps();
   const now = useNow(60_000);
-  // A snapshot read before the renewal was due may be out of date by then:
-  // once it is due, read again before calling the renewal late.
-  const [checkpoint, setCheckpoint] = useState("");
-  const tls = useLoad((signal) => tlsApi.get(signal), `tls:${checkpoint}`);
+  const tls = useLoad((signal) => tlsApi.get(signal), "tls");
   const data = tls.data;
-  const renewAt = data?.acme?.renewAt ?? null;
-  const due = renewAt !== null && Date.parse(renewAt) <= now ? renewAt : "";
-  if (due !== checkpoint && due !== "") setCheckpoint(due);
-  // A failed read once the renewal is due is tried again, waiting longer each
-  // time (1, 2, 4 … 30 minutes), while the page is open.
-  const failedAt = useRef<number | null>(null);
-  const attempts = useRef(0);
   const { error: loadError, loading, reload } = tls;
+  // When the data shown was read (to the minute of the page's clock).
+  const [read, setRead] = useState<{ data: typeof data; at: number }>({ data: null, at: 0 });
+  if (data !== read.data) setRead({ data, at: now });
+  const certificate = data?.certificate ?? null;
+  const confirmed = data && certificate ? expiryLevel(certificate, read.at, data) : NO_ALERT;
+  const current = data && certificate ? expiryLevel(certificate, now, data) : NO_ALERT;
+  const attempts = useRef(0);
+  const lastAttempt = useRef(0);
   useEffect(() => {
-    if (loading) return;
-    if (!loadError) {
-      failedAt.current = null;
-      attempts.current = 0;
+    if (loading || !data || document.visibilityState === "hidden") return;
+    let wait: number | null = null;
+    if (loadError) wait = Math.min(2 ** attempts.current, 30) * 60_000;
+    else if (current !== confirmed) wait = now - lastAttempt.current >= 60_000 ? 0 : null;
+    else if (confirmed !== "ok") wait = Math.min(5 * 2 ** attempts.current, 30) * 60_000;
+    if (wait === null) {
+      if (confirmed === "ok" && current === "ok") attempts.current = 0;
       return;
     }
-    if (due === "") return;
-    failedAt.current ??= now;
-    if (now - failedAt.current >= Math.min(2 ** attempts.current, 30) * 60_000) {
+    const since = loadError ? lastAttempt.current : wait === 0 ? 0 : read.at;
+    if (now - since >= wait) {
       attempts.current += 1;
-      failedAt.current = null;
+      lastAttempt.current = now;
       reload();
     }
-  }, [loadError, loading, due, now, reload]);
-  const certificate = data?.certificate;
+  }, [data, loadError, loading, now, current, confirmed, read.at, reload]);
   if (!data || !certificate) return null;
-  const level = expiryLevel(certificate, now, data);
+  const level = confirmed;
   if (level === "ok") return null;
-  // An automatic renewal is late only by a state read after it was due, and
-  // read successfully: after a failed read only the older state is known.
-  if (level === "warning" && data.source === "acme" && (tls.loading || Boolean(tls.error) || checkpoint !== due)) return null;
+  const stale = Boolean(loadError);
+  const readTime = formatDateTime(new Date(read.at).toISOString(), intl);
   const date = formatDate(certificate.notAfter, intl);
   const days = daysLeft(certificate, now);
   const automatic = data.source === "acme";
@@ -149,6 +160,12 @@ function CertificateExpiry() {
         ) : (
           <Trans>Renew or replace it before then.</Trans>
         ))}
+      {stale && (
+        <>
+          {" "}
+          <Trans>The latest check of the certificate failed: this is what was known at {readTime}.</Trans>
+        </>
+      )}
     </Alert>
   );
 }

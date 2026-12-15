@@ -4136,6 +4136,10 @@ msgstr "El último intento falló ({failedAt})."
 msgid "The last attempt failed. The details below say why."
 msgstr "El último intento falló. Los detalles de abajo explican por qué."
 
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "The latest check of the certificate failed: this is what was known at {readTime}."
+msgstr "La última comprobación del certificado falló: esto es lo que se sabía el {readTime}."
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
 msgstr "Los límites permiten el próximo pedido {allowedIn}; «Renovar ahora» vuelve a estar disponible entonces."

@@ -4136,6 +4136,10 @@ msgstr ""
 msgid "The last attempt failed. The details below say why."
 msgstr ""
 
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "The latest check of the certificate failed: this is what was known at {readTime}."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
 msgstr ""
