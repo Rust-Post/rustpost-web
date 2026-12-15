@@ -579,6 +579,14 @@ msgstr "Un bucket S3: AWS o un servicio compatible como Garage, Cloudflare R2 o 
 msgid "Another ACME authority"
 msgstr "Otra autoridad ACME"
 
+#: apps/admin/src/api/problems.ts
+msgid "Another administrator changed these settings meanwhile, so nothing was saved."
+msgstr "Otro administrador cambió estos ajustes mientras tanto, así que no se guardó nada."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
+msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Guardado ahora: directorio {savedDirectory}, contacto {savedContact}, {savedNames} nombres opcionales, {savedKey}."
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
 msgstr "Otro tipo de clave"
@@ -755,8 +763,8 @@ msgid "Certificate"
 msgstr "Certificado"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "certificate authority"
-msgstr "autoridad de certificación"
+#~ msgid "certificate authority"
+#~ msgstr "autoridad de certificación"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Certificate authority"
@@ -866,8 +874,8 @@ msgid "Connected, and the tables are up to date. This database already has {doma
 msgstr "Conectado, y las tablas están al día. Esta base de datos ya tiene {domains} y {users}; lo que configures se añadirá a lo que ya hay."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "contact address"
-msgstr "dirección de contacto"
+#~ msgid "contact address"
+#~ msgstr "dirección de contacto"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -1871,8 +1879,8 @@ msgid "How the blocklist is called in this console."
 msgstr "Cómo se llama la lista de bloqueo en esta consola."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "how the names are checked"
-msgstr "cómo se comprueban los nombres"
+#~ msgid "how the names are checked"
+#~ msgstr "cómo se comprueban los nombres"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "How these lists are used"
@@ -2019,6 +2027,10 @@ msgstr "El correo no deseado nunca se reenvía."
 msgid "KB"
 msgstr "KB"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Keep editing"
+msgstr "Seguir editando"
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Key"
 msgstr "Clave"
@@ -2040,8 +2052,8 @@ msgid "Kind of entry"
 msgstr "Tipo de entrada"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "kind of key"
-msgstr "tipo de clave"
+#~ msgid "kind of key"
+#~ msgstr "tipo de clave"
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -2385,8 +2397,8 @@ msgid "Name and directory details saved."
 msgstr "Nombre y datos del directorio guardados."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "names"
-msgstr "nombres"
+#~ msgid "names"
+#~ msgstr "nombres"
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Names"
@@ -2586,6 +2598,10 @@ msgstr "Todavía no hay usuarios"
 #: apps/admin/src/antispam/text.tsx
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
 msgstr "Nadie ha probado todavía esta lista de bloqueo. Pruébala antes de activarla."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "none"
+msgstr "ninguno"
 
 #: apps/admin/src/certificates/text.ts
 #: apps/admin/src/tracking/status.tsx
@@ -4643,8 +4659,8 @@ msgid "The server's name has no address record, so other mail servers can't find
 msgstr "El nombre del servidor no tiene registro de dirección, así que otros servidores de correo no pueden encontrarlo. Añade para este nombre un registro A (o AAAA para IPv6) que apunte al servidor."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with yours."
-msgstr "Los ajustes del servidor cambiaron mientras los editabas ({clashedParts}). Al guardar, esos cambios se sustituyen por los tuyos."
+#~ msgid "The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with yours."
+#~ msgstr "Los ajustes del servidor cambiaron mientras los editabas ({clashedParts}). Al guardar, esos cambios se sustituyen por los tuyos."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The spam filter accepted the message (score {score})."
@@ -5476,6 +5492,10 @@ msgstr "Tus remitentes bloqueados incluyen {value}: su correo va a Correo no des
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Your blocked senders include {value}: its mail is refused."
 msgstr "Tus remitentes bloqueados incluyen {value}: su correo se rechaza."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Your changes are kept over the settings saved now. Review them, then save again."
+msgstr "Tus cambios se conservan sobre los ajustes guardados ahora. Revísalos y vuelve a guardar."
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Your domains"

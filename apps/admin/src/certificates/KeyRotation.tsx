@@ -9,6 +9,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { ConfirmDialog, MONO_STACK } from "@rustpost/ui";
 import { useState, type ReactNode } from "react";
+import { problemCode } from "../api/http.ts";
 import { tlsaName, type TlsState } from "../api/tls.ts";
 import { Surface } from "../components/Surface.tsx";
 import { useNow } from "../components/useNow.ts";
@@ -55,9 +56,13 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
   const discard = async () => {
     if (!discarding) return;
     // The key the administrator confirmed, not one a poll brought in meanwhile (tls.key_changed then).
-    if ((await controller.run({ kind: "discardKey", tlsa: discarding.tlsa })) === "done") {
+    const outcome = await controller.run({ kind: "discardKey", tlsa: discarding.tlsa });
+    if (outcome === "done") {
       setDiscarding(null);
       toast(t`New key discarded. Remove its TLSA record from DNS if you published it.`);
+    } else if (problemCode(controller.getState().failure?.error) === "tls.key_changed") {
+      // The dialog asked about a key that is gone: close it; the page shows the one staged now.
+      setDiscarding(null);
     }
   };
 

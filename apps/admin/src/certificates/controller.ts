@@ -191,8 +191,8 @@ export class TlsController {
   #hidden = false;
   /** Rule 7: until when to follow the server after an ACME save. */
   #follow: Follow = { order: null, pending: null };
-  /** The stored-not-served generation last seen, to follow each new one once. */
-  #lastPending: number | null = null;
+  /** The highest stored-not-served generation followed: each newer one is followed once. */
+  #followedPending: number | null = null;
 
   constructor(io: TlsIo, clock: Clock = realClock) {
     this.#io = io;
@@ -299,7 +299,8 @@ export class TlsController {
           return "confirm";
         }
         // The settings may have been stored although the answer was lost (rule 7).
-        const unknown = !(failure instanceof ProblemError) || failure.status >= 500;
+        // acme.unreachable (502) is documented as nothing stored.
+        const unknown = !(failure instanceof ProblemError) || (failure.status >= 500 && failure.code !== "acme.unreachable");
         if (mutation.kind === "acme" && unknown) this.#follow.order = this.#clock.now() + timing.followMs;
         // Whatever became of an upload, a pending confirmation no longer holds (rule 4).
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
@@ -394,8 +395,10 @@ export class TlsController {
   /** Rule 7: a newly stored certificate is followed until it is served, for a while. */
   #seen(tls: TlsState): void {
     const pending = tls.pendingGeneration ?? null;
-    if (pending !== null && pending !== this.#lastPending) this.#follow.pending = this.#clock.now() + timing.followMs;
-    this.#lastPending = pending;
+    // A generation one node refused stays pending there: N, null, N again is not new.
+    if (pending === null || (this.#followedPending !== null && pending <= this.#followedPending)) return;
+    this.#follow.pending = this.#clock.now() + timing.followMs;
+    this.#followedPending = pending;
   }
 
   #schedulePoll(): void {

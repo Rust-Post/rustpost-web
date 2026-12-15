@@ -95,6 +95,8 @@ export interface TlsState {
   candidates: CandidateNames[];
   /** A newer certificate is stored but not served yet (its generation), or null. */
   pendingGeneration?: number | null;
+  /** The version of the ACME settings, for PUT /tls/acme's `expectedEpoch`; null before any. */
+  settingsEpoch?: number | null;
 }
 
 export interface AcmeSettings {
@@ -106,6 +108,8 @@ export interface AcmeSettings {
   names: string[];
   agreeTerms: true;
   eab: { keyId: string; hmacKey: string } | null;
+  /** The settingsEpoch the form started from: the server refuses if the settings changed since (tls.settings_changed). */
+  expectedEpoch?: number | null;
 }
 
 export type PreflightStatus = "ok" | "dns.elsewhere" | "dns.missing" | "dns.failed";

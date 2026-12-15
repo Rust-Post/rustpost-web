@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import type { SvgIconComponent } from "@mui/icons-material";
 import { PageHeader } from "@rustpost/ui";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { adminApi } from "../api/admin.ts";
 import { tlsApi } from "../api/tls.ts";
 import { useSession } from "../auth/session.tsx";
@@ -94,6 +94,26 @@ function CertificateExpiry() {
   const renewAt = data?.acme?.renewAt ?? null;
   const due = renewAt !== null && Date.parse(renewAt) <= now ? renewAt : "";
   if (due !== checkpoint && due !== "") setCheckpoint(due);
+  // A failed read once the renewal is due is tried again, waiting longer each
+  // time (1, 2, 4 … 30 minutes), while the page is open.
+  const failedAt = useRef<number | null>(null);
+  const attempts = useRef(0);
+  const { error: loadError, loading, reload } = tls;
+  useEffect(() => {
+    if (loading) return;
+    if (!loadError) {
+      failedAt.current = null;
+      attempts.current = 0;
+      return;
+    }
+    if (due === "") return;
+    failedAt.current ??= now;
+    if (now - failedAt.current >= Math.min(2 ** attempts.current, 30) * 60_000) {
+      attempts.current += 1;
+      failedAt.current = null;
+      reload();
+    }
+  }, [loadError, loading, due, now, reload]);
   const certificate = data?.certificate;
   if (!data || !certificate) return null;
   const level = expiryLevel(certificate, now, data);

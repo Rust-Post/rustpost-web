@@ -579,6 +579,14 @@ msgstr ""
 msgid "Another ACME authority"
 msgstr ""
 
+#: apps/admin/src/api/problems.ts
+msgid "Another administrator changed these settings meanwhile, so nothing was saved."
+msgstr ""
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
+msgstr ""
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
 msgstr ""
@@ -755,8 +763,8 @@ msgid "Certificate"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "certificate authority"
-msgstr ""
+#~ msgid "certificate authority"
+#~ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Certificate authority"
@@ -866,8 +874,8 @@ msgid "Connected, and the tables are up to date. This database already has {doma
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "contact address"
-msgstr ""
+#~ msgid "contact address"
+#~ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -1871,8 +1879,8 @@ msgid "How the blocklist is called in this console."
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "how the names are checked"
-msgstr ""
+#~ msgid "how the names are checked"
+#~ msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "How these lists are used"
@@ -2019,6 +2027,10 @@ msgstr ""
 msgid "KB"
 msgstr ""
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Keep editing"
+msgstr ""
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Key"
 msgstr ""
@@ -2040,8 +2052,8 @@ msgid "Kind of entry"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "kind of key"
-msgstr ""
+#~ msgid "kind of key"
+#~ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -2385,8 +2397,8 @@ msgid "Name and directory details saved."
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "names"
-msgstr ""
+#~ msgid "names"
+#~ msgstr ""
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Names"
@@ -2585,6 +2597,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
+msgstr ""
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "none"
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -4643,8 +4659,8 @@ msgid "The server's name has no address record, so other mail servers can't find
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-msgid "The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with yours."
-msgstr ""
+#~ msgid "The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with yours."
+#~ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The spam filter accepted the message (score {score})."
@@ -5475,6 +5491,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Your blocked senders include {value}: its mail is refused."
+msgstr ""
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Your changes are kept over the settings saved now. Review them, then save again."
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx

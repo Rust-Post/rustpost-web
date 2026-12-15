@@ -202,12 +202,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
   let flushing = false;
   /** Rule 7: after an ACME save answered at t, follow until t + followMs. */
   const follow: { order: number | null; pending: number | null } = { order: null, pending: null };
-  let lastPending: number | null = null;
-  /** A state the controller shows now: a new pending generation starts following it. */
+  let followedPending: number | null = null;
+  /** A state the controller shows now: a pending generation newer than any followed starts following it. */
   const seen = (tls: TlsState) => {
     const pending = tls.pendingGeneration ?? null;
-    if (pending !== null && pending !== lastPending) follow.pending = now + timing.followMs;
-    lastPending = pending;
+    if (pending === null || (followedPending !== null && pending <= followedPending)) return;
+    follow.pending = now + timing.followMs;
+    followedPending = pending;
   };
   let latestCheck: Flight | null = null;
   /** Bumped when the page closes; a change of an earlier page must end as refused. */
@@ -318,11 +319,21 @@ async function runModel(seed: number, steps: number): Promise<void> {
   const act = (flight: Flight) => {
     flight.acted = true;
     if (random.chance(0.1)) {
-      flight.outcome = { ok: false, error: random.chance(0.5) ? new ProblemError(500, { code: "server.error" }) : new ProblemError(401, { code: "auth.required" }) };
+      const unreachable = flight.mutation?.kind === "acme" && random.chance(0.5);
+      flight.outcome = {
+        ok: false,
+        error: unreachable
+          ? new ProblemError(502, { code: "acme.unreachable" })
+          : random.chance(0.5)
+            ? new ProblemError(500, { code: "server.error" })
+            : new ProblemError(401, { code: "auth.required" }),
+      };
     } else if (flight.kind === "get") {
       // The listener may have loaded the stored certificate meanwhile.
       if (status.pendingGeneration != null && random.chance(0.1)) status = { ...status, pendingGeneration: null };
-      flight.outcome = { ok: true, value: tlsAt(version, status) };
+      // Two nodes: the other one may serve it already (pending N, then null, then N again).
+      const node = status.pendingGeneration != null && random.chance(0.3) ? { ...status, pendingGeneration: null } : status;
+      flight.outcome = { ok: true, value: tlsAt(version, node) };
     } else if (flight.kind === "check") {
       flight.outcome = { ok: true, value: { results: [], hostnameAddresses: [`192.0.2.${flight.id % 250}`] } };
     } else {
@@ -388,7 +399,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
         if (readsSent === readsBefore) readOwed = true;
         failureExpected = flight.mutation!.kind;
         // A failure that doesn't say whether the settings were stored (rule 7).
-        if (flight.mutation?.kind === "acme" && error instanceof ProblemError && error.status >= 500) follow.order = now + timing.followMs;
+        if (flight.mutation?.kind === "acme" && error instanceof ProblemError && error.status >= 500 && error.code !== "acme.unreachable") {
+          follow.order = now + timing.followMs;
+        }
         if (flight.mutation?.kind === "upload") ask = null;
       }
     });
@@ -1033,6 +1046,66 @@ describe("certificates controller, cases", () => {
     await flush();
     await advance(timing.pollMs);
     expect(calls[1]?.kind).toBe("get");
+  });
+
+  it("doesn't follow again a generation one node keeps pending (N, null, N) (review 4 C-A)", async () => {
+    const { calls, controller, advance } = setup();
+    // A staged key waits for DNS (a read every minute). Reads alternate between a node that
+    // refused generation 8 (still pending there) and one that serves it.
+    const state = (index: number) =>
+      tlsAt(1, { phase: "idle", renewRequested: false, next: "waiting", pendingGeneration: index % 2 === 0 ? 8 : null });
+    controller.start();
+    calls[0]!.resolve(state(0));
+    await flush();
+    for (let second = 0; second < 10 * 60; second += 1) {
+      const before = calls.length;
+      await advance(1000);
+      for (let index = before; index < calls.length; index += 1) {
+        calls[index]!.resolve(state(index));
+        await flush();
+      }
+    }
+    // 8 was followed once (every 5 s, at most a minute); after that only the slow read: about one a minute.
+    expect(calls.length).toBeLessThanOrEqual(14);
+  });
+
+  it("doesn't follow a save the server answered with acme.unreachable (nothing stored) (review 4 C-B)", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    calls[0]!.resolve(tlsAt(1, false));
+    await flush();
+    const outcome = controller.run({
+      kind: "acme",
+      settings: { directory: "https://acme.test/directory", contact: null, challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: [], agreeTerms: true, eab: null },
+    });
+    calls[1]!.reject(new ProblemError(502, { code: "acme.unreachable" }));
+    expect(await outcome).toBe("failed");
+    calls[2]!.resolve(tlsAt(1, false));
+    await flush();
+    await advance(timing.pollMs * 3);
+    expect(calls).toHaveLength(3);
+  });
+
+  it("takes no note of a pending generation in a read it no longer waits for (review 4)", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    // The read's answer arrives, and in the same tick a change cancels it.
+    calls[0]!.resolve(tlsAt(1, { phase: "idle", renewRequested: false, pendingGeneration: 5 }));
+    const outcome = controller.run({ kind: "renew" });
+    await flush();
+    await advance(20_000);
+    // The change's own answer is the first the page shows with generation 5 pending:
+    // it is followed for a minute from now, not from the read it dropped.
+    const at5 = tlsAt(2, { phase: "idle", renewRequested: false, pendingGeneration: 5 });
+    calls[1]!.resolve(at5);
+    expect(await outcome).toBe("done");
+    for (let step = 0; step < 11; step += 1) {
+      await advance(timing.pollMs);
+      calls.at(-1)!.resolve(at5);
+      await flush();
+    }
+    // Reads at 25 s … 75 s: past the minute after the dropped read.
+    expect(calls.filter((call) => call.kind === "get")).toHaveLength(12);
   });
 
   it("shows only the latest DNS check", async () => {

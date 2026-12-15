@@ -53,6 +53,23 @@ export class MockTls {
   #generation = 7;
   #orders: number[] = [];
   #readsSinceStaged = 0;
+  #epoch = 0;
+  #epochOf = "";
+  /**
+   * The settings' version: it moves whenever the saved settings change, also
+   * when a test changes them in place (another administrator); null before any.
+   */
+  #settingsEpoch(): number | null {
+    const acme = this.acme;
+    if (!acme) return null;
+    const key = JSON.stringify([acme.directory, acme.contact, acme.challenge, acme.keyType, [...acme.names].sort(), acme.eab]);
+    if (key !== this.#epochOf) {
+      this.#epoch += 1;
+      this.#epochOf = key;
+    }
+    return this.#epoch;
+  }
+
   /** Stored, not served yet: the listener picks it up at the next read (pendingGeneration). */
   #pending: ServedCertificate | null = null;
   /** A secure TLSA record is published for the served key (the upload warns). */
@@ -138,6 +155,7 @@ export class MockTls {
       keys: this.keys,
       candidates: this.candidates(),
       pendingGeneration: this.#pending?.generation ?? null,
+      settingsEpoch: this.#settingsEpoch(),
     });
   }
 
@@ -282,6 +300,10 @@ export class MockTls {
       else if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) errors.push({ field: "eab.hmacKey", code: "value.invalid" });
     }
     if (errors.length > 0) return { status: 422, code: "request.invalid", errors };
+    // Compare-and-set: settings changed since the form read them are not overwritten.
+    if (body.expectedEpoch !== undefined && body.expectedEpoch !== this.#settingsEpoch()) {
+      return { status: 409, code: "tls.settings_changed", detail: "the settings changed since expectedEpoch" };
+    }
     if (body.agreeTerms !== true) return { status: 422, code: "acme.terms", detail: "the terms of service must be agreed to" };
     if (directory.includes("unreachable")) {
       return { status: 502, code: "acme.unreachable", detail: `error sending request for url (${directory}): connection refused` };
