@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROBLEM_MESSAGES } from "../api/problems.ts";
@@ -17,6 +17,8 @@ const ADMIN = "admin@rustpost.test";
 const DOMAIN_ADMIN = "lucia@example.org";
 
 const region = (name: string) => screen.getByRole("region", { name });
+/** The page's Refresh button, looked up in the page header only (a whole-page role query is slow on CI). */
+const refreshButton = () => within(screen.getByRole("heading", { name: "Certificates", level: 1 }).closest("header")!).getByRole("button", { name: "Refresh" });
 const CSRF = { "X-RustPost-Request": "1", "Content-Type": "application/json" };
 
 /** Renders the page with the mock server prepared by `prepare`. */
@@ -110,7 +112,7 @@ describe("certificates page", () => {
   it("can save away a ticked name of a domain deleted while the page is open (review R1)", async () => {
     const { user, server, fetchMock } = await open();
     await server.handle("/api/admin/domains", { method: "POST", headers: CSRF, body: JSON.stringify({ name: "gone.test" }) });
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
     const gone = await within(form).findByRole("group", { name: "gone.test" });
     await user.click(within(gone).getByRole("checkbox", { name: "autoconfig.gone.test" }));
@@ -290,17 +292,19 @@ describe("certificates page", () => {
     // Another key while a TLSA record is published: the server warns, and the console asks.
     await fill(user, cert, "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    let dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
-    expect(dialog).toHaveTextContent("The TLSA records published for this server don't name this certificate's key.");
+    let dialog = await screen.findByRole("dialog", { name: "Use a certificate no TLSA record accepts?" });
+    expect(dialog).toHaveTextContent("No published TLSA record accepts this certificate");
     expect(dialog).toHaveTextContent("Nothing was changed yet.");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(server.tls.source).toBe("acme");
 
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
-    await user.click(within(dialog).getByRole("button", { name: "Use the new key anyway" }));
-    expect(await screen.findByText("Certificate uploaded. The server presents it from now on.")).toBeInTheDocument();
+    dialog = await screen.findByRole("dialog", { name: "Use a certificate no TLSA record accepts?" });
+    await user.click(within(dialog).getByRole("button", { name: "Use it anyway" }));
+    // Stored, not yet presented: the section says when it is (CodeRabbit 4935058085).
+    expect(await screen.findByText("Certificate stored. The section above says when the server presents it.")).toBeInTheDocument();
+    expect(screen.queryByText(/presents it from now on/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(lastBody(fetchMock, "PUT", "/api/admin/tls/upload")).toEqual({
       cert: "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----",
@@ -311,7 +315,7 @@ describe("certificates page", () => {
     expect(await within(served).findByText("Uploaded in the console")).toBeInTheDocument();
     // As the server: stored first, served once the listener loads it (review D1).
     expect(within(served).getByRole("status")).toHaveTextContent("A new certificate is being loaded.");
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     expect(await within(served).findByText("CN=Example Issuing CA, O=Example Trust, C=US")).toBeInTheDocument();
     expect(within(form).getByLabelText("Certificate chain (PEM)")).toHaveValue("");
   });
@@ -341,7 +345,7 @@ describe("certificates page", () => {
 
     // The record was found and its TTL passed.
     server.tls.allowSwitch();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     await waitFor(() => expect(within(steps).getByRole("button", { name: "Switch now" })).toBeEnabled());
     expect(within(steps).getByRole("status")).toHaveTextContent("has been there long enough. You can switch now.");
 
@@ -356,9 +360,11 @@ describe("certificates page", () => {
     expect(server.tls.keys.current?.tlsa).toBe(TLSA_NEXT);
     // The old record stays until the certificate with the new key is served (CodeRabbit 4897626106).
     expect(within(rotation).getByRole("status")).toHaveTextContent("still serves the one with the old key. Keep the TLSA records of both keys");
-    for (let read = 0; read < 8 && within(region("Served certificate")).queryByText(TLSA_SERVED); read += 1) {
-      await user.click(screen.getByRole("button", { name: "Refresh" }));
-      await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    // The renewal it asked for gets as far as installing (the mock moves one phase per read).
+    Object.assign(server.tls.acme!, { renewRequested: false, phase: "installing" });
+    for (let read = 0; read < 3 && within(region("Served certificate")).queryByText(TLSA_SERVED); read += 1) {
+      await user.click(refreshButton());
+      await waitFor(() => expect(refreshButton()).toBeEnabled());
     }
     expect(within(region("Served certificate")).getByText(TLSA_NEXT)).toBeInTheDocument();
     expect(within(rotation).queryByText(/still serves the one with the old key/)).not.toBeInTheDocument();
@@ -479,9 +485,9 @@ describe("certificates page", () => {
     await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    const dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
+    const dialog = await screen.findByRole("dialog", { name: "Use a certificate no TLSA record accepts?" });
     lose = true;
-    await user.click(within(dialog).getByRole("button", { name: "Use the new key anyway" }));
+    await user.click(within(dialog).getByRole("button", { name: "Use it anyway" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(within(form).getByRole("alert")).toHaveTextContent("The server had a problem.");
     expect(await within(region("Served certificate")).findByText("Uploaded in the console")).toBeInTheDocument();
@@ -606,7 +612,7 @@ describe("certificates page", () => {
     for (let index = 0; index < 50; index += 1) {
       await server.handle("/api/admin/domains", { method: "POST", headers: CSRF, body: JSON.stringify({ name: `d${index}.example.net` }) });
     }
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     const form = within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
     await within(form).findByRole("group", { name: "d49.example.net" });
     await user.click(within(form).getByRole("button", { name: "Check DNS" }));
@@ -649,7 +655,7 @@ describe("certificates page", () => {
     await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ngood\n-----END CERTIFICATE-----");
     await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----");
     await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
-    const dialog = await screen.findByRole("dialog", { name: "Use a key that no TLSA record names?" });
+    const dialog = await screen.findByRole("dialog", { name: "Use a certificate no TLSA record accepts?" });
     expect(dialog).toHaveTextContent("wait for as long as the old TLSA records' TTL was before you added it");
     expect(dialog).toHaveTextContent("Remove the old record only once the new certificate is served here");
   });
@@ -660,11 +666,14 @@ describe("certificates page", () => {
     await user.click(within(rotation).getByRole("button", { name: "Make a new key" }));
     const steps = await within(rotation).findByRole("list", { name: "Steps to change the key" });
     server.tls.allowSwitch();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     await waitFor(() => expect(within(steps).getByRole("button", { name: "Switch now" })).toBeEnabled());
-    // Another administrator discards it and stages another one meanwhile.
-    const other = `3 1 1 ${"ab".repeat(32)}`;
-    server.tls.keys.next = { ...server.tls.keys.next!, tlsa: other };
+    // Another administrator discards it and stages another one meanwhile, through the endpoints (CodeRabbit 4935058112).
+    expect((await server.handle("/api/admin/tls/key/next", { method: "DELETE", headers: CSRF, body: JSON.stringify({ tlsa: TLSA_NEXT }) }))?.status).toBe(200);
+    expect((await server.handle("/api/admin/tls/key/next", { method: "POST", headers: CSRF, body: "{}" }))?.status).toBe(200);
+    server.tls.allowSwitch();
+    const other = server.tls.keys.next!.tlsa!;
+    expect(other).not.toBe(TLSA_NEXT);
     await user.click(within(steps).getByRole("button", { name: "Switch now" }));
     expect(await within(rotation).findByRole("alert")).toHaveTextContent("The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done.");
     expect(lastBody(fetchMock, "POST", "/api/admin/tls/key/switch")).toEqual({ tlsa: TLSA_NEXT });
@@ -681,7 +690,7 @@ describe("certificates page", () => {
     const { user } = await open((server) => (server.tls.acme!.phase = "installing"));
     const served = region("Served certificate");
     expect(await within(served).findByText("A new certificate is being loaded. Until it is, the server presents the one below.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     await waitFor(() => expect(within(served).queryByText(/A new certificate is being loaded/)).not.toBeInTheDocument());
   });
 
@@ -746,7 +755,7 @@ describe("certificates page", () => {
     let down = false;
     const { user } = await open(undefined, (url) => (down && url === "/api/admin/tls" ? problem(503, "server.error") : null));
     down = true;
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(refreshButton());
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't get the latest state. The page shows what was known before.");
     expect(alert).toHaveTextContent("The server had a problem. Try again later.");
@@ -900,6 +909,59 @@ describe("certificate expiry on the overview", () => {
 });
 
 describe("certificate mock", () => {
+  const put = (server: MockAdminServer, body: Record<string, unknown>) =>
+    server.handle("/api/admin/tls/acme", {
+      method: "PUT",
+      headers: CSRF,
+      body: JSON.stringify({ challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: [], agreeTerms: true, contact: null, eab: null, ...body }),
+    });
+  const epochOf = async (server: MockAdminServer) => ((await (await server.handle("/api/admin/tls", {}))!.json()) as { settingsEpoch: number }).settingsEpoch;
+
+  it("moves the settings epoch when an EAB key is replaced, and not for a no-op (CodeRabbit 4935058101)", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    const directory = "https://acme.example.net/directory";
+    expect((await put(server, { directory, expectedEpoch: await epochOf(server), eab: { keyId: "k1", hmacKey: "aG1hYw" } }))?.status).toBe(200);
+    const first = await epochOf(server);
+    expect((await put(server, { directory, expectedEpoch: first, eab: { keyId: "k2", hmacKey: "aG1hYw" } }))?.status).toBe(200);
+    const second = await epochOf(server);
+    expect(second).not.toBe(first);
+    // Another administrator still holding the first epoch is refused.
+    expect((await put(server, { directory, expectedEpoch: first, eab: { keyId: "k3", hmacKey: "aG1hYw" } }))?.status).toBe(409);
+    // The same settings again, without a key: nothing changes.
+    expect((await put(server, { directory, expectedEpoch: second }))?.status).toBe(200);
+    expect(await epochOf(server)).toBe(second);
+  });
+
+  it("doesn't report one directory's EAB key as stored for another (CodeRabbit 4935058127)", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    await put(server, { directory: "https://a.example.net/directory", eab: { keyId: "k1", hmacKey: "aG1hYw" } });
+    expect(server.tls.acme!.eab).toBe(true);
+    await put(server, { directory: "https://b.example.net/directory" });
+    expect(server.tls.acme!.eab).toBe(false);
+  });
+
+  it("gives every staged key its own TLSA record, so a stale discard can't remove the next one (CodeRabbit 4935058112)", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    const call = (method: string, path: string, body: unknown) =>
+      server.handle(path, { method, headers: CSRF, body: JSON.stringify(body) }).then(async (answer) => ({ status: answer!.status, body: (await answer!.json()) as { code?: string } }));
+    await call("POST", "/api/admin/tls/key/next", {});
+    const first = server.tls.keys.next!.tlsa;
+    expect((await call("DELETE", "/api/admin/tls/key/next", { tlsa: first })).status).toBe(200);
+    await call("POST", "/api/admin/tls/key/next", {});
+    const second = server.tls.keys.next!.tlsa;
+    expect(second).not.toBe(first);
+    const stale = await call("DELETE", "/api/admin/tls/key/next", { tlsa: first });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe("tls.key_changed");
+    expect(server.tls.keys.next!.tlsa).toBe(second);
+    // Staging again while a key waits keeps that key.
+    await call("POST", "/api/admin/tls/key/next", {});
+    expect(server.tls.keys.next!.tlsa).toBe(second);
+  });
+
   it("starts an accepted renewal once the backoff is over (CodeRabbit 4897626119)", async () => {
     const server = new MockAdminServer();
     server.signInAs(ADMIN);
@@ -1023,8 +1085,8 @@ describe("review round 3, overview", () => {
 describe("review round 3, guards found by the mutation check", () => {
   const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
   const refresh = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    await user.click(refreshButton());
+    await waitFor(() => expect(refreshButton()).toBeEnabled());
   };
 
   it("binds a terms tick to the directory it was given for", async () => {
@@ -1085,8 +1147,8 @@ describe("review round 3, guards found by the mutation check", () => {
 describe("review 4: the form edits a snapshot of the settings", () => {
   const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
   const refresh = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    await user.click(refreshButton());
+    await waitFor(() => expect(refreshButton()).toBeEnabled());
   };
 
   it("follows the server's settings while nothing is edited", async () => {
@@ -1175,6 +1237,8 @@ describe("review 4: the form edits a snapshot of the settings", () => {
     await user.click(within(form).getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(server.tls.acme!.contact).toBe("mailto:mine@rustpost.test"));
     await refresh(user);
+    // The state confirms that save: its failure is no failure any more (CodeRabbit 4935058026).
+    await waitFor(() => expect(within(form).queryByRole("alert")).not.toBeInTheDocument());
     await user.click(within(form).getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
     expect(within(form).queryByText(/Another administrator changed these settings/)).not.toBeInTheDocument();
@@ -1229,7 +1293,9 @@ describe("review 4: the form edits a snapshot of the settings", () => {
   });
 
   it("explains tls.dane_key_change in plain words", () => {
-    expect(PROBLEM_MESSAGES["tls.dane_key_change"]!.message).toBe("No published TLSA record names this certificate's key. Confirm to use it anyway.");
+    expect(PROBLEM_MESSAGES["tls.dane_key_change"]!.message).toBe(
+      "No published TLSA record accepts this certificate. DANE senders may defer mail until the records are updated.",
+    );
   });
 });
 
@@ -1284,8 +1350,8 @@ describe("CodeRabbit follow-ups", () => {
 describe("CodeRabbit follow-ups: kept edits over newer settings", () => {
   const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
   const refusedThenKeep = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled());
+    await user.click(refreshButton());
+    await waitFor(() => expect(refreshButton()).toBeEnabled());
     await user.click(within(settings()).getByRole("button", { name: /^(Save settings|Use automatic certificates)$/ }));
     const alert = await within(settings()).findByRole("alert");
     await user.click(within(alert).getByRole("button", { name: "Keep editing" }));
@@ -1315,6 +1381,34 @@ describe("CodeRabbit follow-ups: kept edits over newer settings", () => {
     await refusedThenKeep(user);
     expect(within(form).getByRole("radio", { name: /^Let's Encrypt\s*Free/ })).toBeChecked();
     expect(terms()).not.toBeChecked();
+  });
+});
+
+describe("CodeRabbit round 3: the overview", () => {
+  it("tries a failed first read again, and then shows the alert (CodeRabbit 4936114391)", async () => {
+    const NOW = Date.parse("2026-12-11T12:00:00Z");
+    const DAY = 86_400_000;
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    let reads = 0;
+    const view = renderApp({
+      signedInAs: ADMIN,
+      path: "/",
+      intercept: (url) => (url === "/api/admin/tls" && ++reads === 1 ? problem(503, "server.unavailable") : null),
+    });
+    view.server.tls.managedByFile();
+    view.server.tls.certificate!.notAfter = new Date(NOW + 10 * DAY).toISOString();
+    await screen.findByText("Version");
+    await waitFor(() => expect(reads).toBe(1));
+    // Not at once: the wait starts at the failure.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(reads).toBe(1);
+    for (let minute = 0; minute < 3; minute += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+    }
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+    expect(await screen.findByText(/The server's certificate expires in 10 days/)).toBeInTheDocument();
   });
 });
 
@@ -1362,5 +1456,138 @@ describe("CodeRabbit follow-ups: the overview", () => {
     const alert = (await screen.findByText(/The latest check of the certificate failed/)).closest<HTMLElement>(".MuiAlert-root")!;
     expect(alert).toHaveClass("MuiAlert-colorWarning");
     expect(document.querySelector(".MuiAlert-colorError")).toBeNull();
+  });
+});
+
+describe("CodeRabbit round 3", () => {
+  it("lets the upload go again when a pending read is replaced by typing, or fails", async () => {
+    const { user } = await open();
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nSAME\n-----END PRIVATE KEY-----");
+    const slow = () => {
+      const file = new File(["x"], "b.pem", { type: "text/plain" });
+      const control: { fail: (error: Error) => void } = { fail: () => {} };
+      Object.defineProperty(file, "text", { value: () => new Promise<string>((_resolve, reject) => (control.fail = reject)) });
+      return { file, control };
+    };
+    const input = () => form.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!;
+    const upload = () => within(form).getByRole("button", { name: "Upload certificate" });
+    const first = slow();
+    await user.upload(input(), first.file);
+    expect(upload()).toBeDisabled();
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\ntyped\n-----END CERTIFICATE-----");
+    expect(upload()).toBeEnabled();
+    const second = slow();
+    await user.upload(input(), second.file);
+    expect(upload()).toBeDisabled();
+    second.control.fail(new Error("gone"));
+    await waitFor(() => expect(upload()).toBeEnabled());
+    expect(within(form).getByText("The file couldn't be read.")).toBeInTheDocument();
+  });
+
+  it("doesn't upload while a file is still being read (CodeRabbit 4935058075)", async () => {
+    const { user, requests } = await open();
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\nA\n-----END CERTIFICATE-----");
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nSAME\n-----END PRIVATE KEY-----");
+    let finish: (text: string) => void = () => {};
+    const slow = new File(["x"], "b.pem", { type: "text/plain" });
+    Object.defineProperty(slow, "text", { value: () => new Promise<string>((resolve) => (finish = resolve)) });
+    await user.upload(form.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!, slow);
+    expect(within(form).getByRole("button", { name: "Upload certificate" })).toBeDisabled();
+    const sent = requests().length;
+    // Submitting anyway (Enter) sends nothing either.
+    fireEvent.submit(form);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requests().slice(sent).some((request) => request.startsWith("PUT"))).toBe(false);
+    finish("-----BEGIN CERTIFICATE-----\nB\n-----END CERTIFICATE-----");
+    await waitFor(() => expect(within(form).getByRole("button", { name: "Upload certificate" })).toBeEnabled());
+    expect(within(form).getByLabelText("Certificate chain (PEM)")).toHaveValue("-----BEGIN CERTIFICATE-----\nB\n-----END CERTIFICATE-----");
+  });
+
+  const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+  const refresh = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(refreshButton());
+    await waitFor(() => expect(refreshButton()).toBeEnabled());
+  };
+
+  it("keeps an unsent EAB key when another administrator saves the same other values (CodeRabbit 4935057989)", async () => {
+    const { user, server } = await open((server) => (server.tls.acme!.directory = "https://a.example.net/directory"));
+    const form = settings();
+    await fill(user, within(form).getByLabelText("EAB key ID"), "kid-new");
+    await fill(user, within(form).getByLabelText("EAB HMAC key"), "aG1hYw");
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "theirs@rustpost.test");
+    server.tls.acme!.contact = "mailto:theirs@rustpost.test";
+    await refresh(user);
+    expect(within(form).getByLabelText("EAB key ID")).toHaveValue("kid-new");
+  });
+
+  it("doesn't take a lost save with an EAB key as stored because the other values match (CodeRabbit 4935057989)", async () => {
+    let lose = true;
+    const { user, server } = await open(
+      (server) => (server.tls.acme!.directory = "https://a.example.net/directory"),
+      (url, init) => {
+        if (!lose || !url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+        lose = false;
+        return (async () => {
+          await server.handle(url, init);
+          return problem(502, "server.unavailable");
+        })() as unknown as Response;
+      },
+    );
+    const form = settings();
+    await fill(user, within(form).getByLabelText("EAB key ID"), "kid-new");
+    await fill(user, within(form).getByLabelText("EAB HMAC key"), "aG1hYw");
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("The server had a problem.");
+    await refresh(user);
+    // The state can't show which key is stored: the edit and its failure stay.
+    expect(within(form).getByLabelText("EAB key ID")).toHaveValue("kid-new");
+    expect(within(form).getByRole("alert")).toHaveTextContent("The server had a problem.");
+  });
+
+  it("offers Keep editing only once the settings saved now were read; a failed read can be tried again (CodeRabbit 4935058017)", async () => {
+    let failReads = false;
+    const { user, server } = await open(undefined, (url, init) =>
+      failReads && url === "/api/admin/tls" && (init.method ?? "GET") === "GET" ? problem(503, "server.error") : null,
+    );
+    const form = settings();
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    server.tls.acme!.directory = LETS_ENCRYPT_STAGING;
+    failReads = true;
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    const alert = await within(form).findByText(/the settings saved now couldn't be read/);
+    const box = alert.closest<HTMLElement>(".MuiAlert-root")!;
+    expect(within(box).queryByRole("button", { name: "Keep editing" })).not.toBeInTheDocument();
+    failReads = false;
+    await user.click(within(box).getByRole("button", { name: "Try again" }));
+    await user.click(await within(box).findByRole("button", { name: "Keep editing" }));
+    expect(within(form).getByRole("radio", { name: /Let's Encrypt staging/ })).toBeChecked();
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved. The server applies the new settings now.")).toBeInTheDocument();
+  });
+});
+
+describe("server f21170a", () => {
+  it("explains tls.dns_failed when staging a key, with nothing staged", async () => {
+    const { user, server } = await open((server) => (server.tls.dnsFails = true));
+    const rotation = region("Key rotation");
+    await user.click(within(rotation).getByRole("button", { name: "Make a new key" }));
+    expect(await within(rotation).findByRole("alert")).toHaveTextContent("Couldn't look up the TLSA records; nothing was staged. Try again.");
+    expect(server.tls.keys.next).toBeNull();
+  });
+
+  it("asks before a reissue with the same key when a TLSA record pins the certificate", async () => {
+    const { user, fetchMock } = await open((server) => (server.tls.pinsCertificate = true));
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\nreissued\n-----END CERTIFICATE-----");
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nSAME\n-----END PRIVATE KEY-----");
+    await user.click(within(form).getByRole("button", { name: "Upload certificate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Use a certificate no TLSA record accepts?" });
+    expect(dialog).toHaveTextContent("DANE senders may defer mail until the records are updated.");
+    expect(dialog).not.toHaveTextContent(/different key|don't name this certificate's key/);
+    await user.click(within(dialog).getByRole("button", { name: "Use it anyway" }));
+    expect(await screen.findByText("Certificate stored. The section above says when the server presents it.")).toBeInTheDocument();
+    expect(lastBody(fetchMock, "PUT", "/api/admin/tls/upload")).toMatchObject({ confirmKeyChange: true });
   });
 });

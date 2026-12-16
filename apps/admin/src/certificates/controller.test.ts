@@ -117,13 +117,14 @@ function tlsAt(version: number, active: boolean | Status): TlsState {
 }
 
 /** The model's own reading of rule 7: when the page should read again, or null. */
-function expectedDelay(tls: TlsState | null, at: number, follow: { order: number | null; pending: number | null }): number | null {
+function expectedDelay(tls: TlsState | null, at: number, follow: { order: number | null; orderFresh?: boolean; pending: number | null }): number | null {
   const followUntil = follow.order;
   const acme = tls?.acme;
   const options: number[] = [];
   // After an ACME save: follow the server until an order shows.
   const orderShown = Boolean(acme && (acme.phase !== "idle" || acme.renewRequested));
-  if (followUntil !== null && at < followUntil && !orderShown) options.push(timing.pollMs);
+  // Only a state read after the save can show its order.
+  if (followUntil !== null && at < followUntil && (!follow.orderFresh || !orderShown)) options.push(timing.pollMs);
   // A new stored certificate: follow it until it is served, for a while.
   if (follow.pending !== null && at < follow.pending && tls?.pendingGeneration != null) options.push(timing.pollMs);
   if (acme && ["ordering", "authorizing", "finalizing", "downloading", "installing"].includes(acme.phase)) options.push(timing.pollMs);
@@ -201,10 +202,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
   /** The controller is running its callbacks. */
   let flushing = false;
   /** Rule 7: after an ACME save answered at t, follow until t + followMs. */
-  const follow: { order: number | null; pending: number | null } = { order: null, pending: null };
+  const follow: { order: number | null; orderFresh: boolean; pending: number | null } = { order: null, orderFresh: false, pending: null };
   let followedPending: number | null = null;
   /** A state the controller shows now: a pending generation newer than any followed starts following it. */
   const seen = (tls: TlsState) => {
+    follow.orderFresh = true;
     const pending = tls.pendingGeneration ?? null;
     if (pending === null || (followedPending !== null && pending <= followedPending)) return;
     follow.pending = now + timing.followMs;
@@ -295,7 +297,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
           failureExpected = extra.mutation!.kind;
           if (extra.mutation?.kind === "upload") ask = null;
           // A time limit: the settings may have been stored.
-          if (extra.mutation?.kind === "acme" && firing !== null) follow.order = now + timing.followMs;
+          if (extra.mutation?.kind === "acme" && firing !== null) Object.assign(follow, { order: now + timing.followMs, orderFresh: false });
         }
         // Only a time limit aborts while a timer fires (a poll cancels nothing).
         const timedOut = firing !== null;
@@ -400,7 +402,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         failureExpected = flight.mutation!.kind;
         // A failure that doesn't say whether the settings were stored (rule 7).
         if (flight.mutation?.kind === "acme" && error instanceof ProblemError && error.status >= 500 && error.code !== "acme.unreachable") {
-          follow.order = now + timing.followMs;
+          Object.assign(follow, { order: now + timing.followMs, orderFresh: false });
         }
         if (flight.mutation?.kind === "upload") ask = null;
       }
@@ -417,7 +419,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (flight.cancelled) return;
       if (flight.kind === "change" && readsSent === readsBefore) readOwed = true;
       if (flight.kind === "change") failureExpected = flight.mutation!.kind;
-      if (flight.mutation?.kind === "acme") follow.order = now + timing.followMs;
+      if (flight.mutation?.kind === "acme") Object.assign(follow, { order: now + timing.followMs, orderFresh: false });
       if (flight.mutation?.kind === "upload") ask = null;
       if (flight.kind === "get") loadErrorExpected = true;
       if (flight.kind === "check") checkErrorExpected = true;
@@ -1106,6 +1108,30 @@ describe("certificates controller, cases", () => {
     }
     // Reads at 25 s … 75 s: past the minute after the dropped read.
     expect(calls.filter((call) => call.kind === "get")).toHaveLength(12);
+  });
+
+  it("keeps following a lost ACME save while reads fail, even over an old state in backoff (CodeRabbit 4935058061)", async () => {
+    const { calls, controller, advance } = setup();
+    controller.start();
+    // The settings before the save: an order waits in backoff.
+    calls[0]!.resolve(tlsAt(1, { phase: "backoff", renewRequested: false }));
+    await flush();
+    const outcome = controller.run({
+      kind: "acme",
+      settings: { directory: "https://acme.test/directory", contact: null, challenge: "tls-alpn-01", keyType: "ecdsa-p256", names: [], agreeTerms: true, eab: null },
+    });
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    expect(await outcome).toBe("failed");
+    // The read after it fails too: the page keeps asking within the minute.
+    calls[2]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    await advance(timing.pollMs);
+    expect(calls[3]?.kind).toBe("get");
+    // A fresh state shows the order: the usual rules take over (backoff without a renewal asked for: no polling).
+    calls[3]!.resolve(tlsAt(2, { phase: "backoff", renewRequested: false }));
+    await flush();
+    await advance(timing.followMs);
+    expect(calls).toHaveLength(4);
   });
 
   it("shows only the latest DNS check", async () => {

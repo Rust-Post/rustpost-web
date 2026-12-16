@@ -7,7 +7,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import TextField from "@mui/material/TextField";
 import { ConfirmDialog, MONO_STACK } from "@rustpost/ui";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { TlsState } from "../api/tls.ts";
 import { Surface } from "../components/Surface.tsx";
 import { useToast } from "../shell/toasts.tsx";
@@ -26,6 +26,7 @@ function PemField({
   helper,
   disabled,
   chooseLabel,
+  onReading,
 }: {
   label: string;
   value: string;
@@ -34,11 +35,15 @@ function PemField({
   helper: string;
   disabled: boolean;
   chooseLabel: string;
+  /** A file read started (true) or ended (false). */
+  onReading: (reading: boolean) => void;
 }) {
   const { t } = useLingui();
   const input = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  // A read that ends after a newer choice or edit is dropped.
+  // A read that ends after a newer choice or edit is dropped. While one is on
+  // its way the form doesn't upload (onReading), so it can't fill the fields
+  // the upload cleared either.
   const reads = useRef(0);
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -50,14 +55,19 @@ function PemField({
       return;
     }
     setFileError(null);
+    onReading(true);
     let text: string;
     try {
       text = await file.text();
     } catch {
-      if (ticket === reads.current) setFileError(t`The file couldn't be read.`);
+      if (ticket !== reads.current) return;
+      onReading(false);
+      setFileError(t`The file couldn't be read.`);
       return;
     }
-    if (ticket === reads.current) onChange(text);
+    if (ticket !== reads.current) return;
+    onReading(false);
+    onChange(text);
   };
   return (
     <Box>
@@ -66,6 +76,7 @@ function PemField({
         value={value}
         onChange={(event) => {
           reads.current += 1;
+          onReading(false);
           setFileError(null);
           onChange(event.target.value);
         }}
@@ -97,10 +108,17 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
   const failure = state.failure?.action === "upload" ? state.failure.error : null;
   const confirming = state.keyChange;
 
+  // File reads on their way: no upload until they end (it would send the field's older text).
+  const [reading, setReading] = useState({ cert: false, key: false });
+  const certReading = useCallback((now: boolean) => setReading((was) => (was.cert === now ? was : { ...was, cert: now })), []);
+  const keyReading = useCallback((now: boolean) => setReading((was) => (was.key === now ? was : { ...was, key: now })), []);
+  const busyReading = reading.cert || reading.key;
+
   const done = () => {
     setCert("");
     setKey("");
-    toast(t`Certificate uploaded. The server presents it from now on.`);
+    // Stored: the certificate section says when the server presents it (pendingGeneration).
+    toast(t`Certificate stored. The section above says when the server presents it.`);
   };
 
   const submit = async (event: FormEvent) => {
@@ -109,7 +127,7 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
     if (!PEM.test(cert)) next.cert = msg`Paste the certificate chain in PEM form, starting with -----BEGIN CERTIFICATE-----.`;
     if (!PEM.test(key)) next.key = msg`Paste the private key in PEM form, starting with -----BEGIN PRIVATE KEY----- or similar.`;
     setErrors(next);
-    if (next.cert || next.key) return;
+    if (next.cert || next.key || busyReading) return;
     if ((await controller.run({ kind: "upload", cert, key, confirmKeyChange: false })) === "done") done();
   };
 
@@ -143,6 +161,7 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
           helper={t`The server's certificate first, then the intermediate ones, as in fullchain.pem.`}
           disabled={uploading}
           chooseLabel={t`Read the certificate from a file`}
+          onReading={certReading}
         />
         <PemField
           label={t`Private key (PEM)`}
@@ -155,13 +174,14 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
           helper={t`Unencrypted, as in privkey.pem. It is stored in the server's database.`}
           disabled={uploading}
           chooseLabel={t`Read the key from a file`}
+          onReading={keyReading}
         />
         {failure && !confirming ? <FailureAlert error={failure} onClose={controller.dismissFailure} /> : null}
         <Box>
           <Button
             type="submit"
             variant="contained"
-            disabled={state.busy !== null}
+            disabled={state.busy !== null || busyReading}
             startIcon={uploading && !confirming ? <CircularProgress size={16} color="inherit" aria-hidden /> : null}
           >
             <Trans>Upload certificate</Trans>
@@ -170,8 +190,8 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
       </Box>
       <ConfirmDialog
         open={Boolean(confirming)}
-        title={t`Use a key that no TLSA record names?`}
-        confirmLabel={t`Use the new key anyway`}
+        title={t`Use a certificate no TLSA record accepts?`}
+        confirmLabel={t`Use it anyway`}
         destructive
         busy={uploading}
         error={failure && confirming ? <FailureAlert error={failure} /> : null}
@@ -180,13 +200,14 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
       >
         <p>
           <Trans>
-            The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE
-            will refuse to deliver mail here until a TLSA record names it.
+            No published TLSA record accepts this certificate (or the server couldn't look them up). DANE senders may
+            defer mail until the records are updated.
           </Trans>
         </p>
         <p>
           <Trans>
-            The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as
+            The safe order: publish a TLSA record that accepts the new certificate (for a new key, its 3 1 1 record)
+            next to the current one, then wait for as long as
             the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has
             passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after
             that. Nothing was changed yet.

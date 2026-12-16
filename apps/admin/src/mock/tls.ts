@@ -54,6 +54,10 @@ export class MockTls {
   #orders: number[] = [];
   #readsSinceStaged = 0;
   #epoch = 0;
+  /** Bumped on each EAB key saved: a replaced key is a change, though the flag stays true. */
+  #eabVersion = 0;
+  /** Keys staged so far: each gets its own TLSA record. */
+  #stagedKeys = 0;
   #epochOf = "";
   /**
    * The settings' version: it moves whenever the saved settings change, also
@@ -62,7 +66,7 @@ export class MockTls {
   #settingsEpoch(): number | null {
     const acme = this.acme;
     if (!acme) return null;
-    const key = JSON.stringify([acme.directory, acme.contact, acme.challenge, acme.keyType, [...acme.names].sort(), acme.eab]);
+    const key = JSON.stringify([acme.directory, acme.contact, acme.challenge, acme.keyType, [...acme.names].sort(), acme.eab, this.#eabVersion]);
     if (key !== this.#epochOf) {
       this.#epoch += 1;
       this.#epochOf = key;
@@ -74,6 +78,10 @@ export class MockTls {
   #pending: ServedCertificate | null = null;
   /** A secure TLSA record is published for the served key (the upload warns). */
   danePublished = true;
+  /** Test helper: a published TLSA record pins the certificate, so even the same key needs a new record. */
+  pinsCertificate = false;
+  /** Test helper: the TLSA lookup fails, so no key is staged (tls.dns_failed). */
+  dnsFails = false;
   hostname = SERVER_HOSTNAME;
   source: TlsState["source"] = "acme";
   editable = true;
@@ -182,6 +190,7 @@ export class MockTls {
       case "POST /key/next":
         // As the server: an uploaded certificate brings its own key.
         if (this.source !== "acme") return { status: 409, code: "tls.not_acme", detail: "the certificate is not from ACME" };
+        if (this.dnsFails && !this.keys.next) return { status: 502, code: "tls.dns_failed", detail: "TLSA lookup failed" };
         return this.#stage();
       case "POST /key/switch":
       case "DELETE /key/next": {
@@ -325,13 +334,15 @@ export class MockTls {
       return { status: 200, body: this.view() };
     }
 
+    if (eab) this.#eabVersion += 1;
     this.acme = {
       directory,
       contact: typeof contact === "string" ? `mailto:${contact}` : null,
       challenge: body.challenge as "tls-alpn-01",
       keyType,
       names: names as string[],
-      eab: Boolean(eab) || (this.acme?.eab ?? false),
+      // A stored key belongs to its directory: another directory doesn't have one.
+      eab: Boolean(eab) || (this.acme?.directory === directory && (this.acme?.eab ?? false)),
       phase: "ordering",
       renewAt: null,
       nextAttempt: null,
@@ -377,8 +388,11 @@ export class MockTls {
     if (cert.includes("expired")) return { status: 422, code: "tls.invalid", detail: "the certificate expired on 2026-11-30T00:00:00Z" };
     if (cert.includes("otherhost")) return { status: 422, code: "tls.invalid", detail: `the certificate does not name ${this.hostname}` };
     const sameKey = key.includes("SAME");
-    if (!sameKey && this.danePublished && body.confirmKeyChange !== true) {
-      return { status: 409, code: "tls.dane_key_change", detail: "a secure TLSA record names the served key" };
+    // As the server: no published TLSA record accepts the new certificate (another key, or a
+    // record that pins the certificate itself, 3 0 1 or 2 x x).
+    const refused = this.danePublished && (!sameKey || this.pinsCertificate);
+    if (refused && body.confirmKeyChange !== true) {
+      return { status: 409, code: "tls.dane_key_change", detail: "No published TLSA record accepts the new certificate" };
     }
     const now = this.#now();
     const tlsa = sameKey ? (this.keys.current?.tlsa ?? TLSA_SERVED) : OTHER_TLSA;
@@ -404,13 +418,15 @@ export class MockTls {
     if (!this.keys.next) {
       const next: NextTlsKey = {
         keyType: this.acme?.keyType ?? "ecdsa-p256",
-        tlsa: TLSA_NEXT,
+        // The first staged key is TLSA_NEXT; every later one its own record.
+        tlsa: this.#stagedKeys === 0 ? TLSA_NEXT : `3 1 1 ${(this.#stagedKeys + 0xabc).toString(16).padStart(64, "0")}`,
         createdAt: iso(this.#now()),
         firstSeenInDns: null,
         switchAllowedAt: this.danePublished ? null : iso(this.#now()),
       };
       this.keys.next = next;
       this.#readsSinceStaged = 0;
+      this.#stagedKeys += 1;
     }
     return { status: 200, body: this.view() };
   }

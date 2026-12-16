@@ -283,7 +283,11 @@ msgid "A key is 10 to 63 letters and digits, without dots or spaces."
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
-msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, and keep both until the certificate with the new key is served."
+#~ msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, and keep both until the certificate with the new key is served."
+#~ msgstr ""
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, then wait at least the TTL the old TLSA records had before switching or restarting; restarting first makes DANE senders hold back mail until DNS catches up. Keep both records until the certificate with the new key is served."
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
@@ -584,6 +588,14 @@ msgid "Another administrator changed these settings meanwhile, so nothing was sa
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved, and the settings saved now couldn't be read."
+msgstr ""
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved. Reading what is saved now…"
+msgstr ""
+
+#: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
 msgstr ""
 
@@ -784,8 +796,12 @@ msgid "Certificate for {hostname}"
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Certificate uploaded. The server presents it from now on."
+msgid "Certificate stored. The section above says when the server presents it."
 msgstr ""
+
+#: apps/admin/src/certificates/UploadSection.tsx
+#~ msgid "Certificate uploaded. The server presents it from now on."
+#~ msgstr ""
 
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
@@ -1003,6 +1019,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/CertificatesPage.tsx
 msgid "Couldn't get the latest state. The page shows what was known before."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
+msgid "Couldn't look up the TLSA records; nothing was staged. Try again."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -2566,9 +2586,17 @@ msgstr ""
 msgid "No new order before"
 msgstr ""
 
-#: apps/admin/src/api/problems.ts
-msgid "No published TLSA record names this certificate's key. Confirm to use it anyway."
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "No published TLSA record accepts this certificate (or the server couldn't look them up). DANE senders may defer mail until the records are updated."
 msgstr ""
+
+#: apps/admin/src/api/problems.ts
+msgid "No published TLSA record accepts this certificate. DANE senders may defer mail until the records are updated."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
+#~ msgid "No published TLSA record names this certificate's key. Confirm to use it anyway."
+#~ msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -4453,12 +4481,16 @@ msgid "The rules users set for their incoming mail, and their automatic replies.
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
-msgstr ""
+#~ msgid "The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
+#~ msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
 #~ msgid "The safe order: publish a TLSA record for the new key next to the current one, wait for at least its TTL, then upload. Nothing was changed yet."
 #~ msgstr ""
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "The safe order: publish a TLSA record that accepts the new certificate (for a new key, its 3 1 1 record) next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
+msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The score for refusing can't be lower than the score for Junk."
@@ -4715,8 +4747,8 @@ msgid "The TLSA records only use kinds that mail servers can't check a certifica
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
-msgstr ""
+#~ msgid "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
+#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The two passwords are different."
@@ -5099,6 +5131,7 @@ msgid "Try a longer time range or fewer filters. Sender and recipient match any 
 msgstr ""
 
 #: apps/admin/src/auth/Unreachable.tsx
+#: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/components/LoadError.tsx
 #: apps/admin/src/logs/LogsPage.tsx
@@ -5170,13 +5203,17 @@ msgstr ""
 msgid "us-east-1 when empty; Cloudflare R2 uses auto."
 msgstr ""
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use a certificate no TLSA record accepts?"
+msgstr ""
+
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Use a key that no TLSA record names?"
-msgstr ""
+#~ msgid "Use a key that no TLSA record names?"
+#~ msgstr ""
 
 #: apps/admin/src/setup/messages.ts
 msgid "Use a PostgreSQL address that starts with postgres://"
@@ -5196,6 +5233,10 @@ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
+msgstr ""
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use it anyway"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -5223,8 +5264,8 @@ msgid "Use the address and password of an account with an admin role."
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Use the new key anyway"
-msgstr ""
+#~ msgid "Use the new key anyway"
+#~ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx

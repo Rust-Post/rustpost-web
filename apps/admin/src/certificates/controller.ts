@@ -138,10 +138,23 @@ function orderShown(tls: TlsState | null): boolean {
   return Boolean(acme && (acme.phase !== "idle" || acme.renewRequested));
 }
 
+/**
+ * A failed change may have been carried out: no answer (time limit, network)
+ * or a server error, except acme.unreachable, which stores nothing.
+ */
+export function outcomeUnknown(failure: unknown): boolean {
+  return !(failure instanceof ProblemError) || (failure.status >= 500 && failure.code !== "acme.unreachable");
+}
+
 /** Until when the page follows the server for something it is waiting to see (rule 7). */
 export interface Follow {
-  /** After an ACME save: until the state shows an order. */
+  /** After an ACME save: until a state read after it shows an order. */
   order: number | null;
+  /**
+   * A state was read after the save (its own answer, or a read since): only
+   * such a state can show the order; an older one (say in backoff) can't.
+   */
+  orderFresh?: boolean;
   /** After a new stored certificate showed up: until it is served. */
   pending: number | null;
 }
@@ -149,7 +162,7 @@ export interface Follow {
 /** When to read the state again (rule 7), in ms from `now`, or null for never. */
 export function pollDelay(tls: TlsState | null, now: number, follow: Follow = { order: null, pending: null }): number | null {
   const delays: number[] = [];
-  if (follow.order !== null && now < follow.order && !orderShown(tls)) delays.push(timing.pollMs);
+  if (follow.order !== null && now < follow.order && (!follow.orderFresh || !orderShown(tls))) delays.push(timing.pollMs);
   if (follow.pending !== null && now < follow.pending && tls?.pendingGeneration != null) delays.push(timing.pollMs);
   const acme = tls?.acme;
   if (acme && ACTIVE_PHASES.has(acme.phase)) delays.push(timing.pollMs);
@@ -190,7 +203,7 @@ export class TlsController {
   #poll: unknown = null;
   #hidden = false;
   /** Rule 7: until when to follow the server after an ACME save. */
-  #follow: Follow = { order: null, pending: null };
+  #follow: Follow = { order: null, orderFresh: false, pending: null };
   /** The highest stored-not-served generation followed: each newer one is followed once. */
   #followedPending: number | null = null;
 
@@ -279,7 +292,7 @@ export class TlsController {
         if (this.#change !== pending) return "refused";
         this.#change = null;
         this.#end(pending);
-        if (mutation.kind === "acme") this.#follow.order = this.#clock.now() + timing.followMs;
+        if (mutation.kind === "acme") this.#follow = { ...this.#follow, order: this.#clock.now() + timing.followMs, orderFresh: true };
         this.#seen(tls);
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
         this.#set({ tls, busy: null, loadError: null, keyChange });
@@ -299,9 +312,10 @@ export class TlsController {
           return "confirm";
         }
         // The settings may have been stored although the answer was lost (rule 7).
-        // acme.unreachable (502) is documented as nothing stored.
-        const unknown = !(failure instanceof ProblemError) || (failure.status >= 500 && failure.code !== "acme.unreachable");
-        if (mutation.kind === "acme" && unknown) this.#follow.order = this.#clock.now() + timing.followMs;
+        // Until a read shows the state after it, even when reads fail meanwhile.
+        if (mutation.kind === "acme" && outcomeUnknown(failure)) {
+          this.#follow = { ...this.#follow, order: this.#clock.now() + timing.followMs, orderFresh: false };
+        }
         // Whatever became of an upload, a pending confirmation no longer holds (rule 4).
         const keyChange = mutation.kind === "upload" ? null : this.#state.keyChange;
         this.#set({ busy: null, failure: { action: mutation.kind, error: failure }, keyChange });
@@ -394,6 +408,8 @@ export class TlsController {
 
   /** Rule 7: a newly stored certificate is followed until it is served, for a while. */
   #seen(tls: TlsState): void {
+    // A state read now is after any save being followed (rule 7).
+    this.#follow.orderFresh = true;
     const pending = tls.pendingGeneration ?? null;
     // A generation one node refused stays pending there: N, null, N again is not new.
     if (pending === null || (this.#followedPending !== null && pending <= this.#followedPending)) return;

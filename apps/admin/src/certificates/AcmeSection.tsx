@@ -23,7 +23,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { ProblemError } from "@rustpost/jmap-client";
 import { MONO_STACK } from "@rustpost/ui";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { formErrors } from "../api/problems.ts";
 import {
   LETS_ENCRYPT,
@@ -41,7 +41,7 @@ import { Badge, useToneColor, type Tone } from "../domains/dnsStatus.tsx";
 import { formatDateTime, formatRelativeDays } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { useToast } from "../shell/toasts.tsx";
-import { orderActive, type ControllerState, type TlsController } from "./controller.ts";
+import { orderActive, outcomeUnknown, type ControllerState, type TlsController } from "./controller.ts";
 import { Fact, Facts, FailureAlert } from "./parts.tsx";
 import { KEY_TYPES, LAST_ERRORS, LEFT_OUT, PHASES, PREFLIGHT, UNKNOWN_LAST_ERROR, UNKNOWN_LEFT_OUT } from "./text.ts";
 
@@ -188,18 +188,22 @@ function effectiveForm(draft: Draft | null, tls: TlsState): AcmeForm {
   return form;
 }
 
-/** The form holds what the server has saved now (the administrator's own save, its answer lost). */
-function sameAsSaved(form: AcmeForm, tls: TlsState): boolean {
-  const saved = effectiveForm(null, tls);
+/** The same settings in two forms (not counting EAB and terms). */
+function sameForm(a: AcmeForm, b: AcmeForm): boolean {
   const names = (list: string[]) => JSON.stringify([...list].sort());
   return (
-    saved.authority === form.authority &&
-    directoryOf(saved) === directoryOf(form) &&
-    saved.contact.trim() === form.contact.trim() &&
-    names(saved.ticked) === names(form.ticked) &&
-    saved.challenge === form.challenge &&
-    saved.keyType === form.keyType
+    a.authority === b.authority &&
+    directoryOf(a) === directoryOf(b) &&
+    a.contact.trim() === b.contact.trim() &&
+    names(a.ticked) === names(b.ticked) &&
+    a.challenge === b.challenge &&
+    a.keyType === b.keyType
   );
+}
+
+/** The form holds what the server has saved now (the administrator's own save, its answer lost). */
+function sameAsSaved(form: AcmeForm, tls: TlsState): boolean {
+  return sameForm(effectiveForm(null, tls), form);
 }
 
 /**
@@ -386,8 +390,27 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const [errors, setErrors] = useState<Partial<Record<Field, MessageDescriptor>>>({});
   const saving = state.busy === "acme";
   const failure = state.failure?.action === "acme" ? state.failure.error : null;
-  // The administrator's own save landed although its answer was lost: nothing is edited any more.
-  if (draft && (tls.settingsEpoch ?? null) !== draft.epoch && !saving && sameAsSaved(form, tls)) setDraft(null);
+  // A save whose outcome is unknown (its answer lost): what it sent, to check against the next state.
+  const [uncertain, setUncertain] = useState<{ sent: AcmeForm; epoch: number | null; withEab: boolean } | null>(null);
+  // Only that save can be confirmed by a state, and only one without an EAB key:
+  // the state doesn't show which key is stored.
+  const landed =
+    uncertain !== null &&
+    !saving &&
+    (tls.settingsEpoch ?? null) !== uncertain.epoch &&
+    !uncertain.withEab &&
+    sameAsSaved(uncertain.sent, tls) &&
+    sameForm(uncertain.sent, form);
+  // The save landed: nothing is edited any more, and its failure is no failure.
+  const [confirmed, setConfirmed] = useState(0);
+  if (landed) {
+    setDraft(null);
+    setUncertain(null);
+    setConfirmed((count) => count + 1);
+  }
+  useEffect(() => {
+    if (confirmed > 0) controller.dismissFailure();
+  }, [confirmed, controller]);
   // Settings another administrator saved meanwhile: the server refused this save.
   const changedElsewhere = draft !== null && failure instanceof ProblemError && failure.code === "tls.settings_changed";
   // Only fields on screen take the server's field errors; the others go to the alert.
@@ -439,6 +462,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     }
   }
 
+  // The settings saved now have been read since the refusal (their epoch moved).
+  const fresh = draft !== null && (tls.settingsEpoch ?? null) !== draft.epoch;
   const discardChanges = () => {
     setDraft(null);
     controller.dismissFailure();
@@ -464,7 +489,15 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     setErrors({});
     // The settings this form started from: changed meanwhile, the server refuses.
     const expectedEpoch = draft ? draft.epoch : (tls.settingsEpoch ?? null);
-    if ((await controller.run({ kind: "acme", settings: { ...checked.settings, expectedEpoch } })) === "done") {
+    const sent = form;
+    const outcome = await controller.run({ kind: "acme", settings: { ...checked.settings, expectedEpoch } });
+    const failed = controller.getState().failure;
+    setUncertain(
+      outcome === "failed" && failed?.action === "acme" && outcomeUnknown(failed.error)
+        ? { sent, epoch: expectedEpoch, withEab: checked.settings.eab !== null }
+        : null,
+    );
+    if (outcome === "done") {
       toast(tls.source === "acme" ? t`Saved. The server applies the new settings now.` : t`Saved. The server orders its certificate now; the page follows the order.`);
       onSaved();
     }
@@ -704,16 +737,32 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
               <Button color="inherit" size="small" onClick={discardChanges}>
                 <Trans>Discard my changes</Trans>
               </Button>
-              <Button color="inherit" size="small" onClick={keepEditing}>
-                <Trans>Keep editing</Trans>
-              </Button>
+              {/* Rebased only on the settings saved now, once read; a failed read is tried again. */}
+              {fresh ? (
+                <Button color="inherit" size="small" onClick={keepEditing}>
+                  <Trans>Keep editing</Trans>
+                </Button>
+              ) : (
+                <Button color="inherit" size="small" onClick={controller.refresh} disabled={state.loading}>
+                  <Trans>Try again</Trans>
+                </Button>
+              )}
             </Box>
           }
         >
-          <Trans>
-            Another administrator changed these settings while you edited them, so nothing was saved. Saved now:
-            directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}.
-          </Trans>
+          {fresh ? (
+            <Trans>
+              Another administrator changed these settings while you edited them, so nothing was saved. Saved now:
+              directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}.
+            </Trans>
+          ) : state.loading ? (
+            <Trans>Another administrator changed these settings while you edited them, so nothing was saved. Reading what is saved now…</Trans>
+          ) : (
+            <Trans>
+              Another administrator changed these settings while you edited them, so nothing was saved, and the settings
+              saved now couldn't be read.
+            </Trans>
+          )}
         </Alert>
       )}
       {draft?.review && !changedElsewhere && (

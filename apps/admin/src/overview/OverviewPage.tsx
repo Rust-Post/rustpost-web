@@ -111,7 +111,13 @@ function CertificateExpiry() {
   const attempts = useRef(0);
   const lastAttempt = useRef(0);
   useEffect(() => {
-    if (loading || !data || document.visibilityState === "hidden") return;
+    if (loading || document.visibilityState === "hidden") return;
+    // A failed first read is tried again too; until one succeeds, nothing shows.
+    if (!data && !loadError) return;
+    if (loadError && lastAttempt.current === 0) {
+      lastAttempt.current = now;
+      return;
+    }
     let wait: number | null = null;
     if (loadError) wait = Math.min(2 ** attempts.current, 30) * 60_000;
     else if (current !== confirmed) wait = now - lastAttempt.current >= 60_000 ? 0 : null;

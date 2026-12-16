@@ -283,8 +283,12 @@ msgid "A key is 10 to 63 letters and digits, without dots or spaces."
 msgstr "Una clave tiene de 10 a 63 letras y dígitos, sin puntos ni espacios."
 
 #: apps/admin/src/domains/dnsStatus.tsx
-msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, and keep both until the certificate with the new key is served."
-msgstr "Una clave que el servidor usará pero que aún no sirve: preparada o elegida en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y conserva ambos hasta que se sirva el certificado con la clave nueva."
+#~ msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, and keep both until the certificate with the new key is served."
+#~ msgstr "Una clave que el servidor usará pero que aún no sirve: preparada o elegida en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y conserva ambos hasta que se sirva el certificado con la clave nueva."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, then wait at least the TTL the old TLSA records had before switching or restarting; restarting first makes DANE senders hold back mail until DNS catches up. Keep both records until the certificate with the new key is served."
+msgstr "Una clave que el servidor usará pero que aún no sirve: preparada o elegida en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y espera al menos el TTL que tenían los registros TLSA antiguos antes de cambiar o reiniciar; si reinicias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice. Conserva ambos registros hasta que se sirva el certificado con la clave nueva."
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "A message that reaches this score is accepted and delivered to the recipient's Junk folder instead of the inbox. Lower it to catch more spam, raise it if good mail lands in Junk."
@@ -584,6 +588,14 @@ msgid "Another administrator changed these settings meanwhile, so nothing was sa
 msgstr "Otro administrador cambió estos ajustes mientras tanto, así que no se guardó nada."
 
 #: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved, and the settings saved now couldn't be read."
+msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada, y no se pudieron leer los ajustes guardados ahora."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved. Reading what is saved now…"
+msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Leyendo lo que está guardado ahora…"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
 msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Guardado ahora: directorio {savedDirectory}, contacto {savedContact}, {savedNames} nombres opcionales, {savedKey}."
 
@@ -784,8 +796,12 @@ msgid "Certificate for {hostname}"
 msgstr "Certificado para {hostname}"
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Certificate uploaded. The server presents it from now on."
-msgstr "Certificado subido. El servidor lo presenta a partir de ahora."
+msgid "Certificate stored. The section above says when the server presents it."
+msgstr "Certificado guardado. La sección de arriba indica cuándo lo presenta el servidor."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+#~ msgid "Certificate uploaded. The server presents it from now on."
+#~ msgstr "Certificado subido. El servidor lo presenta a partir de ahora."
 
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
@@ -1004,6 +1020,10 @@ msgstr "No se pudo copiar. Selecciona el texto y cópialo a mano."
 #: apps/admin/src/certificates/CertificatesPage.tsx
 msgid "Couldn't get the latest state. The page shows what was known before."
 msgstr "No se pudo obtener el estado más reciente. La página muestra lo que se sabía antes."
+
+#: apps/admin/src/api/problems.ts
+msgid "Couldn't look up the TLSA records; nothing was staged. Try again."
+msgstr "No se pudieron consultar los registros TLSA; no se preparó nada. Vuelve a intentarlo."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Couldn't store the message for <0>{recipient}</0>, and asked the sending server to try again later."
@@ -2566,9 +2586,17 @@ msgstr "Ningún mensaje coincide"
 msgid "No new order before"
 msgstr "Ningún pedido nuevo antes del"
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "No published TLSA record accepts this certificate (or the server couldn't look them up). DANE senders may defer mail until the records are updated."
+msgstr "Ningún registro TLSA publicado acepta este certificado (o el servidor no pudo consultarlos). Los remitentes que usan DANE pueden retener el correo hasta que se actualicen los registros."
+
 #: apps/admin/src/api/problems.ts
-msgid "No published TLSA record names this certificate's key. Confirm to use it anyway."
-msgstr "Ningún registro TLSA publicado nombra la clave de este certificado. Confirma para usarlo de todos modos."
+msgid "No published TLSA record accepts this certificate. DANE senders may defer mail until the records are updated."
+msgstr "Ningún registro TLSA publicado acepta este certificado. Los remitentes que usan DANE pueden retener el correo hasta que se actualicen los registros."
+
+#: apps/admin/src/api/problems.ts
+#~ msgid "No published TLSA record names this certificate's key. Confirm to use it anyway."
+#~ msgstr "Ningún registro TLSA publicado nombra la clave de este certificado. Confirma para usarlo de todos modos."
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -4453,12 +4481,16 @@ msgid "The rules users set for their incoming mail, and their automatic replies.
 msgstr "Las reglas que los usuarios ponen a su correo entrante y sus respuestas automáticas. Los dominios pueden cambiar algunos de estos valores. Los cambios se aplican al momento, sin reiniciar."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
-msgstr "El orden seguro: publica un registro TLSA para la clave nueva junto al actual, espera tanto como fuera el TTL de los registros TLSA antiguos antes de añadirlo (bajar el TTL solo cuenta cuando haya pasado el valor antiguo) y después sube el certificado. Quita el registro antiguo solo cuando el certificado nuevo se sirva aquí, y pasado su TTL. Todavía no se ha cambiado nada."
+#~ msgid "The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
+#~ msgstr "El orden seguro: publica un registro TLSA para la clave nueva junto al actual, espera tanto como fuera el TTL de los registros TLSA antiguos antes de añadirlo (bajar el TTL solo cuenta cuando haya pasado el valor antiguo) y después sube el certificado. Quita el registro antiguo solo cuando el certificado nuevo se sirva aquí, y pasado su TTL. Todavía no se ha cambiado nada."
 
 #: apps/admin/src/certificates/UploadSection.tsx
 #~ msgid "The safe order: publish a TLSA record for the new key next to the current one, wait for at least its TTL, then upload. Nothing was changed yet."
 #~ msgstr "El orden seguro: publica un registro TLSA para la clave nueva junto al actual, espera al menos su TTL y después sube el certificado. Todavía no se ha cambiado nada."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "The safe order: publish a TLSA record that accepts the new certificate (for a new key, its 3 1 1 record) next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
+msgstr "El orden seguro: publica un registro TLSA que acepte el certificado nuevo (para una clave nueva, su registro 3 1 1) junto al actual, espera tanto como fuera el TTL de los registros TLSA antiguos antes de añadirlo (bajar el TTL solo cuenta cuando haya pasado el valor antiguo) y después sube el certificado. Quita el registro antiguo solo cuando el certificado nuevo se sirva aquí, y pasado su TTL. Todavía no se ha cambiado nada."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The score for refusing can't be lower than the score for Junk."
@@ -4715,8 +4747,8 @@ msgid "The TLSA records only use kinds that mail servers can't check a certifica
 msgstr "Los registros TLSA solo usan tipos con los que los servidores de correo no pueden comprobar un certificado (usos 0 y 1, o desconocidos), así que los remitentes exigen cifrado pero no pueden distinguir el servidor real de un impostor. Sustitúyelos por el registro que se muestra aquí."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
-msgstr "Los registros TLSA publicados para este servidor no nombran la clave de este certificado. Los servidores de correo que usan DANE se negarán a entregar correo aquí hasta que un registro TLSA la nombre."
+#~ msgid "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
+#~ msgstr "Los registros TLSA publicados para este servidor no nombran la clave de este certificado. Los servidores de correo que usan DANE se negarán a entregar correo aquí hasta que un registro TLSA la nombre."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The two passwords are different."
@@ -5099,6 +5131,7 @@ msgid "Try a longer time range or fewer filters. Sender and recipient match any 
 msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y destinatario coinciden con cualquier parte de una dirección."
 
 #: apps/admin/src/auth/Unreachable.tsx
+#: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/components/LoadError.tsx
 #: apps/admin/src/logs/LogsPage.tsx
@@ -5170,13 +5203,17 @@ msgstr "Subir un certificado detiene las renovaciones automáticas: después ten
 msgid "us-east-1 when empty; Cloudflare R2 uses auto."
 msgstr "us-east-1 si está vacío; Cloudflare R2 usa auto."
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use a certificate no TLSA record accepts?"
+msgstr "¿Usar un certificado que ningún registro TLSA acepta?"
+
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
 msgstr "Usa una ruta completa que empiece por /."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Use a key that no TLSA record names?"
-msgstr "¿Usar una clave que ningún registro TLSA nombra?"
+#~ msgid "Use a key that no TLSA record names?"
+#~ msgstr "¿Usar una clave que ningún registro TLSA nombra?"
 
 #: apps/admin/src/setup/messages.ts
 msgid "Use a PostgreSQL address that starts with postgres://"
@@ -5197,6 +5234,10 @@ msgstr "Usar certificados automáticos"
 #: apps/admin/src/api/problems.ts
 msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
 msgstr "Usa solo dígitos, espacios y + ( ) - . /, con 40 caracteres como máximo."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use it anyway"
+msgstr "Usarlo de todos modos"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Use Let's Encrypt's staging service, to try the setup out. Its certificates are not trusted by anyone."
@@ -5223,8 +5264,8 @@ msgid "Use the address and password of an account with an admin role."
 msgstr "Usa la dirección y la contraseña de una cuenta con rol de administración."
 
 #: apps/admin/src/certificates/UploadSection.tsx
-msgid "Use the new key anyway"
-msgstr "Usar la clave nueva de todos modos"
+#~ msgid "Use the new key anyway"
+#~ msgstr "Usar la clave nueva de todos modos"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx

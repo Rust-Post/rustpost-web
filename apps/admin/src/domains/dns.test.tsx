@@ -150,7 +150,9 @@ describe("DNS check", () => {
     expect(within(current!).getByRole("note")).toHaveTextContent("they describe a different key from the certificate this server uses");
     expect(within(next!).getByText("Needs attention")).toBeInTheDocument();
     expect(within(next!).getByText(TLSA_NEXT)).toBeInTheDocument();
-    expect(within(next!).getByRole("note")).toHaveTextContent("Publish this record next to the current one, and keep both until the certificate with the new key is served.");
+    expect(within(next!).getByRole("note")).toHaveTextContent(
+      "Publish this record next to the current one, then wait at least the TTL the old TLSA records had before switching or restarting",
+    );
   });
 
   it("explains an unsigned domain", async () => {
