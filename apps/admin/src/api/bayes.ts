@@ -1,0 +1,79 @@
+import { request, upload } from "./http.ts";
+
+/**
+ * The Bayesian classifier and training jobs (server docs/admin-api.md,
+ * "Content filter: Bayes and training"). That lane is not merged yet: this
+ * module follows its worktree's docs and `spam_bayes.rs`, and is the only
+ * place to adjust if they change.
+ */
+
+export interface BayesKind {
+  kind: "global" | "domain" | "user" | (string & {});
+  scopes: number;
+  spam: number;
+  ham: number;
+  lastTrained: string | null;
+}
+
+export interface BayesScope {
+  kind: string;
+  id: string;
+  address?: string;
+  spam: number;
+  ham: number;
+  tokens: number;
+  lastTrained: string | null;
+}
+
+export interface BayesStats {
+  kinds: BayesKind[];
+  top: BayesScope[];
+  tokens: number;
+  pendingFeedback: number;
+}
+
+export type TrainLabel = "spam" | "ham";
+export type TrainFormat = "eml" | "mbox";
+export type JobState = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export interface Job {
+  id: string;
+  /** train-file, train-mailbox, train-model… */
+  kind: string;
+  state: JobState | (string & {});
+  params: Record<string, unknown> | null;
+  progress: {
+    processed?: number;
+    trained?: number;
+    unchanged?: number;
+    corrected?: number;
+    skipped?: number;
+    total?: number;
+    lastUid?: number;
+  } | null;
+  error: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export const ACTIVE_JOB_STATES: readonly string[] = ["queued", "running"];
+
+export function jobActive(job: Pick<Job, "state">): boolean {
+  return ACTIVE_JOB_STATES.includes(job.state);
+}
+
+const BASE = "/api/admin/antispam/engine";
+const enc = encodeURIComponent;
+
+export const bayesApi = {
+  stats: (signal?: AbortSignal) => request<BayesStats>("GET", `${BASE}/bayes`, undefined, signal),
+  /** `scope`: all, global, domain:<name> or user:<address>. */
+  reset: (scope: string, confirm: string) => request<void>("POST", `${BASE}/bayes/reset`, { scope, confirm }),
+  trainFile: (file: Blob, label: TrainLabel, format: TrainFormat, signal?: AbortSignal) =>
+    upload<Job>(`${BASE}/train?label=${enc(label)}&format=${enc(format)}`, file, "application/octet-stream", signal),
+  trainMailbox: (account: string, mailbox: string, label: TrainLabel) => request<Job>("POST", `${BASE}/train/mailbox`, { account, mailbox, label }),
+  jobs: (signal?: AbortSignal) => request<{ items: Job[] }>("GET", `${BASE}/jobs`, undefined, signal).then((answer) => answer.items),
+  job: (id: string, signal?: AbortSignal) => request<Job>("GET", `${BASE}/jobs/${enc(id)}`, undefined, signal),
+  cancelJob: (id: string, signal?: AbortSignal) => request<Job>("POST", `${BASE}/jobs/${enc(id)}/cancel`, {}, signal),
+};

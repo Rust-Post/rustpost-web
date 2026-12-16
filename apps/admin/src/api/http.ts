@@ -30,6 +30,28 @@ export async function request<T>(method: Method, path: string, body?: unknown, s
   return (await response.json()) as T;
 }
 
+/**
+ * Sends a file as the request body (not JSON), with the CSRF header, and
+ * reads a JSON answer. Failures are `ProblemError`s like `request`'s.
+ */
+export async function upload<T>(path: string, body: Blob, contentType: string, signal?: AbortSignal): Promise<T> {
+  let response: Response;
+  try {
+    response = await globalThis.fetch(path, {
+      method: "POST",
+      headers: { Accept: "application/json", [CSRF_HEADER]: "1", "Content-Type": contentType },
+      body,
+      credentials: "same-origin",
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new NetworkError(error);
+  }
+  if (!response.ok) throw await problemFrom(response);
+  return (await response.json()) as T;
+}
+
 async function problemFrom(response: Response): Promise<ProblemError> {
   let problem: ProblemDocument = {};
   if ((response.headers.get("Content-Type") ?? "").includes("json")) {

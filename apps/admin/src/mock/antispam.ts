@@ -241,6 +241,16 @@ export class MockAntispam {
     };
   }
 
+  /** The thresholds the content filter's policy starts from. */
+  thresholds(): { junk: number; reject: number } {
+    return { junk: this.#junk, reject: this.#reject };
+  }
+
+  /** The sender lists as the content filter's export writes them. */
+  senderList(): { list: string; kind: string; value: string; action: string | null; note: string }[] {
+    return this.#senders.map((entry) => ({ list: entry.list, kind: entry.kind, value: entry.value, action: entry.action ?? "accept", note: entry.note }));
+  }
+
   handle(method: string, segments: string[], body: Json, search: URLSearchParams): Answer {
     const [section, id, action] = segments;
     const route = `${method} ${section ?? ""}${id ? "/:id" : ""}${action ? `/${action}` : ""}`;
