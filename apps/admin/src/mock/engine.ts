@@ -1093,6 +1093,8 @@ export class MockEngine {
       ].filter((scope) => scope.spam + scope.ham > 0),
       tokens: b.global.tokens + b.domain.tokens + b.user.tokens,
       pendingFeedback: 3,
+      // Every learner took every event: nothing to show.
+      learners: [],
     };
   }
 

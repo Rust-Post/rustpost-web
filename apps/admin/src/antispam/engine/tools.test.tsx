@@ -90,6 +90,65 @@ describe("classifiers", () => {
   });
 });
 
+describe("feedback to the other learners", () => {
+  /** The mock's Bayes numbers with these learners. */
+  const withLearners = (learners: unknown[]) => (url: string) => {
+    if (new URL(url, "http://x").pathname !== `${API}/bayes`) return null;
+    return new Response(
+      JSON.stringify({
+        kinds: [{ kind: "global", scopes: 1, spam: 420, ham: 980, lastTrained: null }],
+        top: [],
+        tokens: 31200,
+        pendingFeedback: 0,
+        learners,
+      }),
+      { headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  it("shows nothing when every learner took every move", async () => {
+    renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers", intercept: withLearners([]) });
+    const scopes = await screen.findByRole("table", { name: "Learned messages by scope" });
+    const section = scopes.closest<HTMLElement>("section")!;
+    expect(within(section).queryByRole("table", { name: "Feedback to the other learners" })).not.toBeInTheDocument();
+    expect(within(section).queryByText(/Some user feedback never reached/)).not.toBeInTheDocument();
+  });
+
+  it("lists the learners that needed telling again, by name, with their counts", async () => {
+    renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/classifiers",
+      intercept: withLearners([{ learner: "ml-corpus", retrying: 4, stalled: 1, retold: 17, givenUp: 0 }]),
+    });
+    const table = await screen.findByRole("table", { name: "Feedback to the other learners" });
+    const row = within(table).getByRole("row", { name: /Model training corpus/ });
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Model training corpus", "4", "1", "17", "0"]);
+    expect(within(table).getByRole("columnheader", { name: "Message unreadable" })).toBeInTheDocument();
+    const section = table.closest<HTMLElement>("section")!;
+    expect(within(section).queryByText(/Some user feedback never reached/)).not.toBeInTheDocument();
+  });
+
+  it("warns when some feedback never reached a learner", async () => {
+    renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/classifiers",
+      intercept: withLearners([
+        { learner: "rspamd", retrying: 0, stalled: 0, retold: 3, givenUp: 2 },
+        { learner: "campaign", retrying: 1, stalled: 0, retold: 0, givenUp: 0 },
+      ]),
+    });
+    const section = (await screen.findByRole("table", { name: "Feedback to the other learners" })).closest<HTMLElement>("section")!;
+    const warning = within(section).getByText(/Some user feedback never reached/);
+    expect(warning).toHaveTextContent("Some user feedback never reached Rspamd:");
+    expect(warning).not.toHaveTextContent("Campaigns");
+    expect(within(section).getByRole("row", { name: /Campaigns/ })).toBeInTheDocument();
+  });
+});
+
 describe("training", () => {
   it("learns from an uploaded file and follows the job until it is done", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/training" });

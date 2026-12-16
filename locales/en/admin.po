@@ -17,6 +17,10 @@ msgstr ""
 msgid " The sender was asked to try again later."
 msgstr " The sender was asked to try again later."
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "\"Told later\" and \"Given up\" count since the installation began."
+msgstr "\"Told later\" and \"Given up\" count since the installation began."
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 msgid "(empty sender)"
@@ -978,6 +982,7 @@ msgstr "Bytes of text"
 msgid "Campaign"
 msgstr "Campaign"
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Campaigns"
@@ -2075,6 +2080,10 @@ msgstr "Fair. A few more characters would make it much stronger."
 msgid "Feature bits"
 msgstr "Feature bits"
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Feedback to the other learners"
+msgstr "Feedback to the other learners"
+
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "File format"
 msgstr "File format"
@@ -2316,6 +2325,10 @@ msgstr "Give the blocklist a name."
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Given name"
 msgstr "Given name"
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Given up"
+msgstr "Given up"
 
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
@@ -2759,6 +2772,10 @@ msgstr "Learn per user"
 msgid "Learned messages by scope"
 msgstr "Learned messages by scope"
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learner"
+msgstr "Learner"
+
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "Learning"
 msgstr "Learning"
@@ -3101,6 +3118,10 @@ msgstr "Message to test"
 msgid "Message trace"
 msgstr "Message trace"
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Message unreadable"
+msgstr "Message unreadable"
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Message-ID"
@@ -3172,6 +3193,10 @@ msgstr "Model"
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Model directory"
 msgstr "Model directory"
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Model training corpus"
+msgstr "Model training corpus"
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Model versions"
@@ -4392,6 +4417,7 @@ msgid "RSA"
 msgstr "RSA"
 
 #: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
@@ -4667,6 +4693,7 @@ msgstr "Sender checks <0>{0}</0> + content <1>{1}</1> = total <2>{2}</2>."
 msgid "Sender policy (SPF)"
 msgstr "Sender policy (SPF)"
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Sender reputation"
@@ -4992,6 +5019,11 @@ msgstr "Some of the values aren't valid. Check the form and try again."
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Some records couldn't be checked. Check again in a moment."
 msgstr "Some records couldn't be checked. Check again in a moment."
+
+#. placeholder {0}: lost.join(", ")
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Some user feedback never reached {0}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
+msgstr "Some user feedback never reached {0}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Someone else changed the settings meanwhile. Reload them and try again."
@@ -6571,12 +6603,20 @@ msgid "To stop mail to it, disable or delete the user."
 msgstr "To stop mail to it, disable or delete the user."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "To tell again"
+msgstr "To tell again"
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Tokens"
 msgstr "Tokens"
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Tokens per message"
 msgstr "Tokens per message"
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Told later"
+msgstr "Told later"
 
 #: apps/admin/src/setup/messages.ts
 msgid "Too long for a password."
@@ -6847,6 +6887,10 @@ msgstr "Users can turn quarantine off for their own mail in the webmail; domains
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Users write filters with the rules of the webmail or with a Sieve app. They sort, flag, forward or answer mail as it is delivered, even when nobody is signed in."
 msgstr "Users write filters with the rules of the webmail or with a Sieve app. They sort, flag, forward or answer mail as it is delivered, even when nobody is signed in."
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Users' moves into and out of Junk also teach these learners. When one fails, the server tells it again later; these are the ones that needed it, on every server."
+msgstr "Users' moves into and out of Junk also teach these learners. When one fails, the server tells it again later; these are the ones that needed it, on every server."
 
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "Users' own spam sensitivity"

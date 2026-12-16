@@ -25,11 +25,30 @@ export interface BayesScope {
   lastTrained: string | null;
 }
 
+/** How user feedback reaches one learner besides Bayes (`LearnerStatus`). */
+export interface LearnerStatus {
+  learner: "rspamd" | "ml-corpus" | "reputation" | "campaign" | (string & {});
+  /** Feedback events still to be told again. */
+  retrying: number;
+  /** Of those, the ones whose message could not be read lately. */
+  stalled: number;
+  /** Since the installation: events it took after failing them. */
+  retold: number;
+  /** Since the installation: events it was given up for. */
+  givenUp: number;
+}
+
 export interface BayesStats {
   kinds: BayesKind[];
   top: BayesScope[];
   tokens: number;
   pendingFeedback: number;
+  /**
+   * Learners told of user feedback that had to be told again (cluster-wide;
+   * only learners with something to show; empty when all is well). Older
+   * servers leave it out.
+   */
+  learners?: LearnerStatus[];
 }
 
 export type TrainLabel = "spam" | "ham";

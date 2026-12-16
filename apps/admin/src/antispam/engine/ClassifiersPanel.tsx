@@ -1,4 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import Alert from "@mui/material/Alert";
@@ -19,7 +21,7 @@ import Typography from "@mui/material/Typography";
 import { ConfirmDialog } from "@rustpost/ui";
 import { ProblemError } from "@rustpost/jmap-client";
 import { useEffect, useState, type ReactNode } from "react";
-import { bayesApi, jobActive, type BayesStats } from "../../api/bayes.ts";
+import { bayesApi, jobActive, type BayesStats, type LearnerStatus } from "../../api/bayes.ts";
 import { fieldErrors } from "../../api/http.ts";
 import { modelsApi, type ModelList, type ModelMetrics, type ModelVersion } from "../../api/models.ts";
 import { useAuthLost } from "../../auth/session.tsx";
@@ -154,7 +156,89 @@ function BayesNumbers({ stats }: { stats: BayesStats }) {
           </TableContainer>
         </>
       )}
+      <Learners learners={stats.learners ?? []} />
     </>
+  );
+}
+
+const LEARNER_NAMES: Record<string, MessageDescriptor> = {
+  rspamd: msg`Rspamd`,
+  "ml-corpus": msg`Model training corpus`,
+  reputation: msg`Sender reputation`,
+  campaign: msg`Campaigns`,
+};
+
+/**
+ * Whether users' moves into and out of Junk reached the other learners.
+ * Only learners that had to be told again are listed; when every one took
+ * everything, nothing is shown.
+ */
+function Learners({ learners }: { learners: readonly LearnerStatus[] }) {
+  const { t, i18n } = useLingui();
+  const { intl } = useLocale();
+  if (learners.length === 0) return null;
+  const n = (value: number) => formatNumber(value, intl);
+  const name = (learner: string) => (LEARNER_NAMES[learner] ? i18n._(LEARNER_NAMES[learner]!) : learner);
+  const lost = learners.filter((learner) => learner.givenUp > 0).map((learner) => name(learner.learner));
+  return (
+    <Box component="section" aria-label={t`Feedback to the other learners`} sx={{ mt: 2.5 }}>
+      <Typography variant="subtitle2" component="h3" sx={{ mb: 0.5 }}>
+        <Trans>Feedback to the other learners</Trans>
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Trans>
+          Users' moves into and out of Junk also teach these learners. When one fails, the server tells it again later; these are the ones that needed
+          it, on every server.
+        </Trans>
+      </Typography>
+      {lost.length > 0 && (
+        <Alert severity="warning" role="status" sx={{ mb: 1.5 }}>
+          <Trans>
+            Some user feedback never reached {lost.join(", ")}: it failed too many times, or its message could no longer be read. Those moves still
+            taught the Bayesian classifier.
+          </Trans>
+        </Alert>
+      )}
+      <TableContainer>
+        <Table size="small" aria-label={t`Feedback to the other learners`}>
+          <TableHead>
+            <TableRow>
+              <TableCell>
+                <Trans>Learner</Trans>
+              </TableCell>
+              <TableCell align="right">
+                <Trans>To tell again</Trans>
+              </TableCell>
+              <TableCell align="right">
+                <Trans>Message unreadable</Trans>
+              </TableCell>
+              <TableCell align="right" sx={hideBelow("sm")}>
+                <Trans>Told later</Trans>
+              </TableCell>
+              <TableCell align="right">
+                <Trans>Given up</Trans>
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {learners.map((learner) => (
+              <TableRow key={learner.learner}>
+                <TableCell>{name(learner.learner)}</TableCell>
+                <TableCell align="right">{n(learner.retrying)}</TableCell>
+                <TableCell align="right">{n(learner.stalled)}</TableCell>
+                <TableCell align="right" sx={hideBelow("sm")}>
+                  {n(learner.retold)}
+                </TableCell>
+                <TableCell align="right">{n(learner.givenUp)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+        <Trans>"Told later" and "Given up" count since the installation began.</Trans>
+      </Typography>
+    </Box>
   );
 }
 
