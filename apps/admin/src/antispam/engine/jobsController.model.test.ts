@@ -86,8 +86,10 @@ class FakeServer {
   advance(id: string, random: () => number) {
     const job = this.jobs.get(id);
     if (!job || !jobActive(job)) return;
-    const processed = (job.progress?.processed ?? 0) + 10;
-    const state = random() < 0.2 ? (random() < 0.5 ? "done" : "failed") : "running";
+    // A queued job first starts running with nothing processed yet.
+    const starting = job.state === "queued";
+    const processed = starting ? 0 : (job.progress?.processed ?? 0) + 10;
+    const state = !starting && random() < 0.2 ? (random() < 0.5 ? "done" : "failed") : "running";
     this.#record({ ...job, state, progress: { processed }, updatedAt: iso(this.clock()) });
   }
 
@@ -140,6 +142,8 @@ async function run(seed: number, steps: number): Promise<void> {
   let owed = true;
   let lastListEnd = -Infinity;
   let earlyReads = 0;
+  /** Reads while nothing runs that a failed cancel allows (one each). */
+  let unaskedReads = 0;
   /** Jobs whose 202 answer reached the page: shown at once (rule 4). */
   const started = new Set<string>();
 
@@ -150,7 +154,7 @@ async function run(seed: number, steps: number): Promise<void> {
       if (kind === "list" && live.some((request) => request.kind === "list")) sentWrong = "two list requests in flight";
       if (kind === "list" && !visible) sentWrong = "list read while hidden";
       if (kind === "list" && !wanted() && !owed) {
-        if (earlyReads > 0) earlyReads -= 1;
+        if (unaskedReads > 0) unaskedReads -= 1;
         else sentWrong = "list read while nothing is running";
       }
       if (kind === "list" && !owed && timers.now - lastListEnd < INTERVAL) {
@@ -180,6 +184,7 @@ async function run(seed: number, steps: number): Promise<void> {
     });
   const cancelEnded = () => {
     earlyReads += 1;
+    unaskedReads += 1;
     owed = true;
   };
 
@@ -212,6 +217,7 @@ async function run(seed: number, steps: number): Promise<void> {
       if (before) {
         const ended = !jobActive(before);
         if (ended && jobActive(job)) failures.push(`${job.id} went from ${before.state} back to ${job.state}`);
+        if (before.state === "running" && job.state === "queued") failures.push(`${job.id} went from running back to queued`);
         if ((job.updatedAt ?? "") < (before.updatedAt ?? "")) failures.push(`${job.id} went back in time`);
         if (job.updatedAt === before.updatedAt && (job.progress?.processed ?? 0) < (before.progress?.processed ?? 0))
           failures.push(`${job.id} progress went back`);

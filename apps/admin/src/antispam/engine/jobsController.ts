@@ -12,9 +12,9 @@ import { REALTIME, REQUEST_LIMIT_MS, TimeoutError, type Timers } from "./setting
  * 1. While a shown job is queued or running, the list is read again every
  *    interval, one request at a time, and only while the page is visible.
  *    Otherwise it is read only when asked and after a cancel fails.
- * 2. A job never goes back: a finished job stays finished, and an answer
- *    that is not newer than the shown job (its `updatedAt`, then its
- *    progress) does not replace it. The list is shown newest first.
+ * 2. A job never goes back: queued, running and ended come in that order,
+ *    and an answer of an earlier stage than the shown job does not replace
+ *    it. The list is shown newest first.
  * 3. A cancel goes out once per job; while it is pending the job says so.
  *    Its answer is a job like any other (rule 2). `job.ended` means there
  *    was nothing to cancel: the list is read again. Any other failure is
@@ -41,18 +41,19 @@ export interface JobsState {
 
 const ENDED = ["done", "failed", "cancelled"];
 
-function progressOf(job: Job): number {
-  return job.progress?.processed ?? 0;
+/** Whether `next` may replace `shown` (rule 2). */
+/** How far a job got: queued, running, ended. */
+function stageOf(job: Job): number {
+  return ENDED.includes(job.state) ? 2 : job.state === "running" ? 1 : 0;
 }
 
-/** Whether `next` may replace `shown` (rule 2). */
+/**
+ * Whether `next` may replace `shown` (rule 2): never an earlier stage.
+ * Within a stage the later answer wins: the poller reads one list at a
+ * time, and a cancel's answer ends the job.
+ */
 export function newer(shown: Job, next: Job): boolean {
-  if (ENDED.includes(shown.state) && !ENDED.includes(next.state)) return false;
-  const a = shown.updatedAt ?? shown.createdAt;
-  const b = next.updatedAt ?? next.createdAt;
-  if (b !== a) return b > a;
-  if (ENDED.includes(next.state) && !ENDED.includes(shown.state)) return true;
-  return progressOf(next) >= progressOf(shown);
+  return stageOf(next) >= stageOf(shown);
 }
 
 function merge(jobs: readonly Job[], incoming: readonly Job[]): Job[] {
