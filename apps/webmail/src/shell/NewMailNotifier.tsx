@@ -135,7 +135,9 @@ export function NewMailNotifier() {
   // What the watcher calls: those of the last render, which know the language, the settings and the shell of now.
   const alertRef = useRef(alert);
   const lostRef = useRef(lost);
+  const onSinceRef = useRef(settings.newMailOnSince);
   useEffect(() => {
+    onSinceRef.current = settings.newMailOnSince;
     alertRef.current = alert;
     lostRef.current = lost;
   });
@@ -165,7 +167,11 @@ export function NewMailNotifier() {
     if (!leader) return;
     const reader = jmapNewMailReader(jmap, accountId);
     const watcher = new NewMailWatcher({
-      resume: () => readPoint(pointKey),
+      // Not a point saved before alerts were last turned on (rule 3): a page that was closing may have saved it after they went off.
+      resume: () => {
+        const point = readPoint(pointKey);
+        return point && point.at >= onSinceRef.current ? point : null;
+      },
       save: (point) => writePoint(pointKey, point),
       // A session that is gone is the session's business, as for every other request.
       read: (since, signal) =>

@@ -101,7 +101,8 @@ export class Leadership {
           const taken = error instanceof DOMException && error.name === "AbortError";
           // Refused: asking again would only be refused again, and a lock held before is still held (rule 5).
           if (!taken) {
-            if (round === this.#round && this.#heldRound === null) this.#heldRound = before;
+            // The steal asked for last: the grant held before it still holds. (Refusals come at once, before any later request.)
+            if (round === this.#round) this.#heldRound = before;
             return;
           }
           // Taken from this page: the lock it holds, or the one it just asked for and may not have heard of yet.

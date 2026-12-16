@@ -21,7 +21,8 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  *    that hand over to it (6).
  * 3. After `stop`, nothing is shown, not even from an answer to a request sent
  *    before; `start` begins a new run with its own first state (rule 1), so
- *    nothing that arrived while stopped is shown.
+ *    nothing that arrived while stopped is shown, unless it goes on where
+ *    another watcher left off (6), which only the caller may allow.
  * 4. A failed request, one past its time limit and an aborted one show
  *    nothing and leave the state as it was: the next one asks again from there.
  *    When the server cannot tell the changes since that state, the run reads a
@@ -31,10 +32,12 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  *    whatever `show` does. After failures in a row the next request waits
  *    longer, up to `MAX_BACKOFF` intervals.
  * 6. A run that starts where another left off (`resume`, saved by `save`
- *    within `resumeMs`) goes on from its state and its bound, and shows none of
- *    what it showed: a watcher that takes over from another in another page
- *    misses nothing and repeats nothing. The caller forgets the saved point
- *    when the user turns watching off, so that rule 3 holds then.
+ *    within `resumeMs` and not later than now) goes on from its state and its
+ *    bound, and shows none of what it showed: a watcher that takes over from
+ *    another in another page misses nothing and repeats nothing. While its
+ *    requests fail, a run keeps the saved point fresh, as it is, so that it
+ *    does not age. The caller offers no point saved before the user last turned
+ *    watching on, so that rule 3 holds then.
  */
 
 /** Where a run stands, for the watcher that takes over (rule 6). */
@@ -88,6 +91,8 @@ export interface NewMailWatcherOptions {
 
 /** How many shown ids a saved point keeps. */
 const KEEP_SHOWN = 50;
+/** How far ahead of this page's clock a saved point may be: pages of one browser share a clock. */
+const CLOCK_SLACK_MS = 5_000;
 
 /** How old mail may be, when the Inbox was empty as watching started (rule 1). */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -141,7 +146,7 @@ export class NewMailWatcher {
     this.#startedAt = (this.#options.now ?? Date.now)();
     const point = this.#options.resume?.() ?? null;
     // What the page before showed is read with every answer (#take).
-    if (point && this.#startedAt - point.at <= this.#resumeMs) {
+    if (point && point.at <= this.#startedAt + CLOCK_SLACK_MS && this.#startedAt - point.at <= this.#resumeMs) {
       this.#since = point.since;
       this.#bound = point.bound;
     } else {
@@ -198,10 +203,19 @@ export class NewMailWatcher {
     this.#request = null;
     this.#failures = answer ? 0 : this.#failures + 1;
     const more = answer ? this.#take(answer) : false;
-    if (answer && epoch === this.#epoch) this.#save();
+    if (epoch === this.#epoch) {
+      if (answer) this.#save();
+      else this.#touch();
+    }
     // `show` stopped, started again or asked now: that holds (rules 3 and 5).
     if (epoch !== this.#epoch || this.#due) return;
     this.#schedule(more ? 0 : this.#intervalMs * Math.min(MAX_BACKOFF, 2 ** Math.max(0, this.#failures - 1)));
+  }
+
+  /** After a failure, while this run still has a state: the saved point stays fresh as it is, whoever saved it (rule 6). */
+  #touch(): void {
+    const point = this.#since === null ? null : this.#options.resume?.();
+    if (point) this.#options.save?.({ ...point, at: (this.#options.now ?? Date.now)() });
   }
 
   #save(): void {

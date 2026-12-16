@@ -362,6 +362,26 @@ describe("new mail notifier", () => {
     expect(jmapCalls(server).find(([name]) => name === "Email/changes")?.[1]).toMatchObject({ sinceState: "e1" });
   });
 
+  it("does not go on from a point saved before alerts were last turned on", async () => {
+    // A page that was closing saved it after alerts went off; they came back on later.
+    const now = Date.now();
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: "e1", bound: 0, shown: [], at: now - 10_000 }));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailOnSince: now - 5_000 }));
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const view = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(true));
+    expect(jmapCalls(view.server).some(([name]) => name === "Email/changes")).toBe(false);
+  });
+
+  it("notes when alerts come back on after being all off", async () => {
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailSound: false }));
+    const { user, section } = await openNotificationSettings();
+    const before = Date.now();
+    await user.click(within(section).getByRole("switch", { name: "Play a sound" }));
+    expect(JSON.parse(localStorage.getItem("rustpost.settings")!).newMailOnSince).toBeGreaterThanOrEqual(before);
+  });
+
   it("starts afresh from a saved point it cannot read", async () => {
     localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: 5, bound: 0, shown: [], at: Date.now() }));
     const { server } = await watching();

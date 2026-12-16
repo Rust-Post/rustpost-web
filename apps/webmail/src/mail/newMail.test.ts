@@ -293,6 +293,39 @@ describe("NewMailWatcher", () => {
     expect(saved.map((point) => point?.since ?? null)).toEqual(["1", null, "2"]);
   });
 
+  it("keeps its point fresh while its requests fail, so that a page taking over still goes on from it", async () => {
+    let point: WatchPoint | null = null;
+    let online = true;
+    const read = vi.fn(async (since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => {
+      if (!online) throw new Error("offline");
+      return since === null ? { kind: "start", state: "1", newest: null } : { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [] };
+    });
+    const handOver = { resume: () => point, save: (saved: WatchPoint | null) => void (point = saved) };
+    const clock = { now: NOW };
+    const first = watcher(read, undefined, handOver, clock);
+    first.instance.start();
+    await first.advance(0);
+    await first.advance(30_000);
+    online = false;
+    // Failures in a row: 30 s, then 60 s, then 120 s apart.
+    await first.advance(120_000);
+    first.instance.stop();
+    online = true;
+    const second = watcher(read, undefined, handOver, clock);
+    second.instance.start();
+    await second.advance(0);
+    expect(read.mock.calls.at(-1)![0]).toBe("2");
+  });
+
+  it("starts afresh rather than from a point dated after now", async () => {
+    const point: WatchPoint = { since: "5", bound: 0, shown: [], at: NOW + 3_600_000 };
+    const read = vi.fn(async (_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => ({ kind: "start", state: "9", newest: null }));
+    const { instance, advance } = watcher(read, undefined, { resume: () => point, save: () => {} });
+    instance.start();
+    await advance(0);
+    expect(read.mock.calls[0]![0]).toBeNull();
+  });
+
   it("goes on after its time limit when the request never answers, and ignores the late answer", async () => {
     const late: ((answer: NewMailAnswer) => void)[] = [];
     const read = vi.fn((since: string | null, _signal: AbortSignal) =>

@@ -79,7 +79,7 @@ function NotificationsSection({ id }: { id: string }) {
       setProblem(FAILED);
       return;
     }
-    updateSettings({ newMailNotifications: true });
+    updateSettings({ newMailNotifications: true, ...(settings.newMailSound ? {} : { newMailOnSince: Date.now() }) });
   };
 
   const insecure = !secureContext();
@@ -105,7 +105,9 @@ function NotificationsSection({ id }: { id: string }) {
           <Switch
             checked={settings.newMailSound}
             onChange={(event) => {
-              updateSettings({ newMailSound: event.target.checked });
+              const on = event.target.checked;
+              // Alerts were all off: what came meanwhile is not alerted when they come back.
+              updateSettings({ newMailSound: on, ...(on && !settings.newMailNotifications ? { newMailOnSince: Date.now() } : {}) });
               // How it sounds; this click also lets the page play it later.
               if (event.target.checked) playChime();
             }}
