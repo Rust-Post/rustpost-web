@@ -1989,6 +1989,14 @@ msgstr ""
 msgid "Description"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Desktop notifications are blocked for this site. Allow them in your browser's site settings, then turn them on."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Desktop notifications need the webmail to be open over a secure (HTTPS) connection."
+msgstr ""
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Details"
 msgstr ""
@@ -3696,8 +3704,8 @@ msgid "New key"
 msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "New mail notifications"
-msgstr ""
+#~ msgid "New mail notifications"
+#~ msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/AddressChip.tsx
@@ -3706,6 +3714,12 @@ msgstr ""
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
+msgstr ""
+
+#. placeholder {0}: sender(first)
+#. placeholder {1}: subject(first)
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "New message from {0}: {1}"
 msgstr ""
 
 #: apps/webmail/src/people/ContactDetail.tsx
@@ -3957,16 +3971,16 @@ msgid "Notifications"
 msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on."
-msgstr ""
+#~ msgid "Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on."
+#~ msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Notifications are on"
 msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
-msgstr ""
+#~ msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
+#~ msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
@@ -4278,6 +4292,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Pink"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Play a sound"
 msgstr ""
 
 #: apps/webmail/src/people/ContactEditor.tsx
@@ -5127,8 +5145,8 @@ msgid "Show {name}"
 msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only."
-msgstr ""
+#~ msgid "Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only."
+#~ msgstr ""
 
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Show all"
@@ -5136,6 +5154,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Show as"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Show desktop notifications"
 msgstr ""
 
 #: apps/webmail/src/people/PeopleDialogs.tsx
@@ -6087,12 +6109,20 @@ msgid "This browser"
 msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "This browser cannot show notifications."
+msgid "This browser cannot show desktop notifications."
 msgstr ""
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "This browser does not show notifications from a web page."
+#~ msgid "This browser cannot show notifications."
+#~ msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "This browser does not show desktop notifications from a web page."
 msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "This browser does not show notifications from a web page."
+#~ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "This calendar is full."
@@ -6804,6 +6834,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 msgid "When a message arrives that matches all of these"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "When new mail comes into your Inbox while the webmail is open in a tab. These settings apply to this browser only."
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx

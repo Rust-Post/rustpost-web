@@ -5,6 +5,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useId, useState } from "react";
+import { playChime } from "../../shell/chime.ts";
 import { requestNotificationAccess, secureContext, useNotificationAccess } from "../../shell/notifications.ts";
 import { Section } from "../Section.tsx";
 import { updateSettings, useSettings, type ReadingPane } from "../store.ts";
@@ -83,22 +84,37 @@ function NotificationsSection({ id }: { id: string }) {
 
   const insecure = !secureContext();
   const note = insecure
-    ? t`Notifications need the webmail to be open over a secure (HTTPS) connection.`
+    ? t`Desktop notifications need the webmail to be open over a secure (HTTPS) connection.`
     : access === "unsupported"
-      ? t`This browser cannot show notifications.`
+      ? t`This browser cannot show desktop notifications.`
       : access === DENIED || problem === DENIED
-        ? t`Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on.`
+        ? t`Desktop notifications are blocked for this site. Allow them in your browser's site settings, then turn them on.`
         : problem === FAILED
-          ? t`This browser does not show notifications from a web page.`
+          ? t`This browser does not show desktop notifications from a web page.`
           : null;
 
   return (
     <Section
       title={t`Notifications`}
       id={id}
-      description={t`Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only.`}
+      description={t`When new mail comes into your Inbox while the webmail is open in a tab. These settings apply to this browser only.`}
     >
       <FormControlLabel
+        sx={{ display: "flex" }}
+        control={
+          <Switch
+            checked={settings.newMailSound}
+            onChange={(event) => {
+              updateSettings({ newMailSound: event.target.checked });
+              // How it sounds; this click also lets the page play it later.
+              if (event.target.checked) playChime();
+            }}
+          />
+        }
+        label={t`Play a sound`}
+      />
+      <FormControlLabel
+        sx={{ display: "flex" }}
         control={
           <Switch
             checked={on}
@@ -109,7 +125,7 @@ function NotificationsSection({ id }: { id: string }) {
             }}
           />
         }
-        label={t`New mail notifications`}
+        label={t`Show desktop notifications`}
       />
       {note && (
         <Typography variant="body2" color="text.secondary" role="status" sx={{ mt: 0.5 }}>

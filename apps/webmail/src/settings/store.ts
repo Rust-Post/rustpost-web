@@ -51,6 +51,8 @@ export interface Settings {
   peopleNameOrder: PeopleNameOrder;
   /** A desktop notification when new mail comes into the Inbox, in this browser (it also needs the browser's permission). */
   newMailNotifications: boolean;
+  /** A chime when new mail comes into the Inbox, in this browser. */
+  newMailSound: boolean;
 }
 
 const STORAGE_KEY = "rustpost.settings";
@@ -81,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   peopleSort: "auto",
   peopleNameOrder: "auto",
   newMailNotifications: false,
+  newMailSound: true,
 };
 
 function load(): Settings {

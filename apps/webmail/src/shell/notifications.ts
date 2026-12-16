@@ -111,11 +111,25 @@ interface PresenceNote {
  * `PRESENCE_BEAT_MS` while it is looked at; a page that died without a word
  * stops counting after the TTL. Returns what stops it.
  */
-export function watchPresence(now: () => number = () => Date.now()): { lookedAt: () => boolean; stop: () => void } {
-  const looking = () => document.visibilityState === "visible" && document.hasFocus();
+export interface Presence {
+  /** The user looks at this page. */
+  here: () => boolean;
+  /** The user looks at another page of the app, as far as this one heard. */
+  elsewhere: () => boolean;
+  stop: () => void;
+}
+
+/** Whether the user looks at this page now. */
+export function lookedAtHere(): boolean {
+  return document.visibilityState === "visible" && document.hasFocus();
+}
+
+export function watchPresence(now: () => number = () => Date.now()): Presence {
+  const looking = lookedAtHere;
   const Channel = globalThis.BroadcastChannel;
-  if (typeof Channel !== "function") return { lookedAt: looking, stop: () => {} };
-  const page = crypto.randomUUID();
+  if (typeof Channel !== "function") return { here: looking, elsewhere: () => false, stop: () => {} };
+  // randomUUID exists only in secure contexts; any id unlikely to repeat does.
+  const page = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const others = new Map<string, number>();
   const channel = new Channel(PRESENCE_CHANNEL);
   channel.onmessage = (event: MessageEvent<PresenceNote>) => {
@@ -141,8 +155,8 @@ export function watchPresence(now: () => number = () => Date.now()): { lookedAt:
   window.addEventListener("pagehide", gone);
   say(looking(), true);
   return {
-    lookedAt: () => {
-      if (looking()) return true;
+    here: looking,
+    elsewhere: () => {
       const since = now() - PRESENCE_TTL_MS;
       return [...others.values()].some((at) => at > since);
     },

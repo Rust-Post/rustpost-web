@@ -1989,6 +1989,14 @@ msgstr "Departamento"
 msgid "Description"
 msgstr "Descripción"
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Desktop notifications are blocked for this site. Allow them in your browser's site settings, then turn them on."
+msgstr "Las notificaciones de escritorio están bloqueadas para este sitio. Permítelas en la configuración del sitio de tu navegador y luego actívalas."
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Desktop notifications need the webmail to be open over a secure (HTTPS) connection."
+msgstr "Las notificaciones de escritorio requieren que el webmail esté abierto con una conexión segura (HTTPS)."
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Details"
 msgstr "Detalles"
@@ -3696,8 +3704,8 @@ msgid "New key"
 msgstr "Clave nueva"
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "New mail notifications"
-msgstr "Notificaciones de correo nuevo"
+#~ msgid "New mail notifications"
+#~ msgstr "Notificaciones de correo nuevo"
 
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/AddressChip.tsx
@@ -3707,6 +3715,12 @@ msgstr "Notificaciones de correo nuevo"
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
 msgstr "Nuevo mensaje"
+
+#. placeholder {0}: sender(first)
+#. placeholder {1}: subject(first)
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "New message from {0}: {1}"
+msgstr "Mensaje nuevo de {0}: {1}"
 
 #: apps/webmail/src/people/ContactDetail.tsx
 msgid "New message to {address}"
@@ -3957,16 +3971,16 @@ msgid "Notifications"
 msgstr "Notificaciones"
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on."
-msgstr "Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración del sitio de tu navegador y vuelve a activar esta opción."
+#~ msgid "Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on."
+#~ msgstr "Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración del sitio de tu navegador y vuelve a activar esta opción."
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
 msgid "Notifications are on"
 msgstr "Notificaciones activadas"
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
-msgstr "Las notificaciones requieren que el webmail esté abierto con una conexión segura (HTTPS)."
+#~ msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
+#~ msgstr "Las notificaciones requieren que el webmail esté abierto con una conexión segura (HTTPS)."
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
@@ -4279,6 +4293,10 @@ msgstr "Vista previa de la foto. Arrástrala o usa las flechas para moverla."
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Pink"
 msgstr "Rosa"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Play a sound"
+msgstr "Reproducir un sonido"
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Position the photo"
@@ -5127,8 +5145,8 @@ msgid "Show {name}"
 msgstr "Mostrar {name}"
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only."
-msgstr "Muestra una notificación en este ordenador cuando llega correo nuevo a tu Bandeja de entrada, mientras el webmail está abierto en una pestaña. Esta opción se aplica solo a este navegador."
+#~ msgid "Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only."
+#~ msgstr "Muestra una notificación en este ordenador cuando llega correo nuevo a tu Bandeja de entrada, mientras el webmail está abierto en una pestaña. Esta opción se aplica solo a este navegador."
 
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Show all"
@@ -5137,6 +5155,10 @@ msgstr "Mostrar todos"
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Show as"
 msgstr "Mostrar como"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Show desktop notifications"
+msgstr "Mostrar notificaciones de escritorio"
 
 #: apps/webmail/src/people/PeopleDialogs.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -6087,12 +6109,20 @@ msgid "This browser"
 msgstr "Este navegador"
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "This browser cannot show notifications."
-msgstr "Este navegador no puede mostrar notificaciones."
+msgid "This browser cannot show desktop notifications."
+msgstr "Este navegador no puede mostrar notificaciones de escritorio."
 
 #: apps/webmail/src/settings/mail/MailPage.tsx
-msgid "This browser does not show notifications from a web page."
-msgstr "Este navegador no muestra notificaciones de una página web."
+#~ msgid "This browser cannot show notifications."
+#~ msgstr "Este navegador no puede mostrar notificaciones."
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "This browser does not show desktop notifications from a web page."
+msgstr "Este navegador no muestra notificaciones de escritorio de una página web."
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "This browser does not show notifications from a web page."
+#~ msgstr "Este navegador no muestra notificaciones de una página web."
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "This calendar is full."
@@ -6805,6 +6835,10 @@ msgstr "Cuando llegue un mensaje que cumpla"
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 msgid "When a message arrives that matches all of these"
 msgstr "Cuando llegue un mensaje que cumpla todo esto"
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "When new mail comes into your Inbox while the webmail is open in a tab. These settings apply to this browser only."
+msgstr "Cuando llega correo nuevo a tu Bandeja de entrada mientras el webmail está abierto en una pestaña. Esta configuración se aplica solo a este navegador."
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Why?"

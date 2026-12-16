@@ -6,6 +6,8 @@ import { OTHER_ACCOUNT } from "../mock/credentials.ts";
 import type { MockServerOptions } from "../mock/server.ts";
 import { NewMailWatcher } from "../mail/newMail.ts";
 import { DEFAULT_SETTINGS } from "../settings/store.ts";
+import { FakeAudioContext } from "../test/fakeAudio.ts";
+import { resetChime } from "./chime.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 
 /** The browser's Notification, as far as the app uses it. */
@@ -35,9 +37,12 @@ beforeEach(() => {
   FakeNotification.shown = [];
   FakeNotification.requestPermission.mockClear();
   vi.stubGlobal("Notification", FakeNotification);
+  FakeAudioContext.reset();
+  vi.stubGlobal("AudioContext", FakeAudioContext);
 });
 
 afterEach(() => {
+  resetChime();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -56,8 +61,10 @@ async function openNotificationSettings() {
 
 describe("new mail notifications setting", () => {
   it("asks for the browser's permission when turned on, and says it works", async () => {
+    // Without sound, nothing watches until desktop notifications are on.
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailSound: false }));
     const { user, section, server } = await openNotificationSettings();
-    const toggle = within(section).getByRole("switch", { name: "New mail notifications" });
+    const toggle = within(section).getByRole("switch", { name: "Show desktop notifications" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
     await waitFor(() => expect(toggle).toBeChecked());
@@ -74,7 +81,7 @@ describe("new mail notifications setting", () => {
   it("stays off and says how to allow them when the user blocks them", async () => {
     FakeNotification.answer = "denied";
     const { user, section } = await openNotificationSettings();
-    const toggle = within(section).getByRole("switch", { name: "New mail notifications" });
+    const toggle = within(section).getByRole("switch", { name: "Show desktop notifications" });
     await user.click(toggle);
     expect(await within(section).findByRole("status")).toHaveTextContent(/blocked for this site/);
     expect(toggle).not.toBeChecked();
@@ -92,16 +99,16 @@ describe("new mail notifications setting", () => {
         }
       },
     );
-    await user.click(within(section).getByRole("switch", { name: "New mail notifications" }));
-    expect(await within(section).findByRole("status")).toHaveTextContent("This browser does not show notifications from a web page.");
-    expect(within(section).getByRole("switch", { name: "New mail notifications" })).not.toBeChecked();
+    await user.click(within(section).getByRole("switch", { name: "Show desktop notifications" }));
+    expect(await within(section).findByRole("status")).toHaveTextContent("This browser does not show desktop notifications from a web page.");
+    expect(within(section).getByRole("switch", { name: "Show desktop notifications" })).not.toBeChecked();
   });
 
   it("cannot be turned on where the browser has no notifications", async () => {
     vi.stubGlobal("Notification", undefined);
     const { section } = await openNotificationSettings();
-    expect(within(section).getByRole("switch", { name: "New mail notifications" })).toBeDisabled();
-    expect(within(section).getByRole("status")).toHaveTextContent("This browser cannot show notifications.");
+    expect(within(section).getByRole("switch", { name: "Show desktop notifications" })).toBeDisabled();
+    expect(within(section).getByRole("status")).toHaveTextContent("This browser cannot show desktop notifications.");
   });
 });
 
@@ -110,7 +117,7 @@ describe("new mail notifications setting, as the browser changes", () => {
     FakeNotification.permission = "granted";
     localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
     const { section } = await openNotificationSettings();
-    const toggle = within(section).getByRole("switch", { name: "New mail notifications" });
+    const toggle = within(section).getByRole("switch", { name: "Show desktop notifications" });
     expect(toggle).toBeChecked();
     FakeNotification.permission = "denied";
     act(() => window.dispatchEvent(new Event("focus")));
@@ -121,7 +128,7 @@ describe("new mail notifications setting, as the browser changes", () => {
   it("stays off when asking for the permission fails", async () => {
     FakeNotification.requestPermission.mockRejectedValueOnce(new TypeError("not allowed"));
     const { user, section } = await openNotificationSettings();
-    const toggle = within(section).getByRole("switch", { name: "New mail notifications" });
+    const toggle = within(section).getByRole("switch", { name: "Show desktop notifications" });
     await user.click(toggle);
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).not.toBeChecked();
@@ -131,7 +138,7 @@ describe("new mail notifications setting, as the browser changes", () => {
   it("says that notifications need HTTPS on a page served without it", async () => {
     vi.stubGlobal("isSecureContext", false);
     const { section } = await openNotificationSettings();
-    expect(within(section).getByRole("switch", { name: "New mail notifications" })).toBeDisabled();
+    expect(within(section).getByRole("switch", { name: "Show desktop notifications" })).toBeDisabled();
     expect(within(section).getByRole("status")).toHaveTextContent("secure (HTTPS) connection");
   });
 });
@@ -285,7 +292,7 @@ describe("new mail notifier", () => {
     other.onmessage = (event: MessageEvent<{ looking: boolean }>) => heard.push(event.data);
     await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
-    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false }));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false, newMailSound: false }));
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: "rustpost.settings" })));
     expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
     expect(stop).toHaveBeenCalled();
@@ -302,8 +309,8 @@ describe("new mail notifier", () => {
     expect(changesAsked(server)).toBe(asked);
   });
 
-  it("does not watch without the browser's permission", async () => {
-    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+  it("does not show desktop notifications, nor watch for them, without the browser's permission", async () => {
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true, newMailSound: false }));
     const view = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await settle();
@@ -335,10 +342,10 @@ describe("new mail notifier", () => {
     expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
   });
 
-  it("does not watch on a page served without HTTPS", async () => {
+  it("does not watch for desktop notifications on a page served without HTTPS", async () => {
     vi.stubGlobal("isSecureContext", false);
     FakeNotification.permission = "granted";
-    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true, newMailSound: false }));
     const view = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await settle();
@@ -369,13 +376,133 @@ describe("new mail notifier", () => {
     await waitFor(() => expect(firstRead()).toBe(true));
   });
 
-  it("does not watch when the setting is off", async () => {
+  it("does not watch when sound and desktop notifications are off", async () => {
     FakeNotification.permission = "granted";
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false, newMailSound: false }));
     const view = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await deliver(view.server);
     await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(jmapCalls(view.server).some(([name]) => name === "Email/changes")).toBe(false);
     expect(FakeNotification.shown).toEqual([]);
+  });
+});
+
+describe("new mail sound", () => {
+  /** Signed in with the default settings (sound on, no desktop notifications); resolves once the watcher has its first state. */
+  async function listening({ looked = false, server: options = {} }: { looked?: boolean; server?: MockServerOptions } = {}) {
+    vi.spyOn(document, "hasFocus").mockReturnValue(looked);
+    const view = renderApp({ signedIn: true, server: options });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(true));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    return view;
+  }
+
+  let arrived = 0;
+  function arrive(server: ReturnType<typeof renderApp>["server"]) {
+    const id = `Esnd${++arrived}`;
+    const email = { ...arrivingEmail(Date.now() + 60_000), id, blobId: `M${id}`, threadId: `T${id}` };
+    server.mutateEmails((all) => [email, ...all]);
+    act(() => window.dispatchEvent(new Event("online")));
+    return email;
+  }
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  it("chimes for new mail by default, with no permission asked and no desktop notification", async () => {
+    const { server } = await listening();
+    arrive(server);
+    await waitFor(() => expect(FakeAudioContext.chimes()).toBe(1));
+    expect(FakeNotification.requestPermission).not.toHaveBeenCalled();
+    expect(FakeNotification.shown).toEqual([]);
+  });
+
+  it("chimes and shows a notice in the page the user looks at", async () => {
+    const { server } = await listening({ looked: true });
+    const email = arrive(server);
+    expect(await screen.findByText(`New message from ${email.from![0]!.name}: ${email.subject}`)).toBeInTheDocument();
+    expect(FakeAudioContext.chimes()).toBe(1);
+  });
+
+  it("does nothing here while the user looks at another page, and tells the other pages what came", async () => {
+    const other = new BroadcastChannel("rustpost.presence");
+    other.onmessage = (event: MessageEvent<{ query?: boolean }>) => {
+      if (event.data.query) other.postMessage({ page: "other", looking: true });
+    };
+    const heard: { accountId: string; arrivals: { id: string }[] }[] = [];
+    const arrivals = new BroadcastChannel("rustpost.new-mail");
+    arrivals.onmessage = (event: MessageEvent<(typeof heard)[number]>) => heard.push(event.data);
+    const { server } = await listening();
+    const email = arrive(server);
+    await waitFor(() => expect(heard).toHaveLength(1));
+    expect(heard[0]).toMatchObject({ accountId: "A7c2f9d1", arrivals: [{ id: email.id }] });
+    await settle();
+    expect(FakeAudioContext.chimes()).toBe(0);
+    other.close();
+    arrivals.close();
+  });
+
+  it("chimes on the page the user looks at when another page found the mail, for this account only", async () => {
+    // Another page holds the lock, so this one only hears.
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: () => new Promise(() => {}) } });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, "locks"));
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    const finder = new BroadcastChannel("rustpost.new-mail");
+    const arrival = { id: "Ex1", from: [{ name: "Ana", email: "ana@example.com" }], subject: "Lunch", receivedAt: new Date().toISOString() };
+    finder.postMessage({ accountId: "someone-else", arrivals: [arrival] });
+    await settle();
+    expect(FakeAudioContext.chimes()).toBe(0);
+    finder.postMessage({ accountId: "A7c2f9d1", arrivals: [arrival] });
+    expect(await screen.findByText("New message from Ana: Lunch")).toBeInTheDocument();
+    expect(FakeAudioContext.chimes()).toBe(1);
+    finder.close();
+  });
+
+  it("chimes in a browser that allows sound only for audio readied in a gesture, once the user clicked the page", async () => {
+    FakeAudioContext.policy = "gesture";
+    const { server } = await listening();
+    FakeAudioContext.gesture(document.body);
+    arrive(server);
+    await waitFor(() => expect(FakeAudioContext.chimes()).toBe(1));
+  });
+
+  it("does not chime on a page that only heard of the mail while the user looks at none", async () => {
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: () => new Promise(() => {}) } });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, "locks"));
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    const finder = new BroadcastChannel("rustpost.new-mail");
+    finder.postMessage({ accountId: "A7c2f9d1", arrivals: [{ id: "Ex2", from: null, subject: "Hi", receivedAt: new Date().toISOString() }] });
+    await settle();
+    // The page that found it chimes.
+    expect(FakeAudioContext.chimes()).toBe(0);
+    finder.close();
+  });
+
+  it("does not chime when the sound is off, and still shows the desktop notification", async () => {
+    FakeNotification.permission = "granted";
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true, newMailSound: false }));
+    const { server } = await listening();
+    arrive(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    expect(FakeAudioContext.chimes()).toBe(0);
+  });
+
+  it("is on by default, plays when turned on, and stays off when turned off", async () => {
+    const { user, section } = await openNotificationSettings();
+    const toggle = within(section).getByRole("switch", { name: "Play a sound" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(JSON.parse(localStorage.getItem("rustpost.settings")!).newMailSound).toBe(false);
+    const before = FakeAudioContext.chimes();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(FakeAudioContext.chimes()).toBe(before + 1);
   });
 });
