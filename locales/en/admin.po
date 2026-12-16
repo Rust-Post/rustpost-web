@@ -322,6 +322,10 @@ msgstr "A folder the filter names doesn't exist, so the message went to the defa
 msgid "A key is 10 to 63 letters and digits, without dots or spaces."
 msgstr "A key is 10 to 63 letters and digits, without dots or spaces."
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
+msgstr "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "A logistic regression trained in the background from the messages administrators trained and, if you allow it, users' moves. Each training is a version you can compare, use or roll back."
 msgstr "A logistic regression trained in the background from the messages administrators trained and, if you allow it, users' moves. Each training is a version you can compare, use or roll back."
@@ -1931,6 +1935,10 @@ msgstr "Enter a whole number of KB from 1 to 1024."
 #: apps/admin/src/antispam/engine/fields.tsx
 msgid "Enter a whole number, such as 20."
 msgstr "Enter a whole number, such as 20."
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter an absolute path without \"..\", such as /var/lib/rustpost/models."
+msgstr "Enter an absolute path without \"..\", such as /var/lib/rustpost/models."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter an address between 127.0.0.1 and 127.255.254.255."
@@ -5510,6 +5518,10 @@ msgstr "The job had already ended."
 msgid "The key's record isn't in DNS yet, so it can't be activated."
 msgstr "The key's record isn't in DNS yet, so it can't be activated."
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The list can't be empty."
+msgstr "The list can't be empty."
+
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "The list could not be refreshed, so it may be out of date:"
 msgstr "The list could not be refreshed, so it may be out of date:"
@@ -6090,6 +6102,10 @@ msgstr "The training could not be followed:"
 msgid "The training failed: <0>{0}</0>"
 msgstr "The training failed: <0>{0}</0>"
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The training was cancelled."
+msgstr "The training was cancelled."
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The two passwords are different."
 msgstr "The two passwords are different."
@@ -6339,6 +6355,10 @@ msgstr "This key isn't pending any more. Reload the page to see its current stat
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "This key was never used to sign mail. If you already published its record, remove it from DNS too."
 msgstr "This key was never used to sign mail. If you already published its record, remove it from DNS too."
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This keyword is already in the list."
+msgstr "This keyword is already in the list."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "This list has too many entries."
