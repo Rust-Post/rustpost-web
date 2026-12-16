@@ -327,4 +327,98 @@ describe("engine settings controller", () => {
     expect(draftOf(controller.getState())!.categories).toEqual({});
     expect(controller.getState().overlap).toEqual(["categories.url.maxPositive"]);
   });
+
+  /** Saves, is refused for a conflict, and reloads `next` as version 2. */
+  async function conflictReload(setup_: ReturnType<typeof setup>, next: EngineDocument) {
+    const { controller, loads, saves } = setup_;
+    void controller.save();
+    saves.at(-1)!.answer.reject(new ProblemError(409, { code: "engine.settings_changed" }, null));
+    await tick();
+    void controller.load();
+    loads.at(-1)!.resolve(view(next, 2));
+    await tick();
+  }
+
+  it("merges an analyzer written with its defaults against the defaults of an unsaved one", async () => {
+    const context = setup();
+    const { controller, loads } = context;
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    // What the "Only observe" switch writes for an analyzer never saved.
+    controller.set("analyzers.bayes", { enabled: true, multiplier: 1, observe: true });
+    await conflictReload(context, doc({ analyzers: { bayes: { enabled: true, multiplier: 2, observe: false } } }));
+    const state = controller.getState();
+    expect(draftOf(state)!.analyzers.bayes).toEqual({ enabled: true, multiplier: 2, observe: true });
+    expect(state.overlap).toEqual([]);
+  });
+
+  it("merges a cap against the defaults when the other administrator restored them, never leaving half a cap", async () => {
+    const context = setup();
+    const { controller, loads } = context;
+    void controller.load();
+    loads[0]!.resolve(view(doc({ categories: { url: { maxPositive: 6, maxNegative: 0 } } }), 1));
+    await tick();
+    controller.set("categories.url", { maxPositive: 7, maxNegative: 0 });
+    await conflictReload(context, doc({ categories: {} }));
+    const state = controller.getState();
+    // Both changed maxPositive (7 here, the default 5 there): this administrator's stays, named.
+    expect(draftOf(state)!.categories).toEqual({ url: { maxPositive: 7, maxNegative: 0 } });
+    expect(state.overlap).toEqual(["categories.url.maxPositive"]);
+  });
+
+  it("does not name a field both set to the same value", async () => {
+    const context = setup();
+    const { controller, loads } = context;
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 300);
+    controller.set("observe", true);
+    await conflictReload(context, doc({ limits: { maxUrls: 300 }, observe: false, mode: "shadow" }));
+    expect(controller.getState().overlap).toEqual([]);
+  });
+
+  it("names fields only on the reload after a conflict, not on another load", async () => {
+    const { controller, loads } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 300);
+    // A load while editing (as after an import), with the same field changed elsewhere.
+    void controller.load();
+    loads[1]!.resolve(view(doc({ limits: { maxUrls: 250 } }), 2));
+    await tick();
+    expect(controller.getState().overlap).toBeNull();
+    expect(draftOf(controller.getState())!.limits.maxUrls).toBe(300);
+  });
+
+  it("forgets what a discarded edit was made against", async () => {
+    const context = setup();
+    const { controller, loads } = context;
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 300);
+    controller.discard();
+    void controller.load();
+    loads[1]!.resolve(view(doc({ limits: { maxUrls: 250 } }), 2));
+    await tick();
+    // Made against 250 now, not 200: when the other administrator puts back 200, both changed it.
+    controller.set("limits.maxUrls", 300);
+    await conflictReload(context, doc({ limits: { maxUrls: 200 } }));
+    expect(controller.getState().overlap).toEqual(["limits.maxUrls"]);
+  });
+
+  it("drops an edit the save sent when the server answers it normalized", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc({ phishing: { protectedDomains: [] } }), 1));
+    await tick();
+    controller.set("phishing.protectedDomains", ["Bank.Example"]);
+    void controller.save();
+    saves[0]!.answer.resolve(view(doc({ phishing: { protectedDomains: ["bank.example"] } }), 2));
+    await tick();
+    expect(controller.getState().edits).toEqual({});
+  });
 });

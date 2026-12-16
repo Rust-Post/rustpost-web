@@ -1,7 +1,7 @@
 import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { EngineDocument, EngineSettings } from "../../api/engine.ts";
-import { getPath, sameJson, setPath } from "./document.ts";
+import { effectiveAt, effectiveDocument, getPath, sameJson, setPath } from "./document.ts";
 import { EngineSettingsController, canSave, draftOf, type Timers } from "./settingsController.ts";
 
 /**
@@ -45,7 +45,27 @@ const FIELDS: [string, unknown[]][] = [
   ["limits.maxUrls", [0, 50, 200, 300]],
   ["rspamd.url", ["http://127.0.0.1:11333", "http://rspamd.test:11333"]],
   ["rules.URL_IP", [undefined, { weight: 2 }, { enabled: false }]],
-  ["analyzers.bayes", [undefined, { enabled: false, multiplier: 1, observe: false }, { enabled: true, multiplier: 2, observe: false }]],
+  // Analyzers and caps: missing means their defaults; the panels write them whole, defaults filled in.
+  [
+    "analyzers.bayes",
+    [
+      undefined,
+      { enabled: false, multiplier: 1, observe: false },
+      { enabled: true, multiplier: 2, observe: false },
+      { enabled: true, multiplier: 1, observe: false },
+      { enabled: true, multiplier: 1, observe: true },
+    ],
+  ],
+  [
+    "analyzers.llm",
+    [
+      undefined,
+      { enabled: false, multiplier: 1, observe: true },
+      { enabled: true, multiplier: 1, observe: true },
+      { enabled: true, multiplier: 1, observe: false },
+    ],
+  ],
+  ["categories.url", [undefined, { maxPositive: 5, maxNegative: 0 }, { maxPositive: 6, maxNegative: 0 }, { maxPositive: 7, maxNegative: -1 }]],
   // A parent and one of its children.
   [
     "rspamd.breaker",
@@ -83,12 +103,21 @@ function leafChanges(current: unknown, next: unknown, path: string): [string, un
   return [[path, next]];
 }
 
-/** The value `path` has in `settings` with every other edit applied. */
+/** The value `path` has in `settings` with every other edit applied, as the server applies it. */
 function reference(settings: unknown, edits: Readonly<Record<string, unknown>>, path: string): unknown {
   let document = settings;
   for (const [other, value] of Object.entries(edits)) if (!under(other, path)) document = setPath(document, other, value);
-  return getPath(document, path);
+  return effectiveAt(document, path);
 }
+
+/** What a value at `path` means, as the server applies it (a missing analyzer or cap: its defaults). */
+const meaning = (path: string, value: unknown) => effectiveAt(setPath({}, path, value), path);
+
+/** A cap the server takes: both bounds. */
+const partialCap = (document: unknown) =>
+  Object.values((getPath(document, "categories") as Record<string, Record<string, unknown>> | undefined) ?? {}).some(
+    (cap) => typeof cap?.maxPositive !== "number" || typeof cap?.maxNegative !== "number",
+  );
 
 class FakeServer {
   version = 0;
@@ -213,6 +242,7 @@ async function run(seed: number, steps: number): Promise<void> {
         // The request carries the state of the moment it is sent (rule 2).
         if (expected !== state.base?.version) sentWrong = `save sent with version ${expected}, shown ${state.base?.version}`;
         else if (!sameJson(document, draftOf(state))) sentWrong = "save sent something other than the draft";
+        else if (partialCap(document)) sentWrong = "save sent a cap the server refuses";
         else if (!sameJson(getPath(document, "classify"), getPath(server.history.get(expected), "classify"))) sentWrong = "save dropped a section";
         const copy = structuredClone(document);
         return send("save", () => server.save(copy, expected), signal);
@@ -227,6 +257,8 @@ async function run(seed: number, steps: number): Promise<void> {
   const intent = new Map<string, unknown>();
   let lastVersion = -1;
   let lastSaved = 0;
+  /** The fields a conflict reload must name, once it answered. */
+  let expectedOverlap: string[] | null = null;
   let expectFieldError = false;
   let frozen: unknown = null;
 
@@ -246,8 +278,17 @@ async function run(seed: number, steps: number): Promise<void> {
     const saving = live.some((request) => request.kind === "save");
     // Rule 1: an edit is a change (a save in flight may still change what the server has).
     for (const path of Object.keys(state.edits)) {
-      if (state.base && !saving && sameJson(reference(state.base.settings, state.edits, path), state.edits[path]))
+      if (state.base && !saving && sameJson(reference(state.base.settings, state.edits, path), meaning(path, state.edits[path])))
         failures.push(`edit of ${path} equals the server's`);
+    }
+    if (expectedOverlap) {
+      const named = state.overlap ?? [];
+      const related = (a: string, b: string) => under(a, b) || under(b, a);
+      for (const leaf of expectedOverlap)
+        if (!named.some((path) => related(path, leaf))) failures.push(`overlap misses ${leaf}: ${JSON.stringify(named)}`);
+      for (const path of named)
+        if (!expectedOverlap.some((leaf) => related(path, leaf))) failures.push(`overlap names ${path}, which only one side changed`);
+      expectedOverlap = null;
     }
     // Rule 6: a successful save leaves no field error; a refused one names its field.
     if (state.saved > lastSaved && Object.keys(state.fieldErrors).length > 0) failures.push("field errors left after a successful save");
@@ -267,19 +308,20 @@ async function run(seed: number, steps: number): Promise<void> {
     // Rule 1: an edit is never lost, and nothing nobody chose is shown (or saved):
     // with no save in flight, the draft is the server's settings plus the intended leaves.
     const draft = draftOf(state);
+    if (draft && partialCap(draft)) failures.push(`a cap lost a bound: ${JSON.stringify(getPath(draft, "categories"))}`);
     if (state.base && !saving) {
-      let expected: unknown = state.base.settings;
+      let expected: unknown = effectiveDocument(state.base.settings);
       for (const [leaf, value] of intent) expected = setPath(expected, leaf, value);
-      // An empty object and none mean the same (every field at its default).
-      if (!sameJson(withoutEmpty(draft), withoutEmpty(expected)))
+      // As the server applies them: an empty object and none mean the same, a missing analyzer or cap its defaults.
+      if (!sameJson(withoutEmpty(effectiveDocument(draft)), withoutEmpty(effectiveDocument(expected))))
         failures.push(`the draft is not the server's settings plus the edits: ${JSON.stringify(draft)} vs ${JSON.stringify(expected)}`);
     }
     for (const [path, value] of intent) {
-      if (!sameJson(getPath(draft, path), value))
+      if (!sameJson(effectiveAt(draft, path), value))
         failures.push(
           `edit of ${path} lost: meant ${JSON.stringify(value)}, draft ${JSON.stringify(getPath(draft, path))}, edits ${JSON.stringify(state.edits)}, base ${JSON.stringify(getPath(state.base?.settings, path))}`,
         );
-      else if (!saving && state.base && sameJson(getPath(state.base.settings, path), value)) intent.delete(path);
+      else if (!saving && state.base && sameJson(effectiveAt(state.base.settings, path), value)) intent.delete(path);
     }
     // Rule 2: one request at a time, and busy says so.
     if (live.length > 1) failures.push(`${live.length} requests in flight`);
@@ -293,6 +335,18 @@ async function run(seed: number, steps: number): Promise<void> {
     if (!result || request.signal.aborted) return;
     const code = !result.ok && result.error instanceof ProblemError ? result.error.code : null;
     if (request.kind !== "load" && code === "engine.settings_changed") conflict = true;
+    if (request.kind === "load" && result.ok && conflict) {
+      // Rule 4: the reload names exactly the fields both changed differently.
+      const shown = controllerRef.current!.getState().base;
+      if (shown) {
+        const both = [...intent].filter(([leaf, meant]) => {
+          const before = effectiveAt(shown.settings, leaf);
+          const now = effectiveAt((result.value as EngineSettings).settings, leaf);
+          return !sameJson(before, now) && !sameJson(meant, now);
+        });
+        expectedOverlap = both.map(([leaf]) => leaf);
+      }
+    }
     if (request.kind === "load" && result.ok) conflict = false;
     if (request.kind === "save" && code === "request.invalid") expectFieldError = true;
     if (result.ok) request.resolve(result.value);
@@ -323,7 +377,7 @@ async function run(seed: number, steps: number): Promise<void> {
       const value = pick(values);
       trace.push(`set ${path} = ${JSON.stringify(value)}`);
       const editsBefore = Object.keys(state.edits).sort();
-      const noChange = Boolean(state.base) && leafChanges(getPath(draftOf(state), path), value, path).length === 0;
+      const noChange = Boolean(state.base) && leafChanges(effectiveAt(draftOf(state), path), meaning(path, value), path).length === 0;
       controller.set(path, value);
       // Rule 1: a field without an edit set to what it shows is no change.
       if (
@@ -335,7 +389,7 @@ async function run(seed: number, steps: number): Promise<void> {
       }
       if (state.base) {
         // The administrator means the leaves this changes, nothing else.
-        for (const [leaf, meant] of leafChanges(getPath(draftOf(state), path), value, path)) {
+        for (const [leaf, meant] of leafChanges(effectiveAt(draftOf(state), path), meaning(path, value), path)) {
           // Within a value already meant as a whole, the whole changes; else the leaf replaces what lies below it.
           const whole = [...intent.keys()].find((other) => other !== leaf && under(leaf, other));
           if (whole) {

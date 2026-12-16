@@ -71,15 +71,38 @@ export function sameJson(a: unknown, b: unknown): boolean {
 }
 
 /** An analyzer's effective settings: unsaved ones are on, except `llm` (docs/classify.md). */
+const GENERAL_ANALYZER: AnalyzerSettings = { enabled: true, multiplier: 1, observe: false };
+
 export function analyzerOf(document: EngineDocument, name: string): AnalyzerSettings {
   const saved = (document.analyzers ?? {})[name];
-  const fallback: AnalyzerSettings =
-    name === "llm" ? { enabled: false, multiplier: 1, observe: true } : { enabled: true, multiplier: 1, observe: false };
-  return { ...fallback, ...(saved ?? {}) };
+  // A saved analyzer's missing fields take the general defaults (serde); an
+  // unsaved one is on, except `llm`, which is off and observing.
+  if (saved) return { ...GENERAL_ANALYZER, ...saved };
+  return name === "llm" ? { enabled: false, multiplier: 1, observe: true } : { enabled: true, multiplier: 1, observe: false };
 }
 
 export function capOf(document: EngineDocument, category: string): CategoryCap {
   return (document.categories ?? {})[category] ?? CATEGORY_DEFAULTS[category] ?? { maxPositive: 0, maxNegative: 0 };
+}
+
+/**
+ * The document as the server applies it: every analyzer and category cap
+ * present, a missing one as its defaults. The panels write these objects
+ * whole, with the defaults filled in, so edits and merges compare them so.
+ */
+export function effectiveDocument<T>(document: T): T {
+  if (!isObject(document)) return document;
+  const settings = document as unknown as EngineDocument;
+  const analyzers: Record<string, AnalyzerSettings> = {};
+  for (const name of new Set([...ANALYZERS, ...Object.keys(settings.analyzers ?? {})])) analyzers[name] = analyzerOf(settings, name);
+  const categories: Record<string, CategoryCap> = {};
+  for (const name of new Set([...CATEGORIES, ...Object.keys(settings.categories ?? {})])) categories[name] = capOf(settings, name);
+  return { ...document, analyzers, categories } as T;
+}
+
+/** What `path` holds in the document as the server applies it. */
+export function effectiveAt(document: unknown, path: string): unknown {
+  return getPath(effectiveDocument(document), path);
 }
 
 /** A rule's saved override, cleaned: no override at all when it says nothing. */

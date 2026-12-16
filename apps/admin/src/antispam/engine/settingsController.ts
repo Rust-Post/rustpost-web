@@ -1,7 +1,7 @@
 import { ProblemError } from "@rustpost/jmap-client";
 import type { EngineDocument, EngineSettings } from "../../api/engine.ts";
 import { fieldErrors } from "../../api/http.ts";
-import { getPath, isObject, sameJson, setPath } from "./document.ts";
+import { effectiveAt, getPath, isObject, sameJson, setPath } from "./document.ts";
 
 /**
  * The content filter's settings while an administrator edits them: one
@@ -131,15 +131,21 @@ function problemCode(error: unknown): string | null {
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}.`);
 
 /**
- * What `path` would hold without its own edit: `settings` with every other
- * edit applied (a parent path's edit may carry a value for it).
+ * What `path` would hold without its own edit, as the server applies it:
+ * `settings` with every other edit applied, a missing analyzer or cap as
+ * its defaults (the panels write those objects whole, defaults filled in).
  */
 function referenceFor(settings: EngineDocument, edits: Readonly<Record<string, unknown>>, path: string): unknown {
   let document = settings;
   for (const [other, value] of Object.entries(edits)) {
     if (!under(other, path)) document = setPath(document, other, value);
   }
-  return getPath(document, path);
+  return effectiveAt(document, path);
+}
+
+/** What an edit means at `path`, as the server applies it (a removed analyzer: its defaults). */
+function meaning(path: string, value: unknown): unknown {
+  return effectiveAt(setPath({}, path, value), path);
 }
 
 /**
@@ -162,7 +168,7 @@ export function merge3(ancestor: unknown, ours: unknown, theirs: unknown, path: 
       const value = merge3(a![key], o![key], t![key], `${path}.${key}`, conflicts);
       if (value !== undefined) merged[key] = value;
     }
-    return Object.keys(merged).length === 0 && (ours === undefined || theirs === undefined) ? undefined : merged;
+    return merged;
   }
   conflicts.push(path);
   return ours;
@@ -171,7 +177,7 @@ export function merge3(ancestor: unknown, ours: unknown, theirs: unknown, path: 
 function withoutUnchanged(edits: Record<string, unknown>, settings: EngineDocument): Record<string, unknown> {
   const kept: Record<string, unknown> = {};
   for (const [path, value] of Object.entries(edits)) {
-    if (!sameJson(referenceFor(settings, edits, path), value)) kept[path] = value;
+    if (!sameJson(referenceFor(settings, edits, path), meaning(path, value))) kept[path] = value;
   }
   return kept;
 }
@@ -194,7 +200,10 @@ export class EngineSettingsController {
   /** Bumped by every request; an answer for an older one is stale (rule 5). */
   #generation = 0;
   #inflight: AbortController | null = null;
-  /** For each edit, the shown settings' value it was made against. */
+  /**
+   * For each edited field, the value (as the server applies it) the edit was
+   * made against; every set writes it afresh, so an old one is never used.
+   */
   #origins: Record<string, unknown> = {};
   /** Edits made against the save in flight: if it fails, against the shown settings again. */
   readonly #fromSent = new Set<string>();
@@ -217,7 +226,6 @@ export class EngineSettingsController {
 
   #set(patch: Partial<EngineState>) {
     if (this.#disposed) return;
-    if (patch.edits) this.#keepOrigins(patch.edits);
     this.#state = { ...this.#state, ...patch };
     for (const listener of this.#listeners) listener();
   }
@@ -258,19 +266,17 @@ export class EngineSettingsController {
     const conflicts: string[] = [];
     const merged: Record<string, unknown> = {};
     for (const [path, value] of Object.entries(edits)) {
-      // Edits never nest, so this is what the field would show without its edit.
-      const theirs = getPath(settings.settings, path);
-      merged[path] = path in this.#origins ? merge3(this.#origins[path], value, theirs, path, conflicts) : value;
+      // What the field would show without its edit, and what the edit means,
+      // both with defaults filled in, so a missing object is its defaults.
+      const theirs = referenceFor(settings.settings, edits, path);
+      // Every edit got its origin when it was set.
+      const result = merge3(this.#origins[path], meaning(path, value), theirs, path, conflicts);
+      // A removed object (back to its defaults) that merges to its defaults stays removed.
+      merged[path] = value === undefined && sameJson(result, meaning(path, undefined)) ? undefined : result;
       this.#origins[path] = theirs;
     }
     const kept = withoutUnchanged(merged, settings.settings);
-    this.#keepOrigins(kept);
     return { base: settings, edits: kept, conflicts };
-  }
-
-  /** Forgets the origins of edits that are gone. */
-  #keepOrigins(edits: Readonly<Record<string, unknown>>) {
-    for (const path of Object.keys(this.#origins)) if (!(path in edits)) delete this.#origins[path];
   }
 
   /** The first load, a retry, and the reload after a conflict (rule 4). */
@@ -310,9 +316,10 @@ export class EngineSettingsController {
     // While a save is in flight the server will have either the shown settings or what was sent.
     // A field without an edit set to what it shows is no change.
     const edited = Object.keys(state.edits).some((other) => under(other, path) || under(path, other));
+    const meant = meaning(path, value);
     const unchanged =
-      sameJson(referenceFor(state.base!.settings, edits, path), value) &&
-      (this.#sentDraft === null || !edited || sameJson(referenceFor(this.#sentDraft, edits, path), value));
+      sameJson(referenceFor(state.base!.settings, edits, path), meant) &&
+      (this.#sentDraft === null || !edited || sameJson(referenceFor(this.#sentDraft, edits, path), meant));
     if (unchanged) delete edits[path];
     else {
       // What the edit is made against, for the merge when the settings change
@@ -321,12 +328,11 @@ export class EngineSettingsController {
       if (this.#sentDraft && edited) {
         this.#origins[path] = referenceFor(this.#sentDraft, edits, path);
         this.#fromSent.add(path);
-      } else if (!(path in this.#origins)) {
-        this.#origins[path] = getPath(state.base!.settings, path);
+      } else {
+        this.#origins[path] = referenceFor(state.base!.settings, edits, path);
       }
       edits[path] = value;
     }
-    this.#keepOrigins(edits);
     const invalid = Object.fromEntries(Object.entries(state.invalid).filter(([other]) => !under(other, path)));
     this.#set({ edits, invalid, fieldErrors: errorsWithout(state.fieldErrors, path) });
   }
@@ -377,7 +383,6 @@ export class EngineSettingsController {
   #finish(result: { ok: true; value: EngineSettings } | { ok: false; error: unknown }, sent: EngineDocument | null): boolean {
     const state = this.#state;
     if (result.ok) {
-      this.#fromSent.clear();
       // Edits made while the save was in flight stay (rule 3): wherever the
       // draft now differs from what was sent.
       const draft = draftOf(state);
@@ -394,7 +399,7 @@ export class EngineSettingsController {
     }
     // The save did not land (as far as this page knows): edits made during it were made against the shown settings.
     for (const path of this.#fromSent) {
-      if (path in this.#origins && state.base) this.#origins[path] = getPath(state.base.settings, path);
+      if (path in state.edits && state.base) this.#origins[path] = referenceFor(state.base.settings, state.edits, path);
     }
     this.#fromSent.clear();
     const code = problemCode(result.error);
