@@ -3,7 +3,7 @@ import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { PageHeader } from "@rustpost/ui";
-import { useEffect, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { useSession } from "../auth/session.tsx";
 import { useLinkProps, type AntispamSection } from "../router.tsx";
 import { NotFoundPage } from "../shell/SimplePages.tsx";
@@ -11,12 +11,10 @@ import { BlocklistsPanel } from "./BlocklistsPanel.tsx";
 import { BackupPanel } from "./engine/BackupPanel.tsx";
 import { ClassifiersPanel } from "./engine/ClassifiersPanel.tsx";
 import { ContentFilterPanel } from "./engine/ContentFilterPanel.tsx";
-import { EngineProvider, useEngine } from "./engine/EngineContext.tsx";
 import { LinksPanel } from "./engine/LinksPanel.tsx";
 import { ReputationPanel } from "./engine/ReputationPanel.tsx";
 import { RspamdPanel } from "./engine/RspamdPanel.tsx";
 import { RulesPanel } from "./engine/RulesPanel.tsx";
-import { isDirty } from "./engine/settingsController.ts";
 import { StatsPanel } from "./engine/StatsPanel.tsx";
 import { TestPanel } from "./engine/TestPanel.tsx";
 import { TrainingPanel } from "./engine/TrainingPanel.tsx";
@@ -25,21 +23,6 @@ import { SendersPanel } from "./SendersPanel.tsx";
 
 type TabKey = "general" | AntispamSection;
 const SCROLL_BUTTONS = "auto" as const;
-
-/** Asks before the page is left with unsaved content filter settings. */
-function LeaveGuard() {
-  const { state } = useEngine();
-  const dirty = isDirty(state);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-  return null;
-}
 
 /**
  * The inbound filter: general settings, DNS blocklists, allowed and blocked
@@ -69,8 +52,7 @@ export function AntispamPage({ section }: { section?: AntispamSection }) {
   ];
 
   return (
-    <EngineProvider>
-      <LeaveGuard />
+    <>
       <PageHeader
         title={t`Antispam`}
         description={t`How this server verifies and filters the mail it receives. Changes apply right away, without a restart.`}
@@ -106,6 +88,6 @@ export function AntispamPage({ section }: { section?: AntispamSection }) {
       {current === "stats" && <StatsPanel />}
       {current === "test" && <TestPanel />}
       {current === "backup" && <BackupPanel />}
-    </EngineProvider>
+    </>
   );
 }

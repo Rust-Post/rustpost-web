@@ -50,12 +50,9 @@ const RuleRow = memo(function RuleRow({ rule, override, invalidText, controller,
   const path = `rules.${rule.id}`;
   const weight = override?.weight ?? rule.defaultWeight;
   const enabled = override?.enabled ?? true;
-  const [text, setText] = useState(invalidText ?? String(weight));
-  const [shown, setShown] = useState(weight);
-  if (shown !== weight) {
-    setShown(weight);
-    if (invalidText === undefined && parseDecimal(text) !== weight) setText(String(weight));
-  }
+  // Derived on every render (as useNumberText does), so it never disagrees with the controller.
+  const [local, setLocal] = useState<string | null>(null);
+  const text = invalidText ?? (local !== null && parseDecimal(local) === weight ? local : String(weight));
   const serverError = useFieldError(path);
   const customized = !enabled || weight !== rule.defaultWeight || invalidText !== undefined;
   const update = (next: RuleOverride) => {
@@ -95,8 +92,8 @@ const RuleRow = memo(function RuleRow({ rule, override, invalidText, controller,
           size="small"
           value={text}
           onChange={(event) => {
-            setText(event.target.value);
             const parsed = parseDecimal(event.target.value);
+            setLocal(parsed === null ? null : event.target.value);
             if (parsed === null) controller.setInvalid(path, event.target.value);
             else update({ enabled: override?.enabled, weight: parsed });
           }}
@@ -117,7 +114,7 @@ const RuleRow = memo(function RuleRow({ rule, override, invalidText, controller,
               aria-label={t`Restore ${rule.id} to its default, weight ${standard}`}
               disabled={busy || !customized}
               onClick={() => {
-                setText(standard);
+                setLocal(null);
                 controller.discard([path]);
                 controller.set(path, undefined);
               }}

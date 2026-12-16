@@ -398,8 +398,8 @@ export const engineApi = {
     request<EngineSettings>("POST", `${ENGINE_BASE}/settings/reset-weights`, { expectedVersion }, signal),
   rules: (signal?: AbortSignal) => request<{ items: EngineRule[] }>("GET", `${ENGINE_BASE}/rules`, undefined, signal).then((answer) => answer.items),
   exportDocument: (signal?: AbortSignal) => fetchFile(`${ENGINE_BASE}/export`, signal),
-  importDocument: (document: unknown, expectedVersion: number) =>
-    request<ImportResult>("POST", `${ENGINE_BASE}/import`, { document, expectedVersion }),
+  importDocument: (document: unknown, expectedVersion: number, signal?: AbortSignal) =>
+    request<ImportResult>("POST", `${ENGINE_BASE}/import`, { document, expectedVersion }, signal),
   analyze: (body: AnalyzeRequest, signal?: AbortSignal) => request<Analysis>("POST", `${ENGINE_BASE}/analyze`, body, signal),
   stats: (signal?: AbortSignal) => request<EngineStats>("GET", `${ENGINE_BASE}/stats`, undefined, signal),
   metricsUrl: `${ENGINE_BASE}/metrics`,
@@ -407,19 +407,21 @@ export const engineApi = {
     request<CursorPage<Disagreement>>("GET", `${ENGINE_BASE}/disagreements${query({ after, limit })}`, undefined, signal),
   domainPolicy: (domain: string, signal?: AbortSignal) =>
     request<DomainPolicyView>("GET", `${ENGINE_BASE}/domains/${enc(domain)}`, undefined, signal),
-  saveDomainPolicy: (domain: string, policy: DomainPolicy) => request<DomainPolicyView>("PUT", `${ENGINE_BASE}/domains/${enc(domain)}`, policy),
-  deleteDomainPolicy: (domain: string) => request<void>("DELETE", `${ENGINE_BASE}/domains/${enc(domain)}`),
+  saveDomainPolicy: (domain: string, policy: DomainPolicy, signal?: AbortSignal) =>
+    request<DomainPolicyView>("PUT", `${ENGINE_BASE}/domains/${enc(domain)}`, policy, signal),
+  deleteDomainPolicy: (domain: string, signal?: AbortSignal) => request<void>("DELETE", `${ENGINE_BASE}/domains/${enc(domain)}`, undefined, signal),
   quarantine: (params: { domain?: string; after?: string | null; limit?: number }, signal?: AbortSignal) =>
     request<CursorPage<QuarantineEntry>>("GET", `${ENGINE_BASE}/quarantine${query(params)}`, undefined, signal),
   quarantineRawUrl: (id: string) => `${ENGINE_BASE}/quarantine/${enc(id)}/raw`,
   quarantineRaw: (id: string, signal?: AbortSignal) => fetchFile(`${ENGINE_BASE}/quarantine/${enc(id)}/raw`, signal),
-  release: (id: string) => request<QuarantineEntry>("POST", `${ENGINE_BASE}/quarantine/${enc(id)}/release`, {}),
-  deleteQuarantined: (id: string) => request<void>("DELETE", `${ENGINE_BASE}/quarantine/${enc(id)}`),
+  release: (id: string, signal?: AbortSignal) => request<QuarantineEntry>("POST", `${ENGINE_BASE}/quarantine/${enc(id)}/release`, {}, signal),
+  deleteQuarantined: (id: string, signal?: AbortSignal) => request<void>("DELETE", `${ENGINE_BASE}/quarantine/${enc(id)}`, undefined, signal),
   testRspamd: (rspamd: EngineDocument["rspamd"] | undefined, signal?: AbortSignal) =>
     request<RspamdTest>("POST", `${ENGINE_BASE}/rspamd/test`, rspamd ? { rspamd } : {}, signal),
   reputation: (kind: ReputationKind, key: string, signal?: AbortSignal) =>
     request<SenderReputation>("GET", `${ENGINE_BASE}/reputation${query({ kind, key })}`, undefined, signal),
-  resetReputation: (kind: ReputationKind, key: string) => request<{ removed: number }>("DELETE", `${ENGINE_BASE}/reputation`, { kind, key }),
+  resetReputation: (kind: ReputationKind, key: string, signal?: AbortSignal) =>
+    request<{ removed: number }>("DELETE", `${ENGINE_BASE}/reputation`, { kind, key }, signal),
   campaigns: (limit: number, order: "sightings" | "reports", signal?: AbortSignal) =>
     request<{ items: SpamCampaign[] }>("GET", `${ENGINE_BASE}/campaigns${query({ limit, order })}`, undefined, signal).then((answer) => answer.items),
 };

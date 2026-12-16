@@ -46,7 +46,7 @@ export function SaveBar() {
   const dirty = isDirty(state);
   const count = Object.keys(state.edits).length + Object.keys(state.invalid).length;
   const fieldErrors = Object.entries(state.fieldErrors);
-  if (!state.base || (!dirty && !state.conflict && !state.overlap && !state.saveError)) return null;
+  if (!state.base || (!dirty && !state.conflict && !state.overlap && !state.saveError && !state.loadError)) return null;
 
   return (
     <Paper
@@ -64,6 +64,20 @@ export function SaveBar() {
         backgroundColor: c.surfaceContainerHigh,
       }}
     >
+      {state.loadError ? (
+        <Alert
+          severity="error"
+          role="alert"
+          sx={{ mb: 1.5 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => void controller.load()} disabled={state.busy !== null}>
+              <Trans>Try again</Trans>
+            </Button>
+          }
+        >
+          <Trans>The settings could not be loaded again:</Trans> {i18n._(engineProblem(state.loadError))}
+        </Alert>
+      ) : null}
       {state.conflict && (
         <Alert
           severity="warning"

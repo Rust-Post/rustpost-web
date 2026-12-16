@@ -9,14 +9,13 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
 import type { EngineDocument } from "../../api/engine.ts";
 import { Surface } from "../../components/Surface.tsx";
 import { useLinkProps } from "../../router.tsx";
-import { ANALYZERS, CATEGORIES, CATEGORY_DEFAULTS, analyzerOf, capOf, parseDecimal, sameJson, usesRspamd } from "./document.ts";
+import { ANALYZERS, CATEGORIES, CATEGORY_DEFAULTS, analyzerOf, capOf, getPath, sameJson, usesRspamd } from "./document.ts";
 import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
-import { EngineNumberField, EngineSelect, EngineSwitch, FieldGrid, useFieldError } from "./fields.tsx";
+import { EngineNumberField, EngineSelect, EngineSwitch, FieldGrid, useFieldError, useNumberText } from "./fields.tsx";
 import { ANALYZER_DESCRIPTIONS, ANALYZER_LABELS, CATEGORY_LABELS, MODE_LABELS } from "./text.ts";
 
 const numeric = { dir: "ltr", inputMode: "decimal", autoComplete: "off" } as const;
@@ -37,28 +36,15 @@ function CellNumber({
 }) {
   const { i18n, t } = useLingui();
   const { controller, state } = useEngine();
-  const [text, setText] = useState(String(value));
-  const [shown, setShown] = useState(value);
   const invalidKey = `${path}.${field}`;
-  if (shown !== value) {
-    setShown(value);
-    if (parseDecimal(text) !== value && !(invalidKey in state.invalid)) setText(String(value));
-  }
+  const { text, invalid, change } = useNumberText(invalidKey, value);
   const serverError = useFieldError(invalidKey);
-  const invalid = invalidKey in state.invalid;
   return (
     <TextField
       size="small"
       value={text}
-      onChange={(event) => {
-        setText(event.target.value);
-        const parsed = parseDecimal(event.target.value);
-        if (parsed === null) controller.setInvalid(invalidKey, event.target.value);
-        else {
-          controller.discard([invalidKey]);
-          controller.set(path, build(parsed));
-        }
-      }}
+      // Setting the whole object also clears the invalid text kept below it.
+      onChange={(event) => change(event.target.value, (parsed) => controller.set(path, build(parsed ?? 0)))}
       error={invalid || Boolean(serverError)}
       helperText={invalid ? t`Enter a number.` : serverError ? i18n._(serverError) : undefined}
       disabled={state.busy === "save"}
@@ -66,6 +52,15 @@ function CellNumber({
       slotProps={{ htmlInput: { ...numeric, "aria-label": label } }}
     />
   );
+}
+
+/**
+ * The value to store for an object field (an analyzer, a cap): what is
+ * saved when the object means the same as the saved one, so putting a
+ * field back is no change, else `next`.
+ */
+function objectValue<T>(base: EngineDocument, path: string, next: T, effective: (document: EngineDocument) => T): unknown {
+  return sameJson(next, effective(base)) ? getPath(base, path) : next;
 }
 
 function AnalyzersTable({ draft, available }: { draft: EngineDocument; available: readonly string[] }) {
@@ -95,6 +90,8 @@ function AnalyzersTable({ draft, available }: { draft: EngineDocument; available
           {names.map((name) => {
             const settings = analyzerOf(draft, name);
             const path = `analyzers.${name}`;
+            const store = (next: typeof settings) =>
+              state.base ? objectValue(state.base.settings, path, next, (document) => analyzerOf(document, name)) : next;
             const label = ANALYZER_LABELS[name] ? i18n._(ANALYZER_LABELS[name]) : name;
             const rspamd = name === "rspamd";
             const enabled = rspamd ? usesRspamd(String(draft.mode)) : settings.enabled;
@@ -119,7 +116,7 @@ function AnalyzersTable({ draft, available }: { draft: EngineDocument; available
                   <Switch
                     checked={enabled}
                     disabled={rspamd || state.busy === "save"}
-                    onChange={(_event, checked) => controller.set(path, { ...settings, enabled: checked })}
+                    onChange={(_event, checked) => controller.set(path, store({ ...settings, enabled: checked }))}
                     slotProps={{ input: { "aria-label": t`Run ${label}` } }}
                   />
                 </TableCell>
@@ -129,14 +126,14 @@ function AnalyzersTable({ draft, available }: { draft: EngineDocument; available
                     field="multiplier"
                     value={settings.multiplier}
                     label={t`Multiplier of ${label}`}
-                    build={(multiplier) => ({ ...settings, multiplier })}
+                    build={(multiplier) => store({ ...settings, multiplier })}
                   />
                 </TableCell>
                 <TableCell sx={{ verticalAlign: "top" }}>
                   <Switch
                     checked={settings.observe}
                     disabled={state.busy === "save"}
-                    onChange={(_event, checked) => controller.set(path, { ...settings, observe: checked })}
+                    onChange={(_event, checked) => controller.set(path, store({ ...settings, observe: checked }))}
                     slotProps={{ input: { "aria-label": t`Only observe ${label}` } }}
                   />
                 </TableCell>
@@ -151,6 +148,7 @@ function AnalyzersTable({ draft, available }: { draft: EngineDocument; available
 
 function CategoriesTable({ draft }: { draft: EngineDocument }) {
   const { t, i18n } = useLingui();
+  const { state } = useEngine();
   return (
     <TableContainer>
       <Table aria-label={t`Category caps`}>
@@ -173,7 +171,13 @@ function CategoriesTable({ draft }: { draft: EngineDocument }) {
             const path = `categories.${category}`;
             const label = i18n._(CATEGORY_LABELS[category]!);
             // A cap equal to the default is not saved, so "reset weights" can find it.
-            const build = (next: typeof cap) => (sameJson(next, CATEGORY_DEFAULTS[category]) ? undefined : next);
+            // A cap equal to the saved one is no change; one equal to the default is not saved, so "reset weights" finds it.
+            const build = (next: typeof cap) =>
+              state.base && sameJson(next, capOf(state.base.settings, category))
+                ? getPath(state.base.settings, path)
+                : sameJson(next, CATEGORY_DEFAULTS[category])
+                  ? undefined
+                  : next;
             return (
               <TableRow key={category}>
                 <TableCell>{label}</TableCell>

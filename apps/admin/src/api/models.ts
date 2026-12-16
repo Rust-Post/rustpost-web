@@ -67,6 +67,6 @@ const BASE = "/api/admin/antispam/engine/models";
 
 export const modelsApi = {
   list: (signal?: AbortSignal) => request<ModelList>("GET", BASE, undefined, signal),
-  train: () => request<ModelJob>("POST", `${BASE}/train`, {}),
-  activate: (id: string) => request<ModelVersion>("POST", `${BASE}/${encodeURIComponent(id)}/activate`, {}),
+  train: (signal?: AbortSignal) => request<ModelJob>("POST", `${BASE}/train`, {}, signal),
+  activate: (id: string, signal?: AbortSignal) => request<ModelVersion>("POST", `${BASE}/${encodeURIComponent(id)}/activate`, {}, signal),
 };

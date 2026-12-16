@@ -18,6 +18,7 @@ import { useLoad } from "../../components/useLoad.ts";
 import { useToast } from "../../shell/toasts.tsx";
 import { parseDecimal } from "../engine/document.ts";
 import { engineFieldMessage, engineProblem, VALUE_REQUIRED } from "../engine/text.ts";
+import { timed } from "../engine/timed.ts";
 
 const THRESHOLD_RANGE = "threshold.range";
 
@@ -87,7 +88,7 @@ function PolicyForm({ domain, policy, onSaved }: { domain: string; policy: Domai
     if (!next) return;
     setBusy(true);
     try {
-      const saved = await engineApi.saveDomainPolicy(domain, next);
+      const saved = await timed((signal) => engineApi.saveDomainPolicy(domain, next, signal));
       toast(t`Spam settings of ${domain} saved.`);
       onSaved(saved.policy);
     } catch (failure) {
@@ -108,7 +109,7 @@ function PolicyForm({ domain, policy, onSaved }: { domain: string; policy: Domai
     setBusy(true);
     setFormError(null);
     try {
-      await engineApi.deleteDomainPolicy(domain);
+      await timed((signal) => engineApi.deleteDomainPolicy(domain, signal));
       toast(t`${domain} follows the server's spam settings again.`);
       setResetting(false);
       onSaved({});

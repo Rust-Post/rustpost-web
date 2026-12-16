@@ -32,6 +32,7 @@ import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
 import { EngineNumberField, EngineSwitch, FieldGrid } from "./fields.tsx";
 import { engineFieldMessage, engineProblem, VALUE_REQUIRED } from "./text.ts";
+import { timed } from "./timed.ts";
 
 function Campaigns() {
   const { t } = useLingui();
@@ -144,18 +145,13 @@ function ReputationLookup() {
   // Only the latest lookup's answer is shown.
   const generation = useRef(0);
 
-  const lookup = async (event?: FormEvent) => {
-    event?.preventDefault();
-    const value = key.trim();
-    if (!value) {
-      setError(engineFieldMessage(VALUE_REQUIRED));
-      return;
-    }
+  /** Looks `value` up; only the latest lookup's answer is shown. */
+  const show = async (lookupKind: ReputationKind, value: string) => {
     const mine = ++generation.current;
     setBusy(true);
     setError(null);
     try {
-      const answer = await engineApi.reputation(kind, value);
+      const answer = await timed((signal) => engineApi.reputation(lookupKind, value, signal));
       if (mine === generation.current) setResult(answer);
     } catch (failure) {
       if (authLost(failure) || mine !== generation.current) return;
@@ -166,15 +162,25 @@ function ReputationLookup() {
       if (mine === generation.current) setBusy(false);
     }
   };
+  const lookup = (event: FormEvent) => {
+    event.preventDefault();
+    const value = key.trim();
+    if (!value) {
+      setError(engineFieldMessage(VALUE_REQUIRED));
+      return;
+    }
+    void show(kind, value);
+  };
   const reset = async () => {
     if (!result) return;
     setResetBusy(true);
     setResetError(null);
     try {
-      const { removed } = await engineApi.resetReputation(result.kind as ReputationKind, result.key);
+      const { removed } = await timed((signal) => engineApi.resetReputation(result.kind as ReputationKind, result.key, signal));
       toast(t`Reputation of ${result.key} reset (${removed} counters removed).`);
       setResetting(false);
-      await lookup();
+      // Show the sender that was reset, whatever the field holds now.
+      await show(result.kind as ReputationKind, result.key);
     } catch (failure) {
       if (!authLost(failure)) setResetError(engineProblem(failure));
     } finally {

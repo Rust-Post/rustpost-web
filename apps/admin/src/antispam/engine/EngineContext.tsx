@@ -1,8 +1,8 @@
-import { createContext, use, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { engineApi, type EngineDocument } from "../../api/engine.ts";
 import { useAuthLost } from "../../auth/session.tsx";
 import { useMounted } from "./mounted.ts";
-import { draftOf, EngineSettingsController, type EngineState } from "./settingsController.ts";
+import { draftOf, EngineSettingsController, isDirty, type EngineState } from "./settingsController.ts";
 
 interface EngineContextValue {
   controller: EngineSettingsController;
@@ -26,6 +26,37 @@ export function EngineProvider({ children }: { children: ReactNode }) {
   );
   if (!controller) return null;
   return <EngineContext value={{ controller }}>{children}</EngineContext>;
+}
+
+/** Asks the browser to confirm leaving the console with unsaved content filter settings. */
+function LeaveGuard() {
+  const { state } = useEngine();
+  const dirty = isDirty(state);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  return null;
+}
+
+/**
+ * Keeps the content filter's settings for the whole console session from
+ * the first visit to the Antispam page, so unsaved edits survive going to
+ * another page and back (they are lost only when the console is left, and
+ * the browser asks first).
+ */
+export function EngineHost({ wanted, children }: { wanted: boolean; children: ReactNode }) {
+  const [started, setStarted] = useState(false);
+  if (wanted && !started) setStarted(true);
+  if (!started) return children;
+  return (
+    <EngineProvider>
+      <LeaveGuard />
+      {children}
+    </EngineProvider>
+  );
 }
 
 export interface Engine {

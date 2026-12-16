@@ -8,7 +8,9 @@ import { DomainDetailPage } from "../domains/DomainDetailPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { AliasesPage } from "../aliases/AliasesPage.tsx";
 import { AntispamPage } from "../antispam/AntispamPage.tsx";
+import { EngineHost } from "../antispam/engine/EngineContext.tsx";
 import { QuarantinePage } from "../antispam/quarantine/QuarantinePage.tsx";
+import { useSession } from "../auth/session.tsx";
 import { LogsPage } from "../logs/LogsPage.tsx";
 import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
@@ -55,6 +57,7 @@ export default function AppShell() {
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("md"));
   const route = useRoute();
+  const { can } = useSession();
   const [navOpen, setNavOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   // The tracking search lives in the URL; changing it is not a new page.
@@ -94,7 +97,9 @@ export default function AppShell() {
             }}
           >
             <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
-              <Page key={pageKey} route={route} />
+              <EngineHost wanted={route.page === "antispam" && can.serverAdmin}>
+                <Page key={pageKey} route={route} />
+              </EngineHost>
             </Box>
           </Box>
         </Box>

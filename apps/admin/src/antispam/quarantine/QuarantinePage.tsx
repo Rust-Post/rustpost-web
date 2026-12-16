@@ -39,6 +39,7 @@ import { navigate, useLinkProps } from "../../router.tsx";
 import { useToast } from "../../shell/toasts.tsx";
 import { formatScore } from "../../tracking/format.ts";
 import { engineProblem, QUARANTINE_REASONS } from "../engine/text.ts";
+import { timed } from "../engine/timed.ts";
 
 const ALL = "";
 const PAGE = 50;
@@ -64,7 +65,7 @@ function useQuarantine(domain: string) {
   });
 
   const fetchPage = (key: string, after: string | null, signal?: AbortSignal) =>
-    engineApi.quarantine({ domain: domain || undefined, after, limit: PAGE }, signal).then(
+    timed((limited) => engineApi.quarantine({ domain: domain || undefined, after, limit: PAGE }, limited), { signal }).then(
       (page) => {
         if (latest.current !== key) return;
         setShown((previous) => ({
@@ -97,9 +98,11 @@ function useQuarantine(domain: string) {
     setMoreFor(after);
     void fetchPage(wanted, after).finally(() => setMoreFor((value) => (value === after ? null : value)));
   };
-  const remove = (id: string) => setShown((previous) => ({ ...previous, items: previous.items.filter((item) => item.id !== id) }));
+  // Released and deleted messages stay gone, even if a list read before arrives later.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
+  const remove = (id: string) => setRemoved((previous) => new Set(previous).add(id));
   return {
-    items: current ? shown.items : [],
+    items: current ? shown.items.filter((item) => !removed.has(item.id)) : [],
     next: current ? shown.next : null,
     loading: !current || moreFor !== null,
     error: current ? shown.error : null,
@@ -118,8 +121,7 @@ function ViewDialog({ entry, onClose }: { entry: QuarantineEntry | null; onClose
   useEffect(() => {
     if (!entry) return;
     const controller = new AbortController();
-    engineApi
-      .quarantineRaw(entry.id, controller.signal)
+    timed((signal) => engineApi.quarantineRaw(entry.id, signal), { signal: controller.signal })
       .then(async (blob) => setText({ id: entry.id, value: (await blob.text()).slice(0, 512 * 1024) }))
       .catch((failure: unknown) => {
         if (!controller.signal.aborted) setError({ id: entry.id, error: failure });
@@ -163,7 +165,7 @@ function ViewDialog({ entry, onClose }: { entry: QuarantineEntry | null; onClose
 }
 
 async function download(entry: QuarantineEntry) {
-  const blob = await engineApi.quarantineRaw(entry.id);
+  const blob = await timed((signal) => engineApi.quarantineRaw(entry.id, signal));
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -201,10 +203,10 @@ export function QuarantinePage({ domain: initialDomain }: { domain?: string }) {
     setActionError(null);
     try {
       if (pending.kind === "release") {
-        await engineApi.release(pending.entry.id);
+        await timed((signal) => engineApi.release(pending.entry.id, signal));
         toast(t`Released to the inbox of ${pending.entry.rcpt}.`);
       } else {
-        await engineApi.deleteQuarantined(pending.entry.id);
+        await timed((signal) => engineApi.deleteQuarantined(pending.entry.id, signal));
         toast(t`Held message deleted.`);
       }
       list.remove(pending.entry.id);

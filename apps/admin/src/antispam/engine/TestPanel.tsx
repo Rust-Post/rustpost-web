@@ -23,6 +23,7 @@ import { ResultBadge } from "../../tracking/status.tsx";
 import { parseList } from "./document.ts";
 import { EngineTraceView } from "./EngineTraceView.tsx";
 import { engineFieldMessage, engineProblem } from "./text.ts";
+import { timed } from "./timed.ts";
 
 const RCPT = "envelope.rcpt";
 /** The fields the form shows a server error at. */
@@ -164,7 +165,7 @@ export function TestPanel() {
       rcpt: parseList(rcpt),
     };
     try {
-      const answer = await engineApi.analyze({ raw, envelope, verifySender, compare }, controller.signal);
+      const answer = await timed((signal) => engineApi.analyze({ raw, envelope, verifySender, compare }, signal), { limitMs: 120_000, signal: controller.signal });
       if (inflight.current === controller) setResult(answer);
     } catch (failure) {
       if (controller.signal.aborted || authLost(failure)) return;
@@ -191,7 +192,8 @@ export function TestPanel() {
     <>
       <Alert severity="info" role="note" sx={{ mb: 3 }}>
         <Trans>
-          The message is analyzed exactly as if it arrived now, but nothing is delivered, nothing is learned and no reputation changes. Only the
+          The message is analyzed exactly as if it arrived now, but nothing is delivered, nothing is learned, no reputation changes and the
+          statistics don't count it. Only the
           Rspamd comparison sends it outside this server, to your Rspamd.
         </Trans>
       </Alert>

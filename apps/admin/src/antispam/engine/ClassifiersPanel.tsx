@@ -34,6 +34,7 @@ import { EngineSection } from "./EngineSection.tsx";
 import { EngineNumberField, EngineSwitch, FieldGrid } from "./fields.tsx";
 import { POLLING, Poller } from "./poller.ts";
 import { engineFieldMessage, engineProblem } from "./text.ts";
+import { timed } from "./timed.ts";
 
 const RESET = "RESET";
 const GLOBAL = "global";
@@ -172,7 +173,7 @@ function BayesReset({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await bayesApi.reset(scope, RESET);
+      await timed((signal) => bayesApi.reset(scope, RESET, signal));
       toast(t`The classifier forgot what it learned for this scope.`);
       setOpen(false);
       onDone();
@@ -400,7 +401,7 @@ function Models() {
     setStarting(true);
     setError(null);
     try {
-      const job = await modelsApi.train();
+      const job = await timed((signal) => modelsApi.train(signal));
       training.start(job.id);
       toast(t`Training started. The new version appears here when it is done.`);
     } catch (failure) {
@@ -414,7 +415,7 @@ function Models() {
     setBusy(true);
     setActivateError(null);
     try {
-      await modelsApi.activate(activating.id);
+      await timed((signal) => modelsApi.activate(activating.id, signal));
       toast(t`Version ${activating.version} is now in use.`);
       setActivating(null);
       reload();

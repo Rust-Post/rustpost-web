@@ -26,6 +26,7 @@ import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
 import { isDirty } from "./settingsController.ts";
 import { engineFieldMessage, engineProblem } from "./text.ts";
+import { timed } from "./timed.ts";
 
 const EXPORT_NAME = "rustpost-spam-config.json";
 
@@ -162,7 +163,7 @@ function Backup() {
     setExporting(true);
     setExportError(null);
     try {
-      const blob = await engineApi.exportDocument();
+      const blob = await timed((signal) => engineApi.exportDocument(signal));
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -180,13 +181,15 @@ function Backup() {
     setImporting(true);
     setImportError(null);
     try {
-      const answer = await engineApi.importDocument(chosen.value, state.base.version);
+      const answer = await timed((signal) => engineApi.importDocument(chosen.value, state.base!.version, signal));
       setResult(answer);
       setChosen(null);
       toast(t`Configuration imported.`);
       void controller.load();
     } catch (failure) {
       if (authLost(failure)) return;
+      // Someone saved since the settings were loaded: load them, so the next try is based on theirs.
+      if (failure instanceof ProblemError && failure.code === "engine.settings_changed") void controller.load();
       const fields = fieldErrors(failure);
       setImportError({
         message: fields.length > 0 ? engineFieldMessage(fields[0]!.code) : engineProblem(failure),

@@ -185,7 +185,8 @@ export function StatsPanel() {
         <Typography variant="body2" color="text.secondary" sx={{ flex: "1 1 300px" }}>
           {stats ? (
             <Trans>
-              Numbers of <span dir="ltr">{stats.node}</span> since it started. They refresh on their own while this page is open.
+              Numbers of <span dir="ltr">{stats.node}</span> since it started, without the console's tests. They refresh on their own while this page
+              is open. Prometheus can read the same numbers from GET /metrics with the metrics_token of the server's [antispam] configuration.
             </Trans>
           ) : (
             <Trans>Numbers of this server since it started.</Trans>

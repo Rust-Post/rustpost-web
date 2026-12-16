@@ -201,6 +201,7 @@ export default tseslint.config(
       "apps/admin/src/antispam/engine/jobsController.ts",
       "apps/admin/src/antispam/engine/poller.ts",
       "apps/admin/src/antispam/engine/useVisible.ts",
+      "apps/admin/src/antispam/engine/timed.ts",
       "apps/admin/src/tracking/query.ts",
       "apps/admin/src/tracking/format.ts",
       "apps/admin/src/settings.ts",

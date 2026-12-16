@@ -31,15 +31,46 @@ export function useEdited(path: string): boolean {
   return Object.keys(state.edits).some((edited) => edited === path || edited.startsWith(`${path}.`)) || path in state.invalid;
 }
 
-/** Text that follows `value` unless the user is typing something that means the same. */
-function useSyncedText<T>(value: T, format: (value: T) => string, same: (text: string, value: T) => boolean, typed: string | undefined) {
-  const [text, setText] = useState(() => typed ?? format(value));
-  const [shown, setShown] = useState(value);
-  if (!sameJson(shown, value)) {
-    setShown(value);
-    if (typed === undefined && !same(text, value)) setText(format(value));
-  }
-  return [text, setText] as const;
+/**
+ * A field's text, derived from the controller on every render so it can
+ * never disagree with it: the invalid text the controller holds, else what
+ * the user typed while it still means the value, else the value formatted.
+ */
+function useDerivedText<T>(value: T, format: (value: T) => string, same: (text: string, value: T) => boolean, typed: string | undefined) {
+  const [local, setLocal] = useState<string | null>(null);
+  const text = typed ?? (local !== null && same(local, value) ? local : format(value));
+  return [text, setLocal] as const;
+}
+
+/**
+ * A number field's text and change handler. `key` is where the controller
+ * keeps invalid text; `apply` stores a valid number (or null for empty).
+ */
+export function useNumberText(key: string, value: number | null | undefined, { whole = false, empty }: { whole?: boolean; empty?: null } = {}) {
+  const { controller, state } = useEngine();
+  const parse = (text: string) => (whole ? parseWholeNumber(text) : parseDecimal(text));
+  const [text, setLocal] = useDerivedText(
+    value,
+    (current) => (current === null || current === undefined ? "" : String(current)),
+    (typed, current) => (typed.trim() === "" ? current === null || current === undefined : parse(typed) === current),
+    state.invalid[key],
+  );
+  const change = (next: string, apply: (parsed: number | null) => void) => {
+    if (next.trim() === "" && empty !== undefined) {
+      setLocal(next);
+      apply(empty);
+      return;
+    }
+    const parsed = parse(next);
+    if (parsed === null) {
+      setLocal(null);
+      controller.setInvalid(key, next);
+    } else {
+      setLocal(next);
+      apply(parsed);
+    }
+  };
+  return { text, invalid: key in state.invalid, change };
 }
 
 export function EngineNumberField({
@@ -63,32 +94,14 @@ export function EngineNumberField({
   const { i18n } = useLingui();
   const { controller, state, draft } = useEngine();
   const value = getPath(draft, path) as number | null | undefined;
-  const format = (current: number | null | undefined) => (current === null || current === undefined ? "" : String(current));
-  const parse = (text: string) => (whole ? parseWholeNumber(text) : parseDecimal(text));
-  const [text, setText] = useSyncedText(
-    value,
-    format,
-    (typed, current) => (typed.trim() === "" ? current === null : parse(typed) === current),
-    state.invalid[path],
-  );
+  const { text, invalid, change } = useNumberText(path, value, { whole, empty });
   const serverError = useFieldError(path);
-  const invalid = path in state.invalid;
   const error = invalid ? (whole ? NOT_WHOLE : NOT_A_NUMBER) : serverError;
   return (
     <TextField
       label={label}
       value={text}
-      onChange={(event) => {
-        const next = event.target.value;
-        setText(next);
-        if (next.trim() === "" && empty !== undefined) {
-          controller.set(path, empty);
-          return;
-        }
-        const parsed = parse(next);
-        if (parsed === null) controller.setInvalid(path, next);
-        else controller.set(path, parsed);
-      }}
+      onChange={(event) => change(event.target.value, (parsed) => controller.set(path, parsed))}
       error={Boolean(error)}
       helperText={error ? i18n._(error) : helperText}
       disabled={disabled || state.busy === "save"}
@@ -221,7 +234,7 @@ export function EngineListField({
   const { controller, state, draft } = useEngine();
   const value = (getPath(draft, path) as string[] | undefined) ?? [];
   const parse = patterns ? parsePatterns : parseList;
-  const [text, setText] = useSyncedText(
+  const [text, setText] = useDerivedText(
     value,
     (list) => list.join("\n"),
     (typed, list) => sameJson(parse(typed), list),

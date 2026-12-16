@@ -31,7 +31,8 @@ import { usesRspamd } from "./document.ts";
 import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
 import { EngineListField, EngineNumberField, EngineSelect, EngineSwitch, EngineTextField, FieldGrid, useFieldError } from "./fields.tsx";
-import { DISPOSITION_LABELS, engineFieldMessage, engineProblem } from "./text.ts";
+import { DISPOSITION_LABELS, engineFieldMessage, engineProblem, VALUE_REQUIRED } from "./text.ts";
+import { timed } from "./timed.ts";
 
 /** The password: never shown, only replaced or removed. */
 function PasswordField() {
@@ -39,7 +40,9 @@ function PasswordField() {
   const { controller, state, draft } = useEngine();
   const value = draft?.rspamd?.password ?? "";
   const saved = state.base?.settings.rspamd?.password === REDACTED;
-  const error = useFieldError("rspamd.password");
+  const fieldError = useFieldError("rspamd.password");
+  // A saved password is not sent to another host: say why it is required.
+  const error = state.fieldErrors["rspamd.password"] === VALUE_REQUIRED ? msgPasswordAgain : fieldError;
   const kept = value === REDACTED;
   return (
     <Box>
@@ -117,7 +120,7 @@ function TestResult({ result }: { result: RspamdTest }) {
   );
 }
 
-const msgPasswordAgain = msg`The address changed, so the saved password is not sent there. Type the password again to test it.`;
+const msgPasswordAgain = msg`The address changed, so the saved password is not sent there. Type the password again.`;
 
 /** Tests the values as typed, saved or not. */
 function ConnectionTest() {
@@ -135,7 +138,7 @@ function ConnectionTest() {
     setError(null);
     setResult(null);
     try {
-      const answer = await engineApi.testRspamd(draft.rspamd);
+      const answer = await timed((signal) => engineApi.testRspamd(draft.rspamd, signal));
       if (mine === generation.current) setResult(answer);
     } catch (failure) {
       if (authLost(failure) || mine !== generation.current) return;

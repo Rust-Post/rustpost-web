@@ -205,7 +205,7 @@ describe("rspamd", () => {
     await user.clear(url);
     await user.type(url, "http://localhost:11333");
     await user.click(screen.getByRole("button", { name: "Test connection" }));
-    expect(await screen.findByText(/Type the password again to test it/)).toBeInTheDocument();
+    expect(await screen.findByText(/Type the password again\./)).toBeInTheDocument();
 
     const disagreements = screen.getByRole("table", { name: "Disagreements" });
     expect(within(disagreements).getAllByRole("row")).toHaveLength(3);
@@ -242,7 +242,7 @@ describe("statistics", () => {
 describe("test a message", () => {
   it("shows the whole breakdown and says nothing is delivered", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/test" });
-    expect(await screen.findByText(/nothing is delivered, nothing is learned and no reputation changes/)).toBeInTheDocument();
+    expect(await screen.findByText(/nothing is delivered, nothing is learned, no reputation changes and the statistics/)).toBeInTheDocument();
     const raw = screen.getByRole("textbox", { name: "Raw message" });
     await user.click(screen.getByRole("button", { name: "Analyze" }));
     expect(screen.getByText("Paste a message or choose a file.")).toBeInTheDocument();

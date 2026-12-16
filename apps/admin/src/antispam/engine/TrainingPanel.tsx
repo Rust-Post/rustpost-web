@@ -24,6 +24,7 @@ import { useMounted } from "./mounted.ts";
 import { POLLING } from "./poller.ts";
 import { engineFieldMessage, engineProblem, VALUE_REQUIRED } from "./text.ts";
 import { useVisibility } from "./useVisible.ts";
+import { timed, UPLOAD_LIMIT_MS } from "./timed.ts";
 
 const REQUIRED = engineFieldMessage(VALUE_REQUIRED);
 
@@ -92,7 +93,7 @@ function FileTraining({ onStarted }: { onStarted: (job: Job) => void }) {
     setBusy(true);
     setError(null);
     try {
-      onStarted(await bayesApi.trainFile(file, label, format));
+      onStarted(await timed((signal) => bayesApi.trainFile(file, label, format, signal), { limitMs: UPLOAD_LIMIT_MS }));
       toast(t`Learning from ${file.name} started.`);
       setFile(null);
     } catch (failure) {
@@ -181,7 +182,7 @@ function MailboxTraining({ onStarted }: { onStarted: (job: Job) => void }) {
     if (Object.keys(found).length > 0) return;
     setBusy(true);
     try {
-      onStarted(await bayesApi.trainMailbox(account.trim(), mailbox.trim(), label));
+      onStarted(await timed((signal) => bayesApi.trainMailbox(account.trim(), mailbox.trim(), label, signal)));
       toast(t`Learning from ${mailbox} of ${account} started.`);
     } catch (failure) {
       if (authLost(failure)) return;
@@ -341,6 +342,11 @@ export function TrainingPanel() {
             ))}
           </Box>
         )}
+        {loadError && state?.jobs ? (
+          <Alert severity="warning" role="status" sx={{ mt: 2 }}>
+            <Trans>The list could not be refreshed, so it may be out of date:</Trans> {i18n._(engineProblem(loadError))}
+          </Alert>
+        ) : null}
         {cancelError && (
           <Alert severity="error" role="alert" sx={{ mt: 2 }}>
             {i18n._(engineProblem(cancelError.error))}

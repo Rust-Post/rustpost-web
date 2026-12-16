@@ -71,7 +71,8 @@ describe("domain spam policy", () => {
   it("lets a domain admin set thresholds, shows the server's errors, and goes back to the server's settings", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: DOMAIN_ADMIN, path: "/domains/example.org" });
     const section = (await screen.findByRole("heading", { name: "Spam filter" })).closest<HTMLElement>("section")!;
-    const junk = within(section).getByRole("textbox", { name: "Deliver to Junk at a score of" });
+    // The heading shows while the policy loads; wait for the form.
+    const junk = await within(section).findByRole("textbox", { name: "Deliver to Junk at a score of" });
     const reject = within(section).getByRole("textbox", { name: "Refuse at a score of" });
     await user.type(junk, "8");
     await user.type(reject, "6");
@@ -129,5 +130,27 @@ describe("message trace: content filter", () => {
     expect(within(content).getByRole("table", { name: "Analyzers" })).toHaveTextContent("Ran out of time");
     const timeline = within(drawer).getByRole("list", { name: "What happened" });
     expect(within(timeline).getByText(/Held in quarantine for/)).toBeInTheDocument();
+    expect(within(timeline).getByText("The spam filter held the message in quarantine (score 11.1).")).toBeInTheDocument();
+  });
+
+  it("explains a tempfail and a refusal because of content", async () => {
+    const trace = new MockAdminServer().tracking.traces.find((candidate) => candidate.deliveries.some((delivery) => delivery.status === "quarantined"))!;
+    const changed = {
+      ...trace,
+      status: "rejected",
+      events: [
+        { time: trace.time, kind: "filtered", recipient: null, action: "tempfail", score: 0 },
+        { time: trace.time, kind: "rejected", recipient: null, stage: "data", reason: "content", reply: "550 5.7.1 message refused" },
+      ],
+    };
+    renderApp({
+      signedInAs: ADMIN,
+      path: `/tracking?trace=${trace.id}`,
+      intercept: (url) => (url.endsWith(`/tracking/messages/${trace.id}`) ? new Response(JSON.stringify(changed), { headers: { "Content-Type": "application/json" } }) : null),
+    });
+    const drawer = await screen.findByRole("dialog", { name: "Message details" });
+    const timeline = await within(drawer).findByRole("list", { name: "What happened" });
+    expect(within(timeline).getByText(/asked the sending server to try again later/)).toBeInTheDocument();
+    expect(within(timeline).getByText(/refusing because of content is on/)).toBeInTheDocument();
   });
 });

@@ -69,10 +69,11 @@ const enc = encodeURIComponent;
 export const bayesApi = {
   stats: (signal?: AbortSignal) => request<BayesStats>("GET", `${BASE}/bayes`, undefined, signal),
   /** `scope`: all, global, domain:<name> or user:<address>. */
-  reset: (scope: string, confirm: string) => request<void>("POST", `${BASE}/bayes/reset`, { scope, confirm }),
+  reset: (scope: string, confirm: string, signal?: AbortSignal) => request<void>("POST", `${BASE}/bayes/reset`, { scope, confirm }, signal),
   trainFile: (file: Blob, label: TrainLabel, format: TrainFormat, signal?: AbortSignal) =>
     upload<Job>(`${BASE}/train?label=${enc(label)}&format=${enc(format)}`, file, "application/octet-stream", signal),
-  trainMailbox: (account: string, mailbox: string, label: TrainLabel) => request<Job>("POST", `${BASE}/train/mailbox`, { account, mailbox, label }),
+  trainMailbox: (account: string, mailbox: string, label: TrainLabel, signal?: AbortSignal) =>
+    request<Job>("POST", `${BASE}/train/mailbox`, { account, mailbox, label }, signal),
   jobs: (signal?: AbortSignal) => request<{ items: Job[] }>("GET", `${BASE}/jobs`, undefined, signal).then((answer) => answer.items),
   job: (id: string, signal?: AbortSignal) => request<Job>("GET", `${BASE}/jobs/${enc(id)}`, undefined, signal),
   cancelJob: (id: string, signal?: AbortSignal) => request<Job>("POST", `${BASE}/jobs/${enc(id)}/cancel`, {}, signal),
