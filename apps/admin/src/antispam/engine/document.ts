@@ -28,7 +28,7 @@ export const CATEGORIES = Object.keys(CATEGORY_DEFAULTS);
 
 type Json = Record<string, unknown>;
 
-function isObject(value: unknown): value is Json {
+export function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

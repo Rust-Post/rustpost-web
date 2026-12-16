@@ -47,11 +47,41 @@ const FIELDS: [string, unknown[]][] = [
   ["rules.URL_IP", [undefined, { weight: 2 }, { enabled: false }]],
   ["analyzers.bayes", [undefined, { enabled: false, multiplier: 1, observe: false }, { enabled: true, multiplier: 2, observe: false }]],
   // A parent and one of its children.
-  ["rspamd.breaker", [{ failures: 5, openSeconds: 30 }, { failures: 9, openSeconds: 30 }]],
+  [
+    "rspamd.breaker",
+    [
+      { failures: 5, openSeconds: 30 },
+      { failures: 9, openSeconds: 30 },
+    ],
+  ],
   ["rspamd.breaker.failures", [3, 5, 9]],
 ];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}.`);
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+function withoutEmpty(value: unknown): unknown {
+  if (!isObject(value)) return value;
+  const kept: Record<string, unknown> = {};
+  for (const [key, inner] of Object.entries(value)) {
+    const clean = withoutEmpty(inner);
+    if (!(isObject(clean) && Object.keys(clean).length === 0)) kept[key] = clean;
+  }
+  return kept;
+}
+
+/** The leaves where `next` differs from `current`, as [path, value]. */
+function leafChanges(current: unknown, next: unknown, path: string): [string, unknown][] {
+  if (sameJson(current, next)) return [];
+  // An object where there was none, or none where there was one, is its leaves.
+  if ((isObject(current) || current === undefined) && (isObject(next) || next === undefined)) {
+    const before = isObject(current) ? current : {};
+    const after = isObject(next) ? next : {};
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((key) => leafChanges(before[key], after[key], `${path}.${key}`));
+  }
+  return [[path, next]];
+}
 
 /** The value `path` has in `settings` with every other edit applied. */
 function reference(settings: unknown, edits: Readonly<Record<string, unknown>>, path: string): unknown {
@@ -216,7 +246,8 @@ async function run(seed: number, steps: number): Promise<void> {
     const saving = live.some((request) => request.kind === "save");
     // Rule 1: an edit is a change (a save in flight may still change what the server has).
     for (const path of Object.keys(state.edits)) {
-      if (state.base && !saving && sameJson(reference(state.base.settings, state.edits, path), state.edits[path])) failures.push(`edit of ${path} equals the server's`);
+      if (state.base && !saving && sameJson(reference(state.base.settings, state.edits, path), state.edits[path]))
+        failures.push(`edit of ${path} equals the server's`);
     }
     // Rule 6: a successful save leaves no field error; a refused one names its field.
     if (state.saved > lastSaved && Object.keys(state.fieldErrors).length > 0) failures.push("field errors left after a successful save");
@@ -233,11 +264,22 @@ async function run(seed: number, steps: number): Promise<void> {
       lastVersion = state.base.version;
       if (!sameJson(state.base.settings, server.history.get(state.base.version))) failures.push("shown settings are not the server's");
     }
-    // Rule 1: an edit is never lost.
+    // Rule 1: an edit is never lost, and nothing nobody chose is shown (or saved):
+    // with no save in flight, the draft is the server's settings plus the intended leaves.
     const draft = draftOf(state);
+    if (state.base && !saving) {
+      let expected: unknown = state.base.settings;
+      for (const [leaf, value] of intent) expected = setPath(expected, leaf, value);
+      // An empty object and none mean the same (every field at its default).
+      if (!sameJson(withoutEmpty(draft), withoutEmpty(expected)))
+        failures.push(`the draft is not the server's settings plus the edits: ${JSON.stringify(draft)} vs ${JSON.stringify(expected)}`);
+    }
     for (const [path, value] of intent) {
-      if (!sameJson(getPath(draft, path), value)) failures.push(`edit of ${path} lost: meant ${JSON.stringify(value)}, draft ${JSON.stringify(getPath(draft, path))}, edits ${JSON.stringify(state.edits)}, base ${JSON.stringify(getPath(state.base?.settings, path))}`);
-      else if (!(path in state.edits) && !saving) intent.delete(path);
+      if (!sameJson(getPath(draft, path), value))
+        failures.push(
+          `edit of ${path} lost: meant ${JSON.stringify(value)}, draft ${JSON.stringify(getPath(draft, path))}, edits ${JSON.stringify(state.edits)}, base ${JSON.stringify(getPath(state.base?.settings, path))}`,
+        );
+      else if (!saving && state.base && sameJson(getPath(state.base.settings, path), value)) intent.delete(path);
     }
     // Rule 2: one request at a time, and busy says so.
     if (live.length > 1) failures.push(`${live.length} requests in flight`);
@@ -280,14 +322,29 @@ async function run(seed: number, steps: number): Promise<void> {
       const [path, values] = pick(FIELDS);
       const value = pick(values);
       trace.push(`set ${path} = ${JSON.stringify(value)}`);
+      const editsBefore = Object.keys(state.edits).sort();
+      const noChange = Boolean(state.base) && leafChanges(getPath(draftOf(state), path), value, path).length === 0;
       controller.set(path, value);
+      // Rule 1: a field without an edit set to what it shows is no change.
+      if (
+        noChange &&
+        !editsBefore.some((other) => under(other, path) || under(path, other)) &&
+        !sameJson(Object.keys(controller.getState().edits).sort(), editsBefore)
+      ) {
+        failures.push(`setting ${path} to what it shows made an edit`);
+      }
       if (state.base) {
-        // Setting a parent replaces what was meant for its children; setting a child changes its parent.
-        for (const [other, meant] of [...intent]) {
-          if (under(other, path)) intent.delete(other);
-          else if (under(path, other)) intent.set(other, setPath(meant, path.slice(other.length + 1), value));
+        // The administrator means the leaves this changes, nothing else.
+        for (const [leaf, meant] of leafChanges(getPath(draftOf(state), path), value, path)) {
+          // Within a value already meant as a whole, the whole changes; else the leaf replaces what lies below it.
+          const whole = [...intent.keys()].find((other) => other !== leaf && under(leaf, other));
+          if (whole) {
+            intent.set(whole, setPath(intent.get(whole), leaf.slice(whole.length + 1), meant));
+            continue;
+          }
+          for (const other of [...intent.keys()]) if (under(other, leaf)) intent.delete(other);
+          intent.set(leaf, meant);
         }
-        intent.set(path, value);
       }
       const after = controller.getState();
       if (Object.keys(after.invalid).some((other) => under(other, path))) failures.push(`set ${path} left its invalid text`);
@@ -298,13 +355,14 @@ async function run(seed: number, steps: number): Promise<void> {
     } else if (roll < 0.28) {
       trace.push("fix limits.maxMimeParts");
       controller.set("limits.maxMimeParts", 100);
-      if (state.base) intent.set("limits.maxMimeParts", 100);
+      if (state.base && getPath(draftOf(state), "limits.maxMimeParts") !== 100) intent.set("limits.maxMimeParts", 100);
     } else if (roll < 0.3) {
       trace.push("discard");
       controller.discard();
       intent.clear();
       const after = controller.getState();
-      if (Object.keys(after.invalid).length > 0 || Object.keys(after.fieldErrors).length > 0) failures.push("discard left invalid text or field errors");
+      if (Object.keys(after.invalid).length > 0 || Object.keys(after.fieldErrors).length > 0)
+        failures.push("discard left invalid text or field errors");
     } else if (roll < 0.4) {
       trace.push(`save (can: ${canSave(state)}, conflict: ${state.conflict})`);
       void controller.save();
@@ -351,7 +409,7 @@ async function run(seed: number, steps: number): Promise<void> {
     check();
   }
   if (failures.length > 0) {
-    throw new Error(`seed ${seed}: ${failures.join("; ")}\n${trace.slice(-(Number(process.env.TRACE ?? 60))).join("\n")}`);
+    throw new Error(`seed ${seed}: ${failures.join("; ")}\n${trace.slice(-Number(process.env.TRACE ?? 60)).join("\n")}`);
   }
 }
 

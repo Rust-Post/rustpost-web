@@ -1,7 +1,7 @@
 import { ProblemError } from "@rustpost/jmap-client";
 import type { EngineDocument, EngineSettings } from "../../api/engine.ts";
 import { fieldErrors } from "../../api/http.ts";
-import { getPath, sameJson, setPath } from "./document.ts";
+import { getPath, isObject, sameJson, setPath } from "./document.ts";
 
 /**
  * The content filter's settings while an administrator edits them: one
@@ -16,7 +16,11 @@ import { getPath, sameJson, setPath } from "./document.ts";
  *    flight lands), counting the other edits, is dropped: it is no longer
  *    a change. Nothing the server answers removes an edit that differs.
  *    Setting a field also clears its invalid text and its field errors;
- *    discarding clears them all.
+ *    discarding clears them all. Edits never nest: a field inside an
+ *    edited object changes that edit. When the settings change under an edit,
+ *    the edit is merged into them field by field: a field the
+ *    administrator did not change follows the server, so no save ever
+ *    sends back a value nobody chose.
  * 2. A save sends the draft (the shown settings plus every edit) with the
  *    version of the settings shown, and only when nothing else is in
  *    flight, nothing typed is invalid and no conflict is pending. A reset
@@ -26,8 +30,9 @@ import { getPath, sameJson, setPath } from "./document.ts";
  *    flight stays an edit on top of it.
  * 4. A save refused with `engine.settings_changed` keeps every edit and
  *    stops further saves until the administrator reloads. Reloading shows
- *    the server's settings with the edits on top and names the fields both
- *    changed. Saving again is the administrator's decision.
+ *    the server's settings with the edits merged in and names the fields
+ *    both changed differently (the administrator's value is kept there).
+ *    Saving again is the administrator's decision.
  * 5. The settings shown never go back to an older version, and an answer to
  *    a request that is no longer the latest of its kind changes nothing.
  * 6. Field errors of a refused save stay at their fields until that field
@@ -137,6 +142,32 @@ function referenceFor(settings: EngineDocument, edits: Readonly<Record<string, u
   return getPath(document, path);
 }
 
+/**
+ * Three-way merge of one edit when the settings under it changed:
+ * `ancestor` is what the edit was made against, `ours` the edit, `theirs`
+ * the new settings. Fields only one side changed take that side's value;
+ * objects merge field by field; a field both changed differently keeps
+ * ours and is named in `conflicts`.
+ */
+export function merge3(ancestor: unknown, ours: unknown, theirs: unknown, path: string, conflicts: string[]): unknown {
+  if (sameJson(ours, ancestor)) return theirs;
+  if (sameJson(theirs, ancestor) || sameJson(ours, theirs)) return ours;
+  // Objects merge field by field; a missing object (removed: back to its
+  // defaults) counts as an empty one.
+  const objectOrNone = (value: unknown) => value === undefined || isObject(value);
+  if (objectOrNone(ancestor) && objectOrNone(ours) && objectOrNone(theirs)) {
+    const [a, o, t] = [ancestor, ours, theirs].map((value) => (isObject(value) ? value : {})) as Record<string, unknown>[];
+    const merged: Record<string, unknown> = {};
+    for (const key of new Set([...Object.keys(a!), ...Object.keys(o!), ...Object.keys(t!)])) {
+      const value = merge3(a![key], o![key], t![key], `${path}.${key}`, conflicts);
+      if (value !== undefined) merged[key] = value;
+    }
+    return Object.keys(merged).length === 0 && (ours === undefined || theirs === undefined) ? undefined : merged;
+  }
+  conflicts.push(path);
+  return ours;
+}
+
 function withoutUnchanged(edits: Record<string, unknown>, settings: EngineDocument): Record<string, unknown> {
   const kept: Record<string, unknown> = {};
   for (const [path, value] of Object.entries(edits)) {
@@ -163,6 +194,10 @@ export class EngineSettingsController {
   /** Bumped by every request; an answer for an older one is stale (rule 5). */
   #generation = 0;
   #inflight: AbortController | null = null;
+  /** For each edit, the shown settings' value it was made against. */
+  #origins: Record<string, unknown> = {};
+  /** Edits made against the save in flight: if it fails, against the shown settings again. */
+  readonly #fromSent = new Set<string>();
   /** The document of the save in flight. */
   #sentDraft: EngineDocument | null = null;
   #disposed = false;
@@ -182,6 +217,7 @@ export class EngineSettingsController {
 
   #set(patch: Partial<EngineState>) {
     if (this.#disposed) return;
+    if (patch.edits) this.#keepOrigins(patch.edits);
     this.#state = { ...this.#state, ...patch };
     for (const listener of this.#listeners) listener();
   }
@@ -213,8 +249,28 @@ export class EngineSettingsController {
    * Shows settings from the server. With one request at a time (rule 2) and
    * stale answers dropped, an answer is never older than the shown settings.
    */
-  #accept(settings: EngineSettings, edits: Record<string, unknown>): Pick<EngineState, "base" | "edits"> {
-    return { base: settings, edits: withoutUnchanged(edits, settings.settings) };
+  /**
+   * Shows new settings from the server, merging every edit into them
+   * (rule 1): fields the administrator did not change follow the server.
+   * Returns the fields both changed.
+   */
+  #accept(settings: EngineSettings, edits: Record<string, unknown>): Pick<EngineState, "base" | "edits"> & { conflicts: string[] } {
+    const conflicts: string[] = [];
+    const merged: Record<string, unknown> = {};
+    for (const [path, value] of Object.entries(edits)) {
+      // Edits never nest, so this is what the field would show without its edit.
+      const theirs = getPath(settings.settings, path);
+      merged[path] = path in this.#origins ? merge3(this.#origins[path], value, theirs, path, conflicts) : value;
+      this.#origins[path] = theirs;
+    }
+    const kept = withoutUnchanged(merged, settings.settings);
+    this.#keepOrigins(kept);
+    return { base: settings, edits: kept, conflicts };
+  }
+
+  /** Forgets the origins of edits that are gone. */
+  #keepOrigins(edits: Readonly<Record<string, unknown>>) {
+    for (const path of Object.keys(this.#origins)) if (!(path in edits)) delete this.#origins[path];
   }
 
   /** The first load, a retry, and the reload after a conflict (rule 4). */
@@ -230,18 +286,21 @@ export class EngineSettingsController {
       return;
     }
     const state = this.#state;
-    const accepted = this.#accept(result.value, state.edits as Record<string, unknown>);
+    const { conflicts, ...accepted } = this.#accept(result.value, state.edits as Record<string, unknown>);
     // Fields the server changed that the administrator changed too.
-    const overlap =
-      state.conflict && before
-        ? Object.keys(accepted.edits).filter((path) => !sameJson(getPath(before.settings, path), getPath(result.value.settings, path)))
-        : state.overlap;
+    const overlap = state.conflict && before ? conflicts : state.overlap;
     this.#set({ ...accepted, busy: null, unavailable: false, conflict: false, overlap });
   }
 
   /** The administrator changes a field (rule 1). */
   set(path: string, value: unknown): void {
     if (!this.#state.base) return;
+    // Edits never nest: a field inside an edited object changes that edit.
+    const parent = Object.keys(this.#state.edits).find((other) => other !== path && under(path, other));
+    if (parent !== undefined) {
+      this.set(parent, setPath(this.#state.edits[parent], path.slice(parent.length + 1), value));
+      return;
+    }
     const state = this.#state;
     const edits: Record<string, unknown> = { ...state.edits };
     // Paths below or above an edited path stay consistent: the newest wins.
@@ -249,11 +308,25 @@ export class EngineSettingsController {
       if (existing.startsWith(`${path}.`)) delete edits[existing];
     }
     // While a save is in flight the server will have either the shown settings or what was sent.
+    // A field without an edit set to what it shows is no change.
+    const edited = Object.keys(state.edits).some((other) => under(other, path) || under(path, other));
     const unchanged =
       sameJson(referenceFor(state.base!.settings, edits, path), value) &&
-      (this.#sentDraft === null || sameJson(referenceFor(this.#sentDraft, edits, path), value));
+      (this.#sentDraft === null || !edited || sameJson(referenceFor(this.#sentDraft, edits, path), value));
     if (unchanged) delete edits[path];
-    else edits[path] = value;
+    else {
+      // What the edit is made against, for the merge when the settings change
+      // under it: what the field showed before it was first edited, or, for
+      // a field already edited while a save is in flight, what was sent.
+      if (this.#sentDraft && edited) {
+        this.#origins[path] = referenceFor(this.#sentDraft, edits, path);
+        this.#fromSent.add(path);
+      } else if (!(path in this.#origins)) {
+        this.#origins[path] = getPath(state.base!.settings, path);
+      }
+      edits[path] = value;
+    }
+    this.#keepOrigins(edits);
     const invalid = Object.fromEntries(Object.entries(state.invalid).filter(([other]) => !under(other, path)));
     this.#set({ edits, invalid, fieldErrors: errorsWithout(state.fieldErrors, path) });
   }
@@ -304,6 +377,7 @@ export class EngineSettingsController {
   #finish(result: { ok: true; value: EngineSettings } | { ok: false; error: unknown }, sent: EngineDocument | null): boolean {
     const state = this.#state;
     if (result.ok) {
+      this.#fromSent.clear();
       // Edits made while the save was in flight stay (rule 3): wherever the
       // draft now differs from what was sent.
       const draft = draftOf(state);
@@ -311,11 +385,18 @@ export class EngineSettingsController {
       for (const [path, value] of Object.entries(state.edits)) {
         if (!sent || !sameJson(getPath(sent, path), getPath(draft, path))) later[path] = value;
       }
-      const accepted = this.#accept(result.value, later);
+      // Our own save: what both "changed" is only what this save sent.
+      const { base, edits } = this.#accept(result.value, later);
+      const accepted = { base, edits };
       // The server took the whole document: nothing it refused is left.
       this.#set({ ...accepted, busy: null, overlap: null, fieldErrors: {}, saved: state.saved + 1 });
       return true;
     }
+    // The save did not land (as far as this page knows): edits made during it were made against the shown settings.
+    for (const path of this.#fromSent) {
+      if (path in this.#origins && state.base) this.#origins[path] = getPath(state.base.settings, path);
+    }
+    this.#fromSent.clear();
     const code = problemCode(result.error);
     // Nothing is in flight any more: an edit made meanwhile that equals the shown settings is no change.
     const edits = state.base ? withoutUnchanged(state.edits as Record<string, unknown>, state.base.settings) : state.edits;

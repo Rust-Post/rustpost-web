@@ -214,6 +214,8 @@ describe("engine settings controller", () => {
     controller.set("rspamd.breaker", { failures: 9, openSeconds: 60 });
     controller.set("rspamd.breaker.failures", 3);
     expect(draftOf(controller.getState())!.rspamd.breaker).toEqual({ failures: 3, openSeconds: 60 });
+    // Edits never nest: the child changed the parent's edit.
+    expect(controller.getState().edits).toEqual({ "rspamd.breaker": { failures: 3, openSeconds: 60 } });
   });
 
   it("clears every invalid text and field error on discard, and field errors on a successful save", async () => {
@@ -223,7 +225,9 @@ describe("engine settings controller", () => {
     await tick();
     controller.set("limits.maxUrls", 0);
     void controller.save();
-    saves[0]!.answer.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "rules.X.weight", code: "weight.range" }] } as { code: string }, null));
+    saves[0]!.answer.reject(
+      new ProblemError(422, { code: "request.invalid", errors: [{ field: "rules.X.weight", code: "weight.range" }] } as { code: string }, null),
+    );
     await tick();
     controller.setInvalid("observe", "x");
     controller.discard();
@@ -231,12 +235,96 @@ describe("engine settings controller", () => {
     expect(controller.getState().fieldErrors).toEqual({});
     controller.set("limits.maxUrls", 0);
     void controller.save();
-    saves[1]!.answer.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "rules.X.weight", code: "weight.range" }] } as { code: string }, null));
+    saves[1]!.answer.reject(
+      new ProblemError(422, { code: "request.invalid", errors: [{ field: "rules.X.weight", code: "weight.range" }] } as { code: string }, null),
+    );
     await tick();
     controller.set("limits.maxUrls", 10);
     void controller.save();
     saves[2]!.answer.resolve(view(doc({ limits: { maxUrls: 10 } }), 2));
     await tick();
     expect(controller.getState().fieldErrors).toEqual({});
+  });
+
+  it("keeps the other administrator's change to a field this one did not touch, after a conflict reload", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc({ analyzers: { bayes: { enabled: true, multiplier: 1, observe: false } } }), 1));
+    await tick();
+    controller.set("analyzers.bayes", { enabled: false, multiplier: 1, observe: false });
+    void controller.save();
+    saves[0]!.answer.reject(new ProblemError(409, { code: "engine.settings_changed" }, null));
+    await tick();
+    void controller.load();
+    loads[1]!.resolve(view(doc({ analyzers: { bayes: { enabled: true, multiplier: 2, observe: false } } }), 2));
+    await tick();
+    const state = controller.getState();
+    expect(draftOf(state)!.analyzers.bayes).toEqual({ enabled: false, multiplier: 2, observe: false });
+    // Only "enabled" was the administrator's, and the other did not change it: no overlap.
+    expect(state.overlap).toEqual([]);
+  });
+
+  it("names a field both changed differently, keeping this administrator's value", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc({ analyzers: { bayes: { enabled: true, multiplier: 1, observe: false } } }), 1));
+    await tick();
+    controller.set("analyzers.bayes.multiplier", 3);
+    void controller.save();
+    saves[0]!.answer.reject(new ProblemError(409, { code: "engine.settings_changed" }, null));
+    await tick();
+    void controller.load();
+    loads[1]!.resolve(view(doc({ analyzers: { bayes: { enabled: false, multiplier: 2, observe: false } } }), 2));
+    await tick();
+    expect(draftOf(controller.getState())!.analyzers.bayes).toEqual({ enabled: false, multiplier: 3, observe: false });
+    expect(controller.getState().overlap).toEqual(["analyzers.bayes.multiplier"]);
+    // Discarding clears the overlap note.
+    controller.discard();
+    expect(controller.getState().overlap).toBeNull();
+  });
+
+  it("says a save found the server without the content filter", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("observe", true);
+    void controller.save();
+    saves[0]!.answer.reject(new ProblemError(409, { code: "engine.unavailable" }, null));
+    await tick();
+    expect(controller.getState().unavailable).toBe(true);
+  });
+
+  it("clears a field's server error when invalid text is typed in it", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 0);
+    void controller.save();
+    saves[0]!.answer.reject(
+      new ProblemError(422, { code: "request.invalid", errors: [{ field: "limits.maxUrls", code: "value.range" }] } as { code: string }, null),
+    );
+    await tick();
+    expect(controller.getState().fieldErrors).toEqual({ "limits.maxUrls": "value.range" });
+    controller.setInvalid("limits.maxUrls", "x");
+    expect(controller.getState().fieldErrors).toEqual({});
+  });
+
+  it("keeps a cap removed while the other administrator changed it removed, not empty", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc({ categories: { url: { maxPositive: 6, maxNegative: 0 } } }), 1));
+    await tick();
+    controller.set("categories.url", undefined);
+    void controller.save();
+    saves[0]!.answer.reject(new ProblemError(409, { code: "engine.settings_changed" }, null));
+    await tick();
+    void controller.load();
+    loads[1]!.resolve(view(doc({ categories: { url: { maxPositive: 7, maxNegative: 0 } } }), 2));
+    await tick();
+    // An empty cap would be refused by the server (both fields are required).
+    expect(draftOf(controller.getState())!.categories).toEqual({});
+    expect(controller.getState().overlap).toEqual(["categories.url.maxPositive"]);
   });
 });
