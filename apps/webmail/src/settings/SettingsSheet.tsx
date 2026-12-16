@@ -38,11 +38,14 @@ export interface SettingsRequest {
  */
 export function SettingsSheet({
   request,
+  closeRequest = 0,
   onClose,
   onPageShown,
 }: {
   /** Null while closed. */
   request: SettingsRequest | null;
+  /** Bumped when the shell wants the sheet closed (a notification opened a message): it closes as on the user's word, asking first about unsaved changes. */
+  closeRequest?: number;
   onClose: () => void;
   /** The shell remembers the last page for the next `openSettings()`. */
   onPageShown: (id: string) => void;
@@ -100,6 +103,13 @@ export function SettingsSheet({
     setDirty(false);
     onClose();
   });
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  useEffect(() => {
+    if (closeRequest > 0) closeRef.current();
+  }, [closeRequest]);
 
   const BackIcon = theme.direction === "rtl" ? ArrowForwardIcon : ArrowBackIcon;
   const NextIcon = theme.direction === "rtl" ? ChevronLeftIcon : ChevronRightIcon;

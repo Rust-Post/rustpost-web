@@ -1,4 +1,4 @@
-import type { EmailAddress } from "@rustpost/jmap-client";
+import type { EmailAddress, Id } from "@rustpost/jmap-client";
 import { createContext, use, type RefObject } from "react";
 
 /** A message to start in Mail, from another module (People's "New message"). */
@@ -28,6 +28,15 @@ export interface ShellContextValue {
   composeIntent: number;
   /** The waiting intent, once; null when there is none. */
   takeComposeIntent: () => ComposeDraft | null;
+  /**
+   * Opens a message in Mail, or the Inbox for null (a new-mail notification):
+   * like `compose`, it waits as an intent that the mail module takes.
+   */
+  openMessage: (id: Id | null) => void;
+  /** Changes whenever a message waits to be opened. */
+  messageIntent: number;
+  /** The message waiting to be opened, once; null when there is none. */
+  takeMessageIntent: () => { id: Id | null } | null;
   /**
    * Opens the settings at a page (sieve.md 7.1), with values for it such as
    * a draft rule. Without a page: the last one used, else the first.

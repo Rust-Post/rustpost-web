@@ -871,9 +871,40 @@ class MailAccount {
     return Object.fromEntries(properties.filter((p): p is string => typeof p === "string" && p in object).map((p) => [p, (object as Json)[p]])) as Partial<T>;
   }
 
+  /** For `Email/changes`: the state at which each message was first seen, and at which it was first seen gone. */
+  readonly #born = new Map<string, number>();
+  readonly #gone = new Map<string, number>();
+
+  /**
+   * Notes the messages that came and went since the last call. Every change
+   * bumps the state, and every read goes through `call`, so a message is
+   * first seen at a state later than any a client read before it existed.
+   */
+  #sweep(): void {
+    const present = new Set(this.emails.map((email) => email.id));
+    for (const id of present) if (!this.#born.has(id)) this.#born.set(id, this.#state);
+    for (const id of this.#born.keys()) if (!present.has(id) && !this.#gone.has(id)) this.#gone.set(id, this.#state);
+  }
+
+  /** `Email/changes` (RFC 8620 §5.2): created and destroyed exactly; updated is every other message, once the state moved. */
+  #emailChanges(args: Json): Json {
+    const since = typeof args.sinceState === "string" && /^e\d+$/.test(args.sinceState) ? Number(args.sinceState.slice(1)) : NaN;
+    if (!Number.isFinite(since) || since > this.#state) throw new Error("cannotCalculateChanges");
+    const created: string[] = [];
+    const updated: string[] = [];
+    for (const email of this.emails) {
+      const born = this.#born.get(email.id) ?? this.#state;
+      if (born > since) created.push(email.id);
+      else if (this.#state > since) updated.push(email.id);
+    }
+    const destroyed = [...this.#gone].filter(([id, gone]) => gone > since && (this.#born.get(id) ?? 0) <= since).map(([id]) => id);
+    return { accountId: this.id, oldState: args.sinceState, newState: `e${this.#state}`, hasMoreChanges: false, created, updated, destroyed };
+  }
+
   /** A mail method (RFC 8621), for this account and for no other. */
   async call(name: string, args: Json, created: Map<string, string>, using: ReadonlySet<string>): Promise<[string, Json][]> {
     if (args.accountId !== this.id) throw new Error("accountNotFound");
+    this.#sweep();
     const state = String(this.#state);
     switch (name) {
       case "Mailbox/get": {
@@ -959,8 +990,9 @@ class MailAccount {
         if (!this.notes) throw new Error("accountNotSupportedByMethod");
         if (!using.has(NOTES)) throw new Error("unknownMethod");
         return [[name, this.#noteQuery(args, state)]];
-      case "Mailbox/changes":
       case "Email/changes":
+        return [[name, this.#emailChanges(args)]];
+      case "Mailbox/changes":
       case "Email/queryChanges":
         throw new Error("cannotCalculateChanges");
       default:
