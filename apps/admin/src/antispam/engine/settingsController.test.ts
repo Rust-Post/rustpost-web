@@ -1,0 +1,194 @@
+import { ProblemError } from "@rustpost/jmap-client";
+import { describe, expect, it } from "vitest";
+import type { EngineDocument, EngineSettings } from "../../api/engine.ts";
+import { setPath } from "./document.ts";
+import { EngineSettingsController, canSave, draftOf, isDirty, TimeoutError, type Timers } from "./settingsController.ts";
+
+/** Direct cases of EngineSettingsController, one per rule a reviewer or the model named. */
+
+const doc = (patch: Record<string, unknown> = {}): EngineDocument =>
+  ({ mode: "native", observe: false, limits: { maxUrls: 200 }, rules: {}, classify: { enabled: true }, ...patch }) as unknown as EngineDocument;
+const view = (settings: EngineDocument, version: number): EngineSettings => ({
+  settings,
+  version,
+  source: "database",
+  updatedAt: null,
+  analyzers: [],
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+const manual = (): Timers & { fire: () => void } => {
+  const callbacks: (() => void)[] = [];
+  return {
+    set: (callback) => callbacks.push(callback),
+    clear: () => {},
+    fire: () => callbacks.splice(0).forEach((callback) => callback()),
+  };
+};
+
+function setup() {
+  const loads: ReturnType<typeof deferred<EngineSettings>>[] = [];
+  const saves: { settings: EngineDocument; expected: number; answer: ReturnType<typeof deferred<EngineSettings>> }[] = [];
+  const timers = manual();
+  const controller = new EngineSettingsController(
+    {
+      load: () => {
+        const answer = deferred<EngineSettings>();
+        loads.push(answer);
+        return answer.promise;
+      },
+      save: (settings, expected) => {
+        const answer = deferred<EngineSettings>();
+        saves.push({ settings, expected, answer });
+        return answer.promise;
+      },
+      resetWeights: () => deferred<EngineSettings>().promise,
+    },
+    { timers },
+  );
+  return { controller, loads, saves, timers };
+}
+
+const tick = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
+describe("engine settings controller", () => {
+  it("saves the whole document with the shown version, keeping sections it does not know", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 3));
+    await tick();
+    controller.set("observe", true);
+    expect(isDirty(controller.getState())).toBe(true);
+    void controller.save();
+    expect(saves[0]!.expected).toBe(3);
+    expect(saves[0]!.settings).toEqual(doc({ observe: true }));
+    saves[0]!.answer.resolve(view(doc({ observe: true }), 4));
+    await tick();
+    expect(controller.getState().base?.version).toBe(4);
+    expect(isDirty(controller.getState())).toBe(false);
+    expect(controller.getState().saved).toBe(1);
+  });
+
+  it("keeps an edit made while a save is in flight", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("observe", true);
+    void controller.save();
+    controller.set("limits.maxUrls", 50);
+    saves[0]!.answer.resolve(view(doc({ observe: true }), 2));
+    await tick();
+    expect(controller.getState().edits).toEqual({ "limits.maxUrls": 50 });
+    expect(draftOf(controller.getState())).toEqual(doc({ observe: true, limits: { maxUrls: 50 } }));
+  });
+
+  it("places field errors at their fields and clears one when it is edited", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 0);
+    controller.set("observe", true);
+    void controller.save();
+    saves[0]!.answer.reject(
+      new ProblemError(
+        422,
+        {
+          code: "request.invalid",
+          errors: [
+            { field: "limits.maxUrls", code: "value.range" },
+            { field: "rules.X.weight", code: "weight.range" },
+          ],
+        } as { code: string },
+        null,
+      ),
+    );
+    await tick();
+    expect(controller.getState().fieldErrors).toEqual({ "limits.maxUrls": "value.range", "rules.X.weight": "weight.range" });
+    expect(controller.getState().edits).toEqual({ "limits.maxUrls": 0, observe: true });
+    controller.set("limits.maxUrls", 20);
+    expect(controller.getState().fieldErrors).toEqual({ "rules.X.weight": "weight.range" });
+    controller.set("rules.X", { weight: 1 });
+    expect(controller.getState().fieldErrors).toEqual({});
+  });
+
+  it("stops saving on a conflict, then reloads with the edits on top and names the fields both changed", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("observe", true);
+    controller.set("limits.maxUrls", 50);
+    void controller.save();
+    saves[0]!.answer.reject(new ProblemError(409, { code: "engine.settings_changed" }, null));
+    await tick();
+    expect(controller.getState().conflict).toBe(true);
+    expect(canSave(controller.getState())).toBe(false);
+    void controller.save();
+    expect(saves).toHaveLength(1);
+
+    void controller.load();
+    // The other tab changed maxUrls too, and the mode.
+    loads[1]!.resolve(view(setPath(doc({ mode: "shadow" }), "limits.maxUrls", 300), 2));
+    await tick();
+    const state = controller.getState();
+    expect(state.conflict).toBe(false);
+    expect(state.overlap).toEqual(["limits.maxUrls"]);
+    expect(draftOf(state)).toEqual(doc({ mode: "shadow", observe: true, limits: { maxUrls: 50 } }));
+    void controller.save();
+    expect(saves[1]!.expected).toBe(2);
+  });
+
+  it("refuses to save typed text that is not a value", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.setInvalid("limits.maxUrls", "abc");
+    expect(isDirty(controller.getState())).toBe(true);
+    expect(canSave(controller.getState())).toBe(false);
+    void controller.save();
+    expect(saves).toHaveLength(0);
+    controller.set("limits.maxUrls", 10);
+    expect(controller.getState().invalid).toEqual({});
+  });
+
+  it("gives up on a request that takes too long and says so", async () => {
+    const { controller, loads, saves, timers } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("observe", true);
+    void controller.save();
+    timers.fire();
+    await tick();
+    // The fake does not reject on abort: the controller still must not wait for it.
+    expect(saves).toHaveLength(1);
+    saves[0]!.answer.reject(new DOMException("aborted", "AbortError"));
+    await tick();
+    expect(controller.getState().saveError).toBeInstanceOf(TimeoutError);
+    expect(controller.getState().busy).toBeNull();
+    expect(controller.getState().edits).toEqual({ observe: true });
+  });
+
+  it("reports a server without the content filter", async () => {
+    const { controller, loads } = setup();
+    void controller.load();
+    loads[0]!.reject(new ProblemError(409, { code: "engine.unavailable" }, null));
+    await tick();
+    expect(controller.getState().unavailable).toBe(true);
+    expect(controller.getState().loadError).toBeNull();
+  });
+});

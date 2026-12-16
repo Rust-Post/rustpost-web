@@ -26,7 +26,7 @@ export default tseslint.config(
           ignoreNames: [
             { regex: { pattern: "className|^aria-(?!label$|description$|valuetext$|roledescription$)|^data-" } },
             // Styling and identifiers, never shown as text.
-            { regex: { pattern: "^(sx|style|component|role|id|key|type|href|src|srcSet|sizes|target|rel|name|value|autoComplete|inputMode|enterKeyHint|htmlFor|edge|variant|color|size|fontSize|severity|margin|placement|anchorOrigin|transformOrigin|vertical|horizontal|position|orientation|tabIndex|sandbox|loading|referrerPolicy|lang|dir|code|behavior|credentials|autoCapitalize|sensitivity|anchor|maxWidth|align|underline|cacheKey|page|tone|titleId|anchorReference|iconPosition|transform|block|composeMode|dialogMode|accept|\\w+Key)$" } },
+            { regex: { pattern: "^(sx|style|component|role|id|key|type|href|src|srcSet|sizes|target|rel|name|value|autoComplete|inputMode|enterKeyHint|htmlFor|edge|variant|color|size|fontSize|severity|margin|placement|anchorOrigin|transformOrigin|vertical|horizontal|position|orientation|tabIndex|sandbox|loading|referrerPolicy|lang|dir|code|behavior|credentials|autoCapitalize|sensitivity|anchor|maxWidth|align|underline|cacheKey|page|tone|titleId|anchorReference|iconPosition|transform|block|composeMode|dialogMode|accept|path|field|\\w+Key)$" } },
             // Intl options, CSS and DOM properties set from code.
             { regex: { pattern: "^(unit|dateStyle|timeStyle|whiteSpace|clip|overflow|autoCorrect|wrap|download|firstInput)$" } },
             // UPPER_CASE constants hold keys, URLs and identifiers.
@@ -83,6 +83,11 @@ export default tseslint.config(
             "setOwnKeyFor",
             "setting",
             "saveFile",
+            "useFieldError",
+            "engineFieldMessage",
+            "controller.set",
+            "help",
+            "helper",
           ],
           ignoreMethodsOnTypes: ["Map.get", "Map.has", "Map.set", "Set.has", "URLSearchParams.get", "Headers.get"],
         },
@@ -188,6 +193,14 @@ export default tseslint.config(
       "apps/admin/src/api/types.ts",
       "apps/admin/src/api/tracking.ts",
       "apps/admin/src/api/sieve.ts",
+      "apps/admin/src/api/engine.ts",
+      "apps/admin/src/api/bayes.ts",
+      "apps/admin/src/api/models.ts",
+      "apps/admin/src/antispam/engine/document.ts",
+      "apps/admin/src/antispam/engine/settingsController.ts",
+      "apps/admin/src/antispam/engine/jobsController.ts",
+      "apps/admin/src/antispam/engine/poller.ts",
+      "apps/admin/src/antispam/engine/useVisible.ts",
       "apps/admin/src/tracking/query.ts",
       "apps/admin/src/tracking/format.ts",
       "apps/admin/src/settings.ts",

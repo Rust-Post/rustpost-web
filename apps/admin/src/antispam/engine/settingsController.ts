@@ -1,0 +1,316 @@
+import { ProblemError } from "@rustpost/jmap-client";
+import type { EngineDocument, EngineSettings } from "../../api/engine.ts";
+import { fieldErrors } from "../../api/http.ts";
+import { getPath, sameJson, setPath } from "./document.ts";
+
+/**
+ * The content filter's settings while an administrator edits them: one
+ * document shared by every section of the Antispam page, saved whole with
+ * compare-and-set (`expectedVersion`, docs/admin-api.md "Content filter").
+ * No UI and no real I/O: the requests and the clock are injected.
+ *
+ * Rules:
+ *
+ * 1. Only the administrator changes an edit (setting a field, discarding).
+ *    An edit equal to what the server has is dropped: it is no longer a
+ *    change. Nothing the server answers removes an edit that differs.
+ * 2. A save sends the draft (the shown settings plus every edit) with the
+ *    version of the settings shown, and only when nothing else is in
+ *    flight, nothing typed is invalid and no conflict is pending. A reset
+ *    starts only without edits. Once sent, a save or reset is never
+ *    abandoned: only its time limit or dispose ends it early.
+ * 3. A save that succeeds shows its answer; an edit made while it was in
+ *    flight stays an edit on top of it.
+ * 4. A save refused with `engine.settings_changed` keeps every edit and
+ *    stops further saves until the administrator reloads. Reloading shows
+ *    the server's settings with the edits on top and names the fields both
+ *    changed. Saving again is the administrator's decision.
+ * 5. The settings shown never go back to an older version, and an answer to
+ *    a request that is no longer the latest of its kind changes nothing.
+ * 6. Field errors of a refused save stay at their fields until that field
+ *    is edited, discarded or saved; the edits stay.
+ * 7. Every request has a time limit; dispose cancels what is in flight, and
+ *    after it nothing changes.
+ */
+
+export interface EngineIo {
+  load(signal: AbortSignal): Promise<EngineSettings>;
+  save(settings: EngineDocument, expectedVersion: number, signal: AbortSignal): Promise<EngineSettings>;
+  resetWeights(expectedVersion: number, signal: AbortSignal): Promise<EngineSettings>;
+}
+
+export interface Timers {
+  set(callback: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+
+export const REALTIME: Timers = {
+  set: (callback, ms) => setTimeout(callback, ms),
+  clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+/** How long any request may take. */
+export const REQUEST_LIMIT_MS = 30_000;
+
+/** A request ran out of time. */
+export class TimeoutError extends Error {
+  constructor() {
+    super("The request took too long");
+    this.name = "TimeoutError";
+  }
+}
+
+export type Busy = "load" | "save" | "reset" | null;
+
+export interface EngineState {
+  /** The settings as the server last answered them; null before the first load. */
+  base: EngineSettings | null;
+  /** The administrator's changes by path; `undefined` removes the key. */
+  edits: Readonly<Record<string, unknown>>;
+  /** Fields whose typed text is not a value yet, by path. */
+  invalid: Readonly<Record<string, string>>;
+  busy: Busy;
+  loadError: unknown;
+  /** The last save or reset failed for a reason other than its fields. */
+  saveError: unknown;
+  /** Error code by field path, from a refused save. */
+  fieldErrors: Readonly<Record<string, string>>;
+  /** Someone else saved first (rule 4). */
+  conflict: boolean;
+  /** After a reload over a conflict: the fields both changed. */
+  overlap: readonly string[] | null;
+  /** The server runs without the content filter. */
+  unavailable: boolean;
+  /** Counts successful saves and resets, for a confirmation. */
+  saved: number;
+}
+
+const EMPTY: EngineState = {
+  base: null,
+  edits: {},
+  invalid: {},
+  busy: null,
+  loadError: null,
+  saveError: null,
+  fieldErrors: {},
+  conflict: false,
+  overlap: null,
+  unavailable: false,
+  saved: 0,
+};
+
+/** The document with every edit applied. */
+export function draftOf(state: Pick<EngineState, "base" | "edits">): EngineDocument | null {
+  if (!state.base) return null;
+  let draft = state.base.settings;
+  for (const [path, value] of Object.entries(state.edits)) draft = setPath(draft, path, value);
+  return draft;
+}
+
+export function isDirty(state: Pick<EngineState, "edits" | "invalid">): boolean {
+  return Object.keys(state.edits).length > 0 || Object.keys(state.invalid).length > 0;
+}
+
+/** Whether a save may start now (rules 2 and 4). */
+export function canSave(state: EngineState): boolean {
+  return Boolean(state.base) && state.busy === null && !state.conflict && isDirty(state) && Object.keys(state.invalid).length === 0;
+}
+
+function problemCode(error: unknown): string | null {
+  return error instanceof ProblemError ? error.code : null;
+}
+
+function withoutUnchanged(edits: Record<string, unknown>, settings: EngineDocument): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const [path, value] of Object.entries(edits)) {
+    if (!sameJson(getPath(settings, path), value)) kept[path] = value;
+  }
+  return kept;
+}
+
+/** Field errors that belong to `path` or lie below it. */
+function errorsWithout(errors: Readonly<Record<string, string>>, path: string): Record<string, string> {
+  const kept: Record<string, string> = {};
+  for (const [field, code] of Object.entries(errors)) {
+    if (field !== path && !field.startsWith(`${path}.`) && !field.startsWith(`${path}[`)) kept[field] = code;
+  }
+  return kept;
+}
+
+export class EngineSettingsController {
+  #state: EngineState = EMPTY;
+  readonly #listeners = new Set<() => void>();
+  readonly #io: EngineIo;
+  readonly #timers: Timers;
+  readonly #limit: number;
+  /** Bumped by every request; an answer for an older one is stale (rule 5). */
+  #generation = 0;
+  #inflight: AbortController | null = null;
+  #disposed = false;
+
+  constructor(io: EngineIo, { timers = REALTIME, limitMs = REQUEST_LIMIT_MS }: { timers?: Timers; limitMs?: number } = {}) {
+    this.#io = io;
+    this.#timers = timers;
+    this.#limit = limitMs;
+  }
+
+  getState = (): EngineState => this.#state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  #set(patch: Partial<EngineState>) {
+    if (this.#disposed) return;
+    this.#state = { ...this.#state, ...patch };
+    for (const listener of this.#listeners) listener();
+  }
+
+  /** Runs one request with a time limit; null when it went stale. */
+  async #run<T>(call: (signal: AbortSignal) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown } | null> {
+    this.#inflight?.abort();
+    const generation = ++this.#generation;
+    const controller = new AbortController();
+    this.#inflight = controller;
+    let timedOut = false;
+    const timer = this.#timers.set(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.#limit);
+    let result: { ok: true; value: T } | { ok: false; error: unknown };
+    try {
+      result = { ok: true, value: await call(controller.signal) };
+    } catch (error) {
+      result = { ok: false, error: timedOut ? new TimeoutError() : error };
+    } finally {
+      this.#timers.clear(timer);
+      if (this.#inflight === controller) this.#inflight = null;
+    }
+    return this.#disposed || generation !== this.#generation ? null : result;
+  }
+
+  /**
+   * Shows settings from the server. With one request at a time (rule 2) and
+   * stale answers dropped, an answer is never older than the shown settings.
+   */
+  #accept(settings: EngineSettings, edits: Record<string, unknown>): Pick<EngineState, "base" | "edits"> {
+    return { base: settings, edits: withoutUnchanged(edits, settings.settings) };
+  }
+
+  /** The first load, a retry, and the reload after a conflict (rule 4). */
+  async load(): Promise<void> {
+    if (this.#disposed || this.#state.busy === "save" || this.#state.busy === "reset") return;
+    const before = this.#state.base;
+    this.#set({ busy: "load", loadError: null });
+    const result = await this.#run((signal) => this.#io.load(signal));
+    if (!result) return;
+    if (!result.ok) {
+      const unavailable = problemCode(result.error) === "engine.unavailable";
+      this.#set({ busy: null, loadError: unavailable ? null : result.error, unavailable });
+      return;
+    }
+    const state = this.#state;
+    const accepted = this.#accept(result.value, state.edits as Record<string, unknown>);
+    // Fields the server changed that the administrator changed too.
+    const overlap =
+      state.conflict && before
+        ? Object.keys(accepted.edits).filter((path) => !sameJson(getPath(before.settings, path), getPath(result.value.settings, path)))
+        : state.overlap;
+    this.#set({ ...accepted, busy: null, unavailable: false, conflict: false, overlap });
+  }
+
+  /** The administrator changes a field (rule 1). */
+  set(path: string, value: unknown): void {
+    if (!this.#state.base) return;
+    const state = this.#state;
+    const edits: Record<string, unknown> = { ...state.edits };
+    // Paths below or above an edited path stay consistent: the newest wins.
+    for (const existing of Object.keys(edits)) {
+      if (existing.startsWith(`${path}.`)) delete edits[existing];
+    }
+    if (sameJson(getPath(state.base!.settings, path), value)) delete edits[path];
+    else edits[path] = value;
+    const invalid = { ...state.invalid };
+    delete invalid[path];
+    this.#set({ edits, invalid, fieldErrors: errorsWithout(state.fieldErrors, path) });
+  }
+
+  /** A field holds text that is not a value yet; it blocks saving. */
+  setInvalid(path: string, text: string): void {
+    if (!this.#state.base) return;
+    this.#set({ invalid: { ...this.#state.invalid, [path]: text }, fieldErrors: errorsWithout(this.#state.fieldErrors, path) });
+  }
+
+  /** Drops every edit, or only those under `paths`. */
+  discard(paths?: readonly string[]): void {
+    const state = this.#state;
+    if (!paths) {
+      this.#set({ edits: {}, invalid: {}, fieldErrors: {}, overlap: null, saveError: null });
+      return;
+    }
+    const under = (path: string) => paths.some((prefix) => path === prefix || path.startsWith(`${prefix}.`));
+    const edits = Object.fromEntries(Object.entries(state.edits).filter(([path]) => !under(path)));
+    const invalid = Object.fromEntries(Object.entries(state.invalid).filter(([path]) => !under(path)));
+    const fieldErrors = Object.fromEntries(Object.entries(state.fieldErrors).filter(([path]) => !under(path)));
+    this.#set({ edits, invalid, fieldErrors });
+  }
+
+  async save(): Promise<boolean> {
+    const state = this.#state;
+    if (this.#disposed || !canSave(state)) return false;
+    const base = state.base!;
+    const sent = { ...state.edits } as Record<string, unknown>;
+    const draft = draftOf(state)!;
+    this.#set({ busy: "save", saveError: null });
+    const result = await this.#run((signal) => this.#io.save(draft, base.version, signal));
+    if (!result) return false;
+    return this.#finish(result, sent);
+  }
+
+  /** Puts weights, multipliers and caps back to their defaults (server side). */
+  async resetWeights(): Promise<boolean> {
+    const state = this.#state;
+    if (this.#disposed || !state.base || state.busy !== null || state.conflict || isDirty(state)) return false;
+    this.#set({ busy: "reset", saveError: null });
+    const result = await this.#run((signal) => this.#io.resetWeights(state.base!.version, signal));
+    if (!result) return false;
+    return this.#finish(result, {});
+  }
+
+  #finish(result: { ok: true; value: EngineSettings } | { ok: false; error: unknown }, sent: Record<string, unknown>): boolean {
+    const state = this.#state;
+    if (result.ok) {
+      // Edits made while the save was in flight stay (rule 3).
+      const later: Record<string, unknown> = {};
+      for (const [path, value] of Object.entries(state.edits)) {
+        if (!(path in sent) || !sameJson(sent[path], value)) later[path] = value;
+      }
+      const accepted = this.#accept(result.value, later);
+      // The server took the whole document: nothing it refused is left.
+      this.#set({ ...accepted, busy: null, overlap: null, fieldErrors: {}, saved: state.saved + 1 });
+      return true;
+    }
+    const code = problemCode(result.error);
+    if (code === "engine.settings_changed") {
+      this.#set({ busy: null, conflict: true, saveError: null });
+      return false;
+    }
+    const fields = fieldErrors(result.error);
+    if (code === "request.invalid" && fields.length > 0) {
+      const errors: Record<string, string> = {};
+      for (const entry of fields) errors[entry.field] ??= entry.code;
+      this.#set({ busy: null, fieldErrors: errors, saveError: null });
+      return false;
+    }
+    this.#set({ busy: null, saveError: result.error, unavailable: code === "engine.unavailable" || state.unavailable });
+    return false;
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    this.#inflight?.abort();
+    this.#inflight = null;
+    this.#listeners.clear();
+  }
+}
