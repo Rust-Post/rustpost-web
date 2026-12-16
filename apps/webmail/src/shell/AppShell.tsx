@@ -94,8 +94,8 @@ export default function AppShell() {
         pendingMessage.current = { id };
         setMessageIntent((count) => count + 1);
         setActive(MAIL);
-        // The message shows in Mail, not under the settings.
-        if (settings) setCloseSettings((count) => count + 1);
+        // The message shows in Mail, not under the settings (closing them when closed changes nothing).
+        setCloseSettings((count) => count + 1);
       },
       messageIntent,
       takeMessageIntent: () => {
@@ -105,7 +105,7 @@ export default function AppShell() {
       },
       openSettings,
     }),
-    [searchText, searchPlaceholder, active, composeIntent, messageIntent, openSettings, settings],
+    [searchText, searchPlaceholder, active, composeIntent, messageIntent, openSettings],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);

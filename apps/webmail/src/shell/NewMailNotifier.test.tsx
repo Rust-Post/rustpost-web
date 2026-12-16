@@ -310,16 +310,39 @@ describe("new mail notifier", () => {
     expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(false);
   });
 
-  it("follows the account signed in again in another tab", async () => {
+  it("closes this account's notifications once another account is signed in elsewhere, and leaves the session alone", async () => {
     let elsewhere = false;
-    const { server } = await watching({ signedInElsewhere: () => elsewhere });
+    const { server, fetchMock } = await watching({ signedInElsewhere: () => elsewhere });
     await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
     elsewhere = true;
+    const asked = fetchMock.mock.calls.length;
     // The next poll names an account the session no longer has.
     act(() => window.dispatchEvent(new Event("online")));
-    expect(await screen.findByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` })).toBeInTheDocument();
-    expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
+    await waitFor(() => expect(FakeNotification.shown[0]!.close).toHaveBeenCalled());
+    expect(fetchMock.mock.calls.slice(asked).some(([input]) => String(input).endsWith("/api/auth/me"))).toBe(false);
+    expect(screen.queryByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` })).not.toBeInTheDocument();
+  });
+
+  it("closes the settings opened after the notification was shown, when it is clicked", async () => {
+    const { user, server } = await watching();
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByRole("dialog", { name: "Settings" });
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument());
+    expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
+  });
+
+  it("does not watch on a page served without HTTPS", async () => {
+    vi.stubGlobal("isSecureContext", false);
+    FakeNotification.permission = "granted";
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    const view = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(false);
   });
 
   it("watches only from the page that holds the lock of the account", async () => {

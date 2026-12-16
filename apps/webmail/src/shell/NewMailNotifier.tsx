@@ -8,7 +8,7 @@ import { useAuthLost, useSession } from "../auth/session.tsx";
 import { displayName } from "../mail/format.ts";
 import { jmapNewMailReader, NewMailWatcher, type Arrival } from "../mail/newMail.ts";
 import { useSettings } from "../settings/store.ts";
-import { useLeader, useNotificationAccess, watchPresence } from "./notifications.ts";
+import { secureContext, useLeader, useNotificationAccess, watchPresence } from "./notifications.ts";
 import { useShell } from "./ShellContext.tsx";
 
 /** More new messages than this at once make one notification that counts them. */
@@ -29,11 +29,11 @@ const MESSAGE_TAG_PREFIX = "rustpost-mail-";
  */
 export function NewMailNotifier() {
   const { t } = useLingui();
-  const { me, shell, reload } = useSession();
+  const { me } = useSession();
   const { openMessage } = useShell();
   const settings = useSettings();
   const access = useNotificationAccess();
-  const wanted = settings.newMailNotifications && access === "granted";
+  const wanted = settings.newMailNotifications && access === "granted" && secureContext();
   const leader = useLeader(wanted ? LOCK_PREFIX + me.accountId : null);
   const authLost = useAuthLost();
 
@@ -48,6 +48,10 @@ export function NewMailNotifier() {
 
   /** What this run showed and is still on screen. */
   const [open] = useState(() => new Set<Notification>());
+  const closeAll = () => {
+    for (const notification of open) notification.close();
+    open.clear();
+  };
 
   const show = (arrivals: Arrival[]) => {
     // The user is looking at the webmail: its list shows it.
@@ -86,10 +90,14 @@ export function NewMailNotifier() {
   };
   // What the watcher calls: the `show` of the last render, which knows the language and the shell of now.
   const showRef = useRef(show);
-  /** An error that says the session is gone, or belongs to another account now (signed in again in another tab). */
+  /**
+   * An error that says the session is gone, or belongs to another account now
+   * (signed in again in another tab). The session's code finds out about the
+   * other account itself; the notifications of this one go now.
+   */
   const lost = (error: unknown) => {
     if (authLost(error)) return;
-    if (error instanceof MethodError && error.type === "accountNotFound") void reload(undefined, undefined, undefined, shell).catch(() => {});
+    if (error instanceof MethodError && error.type === "accountNotFound") closeAll();
   };
   const lostRef = useRef(lost);
   useEffect(() => {

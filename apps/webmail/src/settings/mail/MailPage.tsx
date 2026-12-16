@@ -61,7 +61,7 @@ function NotificationsSection({ id }: { id: string }) {
   const access = useNotificationAccess();
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<"denied" | "failed" | null>(null);
-  const on = settings.newMailNotifications && access === GRANTED;
+  const on = settings.newMailNotifications && access === GRANTED && secureContext();
 
   const turnOn = async () => {
     setProblem(null);
