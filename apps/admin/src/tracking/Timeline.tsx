@@ -42,6 +42,7 @@ const REJECT_REASONS: Record<string, MessageDescriptor> = {
   relay_denied: msg`This server doesn't host the recipient's domain, and it doesn't pass on mail for strangers (relaying denied).`,
   dnsbl: msg`The sending server is on a blocklist.`,
   spam: msg`The spam filter scored the message as spam.`,
+  content: msg`The content filter scored what the message says as spam, and refusing because of content is on.`,
   dmarc: msg`The message fails the DMARC policy of the sender's domain.`,
   sieve: msg`The mail filters of the recipients refused the message.`,
 };
@@ -480,7 +481,8 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
       const action = event.action;
       return {
         icon: ShieldIcon,
-        tone: action === "accept" ? "success" : action === "junk" ? "warning" : action === "reject" ? "error" : "neutral",
+        tone:
+          action === "accept" ? "success" : action === "junk" || action === "quarantine" || action === "tempfail" ? "warning" : action === "reject" ? "error" : "neutral",
         title:
           action === "accept" ? (
             <Trans>The spam filter accepted the message (score {score}).</Trans>
@@ -488,6 +490,10 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
             <Trans>The spam filter marked the message as junk (score {score}).</Trans>
           ) : action === "reject" ? (
             <Trans>The spam filter decided to reject the message (score {score}).</Trans>
+          ) : action === "quarantine" ? (
+            <Trans>The spam filter held the message in quarantine (score {score}).</Trans>
+          ) : action === "tempfail" ? (
+            <Trans>The spam filter could not decide (Rspamd did not answer) and asked the sending server to try again later (score {score}).</Trans>
           ) : (
             <Trans>
               The spam filter decided: <Ltr code>{action}</Ltr> (score {score}).

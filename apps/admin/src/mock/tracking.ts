@@ -896,9 +896,9 @@ function inboundQuarantined({ n, at, now }: Seed): Trace {
   const suspect = pick(SUSPECTS, n);
   const recipients: [string, string] = [pick(LOCALS, n), pick(LOCALS, n + 1)];
   const verdict: Verdict = {
-    action: "accept",
-    reason: null,
-    score: 1,
+    action: "quarantine",
+    reason: "score",
+    score: 11.1,
     tests: [{ name: "NO_DKIM", score: 1 }],
     spf: { result: "pass", domain: suspect.domain },
     dkim: [],
@@ -923,7 +923,7 @@ function inboundQuarantined({ n, at, now }: Seed): Trace {
       ],
       events: [
         { time: iso(at), kind: "received", recipient: null, clientIp: suspect.ip, helo: suspect.helo, tls: true },
-        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "junk", score: 11.1 },
+        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "quarantine", score: 11.1 },
         { time: iso(at + 1000), kind: "quarantined", recipient: recipients[0] },
         { time: iso(at + 1000), kind: "delivered", recipient: recipients[1], mailbox: "junk" },
       ],

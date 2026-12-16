@@ -58,7 +58,7 @@ export interface VerdictTest {
 }
 
 export interface Verdict {
-  /** accept | junk | reject */
+  /** accept | junk | quarantine | reject | tempfail */
   action: string;
   /** dmarc-reject | dmarc-quarantine | spf-fail | dnsbl | score; null for accept. */
   reason: string | null;
