@@ -17,6 +17,8 @@ export type Route =
   /** `search` is the query string of the tracking search, without `?` (tracking/query.ts). */
   | { page: "tracking"; search?: string }
   | { page: "logs" }
+  /** The server's TLS certificate (server docs/acme.md, section 11). */
+  | { page: "certificates" }
   | { page: "settings" }
   | { page: "not-found" };
 
@@ -60,6 +62,7 @@ export function parseRoute(location: string): Route {
   if (first === "mail-filters" && !second) return { page: "mail-filters" };
   if (first === "tracking" && !second) return { page: "tracking", search: search || undefined };
   if (first === "logs" && !second) return { page: "logs" };
+  if (first === "certificates" && !second) return { page: "certificates" };
   if (first === "settings" && !second) return { page: "settings" };
   return { page: "not-found" };
 }

@@ -8,6 +8,7 @@ import { DomainDetailPage } from "../domains/DomainDetailPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { AliasesPage } from "../aliases/AliasesPage.tsx";
 import { AntispamPage } from "../antispam/AntispamPage.tsx";
+import { CertificatesPage } from "../certificates/CertificatesPage.tsx";
 import { LogsPage } from "../logs/LogsPage.tsx";
 import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
@@ -41,6 +42,8 @@ function Page({ route }: { route: Route }) {
       return <TrackingPage search={route.search ?? ""} />;
     case "logs":
       return <LogsPage />;
+    case "certificates":
+      return <CertificatesPage />;
     case "settings":
       return <SettingsPage />;
     default:

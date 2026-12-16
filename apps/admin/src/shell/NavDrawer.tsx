@@ -9,6 +9,7 @@ import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
@@ -82,6 +83,9 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
       <List disablePadding>{items.map((item) => entry(item))}</List>
       <Divider sx={{ my: 1.5, mx: 2 }} />
       <List disablePadding>
+        {/* Server settings: the certificate is the server's, so only server admins see it. */}
+        {can.serverAdmin &&
+          entry({ route: { page: "certificates" }, pages: ["certificates"], label: t`Certificates`, icon: VerifiedUserOutlinedIcon })}
         {entry(
           { route: { page: "settings" }, pages: ["settings"], label: t`Settings`, icon: SettingsOutlinedIcon },
           <Chip size="small" label={t`Soon`} sx={{ height: 22, fontSize: 11 }} />,

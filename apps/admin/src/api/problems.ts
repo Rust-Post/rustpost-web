@@ -36,6 +36,19 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "dkim.not_published": msg`The key's record isn't in DNS yet, so it can't be activated.`,
   "dkim.not_pending": msg`This key isn't pending any more. Reload the page to see its current state.`,
   "dkim.active": msg`This is the key mail is signed with, so it can't be deleted. Activate another key first.`,
+  // The server's certificate (docs/acme.md, section 11).
+  "tls.managed_by_file": msg`The configuration file names the certificate files, so the certificate can't be changed here. To manage it here, replace the cert and key lines of the [tls] section with managed = true and restart the server.`,
+  "tls.invalid": msg`The server refused the certificate.`,
+  "tls.dane_key_change": msg`No published TLSA record accepts this certificate. DANE senders may defer mail until the records are updated.`,
+  "tls.dns_failed": msg`Couldn't look up the TLSA records; nothing was staged. Try again.`,
+  "tls.key_switch_early": msg`It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns "Switch now" on once it has.`,
+  "tls.changed": msg`Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again.`,
+  "tls.settings_changed": msg`Another administrator changed these settings meanwhile, so nothing was saved.`,
+  "tls.key_changed": msg`The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done. The page now shows the current state.`,
+  "tls.not_acme": msg`The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates: set them up first.`,
+  "acme.rate_limited": msg`Too many attempts: the limits of the server and of the authority allow no new order now.`,
+  "acme.terms": msg`Accept the authority's terms of service to go on.`,
+  "acme.unreachable": msg`The server couldn't read the authority's directory. Check the address, and that the server can reach it.`,
 };
 
 /** Text for a field error code, shown under the form field. */
@@ -52,6 +65,12 @@ export const FIELD_MESSAGES: Record<string, MessageDescriptor> = {
   "grant.invalid": msg`This admin role isn't valid for that scope.`,
   "user.unknown": msg`This user no longer exists. Choose another one.`,
   "phone.invalid": msg`Use digits, spaces and + ( ) - . / only, at most 40 characters.`,
+  // The server's certificate (docs/acme.md, section 11).
+  "url.invalid": msg`Enter an address that starts with https://.`,
+  "name.invalid": msg`One of the names isn't a valid host name.`,
+  "name.unknown": msg`One of the names isn't in a domain this server hosts.`,
+  "names.too_many": msg`Too many names: a certificate holds at most 100, the host name included.`,
+  "challenge.unavailable": msg`This way of checking isn't available on this server.`,
 };
 
 const FALLBACK = msg`Something went wrong. Try again.`;
