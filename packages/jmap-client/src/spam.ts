@@ -14,6 +14,8 @@ export interface SpamPreferences {
   sensitivity: SpamSensitivity;
   /** False: messages that would be held in quarantine go to Junk instead. */
   quarantine: boolean;
+  /** Read-only, in answers: the account these preferences belong to (never sent). */
+  accountId?: string;
 }
 
 /** What the server answers when the user saved nothing. */
@@ -28,7 +30,8 @@ export function spamPreferencesFrom(value: unknown): SpamPreferences {
   const { sensitivity = DEFAULT_SPAM_PREFERENCES.sensitivity, quarantine = DEFAULT_SPAM_PREFERENCES.quarantine } = value as Partial<Record<keyof SpamPreferences, unknown>>;
   if (!SPAM_SENSITIVITIES.includes(sensitivity as SpamSensitivity)) throw new TypeError("spam preferences: unknown sensitivity");
   if (typeof quarantine !== "boolean") throw new TypeError("spam preferences: quarantine is not a boolean");
-  return { sensitivity: sensitivity as SpamSensitivity, quarantine };
+  const { accountId } = value as { accountId?: unknown };
+  return typeof accountId === "string" ? { sensitivity: sensitivity as SpamSensitivity, quarantine, accountId } : { sensitivity: sensitivity as SpamSensitivity, quarantine };
 }
 
 /** `/api/spam/preferences`: the cookie session's own preferences. */

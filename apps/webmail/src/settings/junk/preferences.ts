@@ -13,8 +13,12 @@ export interface Timers {
 }
 
 export interface PreferencesState {
-  /** `loading` until the first answer, `error` when it failed (retry() asks again). */
-  load: "loading" | "ready" | "error";
+  /**
+   * `loading` until the first answer, `error` when it failed (retry() asks
+   * again), `other` when an answer was another account's (another sign-in
+   * replaced this one): nothing is shown or saved then.
+   */
+  load: "loading" | "ready" | "error" | "other";
   /** What the server holds, as last answered; null before the first answer. */
   saved: SpamPreferences | null;
   /** The user's choice not yet saved; null when they changed nothing. */
@@ -22,6 +26,8 @@ export interface PreferencesState {
   saving: boolean;
   /** The last save failed: the choice is still there to save again. */
   saveFailed: boolean;
+  /** The last request's failure, for the page to end a lost session; null after a success. */
+  error: unknown;
 }
 
 /** How a save ended: `saved` (and the choice it sent is what the server holds), `failed`, or `none` (nothing to save, or already saving). */
@@ -30,6 +36,7 @@ export type SaveOutcome = "saved" | "failed" | "none";
 const LOADING = "loading";
 const READY = "ready";
 const ERROR = "error";
+const OTHER = "other";
 const SAVED = "saved";
 const FAILED = "failed";
 const NONE = "none";
@@ -63,20 +70,30 @@ export const shownPreferences = (state: PreferencesState) => state.draft ?? stat
  *    after dispose() nothing changes.
  * 6. A failed load can be retried; the form is not shown until a load
  *    answered, so nothing is saved over values the user never saw.
+ * 7. An answer for another account than the page's (another sign-in in
+ *    this browser) is never shown, and after it nothing is saved.
  */
 export class PreferencesController {
   readonly #io: PreferencesIo;
   readonly #timers: Timers;
   readonly #listeners = new Set<() => void>();
-  #state: PreferencesState = { load: LOADING, saved: null, draft: null, saving: false, saveFailed: false };
+  #state: PreferencesState = { load: LOADING, saved: null, draft: null, saving: false, saveFailed: false, error: null };
+  /** The signed-in account the page is for; null: not checked. */
+  readonly #account: string | null;
   /** The load on its way; a newer load, a save or dispose() aborts it and makes its answer stale (rule 3). */
   #loading: AbortController | null = null;
   readonly #pending = new Set<AbortController>();
   #disposed = false;
 
-  constructor(io: PreferencesIo, timers: Timers = globalThis) {
+  constructor(io: PreferencesIo, timers: Timers = globalThis, account: string | null = null) {
     this.#io = io;
     this.#timers = timers;
+    this.#account = account;
+  }
+
+  /** Whether an answer belongs to another account than the page's (rule 7). */
+  #foreign(answer: SpamPreferences): boolean {
+    return this.#account !== null && answer.accountId !== undefined && answer.accountId !== this.#account;
   }
 
   getState = (): PreferencesState => this.#state;
@@ -88,7 +105,7 @@ export class PreferencesController {
 
   /** Loads what the server holds (the first time, and to retry a failed load). */
   load(): void {
-    if (this.#disposed || this.#state.saving) return;
+    if (this.#disposed || this.#state.saving || this.#state.load === OTHER) return;
     this.#loading?.abort();
     const current = new AbortController();
     this.#loading = current;
@@ -97,13 +114,14 @@ export class PreferencesController {
       // A load that a newer one, a save or dispose() made stale was aborted: its answer does not come here.
       (answer) => {
         this.#loading = null;
-        this.#set({ load: READY, saved: answer });
+        if (this.#foreign(answer)) this.#set({ load: OTHER, saved: null, draft: null, error: null });
+        else this.#set({ load: READY, saved: answer, error: null });
       },
-      () => {
+      (error: unknown) => {
         if (this.#loading !== current) return;
         this.#loading = null;
         // A failed reload keeps the form the user has; only a first load shows the error.
-        if (this.#state.saved === null) this.#set({ load: ERROR });
+        this.#set(this.#state.saved === null ? { load: ERROR, error } : { error });
       },
     );
   }
@@ -132,12 +150,16 @@ export class PreferencesController {
       const answer = await this.#request(new AbortController(), (signal) => this.#io.put(sent, signal));
       // dispose() aborts the save, so an answer never comes here after it.
       // The user may have changed the choice again meanwhile: that one stays to be saved (rule 1).
+      if (this.#foreign(answer)) {
+        this.#set({ saving: false, load: OTHER, saved: null, draft: null, error: null });
+        return FAILED;
+      }
       const keep = this.#state.draft !== null && !samePreferences(this.#state.draft, sent);
-      this.#set({ saving: false, saved: answer, draft: keep ? this.#state.draft : null });
+      this.#set({ saving: false, saved: answer, draft: keep ? this.#state.draft : null, error: null });
       return SAVED;
-    } catch {
+    } catch (error) {
       if (this.#disposed) return NONE;
-      this.#set({ saving: false, saveFailed: true });
+      this.#set({ saving: false, saveFailed: true, error });
       return FAILED;
     }
   }

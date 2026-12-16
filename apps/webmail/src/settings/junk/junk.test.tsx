@@ -119,4 +119,51 @@ describe("junk email settings", () => {
     await waitFor(() => expect(within(dialog).queryByRole("radiogroup", { name: "Sensitivity" })).toBeNull());
     expect(screen.queryByRole("dialog", { name: "Discard changes?" })).toBeNull();
   });
+
+  it("ends the session when a save is answered auth.required, like every other request", async () => {
+    const view = await openPage();
+    const { user, dialog } = view;
+    const group = await sensitivity(dialog);
+    failPuts(view, () => new Response(JSON.stringify({ type: "about:blank", status: 401, code: "auth.required" }), { status: 401, headers: { "Content-Type": "application/problem+json" } }));
+    await user.click(within(group).getByRole("radio", { name: "High" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(screen.queryByText(/could not be saved/)).not.toBeInTheDocument();
+  });
+
+  it("ends the session when the load is answered auth.required", async () => {
+    await openPage((view) => {
+      const real = view.fetchMock.getMockImplementation()!;
+      view.fetchMock.mockImplementation(async (input, init) =>
+        String(input) === "/api/spam/preferences" && (init?.method ?? "GET") === "GET"
+          ? new Response(JSON.stringify({ type: "about:blank", status: 401, code: "auth.required" }), { status: 401, headers: { "Content-Type": "application/problem+json" } })
+          : real(input, init),
+      );
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("never shows or saves another account's preferences", async () => {
+    const { dialog } = await openPage((view) => {
+      const real = view.fetchMock.getMockImplementation()!;
+      view.fetchMock.mockImplementation(async (input, init) =>
+        String(input) === "/api/spam/preferences" && (init?.method ?? "GET") === "GET"
+          ? new Response(JSON.stringify({ sensitivity: "high", quarantine: false, accountId: "someone-else" }), { headers: { "Content-Type": "application/json" } })
+          : real(input, init),
+      );
+    });
+    expect(await within(dialog).findByText(/Someone signed in to another account in this browser/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("radiogroup", { name: "Sensitivity" })).not.toBeInTheDocument();
+  });
+
+  it("stops when a save is answered for another account", async () => {
+    const view = await openPage();
+    const { user, dialog } = view;
+    const group = await sensitivity(dialog);
+    failPuts(view, () => new Response(JSON.stringify({ sensitivity: "high", quarantine: true, accountId: "someone-else" }), { headers: { "Content-Type": "application/json" } }));
+    await user.click(within(group).getByRole("radio", { name: "High" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText(/Someone signed in to another account in this browser/)).toBeInTheDocument();
+    expect(screen.queryByText("Junk email settings saved")).not.toBeInTheDocument();
+  });
 });

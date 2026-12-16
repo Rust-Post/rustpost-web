@@ -518,11 +518,14 @@ describe("mock server: spam preferences", () => {
 
   it("answers the defaults, saves both fields and reads them back", async () => {
     const { server } = mockClient();
-    expect(await (await send(server, "GET"))!.json()).toEqual({ sensitivity: "normal", quarantine: true });
-    const saved = await send(server, "PUT", { sensitivity: "high", quarantine: false });
+    const first = (await (await send(server, "GET"))!.json()) as { accountId: string };
+    // Answers name the account they belong to (web-api.md "Spam preferences").
+    expect(first).toEqual({ sensitivity: "normal", quarantine: true, accountId: expect.any(String) });
+    // A PUT may carry it back; the server ignores it.
+    const saved = await send(server, "PUT", { sensitivity: "high", quarantine: false, accountId: "someone-else" });
     expect(saved!.status).toBe(200);
-    expect(await saved!.json()).toEqual({ sensitivity: "high", quarantine: false });
-    expect(await (await send(server, "GET"))!.json()).toEqual({ sensitivity: "high", quarantine: false });
+    expect(await saved!.json()).toEqual({ sensitivity: "high", quarantine: false, accountId: first.accountId });
+    expect(await (await send(server, "GET"))!.json()).toEqual({ sensitivity: "high", quarantine: false, accountId: first.accountId });
   });
 
   it("refuses unknown values and fields, a body that is not JSON, and a PUT without the CSRF header", async () => {

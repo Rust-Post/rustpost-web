@@ -429,7 +429,7 @@ export class MockServer {
       case "POST /jmap/api":
         return json(await this.#api(body, this.#account()));
       case "GET /api/spam/preferences":
-        return json(this.spamPreferences);
+        return json({ ...this.spamPreferences, accountId: this.#account().id });
       case "PUT /api/spam/preferences":
         return this.#saveSpamPreferences(body);
     }
@@ -466,13 +466,16 @@ export class MockServer {
   /** As the server: both fields optional (their defaults), nothing else, and only known values. */
   #saveSpamPreferences(body: unknown): Response {
     if (!body || typeof body !== "object" || Array.isArray(body)) return problem(400, "request.invalid", "Expected an object");
-    const { sensitivity = "normal", quarantine = true, ...rest } = body as Json;
+    // `accountId` names whose preferences a page showed; the server ignores it.
+    const fields: Json = { ...(body as Json) };
+    delete fields.accountId;
+    const { sensitivity = "normal", quarantine = true, ...rest } = fields;
     if (Object.keys(rest).length > 0) return problem(400, "request.invalid", "Unknown field");
     if (typeof sensitivity !== "string" || !["low", "normal", "high"].includes(sensitivity)) return problem(400, "request.invalid", "sensitivity must be low, normal or high");
     if (typeof quarantine !== "boolean") return problem(400, "request.invalid", "quarantine must be true or false");
     const saved = { sensitivity, quarantine };
     this.#spamPreferences.set(this.#account().id, saved);
-    return json(saved);
+    return json({ ...saved, accountId: this.#account().id });
   }
 
   /** Stores an upload with the mail of `account`, who sent it, and answers under `accountId`, the account the address named. */

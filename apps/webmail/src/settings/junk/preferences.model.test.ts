@@ -62,6 +62,10 @@ class World implements Timers {
   #seq = 0;
   /** Answers handed to the controller in the current step, of requests it had not aborted. */
   delivered: Request[] = [];
+  /** Whose session the cookie holds: another sign-in in this browser replaces "A" with "B". */
+  account = "A";
+  /** An answer of another account reached the controller (rule 7). */
+  sawForeign = false;
 
   constructor(seed: number) {
     this.next = random(seed);
@@ -71,6 +75,7 @@ class World implements Timers {
         put: (preferences, signal) => this.#send("put", { ...preferences }, signal),
       },
       this,
+      "A",
     );
   }
 
@@ -107,6 +112,7 @@ class World implements Timers {
     if (kind === "get" && this.live("put").length > 0) this.violations.push("rule 3: a load was sent while a save was on its way");
     if (kind === "put" && this.live("put").length > 0) this.violations.push("rule 4: a second save was sent while one was on its way");
     if (kind === "put" && state.saved === null) this.violations.push("rule 6: a save was sent before a load answered");
+    if (kind === "put" && this.sawForeign) this.violations.push("rule 7: a save was sent after another account's answer");
     if (kind === "put" && (!sent || !SENSITIVITIES.includes(sent.sensitivity) || typeof sent.quarantine !== "boolean" || !samePreferences(sent, state.draft)))
       this.violations.push(`a save sent ${JSON.stringify(sent)}, not the user's choice ${JSON.stringify(state.draft)}`);
     return new Promise<SpamPreferences>((resolve, reject) => {
@@ -125,7 +131,7 @@ class World implements Timers {
       this.version++;
       if (request.signal.aborted) saw("aborted save reached the server");
     }
-    request.answer = { ...this.server };
+    request.answer = { ...this.server, accountId: this.account };
     this.versionOf.set(request.answer, this.version);
   }
 
@@ -133,6 +139,7 @@ class World implements Timers {
     request.settled = true;
     if (ok) {
       if (!request.signal.aborted) this.delivered.push(request);
+      if (!request.signal.aborted && request.answer!.accountId !== "A") this.sawForeign = true;
       else saw("answer after abort");
       request.resolve(request.answer!);
     } else {
@@ -192,6 +199,9 @@ async function run(seed: number, steps = 160) {
       frozen = controller.getState();
       trace.push("dispose");
       if (world.requests.some((request) => !request.settled && !request.signal.aborted)) fail("rule 5: dispose left a request running");
+    } else if (roll < 0.33 && world.account === "A" && world.next() < 0.3) {
+      world.account = "B";
+      trace.push("another sign-in replaces the session");
     } else if (roll < 0.36) {
       world.server = choice(world.next);
       world.version++;
@@ -219,6 +229,15 @@ async function run(seed: number, steps = 160) {
     await flush();
     const state = controller.getState();
     if (world.violations.length > 0) fail(world.violations[0]!);
+    const now = controller.getState();
+    // Rule 7: another account's answer is never shown, and the page stops.
+    if (now.saved?.accountId !== undefined && now.saved.accountId !== "A") fail("rule 7: another account's preferences are shown");
+    if (world.sawForeign && !disposed && now.load !== "other") fail("rule 7: the page goes on after another account's answer");
+    // The page has stopped for another account: the other rules are about a running page.
+    if (world.sawForeign) {
+      saw("stopped for another account");
+      continue;
+    }
     // Rule 5: after dispose nothing changes.
     if (frozen && state !== frozen) fail("rule 5: the state changed after dispose");
     // Rule 5: nothing runs past its time limit.

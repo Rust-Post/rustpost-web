@@ -87,7 +87,8 @@ export function CategoryChip({ category, onRemove, size = "small" }: { category:
             event.stopPropagation();
             onRemove();
           }}
-          sx={{ p: 0.125, color: "inherit", "&:focus-visible": { outline: `2px solid ${color}` } }}
+          // At least 24 by 24 pixels to hit (WCAG 2.5.8), within the chip's height.
+          sx={{ width: 24, height: 24, minWidth: 24, p: 0, my: small ? -0.375 : 0, color: "inherit", "&:focus-visible": { outline: `2px solid ${color}` } }}
         >
           <CloseIcon sx={{ fontSize: small ? 12 : 15 }} />
         </IconButton>

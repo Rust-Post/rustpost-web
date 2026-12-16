@@ -10,6 +10,8 @@ import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import type { SpamSensitivity } from "@rustpost/jmap-client";
 import { useEffect, useId, type FormEvent } from "react";
+import { useAuthLost, useSession } from "../../auth/session.tsx";
+import { spamPreferences } from "../../api.ts";
 import { useToast } from "../../shell/toasts.tsx";
 import type { SettingsPageProps } from "../pages.ts";
 import { Section } from "../Section.tsx";
@@ -20,12 +22,26 @@ import { useSpamPreferences } from "./usePreferences.ts";
 export default function JunkPage({ setDirty }: SettingsPageProps) {
   const { t } = useLingui();
   const toast = useToast();
-  const { state, store } = useSpamPreferences();
+  const { me } = useSession();
+  const authLost = useAuthLost();
+  // For the signed-in account only: another sign-in's preferences are never shown or saved.
+  const { state, store } = useSpamPreferences(spamPreferences, me.accountId);
   const dirty = isDirty(state);
   const ids = { sensitivity: useId(), quarantine: useId(), low: useId(), normal: useId(), high: useId(), switchHelp: useId() };
 
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
+  // A lost session ends like everywhere else in the app, not as "try again".
+  useEffect(() => {
+    if (state.error) authLost(state.error);
+  }, [state.error, authLost]);
 
+  if (state.load === "other") {
+    return (
+      <Alert severity="warning" role="alert">
+        {t`Someone signed in to another account in this browser. Reload the page to see that account's junk email settings.`}
+      </Alert>
+    );
+  }
   if (state.load === "loading") return <CircularProgress size={24} aria-label={t`Loading`} />;
   if (state.load === "error") {
     return (
