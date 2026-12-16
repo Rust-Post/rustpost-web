@@ -1,7 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { arrivingEmail } from "../mock/data.ts";
+import { OTHER_ACCOUNT } from "../mock/credentials.ts";
+import type { MockServerOptions } from "../mock/server.ts";
+import { NewMailWatcher } from "../mail/newMail.ts";
 import { DEFAULT_SETTINGS } from "../settings/store.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 
@@ -102,15 +105,46 @@ describe("new mail notifications setting", () => {
   });
 });
 
+describe("new mail notifications setting, as the browser changes", () => {
+  it("follows the permission when it changes in the browser's site settings", async () => {
+    FakeNotification.permission = "granted";
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    const { section } = await openNotificationSettings();
+    const toggle = within(section).getByRole("switch", { name: "New mail notifications" });
+    expect(toggle).toBeChecked();
+    FakeNotification.permission = "denied";
+    act(() => window.dispatchEvent(new Event("focus")));
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeDisabled();
+  });
+
+  it("stays off when asking for the permission fails", async () => {
+    FakeNotification.requestPermission.mockRejectedValueOnce(new TypeError("not allowed"));
+    const { user, section } = await openNotificationSettings();
+    const toggle = within(section).getByRole("switch", { name: "New mail notifications" });
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    expect(FakeNotification.shown).toEqual([]);
+  });
+
+  it("says that notifications need HTTPS on a page served without it", async () => {
+    vi.stubGlobal("isSecureContext", false);
+    const { section } = await openNotificationSettings();
+    expect(within(section).getByRole("switch", { name: "New mail notifications" })).toBeDisabled();
+    expect(within(section).getByRole("status")).toHaveTextContent("secure (HTTPS) connection");
+  });
+});
+
 describe("new mail notifier", () => {
   /** Signed in with notifications on and allowed, the page out of sight; resolves once the watcher has its first state. */
-  async function watching() {
+  async function watching(server: MockServerOptions = {}) {
     FakeNotification.permission = "granted";
     localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
     vi.spyOn(document, "hasFocus").mockReturnValue(false);
     const focus = vi.spyOn(window, "focus").mockImplementation(() => {});
     const user = userEvent.setup();
-    const view = renderApp({ signedIn: true });
+    const view = renderApp({ signedIn: true, server });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     // The watcher's first read asks for the Inbox's newest message.
     await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(true));
@@ -120,10 +154,13 @@ describe("new mail notifier", () => {
   }
 
   let delivered = 0;
-  async function deliver(server: ReturnType<typeof renderApp>["server"]) {
-    const id = `Enew${++delivered}`;
-    const email = { ...arrivingEmail(Date.now() + 60_000), id, blobId: `M${id}`, threadId: `T${id}` };
-    server.mutateEmails((emails) => [email, ...emails]);
+  async function deliver(server: ReturnType<typeof renderApp>["server"], count = 1) {
+    const emails = Array.from({ length: count }, (_, i) => {
+      const id = `Enew${++delivered}`;
+      return { ...arrivingEmail(Date.now() + 60_000 + i * 1000), id, blobId: `M${id}`, threadId: `T${id}` };
+    });
+    const email = emails[0]!;
+    server.mutateEmails((all) => [...emails, ...all]);
     // The network is back: the watcher asks now rather than at its next tick.
     act(() => window.dispatchEvent(new Event("online")));
     return email;
@@ -185,6 +222,128 @@ describe("new mail notifier", () => {
     await server.handle("/api/auth/logout", { method: "POST", headers: { "X-RustPost-Request": "1", "Content-Type": "application/json" }, body: "{}" });
     act(() => window.dispatchEvent(new Event("online")));
     expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+  });
+
+  const changesAsked = (server: ReturnType<typeof renderApp>["server"]) => jmapCalls(server).filter(([name]) => name === "Email/changes").length;
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  it("shows one notification that counts them for more than three, and its click opens the Inbox", async () => {
+    const { user, server } = await watching();
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    await deliver(server, 4);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    expect(FakeNotification.shown[0]!.title).toBe("4 new messages");
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    expect(await screen.findByRole("listbox", { name: /Messages in Inbox/ })).toBeInTheDocument();
+    // The Inbox, with no message open.
+    await settle();
+    expect(screen.queryByRole("heading", { level: 2, name: arrivingEmail().subject! })).not.toBeInTheDocument();
+  });
+
+  it("closes the settings to show the message a click opens", async () => {
+    const { user, server } = await watching();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByRole("dialog", { name: "Settings" });
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument());
+    expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
+  });
+
+  it("shows nothing while a page that was looked at before this one started still is", async () => {
+    // Another page, looked at, that answers when asked.
+    const other = new BroadcastChannel("rustpost.presence");
+    other.onmessage = (event: MessageEvent<{ query?: boolean }>) => {
+      if (event.data.query) other.postMessage({ page: "other", looking: true });
+    };
+    const { server } = await watching();
+    await deliver(server);
+    await waitFor(() => expect(changesAsked(server)).toBe(1));
+    await settle();
+    expect(FakeNotification.shown).toEqual([]);
+    other.close();
+  });
+
+  it("forgets a looked-at page that has said nothing for a while", async () => {
+    const other = new BroadcastChannel("rustpost.presence");
+    const { server } = await watching();
+    other.postMessage({ page: "other", looking: true });
+    await settle();
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    other.close();
+  });
+
+  it("stops watching and closes what it showed when it is turned off in another tab", async () => {
+    const stop = vi.spyOn(NewMailWatcher.prototype, "stop");
+    const { server } = await watching();
+    const other = new BroadcastChannel("rustpost.presence");
+    const heard: { looking: boolean }[] = [];
+    other.onmessage = (event: MessageEvent<{ looking: boolean }>) => heard.push(event.data);
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false }));
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "rustpost.settings" })));
+    expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
+    // And this page no longer says where it stands, even when asked.
+    await settle();
+    heard.length = 0;
+    other.postMessage({ page: "other", looking: false, query: true });
+    await settle();
+    expect(heard).toEqual([]);
+    other.close();
+    const asked = changesAsked(server);
+    await deliver(server);
+    await settle();
+    expect(changesAsked(server)).toBe(asked);
+  });
+
+  it("does not watch without the browser's permission", async () => {
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    const view = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(false);
+  });
+
+  it("follows the account signed in again in another tab", async () => {
+    let elsewhere = false;
+    const { server } = await watching({ signedInElsewhere: () => elsewhere });
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    elsewhere = true;
+    // The next poll names an account the session no longer has.
+    act(() => window.dispatchEvent(new Event("online")));
+    expect(await screen.findByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` })).toBeInTheDocument();
+    expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
+  });
+
+  it("watches only from the page that holds the lock of the account", async () => {
+    const asked: { name: string; grant: () => void }[] = [];
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        // Another page holds every lock until `grant`.
+        request: (name: string, _options: unknown, callback: () => Promise<void> | void) =>
+          new Promise<void>((resolve) => asked.push({ name, grant: () => void Promise.resolve(callback()).then(() => resolve()) })),
+      },
+    });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, "locks"));
+    FakeNotification.permission = "granted";
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    const { server } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    const firstRead = () => jmapCalls(server).some(([name, args]) => name === "Email/query" && args.limit === 1);
+    expect(asked.map((lock) => lock.name)).toEqual(["rustpost.new-mail.A7c2f9d1"]);
+    expect(firstRead()).toBe(false);
+    // The page that held it goes away: this one takes over.
+    act(() => asked[0]!.grant());
+    await waitFor(() => expect(firstRead()).toBe(true));
   });
 
   it("does not watch when the setting is off", async () => {

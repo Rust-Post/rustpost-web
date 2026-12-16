@@ -3964,6 +3964,10 @@ msgstr "Notifications are blocked for this site. Allow them in your browser's si
 msgid "Notifications are on"
 msgstr "Notifications are on"
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
+msgstr "Notifications need the webmail to be open over a secure (HTTPS) connection."
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr "Numbered list"

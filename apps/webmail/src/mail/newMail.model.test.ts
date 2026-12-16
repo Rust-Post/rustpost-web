@@ -109,6 +109,8 @@ class World {
   readonly forgotten = new Set<string>();
   /** States whose "lost" answer the watcher took, in the current run. */
   readonly lostTaken = new Set<string>();
+  /** `show` started a run or asked now: the next read is due at once. */
+  askedNow = false;
   /** Reads sent in the current step. */
   reads = 0;
 
@@ -274,6 +276,26 @@ class World {
       else if (message.arrivedInRun !== this.run) this.fail(`rule 1, shown ${arrival.id}, which arrived in run ${message.arrivedInRun}, in run ${this.run}`);
       if (!this.qualifies(request, arrival.id)) this.fail(`rule 1, shown ${arrival.id}, which #${request.seq}'s answer does not make new mail`);
     }
+    // What shows it may act on the watcher there and then.
+    const act = this.next();
+    if (act < 0.04) {
+      this.log("  user stops, from show");
+      this.run = 0;
+      this.watcher.stop();
+    } else if (act < 0.06) {
+      this.log("  user stops and starts, from show");
+      this.watcher.stop();
+      this.run = ++this.runs;
+      this.bounds.set(this.run, this.now - DAY);
+      this.startedAt.set(this.run, this.now);
+      this.lostTaken.clear();
+      this.watcher.start();
+      this.askedNow = true;
+    } else if (act < 0.1) {
+      this.log("  check, from show");
+      this.watcher.check();
+      this.askedNow = true;
+    }
     // The browser may refuse to show it.
     if (this.next() < 0.1) {
       this.log("  show throws");
@@ -317,6 +339,12 @@ class World {
     // A first state taken: mail received up to the Inbox's newest then is not new (rule 1).
     if (how === "resolve" && request.answer?.kind === "start" && !before && request.run === this.run && this.run !== 0 && request.answer.newest !== null) {
       this.bounds.set(this.run, Math.max(this.bounds.get(this.run)!, Math.min(Date.parse(request.answer.newest), this.startedAt.get(this.run)!)));
+    }
+    if (this.askedNow) {
+      this.askedNow = false;
+      const asking = this.requests.some((other) => other.seq > request.seq && other.outcome === "pending");
+      const due = this.timers.some((timer) => timer.kind === "poll" && !timer.cancelled && !timer.fired && timer.at <= this.now);
+      if (this.run !== 0 && !asking && !due) this.fail(`rule 5, asked now from show, and nothing is due now`);
     }
     const taken = how === "resolve" && !before && request.run === this.run && this.run !== 0;
     // An answer ends the failures in a row: the next request is due within one interval.

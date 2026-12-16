@@ -8,6 +8,11 @@ function supported(): boolean {
   return typeof globalThis.Notification === "function";
 }
 
+/** Browsers grant notifications only to pages served over HTTPS (or from localhost). */
+export function secureContext(): boolean {
+  return globalThis.isSecureContext !== false;
+}
+
 export function notificationAccess(): NotificationAccess {
   return supported() ? Notification.permission : UNSUPPORTED;
 }
@@ -94,16 +99,19 @@ const PRESENCE_CHANNEL = "rustpost.presence";
 interface PresenceNote {
   page: string;
   looking: boolean;
+  /** A page that just started asks the others to say where they stand. */
+  query?: boolean;
 }
 
 /**
  * Whether the user is looking at a page of this app in this browser: this
  * one, or another that said so in the last `PRESENCE_TTL_MS` (BroadcastChannel).
- * A page says so when it gains or loses focus or sight, when it goes away,
- * and again every `PRESENCE_BEAT_MS` while it is looked at; a page that died
- * without a word stops counting after the TTL. Returns what stops it.
+ * A page says so when it starts (asking the others to say so too), when it
+ * gains or loses focus or sight, when it goes away, and again every
+ * `PRESENCE_BEAT_MS` while it is looked at; a page that died without a word
+ * stops counting after the TTL. Returns what stops it.
  */
-export function watchPresence(now: () => number = Date.now): { lookedAt: () => boolean; stop: () => void } {
+export function watchPresence(now: () => number = () => Date.now()): { lookedAt: () => boolean; stop: () => void } {
   const looking = () => document.visibilityState === "visible" && document.hasFocus();
   const Channel = globalThis.BroadcastChannel;
   if (typeof Channel !== "function") return { lookedAt: looking, stop: () => {} };
@@ -112,13 +120,14 @@ export function watchPresence(now: () => number = Date.now): { lookedAt: () => b
   const channel = new Channel(PRESENCE_CHANNEL);
   channel.onmessage = (event: MessageEvent<PresenceNote>) => {
     const note = event.data;
-    if (typeof note?.page !== "string" || note.page === page) return;
+    if (typeof note?.page !== "string") return;
     if (note.looking) others.set(note.page, now());
     else others.delete(note.page);
+    if (note.query) say();
   };
-  const say = (value = looking()) => {
+  const say = (value = looking(), query = false) => {
     try {
-      channel.postMessage({ page, looking: value } satisfies PresenceNote);
+      channel.postMessage({ page, looking: value, ...(query ? { query } : {}) } satisfies PresenceNote);
     } catch {
       // Closed: the page is going away.
     }
@@ -130,7 +139,7 @@ export function watchPresence(now: () => number = Date.now): { lookedAt: () => b
   window.addEventListener("blur", changed);
   document.addEventListener("visibilitychange", changed);
   window.addEventListener("pagehide", gone);
-  say();
+  say(looking(), true);
   return {
     lookedAt: () => {
       if (looking()) return true;

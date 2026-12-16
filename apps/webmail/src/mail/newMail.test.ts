@@ -222,6 +222,24 @@ describe("NewMailWatcher", () => {
     expect(read.mock.calls.length).toBe(calls + 1);
   });
 
+  it("does not count, in a new run, the failure of a request of the run before", async () => {
+    let calls = 0;
+    const read = vi.fn((_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => {
+      calls++;
+      // The first never answers; the next ones fail.
+      return calls === 1 ? new Promise<NewMailAnswer>(() => {}) : Promise.reject(new Error("network"));
+    });
+    const { instance, advance } = watcher(read);
+    instance.start();
+    await advance(0);
+    instance.stop(); // aborts the first
+    instance.start();
+    await advance(0); // the new run's first read fails: once
+    expect(read).toHaveBeenCalledTimes(2);
+    await advance(30_000);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it("goes on after its time limit when the request never answers, and ignores the late answer", async () => {
     const late: ((answer: NewMailAnswer) => void)[] = [];
     const read = vi.fn((since: string | null, _signal: AbortSignal) =>
@@ -321,6 +339,18 @@ describe("jmapNewMailReader", () => {
     expect(changes[1]).toMatchObject({ sinceState: "s1", maxChanges: 256 });
     const get = sent[0]!.find(([name]) => name === "Email/get")!;
     expect(get[1]["#ids"]).toEqual({ resultOf: changes[2], name: "Email/changes", path: "/created" });
+  });
+
+  it("takes a message without keywords as one without any", async () => {
+    const { client } = cannedClient((calls) =>
+      calls.map(([name, , id]) => {
+        if (name === "Email/changes") return [name, { accountId: ACCOUNT_ID, oldState: "s1", newState: "s2", hasMoreChanges: false, created: ["a"], updated: [], destroyed: [] }, id];
+        if (name === "Email/get") return [name, { accountId: ACCOUNT_ID, state: "s2", notFound: [], list: [{ id: "a", mailboxIds: { box: true }, from: null, subject: null, receivedAt: "2026-12-15T12:00:00Z" }] }, id];
+        return [name, { accountId: ACCOUNT_ID, state: "m1", notFound: [], list: [{ id: "box", role: "inbox" }] }, id];
+      }),
+    );
+    const answer = await jmapNewMailReader(client, ACCOUNT_ID)("s1", new AbortController().signal);
+    expect(answer.kind === "changes" && answer.created[0]!.keywords).toEqual({});
   });
 
   it("fails, rather than starting over, on any other error of the server", async () => {

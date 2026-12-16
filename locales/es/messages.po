@@ -3964,6 +3964,10 @@ msgstr "Las notificaciones están bloqueadas para este sitio. Permítelas en la 
 msgid "Notifications are on"
 msgstr "Notificaciones activadas"
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
+msgstr "Las notificaciones requieren que el webmail esté abierto con una conexión segura (HTTPS)."
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr "Lista numerada"

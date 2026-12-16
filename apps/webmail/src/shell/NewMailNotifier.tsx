@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Id } from "@rustpost/jmap-client";
 import { useEffect, useRef, useState } from "react";
 import { jmap } from "../api.ts";
+import { MethodError } from "@rustpost/jmap-client";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { displayName } from "../mail/format.ts";
 import { jmapNewMailReader, NewMailWatcher, type Arrival } from "../mail/newMail.ts";
@@ -28,7 +29,7 @@ const MESSAGE_TAG_PREFIX = "rustpost-mail-";
  */
 export function NewMailNotifier() {
   const { t } = useLingui();
-  const { me } = useSession();
+  const { me, shell, reload } = useSession();
   const { openMessage } = useShell();
   const settings = useSettings();
   const access = useNotificationAccess();
@@ -42,10 +43,7 @@ export function NewMailNotifier() {
     if (!wanted) return;
     const watching = watchPresence();
     presence.current = watching;
-    return () => {
-      watching.stop();
-      if (presence.current === watching) presence.current = null;
-    };
+    return () => watching.stop();
   }, [wanted]);
 
   /** What this run showed and is still on screen. */
@@ -53,7 +51,7 @@ export function NewMailNotifier() {
 
   const show = (arrivals: Arrival[]) => {
     // The user is looking at the webmail: its list shows it.
-    if (presence.current ? presence.current.lookedAt() : document.visibilityState === "visible" && document.hasFocus()) return;
+    if (presence.current?.lookedAt() !== false) return;
     const keep = (notification: Notification, id: Id | null) => {
       open.add(notification);
       notification.onclose = () => open.delete(notification);
@@ -65,47 +63,50 @@ export function NewMailNotifier() {
       };
     };
     const sender = (arrival: Arrival) => displayName(arrival.from?.[0]) || t`Unknown sender`;
-    try {
-      if (arrivals.length > SEPARATE) {
-        const notification = new Notification(plural(arrivals.length, { one: "# new message", other: "# new messages" }), {
-          body: [...new Set(arrivals.map(sender))].slice(0, SEPARATE).join(", "),
-          // One per batch: a later one adds to it rather than silently taking its place.
-          tag: SUMMARY_TAG_PREFIX + arrivals[0]!.id,
-          icon: ICON,
-        });
-        keep(notification, null);
-        return;
-      }
-      for (const arrival of arrivals) {
-        const notification = new Notification(sender(arrival), {
-          body: arrival.subject?.trim() || t`(no subject)`,
-          // The same message from another page replaces this one rather than adding to it.
-          tag: MESSAGE_TAG_PREFIX + arrival.id,
-          icon: ICON,
-        });
-        keep(notification, arrival.id);
-      }
-    } catch {
-      // The browser shows none from a page (Chrome on Android wants a service worker): nothing to do.
+    // The watcher goes on if the browser refuses (Chrome on Android wants a service worker).
+    if (arrivals.length > SEPARATE) {
+      const notification = new Notification(plural(arrivals.length, { one: "# new message", other: "# new messages" }), {
+        body: [...new Set(arrivals.map(sender))].slice(0, SEPARATE).join(", "),
+        // One per batch: a later one adds to it rather than silently taking its place.
+        tag: SUMMARY_TAG_PREFIX + arrivals[0]!.id,
+        icon: ICON,
+      });
+      keep(notification, null);
+      return;
+    }
+    for (const arrival of arrivals) {
+      const notification = new Notification(sender(arrival), {
+        body: arrival.subject?.trim() || t`(no subject)`,
+        // The same message from another page replaces this one rather than adding to it.
+        tag: MESSAGE_TAG_PREFIX + arrival.id,
+        icon: ICON,
+      });
+      keep(notification, arrival.id);
     }
   };
   // What the watcher calls: the `show` of the last render, which knows the language and the shell of now.
   const showRef = useRef(show);
-  const authLostRef = useRef(authLost);
+  /** An error that says the session is gone, or belongs to another account now (signed in again in another tab). */
+  const lost = (error: unknown) => {
+    if (authLost(error)) return;
+    if (error instanceof MethodError && error.type === "accountNotFound") void reload(undefined, undefined, undefined, shell).catch(() => {});
+  };
+  const lostRef = useRef(lost);
   useEffect(() => {
     showRef.current = show;
-    authLostRef.current = authLost;
+    lostRef.current = lost;
   });
 
   const { accountId } = me;
   useEffect(() => {
-    if (!wanted || !leader) return;
+    // Only while wanted: a page holds the lock no longer than that.
+    if (!leader) return;
     const reader = jmapNewMailReader(jmap, accountId);
     const watcher = new NewMailWatcher({
       // A session that is gone is the session's business, as for every other request.
       read: (since, signal) =>
         reader(since, signal).catch((error: unknown) => {
-          authLostRef.current(error);
+          lostRef.current(error);
           throw error;
         }),
       show: (arrivals) => showRef.current(arrivals),
@@ -124,7 +125,7 @@ export function NewMailNotifier() {
       for (const notification of open) notification.close();
       open.clear();
     };
-  }, [accountId, wanted, leader, open]);
+  }, [accountId, leader, open]);
 
   return null;
 }

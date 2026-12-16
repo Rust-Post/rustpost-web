@@ -5,7 +5,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useId, useState } from "react";
-import { requestNotificationAccess, useNotificationAccess } from "../../shell/notifications.ts";
+import { requestNotificationAccess, secureContext, useNotificationAccess } from "../../shell/notifications.ts";
 import { Section } from "../Section.tsx";
 import { updateSettings, useSettings, type ReadingPane } from "../store.ts";
 
@@ -81,8 +81,10 @@ function NotificationsSection({ id }: { id: string }) {
     updateSettings({ newMailNotifications: true });
   };
 
-  const note =
-    access === "unsupported"
+  const insecure = !secureContext();
+  const note = insecure
+    ? t`Notifications need the webmail to be open over a secure (HTTPS) connection.`
+    : access === "unsupported"
       ? t`This browser cannot show notifications.`
       : access === DENIED || problem === DENIED
         ? t`Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on.`
@@ -100,7 +102,7 @@ function NotificationsSection({ id }: { id: string }) {
         control={
           <Switch
             checked={on}
-            disabled={asking || access === UNSUPPORTED || access === DENIED}
+            disabled={asking || insecure || access === UNSUPPORTED || access === DENIED}
             onChange={(event) => {
               if (event.target.checked) void turnOn();
               else updateSettings({ newMailNotifications: false });

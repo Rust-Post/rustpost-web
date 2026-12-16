@@ -51,6 +51,7 @@ export default function AppShell() {
   const [composeIntent, setComposeIntent] = useState(0);
   const pendingMessage = useRef<{ id: Id | null } | null>(null);
   const [messageIntent, setMessageIntent] = useState(0);
+  const [closeSettings, setCloseSettings] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -93,6 +94,8 @@ export default function AppShell() {
         pendingMessage.current = { id };
         setMessageIntent((count) => count + 1);
         setActive(MAIL);
+        // The message shows in Mail, not under the settings.
+        if (settings) setCloseSettings((count) => count + 1);
       },
       messageIntent,
       takeMessageIntent: () => {
@@ -102,7 +105,7 @@ export default function AppShell() {
       },
       openSettings,
     }),
-    [searchText, searchPlaceholder, active, composeIntent, messageIntent, openSettings],
+    [searchText, searchPlaceholder, active, composeIntent, messageIntent, openSettings, settings],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);
@@ -121,7 +124,7 @@ export default function AppShell() {
           </Box>
         </Box>
         <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-        <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
+        <SettingsSheet request={settings} closeRequest={closeSettings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
         <RunWatcher />
         <CryptoHost />
         <NewMailNotifier />

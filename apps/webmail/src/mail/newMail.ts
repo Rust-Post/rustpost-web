@@ -162,6 +162,8 @@ export class NewMailWatcher {
     this.#request = null;
     this.#failures = answer ? 0 : this.#failures + 1;
     const more = answer ? this.#take(answer) : false;
+    // `show` stopped, started again or asked now: that holds (rules 3 and 5).
+    if (epoch !== this.#epoch || this.#due) return;
     this.#schedule(more ? 0 : this.#intervalMs * Math.min(MAX_BACKOFF, 2 ** Math.max(0, this.#failures - 1)));
   }
 
@@ -227,7 +229,7 @@ export function jmapNewMailReader(client: JmapClient, accountId: Id): NewMailWat
       const emailState = result.get(state).state;
       let newest: string | null = null;
       if (inbox) {
-        // Read after the state: a message that comes in between moves the bound past it, and is left out rather than shown twice.
+        // Read after the state: a message that comes in between moves the bound past it and is not shown (rule 1 wins over missing one).
         const latest = client.batch();
         const query = latest.call("Email/query", { accountId, filter: { inMailbox: inbox.id }, sort: NEWEST_FIRST, limit: 1 });
         const get = latest.call("Email/get", { accountId, "#ids": query.ref(IDS), properties: ["id", "receivedAt"] });
