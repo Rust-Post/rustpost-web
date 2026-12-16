@@ -466,8 +466,12 @@ export class MockServer {
   /** As the server: both fields optional (their defaults), nothing else, and only known values. */
   #saveSpamPreferences(body: unknown): Response {
     if (!body || typeof body !== "object" || Array.isArray(body)) return problem(400, "request.invalid", "Expected an object");
-    // `accountId` names whose preferences a page showed; the server ignores it.
+    // `accountId` names whose preferences a page showed: another account's
+    // is refused, as on the server.
     const fields: Json = { ...(body as Json) };
+    if (typeof fields.accountId === "string" && fields.accountId !== this.#account().id) {
+      return problem(409, "preferences.account_changed", "The signed-in account changed");
+    }
     delete fields.accountId;
     const { sensitivity = "normal", quarantine = true, ...rest } = fields;
     if (Object.keys(rest).length > 0) return problem(400, "request.invalid", "Unknown field");

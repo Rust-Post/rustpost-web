@@ -57,7 +57,8 @@ describe("junk email settings", () => {
     expect(server.spamPreferences).toEqual({ sensitivity: "high", quarantine: false });
     const sent = puts(view);
     expect(sent).toHaveLength(1);
-    expect(JSON.parse(String(sent[0]![1]!.body))).toEqual({ sensitivity: "high", quarantine: false });
+    // With the account the page was loaded for, which the server checks.
+    expect(JSON.parse(String(sent[0]![1]!.body))).toEqual({ sensitivity: "high", quarantine: false, accountId: expect.any(String) });
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
     // Another page and back: the page reads what the server holds.
     await user.click(within(dialog).getByRole("button", { name: "Rules" }));

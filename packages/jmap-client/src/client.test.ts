@@ -406,13 +406,13 @@ describe("SpamPreferencesApi", () => {
     expect(init?.method).toBe("GET");
   });
 
-  it("reads whose preferences the answer holds, and never sends it", async () => {
+  it("reads whose preferences the answer holds, and sends it back for the server to check", async () => {
     const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => json({ ...(init.body ? JSON.parse(String(init.body)) : { sensitivity: "low", quarantine: true }), accountId: "acc1" }));
     const api = new SpamPreferencesApi({ fetch });
     const read = await api.get();
     expect(read).toEqual({ sensitivity: "low", quarantine: true, accountId: "acc1" });
     await api.put(read);
-    expect(JSON.parse(String(fetch.mock.calls[1]![1]!.body))).toEqual({ sensitivity: "low", quarantine: true });
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]!.body))).toEqual({ sensitivity: "low", quarantine: true, accountId: "acc1" });
   });
 
   it("saves with PUT, the CSRF header and a JSON body of both fields only", async () => {

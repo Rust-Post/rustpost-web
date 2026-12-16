@@ -14,7 +14,11 @@ export interface SpamPreferences {
   sensitivity: SpamSensitivity;
   /** False: messages that would be held in quarantine go to Junk instead. */
   quarantine: boolean;
-  /** Read-only, in answers: the account these preferences belong to (never sent). */
+  /**
+   * In answers, the account these preferences belong to; in a save, the
+   * account the page was loaded for, which the server checks (409
+   * `preferences.account_changed` when another sign-in replaced it).
+   */
   accountId?: string;
 }
 
@@ -46,9 +50,15 @@ export class SpamPreferencesApi {
     return spamPreferencesFrom(await this.#http.get<unknown>("/api/spam/preferences", signal));
   }
 
-  /** Saves both preferences; resolves to what the server stored. 400 `request.invalid` for a value it does not know. */
+  /**
+   * Saves both preferences; resolves to what the server stored. 400
+   * `request.invalid` for a value it does not know; 409
+   * `preferences.account_changed` when `accountId` is not the signed-in
+   * account.
+   */
   async put(preferences: SpamPreferences, signal?: AbortSignal): Promise<SpamPreferences> {
     const body: SpamPreferences = { sensitivity: preferences.sensitivity, quarantine: preferences.quarantine };
+    if (preferences.accountId !== undefined) body.accountId = preferences.accountId;
     return spamPreferencesFrom(await this.#http.put<unknown>("/api/spam/preferences", body, signal));
   }
 }

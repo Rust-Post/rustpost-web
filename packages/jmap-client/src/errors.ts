@@ -12,6 +12,7 @@ export type ProblemCode =
   | "oauth.invalid_redirect_uri"
   | "oauth.client_unreachable"
   | "oauth.account_changed"
+  | "preferences.account_changed"
   | (string & {});
 
 /** RFC 9457 problem document, as sent by the server outside JMAP. */

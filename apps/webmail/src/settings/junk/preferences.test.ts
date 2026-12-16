@@ -1,4 +1,4 @@
-import type { SpamPreferences } from "@rustpost/jmap-client";
+import { ProblemError, type SpamPreferences } from "@rustpost/jmap-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../test/deferred.ts";
 import { isDirty, PreferencesController, REQUEST_TIME_LIMIT_MS, shownPreferences } from "./preferences.ts";
@@ -33,6 +33,25 @@ afterEach(() => {
 });
 
 describe("PreferencesController", () => {
+  it("names the account it was loaded for in a save, and stops when the server says it changed", async () => {
+    const { controller, gets, puts } = setup();
+    controller.load();
+    gets[0]!.resolve({ ...NORMAL, accountId: "A" });
+    await settle();
+    controller.change(HIGH);
+    const saving = controller.save();
+    expect(puts[0]!.sent).toEqual({ ...HIGH, accountId: "A" });
+    puts[0]!.reject(new ProblemError(409, { code: "preferences.account_changed", title: "The signed-in account changed" }));
+    expect(await saving).toBe("failed");
+    const state = controller.getState();
+    expect(state.load).toBe("other");
+    expect(state.saved).toBeNull();
+    expect(state.draft).toBeNull();
+    // Nothing more is loaded or saved for the old account.
+    controller.load();
+    expect(gets).toHaveLength(1);
+  });
+
   it("drops the answer of a load sent before a save, which holds what the server had before it", async () => {
     const { controller, gets, puts } = setup();
     controller.load();

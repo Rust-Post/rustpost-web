@@ -521,8 +521,12 @@ describe("mock server: spam preferences", () => {
     const first = (await (await send(server, "GET"))!.json()) as { accountId: string };
     // Answers name the account they belong to (web-api.md "Spam preferences").
     expect(first).toEqual({ sensitivity: "normal", quarantine: true, accountId: expect.any(String) });
-    // A PUT may carry it back; the server ignores it.
-    const saved = await send(server, "PUT", { sensitivity: "high", quarantine: false, accountId: "someone-else" });
+    // A PUT may carry it back; another account's is refused, as on the
+    // server, and changes nothing.
+    const refused = await send(server, "PUT", { sensitivity: "low", quarantine: true, accountId: "someone-else" });
+    expect(refused!.status).toBe(409);
+    expect(await refused!.json()).toMatchObject({ code: "preferences.account_changed" });
+    const saved = await send(server, "PUT", { sensitivity: "high", quarantine: false, accountId: first.accountId });
     expect(saved!.status).toBe(200);
     expect(await saved!.json()).toEqual({ sensitivity: "high", quarantine: false, accountId: first.accountId });
     expect(await (await send(server, "GET"))!.json()).toEqual({ sensitivity: "high", quarantine: false, accountId: first.accountId });

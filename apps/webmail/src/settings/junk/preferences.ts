@@ -1,4 +1,4 @@
-import type { SpamPreferences } from "@rustpost/jmap-client";
+import { ProblemError, type SpamPreferences } from "@rustpost/jmap-client";
 
 /** The two requests of the page, as the controller sees them (SpamPreferencesApi, or a fake in tests). */
 export interface PreferencesIo {
@@ -147,7 +147,11 @@ export class PreferencesController {
     this.#loading = null;
     this.#set({ saving: true, saveFailed: false });
     try {
-      const answer = await this.#request(new AbortController(), (signal) => this.#io.put(sent, signal));
+      // The account the page was loaded for: the server refuses the save
+      // if another sign-in replaced it (rule 7).
+      const account = this.#account ?? this.#state.saved?.accountId;
+      const body = account === undefined ? sent : { ...sent, accountId: account };
+      const answer = await this.#request(new AbortController(), (signal) => this.#io.put(body, signal));
       // dispose() aborts the save, so an answer never comes here after it.
       // The user may have changed the choice again meanwhile: that one stays to be saved (rule 1).
       if (this.#foreign(answer)) {
@@ -159,6 +163,10 @@ export class PreferencesController {
       return SAVED;
     } catch (error) {
       if (this.#disposed) return NONE;
+      if (error instanceof ProblemError && error.code === "preferences.account_changed") {
+        this.#set({ saving: false, load: OTHER, saved: null, draft: null, error: null });
+        return FAILED;
+      }
       this.#set({ saving: false, saveFailed: true, error });
       return FAILED;
     }
