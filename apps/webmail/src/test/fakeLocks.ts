@@ -29,8 +29,8 @@ export function fakeLocks() {
               setTimeout(() => reject(new DOMException("stolen", "AbortError")), 0);
             },
           });
+          // The callback runs even if the lock was stolen meanwhile (Web Locks 4.4).
           setTimeout(() => {
-            if (done) return;
             void Promise.resolve(callback()).then(() => {
               if (holders.get(name)?.id === id) {
                 holders.delete(name);

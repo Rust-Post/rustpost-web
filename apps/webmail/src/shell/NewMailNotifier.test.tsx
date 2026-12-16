@@ -167,8 +167,8 @@ describe("new mail notifier", () => {
     const user = userEvent.setup();
     const view = renderApp({ signedIn: true, server });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    // The watcher's first read asks for the Inbox's newest message.
-    await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(true));
+    // The watcher's first read: the Inbox's newest message, or what changed since the page before left off.
+    await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => (name === "Email/query" && args.limit === 1) || name === "Email/changes")).toBe(true));
     // And has its answer: until then a nudge waits for the next tick.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
     return { user, focus, ...view };
@@ -219,6 +219,8 @@ describe("new mail notifier", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await screen.findByLabelText("Username");
     expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
+    // The next sign-in starts afresh.
+    expect(localStorage.getItem("rustpost.new-mail.point.A7c2f9d1")).toBeNull();
   });
 
   it("hands a session that is gone to the sign-in, as every other request does", async () => {
@@ -330,6 +332,40 @@ describe("new mail notifier", () => {
     expect(firstRead()).toBe(false);
     other.leave();
     await waitFor(() => expect(firstRead()).toBe(true));
+  });
+
+  it("keeps its desktop notification on screen when another page takes the job over", async () => {
+    const { server } = await watching();
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    navigator.locks.request("rustpost.new-mail.A7c2f9d1", { steal: true }, () => new Promise<void>(() => {})).catch(() => {});
+    await settle();
+    expect(FakeNotification.shown[0]!.close).not.toHaveBeenCalled();
+  });
+
+  it("leaves where it stands for the page that takes over, and forgets it when turned off", async () => {
+    const { server } = await watching();
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    const point = JSON.parse(localStorage.getItem("rustpost.new-mail.point.A7c2f9d1")!) as { since: string; shown: string[] };
+    expect(point.shown).toContain(FakeNotification.shown[0]!.options.tag!.replace("rustpost-mail-", ""));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false, newMailSound: false }));
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "rustpost.settings" })));
+    expect(localStorage.getItem("rustpost.new-mail.point.A7c2f9d1")).toBeNull();
+  });
+
+  it("goes on from where the page before it left off", async () => {
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: "e1", bound: 0, shown: [], at: Date.now() }));
+    const { server } = await watching();
+    // No first state of its own: it asks for what changed since the page before.
+    expect(jmapCalls(server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(false);
+    expect(jmapCalls(server).find(([name]) => name === "Email/changes")?.[1]).toMatchObject({ sinceState: "e1" });
+  });
+
+  it("starts afresh from a saved point it cannot read", async () => {
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: 5, bound: 0, shown: [], at: Date.now() }));
+    const { server } = await watching();
+    expect(jmapCalls(server).some(([name]) => name === "Email/changes")).toBe(false);
   });
 
   it("does not watch when sound and desktop notifications are off", async () => {

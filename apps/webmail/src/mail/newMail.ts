@@ -8,15 +8,17 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  * Rules, checked by newMail.model.test.ts:
  *
  * 1. Only a message that came into the Inbox after watching started is
- *    shown: it was created after the state this run read first, it is in the
+ *    shown: it was created after the state this run started from (its first
+ *    answer, or where the watcher before it left off, see 6), it is in the
  *    Inbox, unread, not a draft and not junk when the answer that names it was
  *    made, and it was received after the newest message the Inbox had then
- *    (after watching started, by this page's clock, if that one is dated later)
+ *    (after this watcher started, by this page's clock, if that one is dated later)
  *    and less than a day before watching started (for an empty Inbox).
  *    Mail that was there before, mail that existed elsewhere and is moved into
  *    the Inbox, and mail imported with an old date (an IMAP migration) are
  *    never shown.
- * 2. A message is shown at most once by this watcher.
+ * 2. A message is shown at most once by this watcher, and by the watchers
+ *    that hand over to it (6).
  * 3. After `stop`, nothing is shown, not even from an answer to a request sent
  *    before; `start` begins a new run with its own first state (rule 1), so
  *    nothing that arrived while stopped is shown.
@@ -28,7 +30,22 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  *    flight. While running there is always a request in flight or one due,
  *    whatever `show` does. After failures in a row the next request waits
  *    longer, up to `MAX_BACKOFF` intervals.
+ * 6. A run that starts where another left off (`resume`, saved by `save`
+ *    within `resumeMs`) goes on from its state and its bound, and shows none of
+ *    what it showed: a watcher that takes over from another in another page
+ *    misses nothing and repeats nothing. The caller forgets the saved point
+ *    when the user turns watching off, so that rule 3 holds then.
  */
+
+/** Where a run stands, for the watcher that takes over (rule 6). */
+export interface WatchPoint {
+  since: string;
+  bound: number;
+  /** The last messages shown, newest last. */
+  shown: Id[];
+  /** When it was saved, by the clock of the page that saved it. */
+  at: number;
+}
 
 /** A new message, as shown. */
 export interface Arrival {
@@ -63,7 +80,14 @@ export interface NewMailWatcherOptions {
   timeoutMs?: number;
   /** This page's clock, in ms. */
   now?: () => number;
+  /** Where the watcher before this one left off, if one did (rule 6). */
+  resume?: () => WatchPoint | null;
+  /** Called with where this run stands after each answer it takes, or null when it has no state to go on from (rule 6). */
+  save?: (point: WatchPoint | null) => void;
 }
+
+/** How many shown ids a saved point keeps. */
+const KEEP_SHOWN = 50;
 
 /** How old mail may be, when the Inbox was empty as watching started (rule 1). */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -105,13 +129,25 @@ export class NewMailWatcher {
     return this.#running;
   }
 
+  /** How recent a saved point must be to go on from it: two polls and a time limit. */
+  get #resumeMs(): number {
+    return 2 * this.#intervalMs + this.#timeoutMs;
+  }
+
   start(): void {
     if (this.#running) return;
     this.#running = true;
-    this.#since = null;
     this.#failures = 0;
     this.#startedAt = (this.#options.now ?? Date.now)();
-    this.#bound = this.#startedAt - MAX_AGE_MS;
+    const point = this.#options.resume?.() ?? null;
+    // What the page before showed is read with every answer (#take).
+    if (point && this.#startedAt - point.at <= this.#resumeMs) {
+      this.#since = point.since;
+      this.#bound = point.bound;
+    } else {
+      this.#since = null;
+      this.#bound = this.#startedAt - MAX_AGE_MS;
+    }
     this.#schedule(0);
   }
 
@@ -162,9 +198,25 @@ export class NewMailWatcher {
     this.#request = null;
     this.#failures = answer ? 0 : this.#failures + 1;
     const more = answer ? this.#take(answer) : false;
+    if (answer && epoch === this.#epoch) this.#save();
     // `show` stopped, started again or asked now: that holds (rules 3 and 5).
     if (epoch !== this.#epoch || this.#due) return;
     this.#schedule(more ? 0 : this.#intervalMs * Math.min(MAX_BACKOFF, 2 ** Math.max(0, this.#failures - 1)));
+  }
+
+  #save(): void {
+    if (!this.#options.save) return;
+    // Lost: the next watcher starts afresh as this one does (rule 4).
+    if (this.#since === null) {
+      this.#options.save(null);
+      return;
+    }
+    this.#options.save({
+      since: this.#since,
+      bound: this.#bound,
+      shown: [...this.#shown].slice(-KEEP_SHOWN),
+      at: (this.#options.now ?? Date.now)(),
+    });
   }
 
   /** Applies the answer to the request from `#since`. Returns whether to ask again at once. */
@@ -180,6 +232,8 @@ export class NewMailWatcher {
         return false;
       case "changes": {
         this.#since = answer.state;
+        // What a watcher in another page showed meanwhile, before this one took over (rule 2).
+        for (const id of this.#options.resume?.()?.shown ?? []) this.#shown.add(id);
         const { inbox } = answer;
         const arrivals = answer.created
           .filter(

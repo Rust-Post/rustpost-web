@@ -70,7 +70,19 @@ class World {
     this.events.push({ label, run });
   }
 
+  /** Pages whose next request the browser refuses. */
+  readonly refuse = new Set<number>();
+  /** Pages the browser refused: they want, and may neither hold nor wait. */
+  readonly refused = new Set<number>();
+
   request(page: number, name: string, options: { steal?: boolean; signal?: AbortSignal }, callback: () => Promise<void> | void): Promise<unknown> {
+    if (++this.requestsThisStep > 20) this.fail(`rule 5: page ${page} asks without end`);
+    if (this.refuse.delete(page)) {
+      this.refused.add(page);
+      this.log(`  page ${page} requests ${name}: refused`);
+      return Promise.reject(new DOMException("blocked", "SecurityError"));
+    }
+    this.refused.delete(page);
     return new Promise((resolve, reject) => {
       const req: Req = { seq: ++this.seq, page, name, callback, resolve, reject, state: "queued", stolen: false };
       this.allReqs.set(req.seq, page);
@@ -100,13 +112,14 @@ class World {
   grant(req: Req) {
     this.holder.set(req.name, req);
     req.state = "granted";
+    // The callback runs even if the lock was stolen meanwhile (Web Locks 4.4).
     this.later(`#${req.seq} runs its callback`, () => {
-      if (req.state !== "granted") return;
-      req.state = "running";
+      if (req.state === "granted") req.state = "running";
       void Promise.resolve(req.callback()).then(() =>
         this.later(`#${req.seq} releases`, () => {
           if (this.holder.get(req.name) === req) this.holder.delete(req.name);
           if (req.state === "running") req.state = "done";
+          // A stolen lock was released by the steal: its end changes nothing.
           req.resolve(undefined);
           this.pump(req.name);
         }),
@@ -165,7 +178,7 @@ class World {
       }
       await this.deliver(0);
     }
-    for (const name of new Set(this.wants.filter((want): want is string => want !== null))) {
+    for (const name of new Set(this.wants.filter((want, i): want is string => want !== null && !this.refused.has(i)))) {
       const holders = this.pages.filter((page, i) => page.held && this.wants[i] === name).length;
       if (holders !== 1) this.fail(`rule 2: ${holders} pages hold ${name} with every event delivered`);
       const held = this.holder.get(name);
@@ -183,11 +196,18 @@ class World {
         if (this.holder.get(name)?.page === page) this.fail(`rule 4: page ${page} is in line for ${name}, which it holds`);
       }
     }
-    if (claimer !== null && this.wants[claimer] !== null && !this.pages[claimer]!.held) this.fail(`rule 3: page ${claimer} claimed and does not hold`);
+    if (claimer !== null && this.wants[claimer] !== null && !this.refused.has(claimer) && !this.pages[claimer]!.held) this.fail(`rule 3: page ${claimer} claimed and does not hold`);
+    // Refused: not in line (the line check above), and holding only a lock it held before.
+    this.pages.forEach((page, i) => {
+      if (this.refused.has(i) && page.held && this.holder.get(this.wants[i] ?? "")?.page !== i) this.fail(`rule 5: page ${i} says it holds after the browser refused it`);
+    });
   }
+
+  requestsThisStep = 0;
 
   async step() {
     this.steps++;
+    this.requestsThisStep = 0;
     const r = this.next();
     const i = Math.floor(this.next() * this.pages.length);
     const page = this.pages[i]!;
@@ -203,7 +223,12 @@ class World {
     } else if (r < 0.32) {
       this.log(`page ${i} claims`);
       page.claim();
-      claimer = i;
+      // A claim the browser refused promises nothing (rule 5).
+      claimer = this.refused.has(i) ? null : i;
+    } else if (r < 0.37 && this.next() < 0.2) {
+      // The browser refuses this page's next request (blocked storage): it must not ask again and again.
+      this.log(`page ${i}: the browser refuses its next request`);
+      this.refuse.add(i);
     } else if (r < 0.36) {
       this.log(`page ${i} stops`);
       this.wants[i] = null;

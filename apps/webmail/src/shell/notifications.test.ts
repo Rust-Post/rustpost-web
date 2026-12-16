@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installFakeLocks } from "../test/fakeLocks.ts";
+import { Leadership } from "./leadership.ts";
 import { useLeader, useLookedAt } from "./notifications.ts";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -96,6 +97,22 @@ describe("useLeader", () => {
   });
 });
 
+describe("useLeader, turning alerts on", () => {
+  it("takes the job over when alerts are turned on in the page the user looks at, while another page holds it", async () => {
+    const fake = installFakeLocks();
+    try {
+      const other = renderHook(() => useLeader("job", false));
+      await waitFor(() => expect(other.result.current).toBe(true));
+      const page = renderHook(({ name }: { name: string | null }) => useLeader(name, true), { initialProps: { name: null as string | null } });
+      page.rerender({ name: "job" });
+      await waitFor(() => expect(page.result.current).toBe(true));
+      expect(other.result.current).toBe(false);
+    } finally {
+      fake.remove();
+    }
+  });
+});
+
 describe("useLookedAt", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -113,5 +130,21 @@ describe("useLookedAt", () => {
     act(() => document.dispatchEvent(new Event("visibilitychange")));
     expect(page.result.current).toBe(false);
     hidden.mockRestore();
+  });
+});
+
+describe("Leadership, when the browser refuses", () => {
+  it("does not ask again and again", async () => {
+    let calls = 0;
+    const leadership = new Leadership({
+      request: () => {
+        if (++calls > 100) throw new Error("asks without end");
+        return Promise.reject(new DOMException("blocked", "SecurityError"));
+      },
+    });
+    leadership.want("job");
+    await tick();
+    expect(calls).toBe(1);
+    expect(leadership.held).toBe(false);
   });
 });

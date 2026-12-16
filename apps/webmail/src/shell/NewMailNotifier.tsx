@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { jmap } from "../api.ts";
 import { useAuthLost, useSession } from "../auth/session.tsx";
 import { displayName } from "../mail/format.ts";
-import { jmapNewMailReader, NewMailWatcher, type Arrival } from "../mail/newMail.ts";
+import { jmapNewMailReader, NewMailWatcher, type Arrival, type WatchPoint } from "../mail/newMail.ts";
 import { useSettings } from "../settings/store.ts";
 import { playChime, prepareChime } from "./chime.ts";
 import { chooseAlerts } from "./newMailAlerts.ts";
@@ -17,17 +17,40 @@ import { useToast } from "./toasts.tsx";
 const SEPARATE = 3;
 const ICON = "/icon-192.png";
 const LOCK_PREFIX = "rustpost.new-mail.";
+/** localStorage: where the watching page left off, for the page that takes over (newMail.ts rule 6). */
+const POINT_PREFIX = "rustpost.new-mail.point.";
 const SUMMARY_TAG_PREFIX = "rustpost-new-mail-";
 const MESSAGE_TAG_PREFIX = "rustpost-mail-";
+
+function readPoint(key: string): WatchPoint | null {
+  try {
+    const saved = localStorage.getItem(key);
+    const point = saved === null ? null : (JSON.parse(saved) as WatchPoint | null);
+    return point && typeof point.since === "string" && typeof point.bound === "number" && typeof point.at === "number" && Array.isArray(point.shown) ? point : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePoint(key: string, point: WatchPoint | null): void {
+  try {
+    if (point) localStorage.setItem(key, JSON.stringify(point));
+    else localStorage.removeItem(key);
+  } catch {
+    // Not kept: the next page starts afresh.
+  }
+}
 
 /**
  * New mail alerts (settings: Mail, Notifications): a chime, a notice in the
  * page and desktop notifications. One page of the browser per account
  * watches, whatever module is open and whether or not it is in view: the page
  * the user looks at, or looked at last (useLeader), so that only it alerts,
- * once per batch, as `chooseAlerts` says. A click on a desktop notification
+ * once per batch, as `chooseAlerts` says; the page that takes over goes on
+ * from where the one before left off. A click on a desktop notification
  * brings the page to the front with the message open. What it showed is
- * closed when it stops: turned off, signed out, another account.
+ * closed when alerts are turned off, on sign-out and for another account,
+ * not when another page takes over.
  */
 export function NewMailNotifier() {
   const { t } = useLingui();
@@ -120,11 +143,30 @@ export function NewMailNotifier() {
   // The chime may sound once the user did something on this page (and again after the browser suspended it).
   useEffect(() => (sound ? prepareChime() : undefined), [sound]);
 
+  // Turned off, or gone (signed out, another account): what was shown goes, and the next run starts afresh (newMail.ts rule 3).
+  const pointKey = POINT_PREFIX + accountId;
+  useEffect(() => {
+    if (enabled) return;
+    for (const notification of open) notification.close();
+    open.clear();
+    writePoint(pointKey, null);
+  }, [enabled, open, pointKey]);
+  useEffect(
+    () => () => {
+      for (const notification of open) notification.close();
+      open.clear();
+      writePoint(pointKey, null);
+    },
+    [open, pointKey],
+  );
+
   useEffect(() => {
     // Only while enabled: a page holds the lock no longer than that.
     if (!leader) return;
     const reader = jmapNewMailReader(jmap, accountId);
     const watcher = new NewMailWatcher({
+      resume: () => readPoint(pointKey),
+      save: (point) => writePoint(pointKey, point),
       // A session that is gone is the session's business, as for every other request.
       read: (since, signal) =>
         reader(since, signal).catch((error: unknown) => {
@@ -143,11 +185,8 @@ export function NewMailNotifier() {
     return () => {
       window.removeEventListener("online", check);
       watcher.stop();
-      // Nothing of this run stays on screen: the user turned it off, signed out or switched accounts.
-      for (const notification of open) notification.close();
-      open.clear();
     };
-  }, [accountId, leader, open]);
+  }, [accountId, leader, pointKey]);
 
   return null;
 }

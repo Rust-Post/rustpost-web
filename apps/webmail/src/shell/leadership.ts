@@ -15,6 +15,8 @@
  *    the holder lets go, some waiting page gets it.
  * 3. `claim` makes this page the holder, at once if the browser allows.
  * 4. `want(null)` and `stop` let go of the lock and leave the line.
+ * 5. When the browser refuses a request (not a steal), the page asks no
+ *    more: it does not wait, and a lock it held before stays held.
  */
 
 export interface LockGrant {
@@ -28,6 +30,8 @@ export class Leadership {
   #held = false;
   /** Bumped by every request this page makes: an answer to an earlier one is stale. */
   #round = 0;
+  /** The request whose grant this page holds, while it holds one. */
+  #heldRound: number | null = null;
   #waiting: AbortController | null = null;
   #release: (() => void) | null = null;
   readonly #listeners = new Set<() => void>();
@@ -74,6 +78,9 @@ export class Leadership {
   #request(steal: boolean): void {
     const name = this.#name!;
     const round = ++this.#round;
+    // A steal takes the lock from whoever holds it, this page too: the grant held before ends with it.
+    const before = this.#heldRound;
+    if (steal) this.#heldRound = null;
     // A wait in line before gives way to this request.
     this.#waiting?.abort();
     const waiting = steal ? null : new AbortController();
@@ -83,15 +90,24 @@ export class Leadership {
     this.#locks
       .request(name, steal ? { steal: true } : { signal: waiting!.signal }, () => {
         if (round !== this.#round) return;
+        this.#heldRound = round;
         this.#release = release;
         this.#set(true);
         return kept;
       })
       .then(
         () => {},
-        () => {
-          // Given up (a later request, or letting go), or taken from this page.
-          if (round !== this.#round) return;
+        (error: unknown) => {
+          const taken = error instanceof DOMException && error.name === "AbortError";
+          // Refused: asking again would only be refused again, and a lock held before is still held (rule 5).
+          if (!taken) {
+            if (round === this.#round && this.#heldRound === null) this.#heldRound = before;
+            return;
+          }
+          // Taken from this page: the lock it holds, or the one it just asked for and may not have heard of yet.
+          // Any other AbortError is a wait this page gave up itself.
+          if (round !== this.#heldRound && round !== this.#round) return;
+          this.#heldRound = null;
           this.#release = null;
           this.#set(false);
           // Back in line (rule 2).
@@ -102,6 +118,7 @@ export class Leadership {
 
   #letGo(): void {
     this.#round++;
+    this.#heldRound = null;
     this.#waiting?.abort();
     this.#waiting = null;
     this.#release?.();

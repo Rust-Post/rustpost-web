@@ -2,14 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, arrivingEmail } from "../mock/data.ts";
 import { JmapClient } from "@rustpost/jmap-client";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
-import { jmapNewMailReader, NewMailWatcher, type Arrival, type Created, type NewMailAnswer, type NewMailWatcherOptions } from "./newMail.ts";
+import { jmapNewMailReader, NewMailWatcher, type Arrival, type Created, type NewMailAnswer, type NewMailWatcherOptions, type WatchPoint } from "./newMail.ts";
 
 const NOW = Date.parse("2026-12-15T12:00:00Z");
 
 /** A watcher on a hand-driven clock; `answers` answer its reads in order. */
-function watcher(read: NewMailWatcherOptions["read"], onShow: (arrivals: Arrival[]) => void = () => {}) {
+function watcher(
+  read: NewMailWatcherOptions["read"],
+  onShow: (arrivals: Arrival[]) => void = () => {},
+  extra: Partial<NewMailWatcherOptions> = {},
+  /** Shared by watchers of several pages. */
+  clock = { now: NOW },
+) {
   const shown: Arrival[][] = [];
-  let now = NOW;
   const timers: { at: number; run: () => void; done: boolean }[] = [];
   const instance = new NewMailWatcher({
     read,
@@ -17,11 +22,12 @@ function watcher(read: NewMailWatcherOptions["read"], onShow: (arrivals: Arrival
       shown.push(arrivals);
       onShow(arrivals);
     },
-    now: () => now,
+    now: () => clock.now,
+    ...extra,
     intervalMs: 30_000,
     timeoutMs: 20_000,
     setTimer: (run, ms) => {
-      const timer = { at: now + ms, run, done: false };
+      const timer = { at: clock.now + ms, run, done: false };
       timers.push(timer);
       return () => {
         timer.done = true;
@@ -29,16 +35,16 @@ function watcher(read: NewMailWatcherOptions["read"], onShow: (arrivals: Arrival
     },
   });
   const advance = async (ms: number) => {
-    const until = now + ms;
+    const until = clock.now + ms;
     for (;;) {
       const due = timers.filter((timer) => !timer.done && timer.at <= until).sort((a, b) => a.at - b.at)[0];
       if (!due) break;
-      now = Math.max(now, due.at);
+      clock.now = Math.max(clock.now, due.at);
       due.done = true;
       due.run();
       for (let i = 0; i < 10; i++) await Promise.resolve();
     }
-    now = until;
+    clock.now = until;
   };
   /** Polls and requests due, not yet run. */
   const due = () => timers.filter((timer) => !timer.done);
@@ -238,6 +244,53 @@ describe("NewMailWatcher", () => {
     expect(read).toHaveBeenCalledTimes(2);
     await advance(30_000);
     expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it("goes on from where the watcher of another page left off, missing nothing and repeating nothing", async () => {
+    let point: WatchPoint | null = null;
+    const answers: NewMailAnswer[] = [
+      { kind: "start", state: "1", newest: null },
+      { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [created("A")] },
+      // The page that takes over asks from 2: B came after the first page's last answer; A again, as a server may.
+      { kind: "changes", state: "3", hasMore: false, inbox: "inbox", created: [created("A"), created("B", { receivedAt: new Date(NOW + 2000).toISOString() })] },
+    ];
+    const read = vi.fn(async (_since: string | null, _signal: AbortSignal) => answers.shift()!);
+    // Two pages: the same clock, the same store.
+    const handOver = { resume: () => point, save: (saved: WatchPoint | null) => void (point = saved) };
+    const clock = { now: NOW };
+    const first = watcher(read, undefined, handOver, clock);
+    const second = watcher(read, undefined, handOver, clock);
+    first.instance.start();
+    await first.advance(0);
+    await first.advance(30_000);
+    expect(first.shown.flat().map((arrival) => arrival.id)).toEqual(["A"]);
+    first.instance.stop();
+    second.instance.start();
+    await second.advance(0);
+    expect(read.mock.calls.map(([since]) => since)).toEqual([null, "1", "2"]);
+    expect(second.shown.flat().map((arrival) => arrival.id)).toEqual(["B"]);
+  });
+
+  it("starts afresh rather than from a point saved too long ago", async () => {
+    const point: WatchPoint = { since: "5", bound: 0, shown: [], at: NOW - 81_000 };
+    const read = vi.fn(async (_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => ({ kind: "start", state: "9", newest: null }));
+    const { instance, advance } = watcher(read, undefined, { resume: () => point, save: () => {} });
+    instance.start();
+    await advance(0);
+    expect(read.mock.calls[0]![0]).toBeNull();
+  });
+
+  it("saves no point to go on from once the server lost its state", async () => {
+    const saved: (WatchPoint | null)[] = [];
+    const answers: NewMailAnswer[] = [{ kind: "start", state: "1", newest: null }, { kind: "lost" }];
+    const { instance, advance } = watcher(async () => answers.shift() ?? { kind: "start", state: "2", newest: null }, undefined, {
+      resume: () => null,
+      save: (point) => void saved.push(point),
+    });
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    expect(saved.map((point) => point?.since ?? null)).toEqual(["1", null, "2"]);
   });
 
   it("goes on after its time limit when the request never answers, and ignores the late answer", async () => {
