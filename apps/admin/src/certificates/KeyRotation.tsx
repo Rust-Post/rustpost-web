@@ -81,7 +81,7 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
       startIcon={<DeleteOutlineIcon />}
       onClick={() => {
         // A new dialog starts without the error of the last attempt.
-        if (failure?.action === "discardKey") controller.dismissFailure();
+        controller.dismissFailure("discardKey");
         if (next?.tlsa) setDiscarding({ tlsa: next.tlsa });
       }}
       // Both name the key by its TLSA record; without one the server refuses.
@@ -243,7 +243,7 @@ export function KeyRotation({ tls, state, controller }: { tls: TlsState; state: 
           </li>
         </Box>
       )}
-      {failure && !discarding ? <FailureAlert error={failure.error} onClose={controller.dismissFailure} sx={{ mt: 2 }} /> : null}
+      {failure && !discarding ? <FailureAlert error={failure.error} onClose={() => controller.dismissFailure(failure.action)} sx={{ mt: 2 }} /> : null}
       <ConfirmDialog
         open={discarding !== null}
         title={t`Discard the new key?`}

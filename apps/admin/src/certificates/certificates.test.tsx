@@ -1591,3 +1591,232 @@ describe("server f21170a", () => {
     expect(lastBody(fetchMock, "PUT", "/api/admin/tls/upload")).toMatchObject({ confirmKeyChange: true });
   });
 });
+
+describe("review of 1234df2", () => {
+  const settings = () => within(region("Automatic certificate (ACME)")).getByRole("form", { name: "Automatic certificate settings" });
+  const refresh = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(refreshButton());
+    await waitFor(() => expect(refreshButton()).toBeEnabled());
+  };
+
+  it("doesn't clear an upload's failure when a later state confirms a lost ACME save (review D1)", async () => {
+    let lose = true;
+    let failReads = false;
+    const { user, server } = await open(undefined, (url, init) => {
+      if (failReads && url === "/api/admin/tls" && (init.method ?? "GET") === "GET") return problem(503, "server.error");
+      if (!lose || !url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+      lose = false;
+      return (async () => {
+        await server.handle(url, init);
+        return problem(502, "server.unavailable");
+      })() as unknown as Response;
+    });
+    const form = settings();
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    failReads = true;
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("The server had a problem.");
+    await waitFor(() => expect(server.tls.acme!.contact).toBe("mailto:mine@rustpost.test"));
+    failReads = false;
+    // The administrator turns to the upload; the server refuses the certificate.
+    const upload = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(upload).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\nexpired\n-----END CERTIFICATE-----");
+    await fill(user, within(upload).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nSAME\n-----END PRIVATE KEY-----");
+    await user.click(within(upload).getByRole("button", { name: "Upload certificate" }));
+    expect(await within(upload).findByRole("alert")).toHaveTextContent("The server refused the certificate.");
+    // The read after the refusal confirms the lost ACME save.
+    await waitFor(() => expect(within(form).queryByRole("alert")).not.toBeInTheDocument());
+    // The upload's refusal must still be shown.
+    expect(within(upload).getByRole("alert")).toHaveTextContent("The server refused the certificate.");
+  });
+
+  it("lets the upload go after a too-large file replaced a pending read (review D2)", async () => {
+    const { user } = await open();
+    const form = within(region("Upload a certificate")).getByRole("form", { name: "Upload a certificate" });
+    await fill(user, within(form).getByLabelText("Private key (PEM)"), "-----BEGIN PRIVATE KEY-----\nSAME\n-----END PRIVATE KEY-----");
+    await fill(user, within(form).getByLabelText("Certificate chain (PEM)"), "-----BEGIN CERTIFICATE-----\nA\n-----END CERTIFICATE-----");
+    let finish: (text: string) => void = () => {};
+    const slow = new File(["x"], "a.pem", { type: "text/plain" });
+    Object.defineProperty(slow, "text", { value: () => new Promise<string>((resolve) => (finish = resolve)) });
+    const input = () => form.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!;
+    await user.upload(input(), slow);
+    const big = new File(["x"], "big.pem", { type: "text/plain" });
+    Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 });
+    await user.upload(input(), big);
+    expect(within(form).getByText("This file is too large to be a PEM file.")).toBeInTheDocument();
+    finish("-----BEGIN CERTIFICATE-----\nB\n-----END CERTIFICATE-----");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // No read is on its way any more: the upload can go.
+    expect(within(form).getByRole("button", { name: "Upload certificate" })).toBeEnabled();
+  });
+
+  it("offers Keep editing only from a state read after the refusal (review D3)", async () => {
+    let holdReads = false;
+    const held: (() => void)[] = [];
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!holdReads || url !== "/api/admin/tls" || (init.method ?? "GET") !== "GET") return null;
+      return new Promise<Response>((resolve) => held.push(() => void server.handle(url, init).then((r) => resolve(r!)))) as unknown as Response;
+    });
+    const form = settings();
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    // Another administrator saves (epoch moves); the page reads it.
+    server.tls.acme!.directory = LETS_ENCRYPT_STAGING;
+    await refresh(user);
+    // And saves again before this administrator saves.
+    server.tls.acme!.directory = "https://third.example.net/directory";
+    holdReads = true;
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    const alert = await within(form).findByText(/Another administrator changed these settings/);
+    const box = alert.closest<HTMLElement>(".MuiAlert-root")!;
+    // The read after the refusal hasn't answered yet.
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    expect(box).not.toHaveTextContent("staging");
+    expect(within(box).queryByRole("button", { name: "Keep editing" })).not.toBeInTheDocument();
+  });
+
+  it("keeps edits made after a lost save that the server confirms later (review D5, M3)", async () => {
+    let lose = true;
+    let pendingSave: (() => Promise<void>) | null = null;
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!lose || !url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+      lose = false;
+      // Aborted/lost: reaches the server only later.
+      pendingSave = async () => void (await server.handle(url, init));
+      return problem(502, "server.unavailable");
+    });
+    const form = settings();
+    const contact = () => within(form).getByLabelText("Contact address (optional)");
+    await fill(user, contact(), "mine@rustpost.test");
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("The server had a problem.");
+    await refresh(user);
+    await fill(user, contact(), "later@rustpost.test");
+    await pendingSave!();
+    await refresh(user);
+    expect(contact()).toHaveValue("later@rustpost.test");
+  });
+
+  it("doesn't take a lost save as confirmed while the settings' epoch hasn't moved (review M2)", async () => {
+    let lose = true;
+    const { user } = await open(undefined, (url, init) => {
+      if (!lose || !url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+      lose = false;
+      // Lost before it reached the server: nothing changed there.
+      return problem(502, "server.unavailable");
+    });
+    const form = settings();
+    const contact = () => within(form).getByLabelText("Contact address (optional)");
+    // An edit, then back to the saved value: the form now equals the server's settings.
+    await fill(user, contact(), "other@rustpost.test");
+    await fill(user, contact(), "postmaster@rustpost.test");
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("The server had a problem.");
+    await refresh(user);
+    // Same values, same epoch: nothing confirms that save.
+    expect(within(form).getByRole("alert")).toHaveTextContent("The server had a problem.");
+  });
+
+  it("never takes a refused save as confirmed by a later state with the same values (review M7)", async () => {
+    let refuse = true;
+    const { user, server } = await open(undefined, (url, init) => {
+      if (!refuse || !url.endsWith("/api/admin/tls/acme") || init.method !== "PUT") return null;
+      refuse = false;
+      return problem(422, "acme.terms");
+    });
+    const form = settings();
+    await fill(user, within(form).getByLabelText("Contact address (optional)"), "mine@rustpost.test");
+    await user.click(within(form).getByRole("button", { name: "Save settings" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Accept the authority's terms of service to go on.");
+    // Another administrator saves exactly those values.
+    server.tls.acme!.contact = "mailto:mine@rustpost.test";
+    await refresh(user);
+    expect(within(form).getByRole("alert")).toHaveTextContent("Accept the authority's terms of service to go on.");
+  });
+});
+
+describe("review of 1234df2: the overview", () => {
+  it("waits a minute after a failed first read, measured from the failure (review D4)", async () => {
+    const NOW = Date.parse("2026-12-11T12:00:00Z");
+    const DAY = 86_400_000;
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    let reads = 0;
+    let fail: () => void = () => {};
+    const view = renderApp({
+      signedInAs: ADMIN,
+      path: "/",
+      intercept: (url) => {
+        if (url !== "/api/admin/tls") return null;
+        reads += 1;
+        if (reads > 1) return null;
+        return new Promise<Response>((resolve) => (fail = () => resolve(problem(503, "server.unavailable")))) as unknown as Response;
+      },
+    });
+    view.server.tls.managedByFile();
+    view.server.tls.certificate!.notAfter = new Date(NOW + 10 * DAY).toISOString();
+    await screen.findByText("Version");
+    await waitFor(() => expect(reads).toBe(1));
+    // The first read fails 59 s after the page opened.
+    await act(async () => {
+      vi.advanceTimersByTime(59_000);
+    });
+    await act(async () => {
+      fail();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(reads).toBe(1);
+    // One second after the failure.
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(reads).toBe(1);
+    // A minute after the failure, it reads again.
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(reads).toBe(2);
+  });
+
+  it("times the next try from the failure of the try before, not from the first one (review D4)", async () => {
+    const NOW = Date.parse("2026-12-11T12:00:00Z");
+    const DAY = 86_400_000;
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    let reads = 0;
+    let fail: () => void = () => {};
+    const view = renderApp({
+      signedInAs: ADMIN,
+      path: "/",
+      intercept: (url) => {
+        if (url !== "/api/admin/tls") return null;
+        reads += 1;
+        if (reads === 1) return problem(503, "server.unavailable");
+        if (reads > 2) return null;
+        return new Promise<Response>((resolve) => (fail = () => resolve(problem(503, "server.unavailable")))) as unknown as Response;
+      },
+    });
+    view.server.tls.managedByFile();
+    view.server.tls.certificate!.notAfter = new Date(NOW + 10 * DAY).toISOString();
+    await screen.findByText("Version");
+    await waitFor(() => expect(reads).toBe(1));
+    const advance = async (ms: number) => {
+      await act(async () => {
+        vi.advanceTimersByTime(ms);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    };
+    // The first read failed at once; a minute later, the second one starts.
+    await advance(60_000);
+    expect(reads).toBe(2);
+    // It fails 30 s later, so the next try waits two minutes from then.
+    await advance(30_000);
+    await act(async () => {
+      fail();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await advance(90_000);
+    expect(reads).toBe(2);
+    await advance(60_000);
+    expect(reads).toBe(3);
+  });
+});

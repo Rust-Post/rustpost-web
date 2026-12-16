@@ -51,6 +51,8 @@ function PemField({
     if (!file) return;
     const ticket = ++reads.current;
     if (file.size > MAX_FILE_BYTES) {
+      // This choice replaces a read on its way: that one no longer counts.
+      onReading(false);
       setFileError(t`This file is too large to be a PEM file.`);
       return;
     }
@@ -176,7 +178,7 @@ export function UploadSection({ tls, state, controller }: { tls: TlsState; state
           chooseLabel={t`Read the key from a file`}
           onReading={keyReading}
         />
-        {failure && !confirming ? <FailureAlert error={failure} onClose={controller.dismissFailure} /> : null}
+        {failure && !confirming ? <FailureAlert error={failure} onClose={() => controller.dismissFailure("upload")} /> : null}
         <Box>
           <Button
             type="submit"

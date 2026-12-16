@@ -134,7 +134,7 @@ function Certificates() {
           {tlsProblem(state.loadError, i18n, intl, false)}
         </Alert>
       ) : null}
-      {tls && hiddenFailure(tls, state) ? <FailureAlert error={state.failure!.error} onClose={controller.dismissFailure} sx={{ mb: 2 }} /> : null}
+      {tls && hiddenFailure(tls, state) ? <FailureAlert error={state.failure!.error} onClose={() => controller.dismissFailure(state.failure!.action)} sx={{ mb: 2 }} /> : null}
       {!tls ? (
         state.loadError ? null : (
           <Surface title={t`Served certificate`} padded>

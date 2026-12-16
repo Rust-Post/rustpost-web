@@ -38,8 +38,8 @@ import type { AcmeSettings, Preflight, TlsState } from "../api/tls.ts";
  *    renewal asked for waits for it; every minute while a staged key waits
  *    for DNS (the server looks its record up when the state is read); for
  *    a minute after saving the ACME settings, or after a save whose outcome
- *    is unknown, every few seconds until the order shows (the server may
- *    answer before its worker has started it); for a minute after a new
+ *    is unknown, every few seconds until a state read after the save shows
+ *    the order (the server may answer before its worker has started it); for a minute after a new
  *    certificate shows as stored but not served yet (pendingGeneration),
  *    every few seconds until it is served; otherwise not at all. A hidden page is not polled; it reads at once
  *    when it is shown again while there is something to follow. A read
@@ -334,10 +334,13 @@ export class TlsController {
   };
 
   cancelKeyChange = (): void => {
-    this.#set({ keyChange: null, failure: null });
+    // The dialog's failure is the upload's; another action's failure stays.
+    this.#set({ keyChange: null, failure: this.#state.failure?.action === "upload" ? null : this.#state.failure });
   };
 
-  dismissFailure = (): void => {
+  /** Clears the failure of this action only: a failure of another action stays shown. */
+  dismissFailure = (action: ActionKind): void => {
+    if (this.#state.failure?.action !== action) return;
     this.#set({ failure: null });
   };
 

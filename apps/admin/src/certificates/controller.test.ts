@@ -588,7 +588,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
         confirmable = null;
         if (!stopped) {
           ask = null;
-          failureExpected = null;
+          // The dialog's failure is the upload's; another action's stays.
+          if (failureExpected === "upload") failureExpected = null;
         }
       } else if (action === 7) {
         trace.push(`t=${now} user stages/switches/discards a key`);
@@ -606,9 +607,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
         // Rule 7: no more reads than following the server needs.
         if (readsSent > before && expectedDelay(state.tls, now, follow) === null) violations.push("rule 7: read on showing the page with nothing to follow");
       } else {
-        trace.push(`t=${now} user dismisses the failure`);
-        controller.dismissFailure();
-        if (!stopped) failureExpected = null;
+        // The alert of one action: another action's failure stays.
+        const kind = random.pick<Mutation["kind"]>(["acme", "renew", "upload", "stageKey", "switchKey", "discardKey"]);
+        trace.push(`t=${now} user dismisses the failure of ${kind}`);
+        controller.dismissFailure(kind);
+        if (!stopped && failureExpected === kind) failureExpected = null;
       }
     } else if (!stopped && random.chance(0.3)) {
       trace.push(`t=${now} page closes`);

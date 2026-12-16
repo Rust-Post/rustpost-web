@@ -24,6 +24,7 @@ import Typography from "@mui/material/Typography";
 import { ProblemError } from "@rustpost/jmap-client";
 import { MONO_STACK } from "@rustpost/ui";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { problemCode } from "../api/http.ts";
 import { formErrors } from "../api/problems.ts";
 import {
   LETS_ENCRYPT,
@@ -375,7 +376,7 @@ function AcmeStatusView({ tls, state, controller }: SectionProps) {
           )}
         </Typography>
       </Box>
-      {state.failure?.action === "renew" && <FailureAlert error={state.failure.error} onClose={controller.dismissFailure} sx={{ mt: 2 }} />}
+      {state.failure?.action === "renew" && <FailureAlert error={state.failure.error} onClose={() => controller.dismissFailure("renew")} sx={{ mt: 2 }} />}
     </Box>
   );
 }
@@ -391,12 +392,12 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
   const saving = state.busy === "acme";
   const failure = state.failure?.action === "acme" ? state.failure.error : null;
   // A save whose outcome is unknown (its answer lost): what it sent, to check against the next state.
+  const [refusedOn, setRefusedOn] = useState<{ tls: TlsState | null } | null>(null);
   const [uncertain, setUncertain] = useState<{ sent: AcmeForm; epoch: number | null; withEab: boolean } | null>(null);
   // Only that save can be confirmed by a state, and only one without an EAB key:
   // the state doesn't show which key is stored.
   const landed =
     uncertain !== null &&
-    !saving &&
     (tls.settingsEpoch ?? null) !== uncertain.epoch &&
     !uncertain.withEab &&
     sameAsSaved(uncertain.sent, tls) &&
@@ -409,7 +410,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     setConfirmed((count) => count + 1);
   }
   useEffect(() => {
-    if (confirmed > 0) controller.dismissFailure();
+    // Only the failure of that save: another action's failure stays shown.
+    if (confirmed > 0) controller.dismissFailure("acme");
   }, [confirmed, controller]);
   // Settings another administrator saved meanwhile: the server refused this save.
   const changedElsewhere = draft !== null && failure instanceof ProblemError && failure.code === "tls.settings_changed";
@@ -440,7 +442,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     });
     setErrors({});
     // The server's verdict was about the values before this edit.
-    if (failure) controller.dismissFailure();
+    if (failure) controller.dismissFailure("acme");
   };
   const toggle = (name: string, on: boolean) =>
     update({ ticked: on ? [...form.ticked.filter((other) => other !== name), name] : form.ticked.filter((other) => other !== name) }, { ticksAuto: false });
@@ -462,16 +464,17 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     }
   }
 
-  // The settings saved now have been read since the refusal (their epoch moved).
-  const fresh = draft !== null && (tls.settingsEpoch ?? null) !== draft.epoch;
+  // The settings saved now have been read since the refusal: a state newer than
+  // the one shown when the server refused, with another epoch.
+  const fresh = draft !== null && refusedOn !== null && tls !== refusedOn.tls && (tls.settingsEpoch ?? null) !== draft.epoch;
   const discardChanges = () => {
     setDraft(null);
-    controller.dismissFailure();
+    controller.dismissFailure("acme");
   };
   /** Keeps the edits over the settings saved now, with their epoch. */
   const keepEditing = () => {
     setDraft((now) => (now ? { ...now, snapshot: savedSettings(tls), epoch: tls.settingsEpoch ?? null, review: true } : now));
-    controller.dismissFailure();
+    controller.dismissFailure("acme");
   };
   const savedNow = savedSettings(tls);
   const savedDirectory = savedNow.directory ?? t`none`;
@@ -492,6 +495,8 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
     const sent = form;
     const outcome = await controller.run({ kind: "acme", settings: { ...checked.settings, expectedEpoch } });
     const failed = controller.getState().failure;
+    // The state shown when the server refused: Keep editing waits for a newer one.
+    setRefusedOn(failed?.action === "acme" && problemCode(failed.error) === "tls.settings_changed" ? { tls: controller.getState().tls } : null);
     setUncertain(
       outcome === "failed" && failed?.action === "acme" && outcomeUnknown(failed.error)
         ? { sent, epoch: expectedEpoch, withEab: checked.settings.eab !== null }
@@ -770,7 +775,7 @@ function AcmeSettingsForm({ tls, state, controller, onSaved }: SectionProps & { 
           <Trans>Your changes are kept over the settings saved now. Review them, then save again.</Trans>
         </Alert>
       )}
-      {failure && server.form && !changedElsewhere ? <FailureAlert error={failure} onClose={controller.dismissFailure} sx={{ mb: 2 }} /> : null}
+      {failure && server.form && !changedElsewhere ? <FailureAlert error={failure} onClose={() => controller.dismissFailure("acme")} sx={{ mb: 2 }} /> : null}
       <Button
         type="submit"
         variant="contained"

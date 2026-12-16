@@ -110,26 +110,29 @@ function CertificateExpiry() {
   const current = data && certificate ? expiryLevel(certificate, now, data) : NO_ALERT;
   const attempts = useRef(0);
   const lastAttempt = useRef(0);
+  /** When the read that failed failed (the clock of `now` may be up to a minute old). */
+  const failedAt = useRef<number | null>(null);
   useEffect(() => {
-    if (loading || document.visibilityState === "hidden") return;
+    if (loading) return;
+    const at = Date.now();
+    if (!loadError) failedAt.current = null;
+    else failedAt.current ??= at;
+    if (document.visibilityState === "hidden") return;
     // A failed first read is tried again too; until one succeeds, nothing shows.
     if (!data && !loadError) return;
-    if (loadError && lastAttempt.current === 0) {
-      lastAttempt.current = now;
-      return;
-    }
     let wait: number | null = null;
     if (loadError) wait = Math.min(2 ** attempts.current, 30) * 60_000;
-    else if (current !== confirmed) wait = now - lastAttempt.current >= 60_000 ? 0 : null;
+    else if (current !== confirmed) wait = at - lastAttempt.current >= 60_000 ? 0 : null;
     else if (confirmed !== "ok") wait = Math.min(5 * 2 ** attempts.current, 30) * 60_000;
     if (wait === null) {
       if (confirmed === "ok" && current === "ok") attempts.current = 0;
       return;
     }
-    const since = loadError ? lastAttempt.current : wait === 0 ? 0 : read.at;
-    if (now - since >= wait) {
+    const since = loadError ? (failedAt.current ?? at) : wait === 0 ? 0 : read.at;
+    if (at - since >= wait) {
       attempts.current += 1;
-      lastAttempt.current = now;
+      lastAttempt.current = at;
+      failedAt.current = null;
       reload();
     }
   }, [data, loadError, loading, now, current, confirmed, read.at, reload]);
