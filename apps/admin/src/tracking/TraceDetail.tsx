@@ -15,6 +15,7 @@ import { useLoad } from "../components/useLoad.ts";
 import { formatBytes, formatRelative } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { useToast } from "../shell/toasts.tsx";
+import { EngineTraceView } from "../antispam/engine/EngineTraceView.tsx";
 import { Reply, Timeline, VerdictDetails } from "./Timeline.tsx";
 import { formatMoment, formatScore } from "./format.ts";
 import { DirectionLabel, Ltr, OutcomeBadge, statusMeaning } from "./status.tsx";
@@ -209,6 +210,14 @@ function TraceDetail({ id }: { id: string }) {
           <Divider />
           <Section title={<Trans>Spam filter</Trans>}>
             <VerdictDetails verdict={loneVerdict} />
+          </Section>
+        </>
+      )}
+      {trace.verdict?.engine && (
+        <>
+          <Divider />
+          <Section title={<Trans>Content filter</Trans>}>
+            <EngineTraceView engine={trace.verdict.engine} />
           </Section>
         </>
       )}

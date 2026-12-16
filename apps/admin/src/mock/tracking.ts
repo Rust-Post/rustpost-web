@@ -847,6 +847,96 @@ const FILTERED: [minutesAgo: number, scenario: Scenario][] = [
   [705, inboundScriptError],
 ];
 
+/** The content filter's part of a trace (`verdict.engine`), for two recipients that fare differently. */
+function engineVerdict(recipients: [string, string], shadow: boolean): Verdict["engine"] {
+  const signals = [
+    { rule: "URL_LOOKALIKE", analyzer: "urls", category: "phishing", score: 3, explanation: "a link goes to a domain that imitates paypal.com", evidence: ["https://paypa1-secure.example/…"], durationMs: 0.4 },
+    { rule: "URL_HREF_MISMATCH", analyzer: "urls", category: "phishing", score: 2, explanation: "a link shows one address and goes to another", durationMs: 0.1 },
+    { rule: "CREDENTIAL_REQUEST", analyzer: "heuristics", category: "content", score: 1.5, explanation: "the text asks for a password", durationMs: 0.3 },
+    { rule: "URL_ENCODED_HOST", analyzer: "urls", category: "url", score: 1, explanation: "a link hides its host in percent encoding", durationMs: 0.1, suppressed: "group" },
+    { rule: "BAYES_SPAM", analyzer: "bayes", category: "bayes", score: 3.6, explanation: "the Bayesian classifier rates it spam (98%)", durationMs: 1.2 },
+  ];
+  const policy = (quarantine: number | null) => ({ junkThreshold: 5, rejectThreshold: 12, quarantineThreshold: quarantine, contentReject: false });
+  const decision = (disposition: string, quarantine: number | null) => ({ disposition, reason: "score", authScore: 1, contentScore: 10.1, total: 11.1, policy: policy(quarantine) });
+  const categories = { phishing: 5, content: 1.5, bayes: 3.6 };
+  return {
+    mode: shadow ? "shadow" : "native",
+    observe: false,
+    plan: { primary: "native", shadow: shadow ? "rspamd" : null, tempfail: false, rspamd_failed: false },
+    elapsedMs: 18.4,
+    truncated: false,
+    rspamdScore: shadow ? 6.2 : null,
+    analyzers: [
+      { analyzer: "heuristics", status: { status: "ok" }, durationMs: 0.9, facts: null },
+      { analyzer: "urls", status: { status: "ok" }, durationMs: 0.7, facts: null },
+      { analyzer: "url-lists", status: { status: "timeout" }, durationMs: 3000, facts: null },
+      { analyzer: "bayes", status: { status: "ok" }, durationMs: 1.2, facts: { probability: 0.98, scope: "domain" } },
+      ...(shadow ? [{ analyzer: "rspamd", status: { status: "ok" }, durationMs: 41.5, facts: { score: 6.2, requiredScore: 15, action: "add header" } }] : []),
+    ],
+    signals,
+    recipients: [
+      {
+        rcpt: recipients[0],
+        disposition: "quarantine",
+        decision: decision("quarantine", 9),
+        contentScore: 10.1,
+        positive: 10.1,
+        negative: 0,
+        categories,
+        ...(shadow ? { shadow: { side: "rspamd", disposition: "junk", total: 7.2, contentScore: 6.2, signals: [{ rule: "RSPAMD_SCORE", analyzer: "rspamd", category: "rspamd", score: 6.2, explanation: "Rspamd's score for the message", durationMs: 41.5 }] } } : {}),
+      },
+      { rcpt: recipients[1], disposition: "junk", decision: decision("junk", null), contentScore: 10.1, positive: 10.1, negative: 0, categories },
+    ],
+    disagreements: shadow ? [0] : [],
+  };
+}
+
+/** Phishing the content filter held for one recipient and sent to Junk for the other, who opted out of quarantine. */
+function inboundQuarantined({ n, at, now }: Seed): Trace {
+  const suspect = pick(SUSPECTS, n);
+  const recipients: [string, string] = [pick(LOCALS, n), pick(LOCALS, n + 1)];
+  const verdict: Verdict = {
+    action: "accept",
+    reason: null,
+    score: 1,
+    tests: [{ name: "NO_DKIM", score: 1 }],
+    spf: { result: "pass", domain: suspect.domain },
+    dkim: [],
+    dmarc: { result: "none", domain: suspect.domain, policy: "none" },
+    dnsbl: null,
+    engine: engineVerdict(recipients, n % 2 === 0),
+  };
+  return base(
+    { n, at, now },
+    "inbound",
+    {
+      status: "junk",
+      sender: `billing@${suspect.domain}`,
+      recipients,
+      subject: "Your account is limited",
+      spamScore: 11.1,
+      client: { ip: suspect.ip, helo: suspect.helo, tls: true },
+      verdict,
+      deliveries: [
+        { recipient: recipients[0], status: "quarantined", reply: "250 2.0.0 message accepted", nextAttemptAt: null },
+        { recipient: recipients[1], status: "junk", reply: "250 2.0.0 message accepted", nextAttemptAt: null },
+      ],
+      events: [
+        { time: iso(at), kind: "received", recipient: null, clientIp: suspect.ip, helo: suspect.helo, tls: true },
+        { time: iso(at + 1000), kind: "filtered", recipient: null, action: "junk", score: 11.1 },
+        { time: iso(at + 1000), kind: "quarantined", recipient: recipients[0] },
+        { time: iso(at + 1000), kind: "delivered", recipient: recipients[1], mailbox: "junk" },
+      ],
+    },
+  );
+}
+
+/** Traces of the content filter, after the DANE ones. */
+const CONTENT: [minutesAgo: number, scenario: Scenario][] = [
+  [714, inboundQuarantined],
+  [716, inboundQuarantined],
+];
+
 /** DANE traces, after the mail-filter ones and with their own numbers like them. */
 const DANE: [minutesAgo: number, scenario: Scenario][] = [[712, outboundDaneFailed]];
 
@@ -904,6 +994,7 @@ export function buildTraces(now: number): Trace[] {
   const traces = RECENT.map(([minutes, scenario], n) => scenario({ n, at: now - minutes * MINUTE - 17_000, now }));
   traces.push(...FILTERED.map(([minutes, scenario], index) => scenario({ n: 900 + index, at: now - minutes * MINUTE - 17_000, now })));
   traces.push(...DANE.map(([minutes, scenario], index) => scenario({ n: 950 + index, at: now - minutes * MINUTE - 17_000, now })));
+  traces.push(...CONTENT.map(([minutes, scenario], index) => scenario({ n: 960 + index, at: now - minutes * MINUTE - 17_000, now })));
   for (let index = 0; index < HISTORY_COUNT; index += 1) {
     const age = 12 * HOUR + (29.5 * DAY - 12 * HOUR) * (index / (HISTORY_COUNT - 1)) ** 1.4;
     const n = RECENT.length + index;

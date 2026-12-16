@@ -1,3 +1,4 @@
+import type { EngineTrace } from "./engine.ts";
 import { request } from "./http.ts";
 
 /**
@@ -6,11 +7,14 @@ import { request } from "./http.ts";
  */
 
 export type TraceDirection = "inbound" | "outbound";
-/** `discarded`: every recipient's mail filter discarded or refused the message (docs/sieve.md 3.9). */
-export type TraceStatus = "delivered" | "junk" | "rejected" | "deferred" | "queued" | "bounced" | "discarded";
+/**
+ * `discarded`: every recipient's mail filter discarded or refused the message (docs/sieve.md 3.9).
+ * `quarantined`: the content filter holds it (docs/spam-engine.md 6).
+ */
+export type TraceStatus = "delivered" | "junk" | "quarantined" | "rejected" | "deferred" | "queued" | "bounced" | "discarded";
 
 export const TRACE_DIRECTIONS: readonly TraceDirection[] = ["inbound", "outbound"];
-export const TRACE_STATUSES: readonly TraceStatus[] = ["delivered", "junk", "rejected", "deferred", "queued", "bounced", "discarded"];
+export const TRACE_STATUSES: readonly TraceStatus[] = ["delivered", "junk", "quarantined", "rejected", "deferred", "queued", "bounced", "discarded"];
 
 export interface TraceSummary {
   /** 32 hex digits. */
@@ -66,6 +70,8 @@ export interface Verdict {
   dmarc: { result: string; domain: string; policy: string } | null;
   /** The blocklist zone that lists the client, or null. */
   dnsbl: string | null;
+  /** The content filter's part: analyzers, signals, each recipient's decision (docs/spam-engine.md 6). */
+  engine?: EngineTrace | null;
 }
 
 interface EventBase {
@@ -84,6 +90,8 @@ export type TraceEvent =
   | (EventBase & { kind: "delivered"; mailbox: string; path?: string | null })
   | (EventBase & { kind: "rejected"; stage: string; reason: string; reply: string })
   | (EventBase & { kind: "deferred"; reply: string })
+  /** The content filter holds the message for this recipient. */
+  | (EventBase & { kind: "quarantined" })
   | (EventBase & { kind: "submitted"; account: string; source: string; clientIp: string | null; tls: boolean })
   | (EventBase & { kind: "queued"; queueId: string })
   | (EventBase & {

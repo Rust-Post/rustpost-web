@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import BlockIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweepOutlined";
+import GppMaybeIcon from "@mui/icons-material/GppMaybeOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmptyOutlined";
@@ -30,6 +31,7 @@ interface Info {
 export const STATUSES: Record<string, Info> = {
   delivered: { label: msg`Delivered`, icon: CheckCircleOutlineIcon, tone: "success" },
   junk: { label: msg`Junk`, icon: ReportIcon, tone: "warning" },
+  quarantined: { label: msg`Quarantined`, icon: GppMaybeIcon, tone: "warning" },
   rejected: { label: msg`Rejected`, icon: BlockIcon, tone: "error" },
   deferred: { label: msg`Deferred`, icon: ScheduleIcon, tone: "warning" },
   queued: { label: msg`Queued`, icon: HourglassEmptyIcon, tone: "neutral" },
@@ -44,6 +46,7 @@ const STATUS_MEANINGS: Record<string, { inbound?: MessageDescriptor; outbound?: 
     outbound: msg`The receiving servers accepted the message for every recipient.`,
   },
   junk: { inbound: msg`The message was delivered to the Junk folder.` },
+  quarantined: { inbound: msg`The content filter holds the message in quarantine; an administrator can release it or delete it.` },
   rejected: { inbound: msg`This server refused the message; the sender's server tells the sender.` },
   deferred: {
     inbound: msg`This server couldn't take the message for now. The sending server will try again.`,

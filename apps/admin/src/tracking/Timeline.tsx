@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import BlockIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import FilterAltIcon from "@mui/icons-material/FilterAltOutlined";
+import GppMaybeIcon from "@mui/icons-material/GppMaybeOutlined";
 import ForwardIcon from "@mui/icons-material/ForwardOutlined";
 import AutoReplyIcon from "@mui/icons-material/ReplyAllOutlined";
 import ForwardToInboxIcon from "@mui/icons-material/ForwardToInboxOutlined";
@@ -555,6 +556,21 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
         ),
       };
     }
+    case "quarantined":
+      return {
+        icon: GppMaybeIcon,
+        tone: "warning",
+        title: (
+          <Trans>
+            Held in quarantine for <Ltr>{recipient}</Ltr>.
+          </Trans>
+        ),
+        body: (
+          <Detail>
+            <Trans>It isn't delivered until an administrator releases it from the Quarantine page; otherwise it is deleted when it expires.</Trans>
+          </Detail>
+        ),
+      };
     case "deferred":
       return {
         icon: ScheduleIcon,
