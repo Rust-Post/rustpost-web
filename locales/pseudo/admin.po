@@ -5972,6 +5972,10 @@ msgstr ""
 msgid "The server can't write its configuration file <0>{configPath}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The server could not read how users' moves into and out of Junk reached the other learners, so some of them may not have been told. Check the server log."
+msgstr ""
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The server doesn't know this analyzer."
 msgstr ""

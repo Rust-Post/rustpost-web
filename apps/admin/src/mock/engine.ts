@@ -1095,6 +1095,7 @@ export class MockEngine {
       pendingFeedback: 3,
       // Every learner took every event: nothing to show.
       learners: [],
+      learnersUnavailable: false,
     };
   }
 

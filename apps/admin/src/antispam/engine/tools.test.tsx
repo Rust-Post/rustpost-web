@@ -91,27 +91,44 @@ describe("classifiers", () => {
 });
 
 describe("feedback to the other learners", () => {
-  /** The mock's Bayes numbers with these learners. */
-  const withLearners = (learners: unknown[]) => (url: string) => {
+  /** Bayes numbers with these learner fields (left out when undefined, as an older server does). */
+  const withLearners = (learners: unknown[] | null | undefined, learnersUnavailable?: boolean) => (url: string) => {
     if (new URL(url, "http://x").pathname !== `${API}/bayes`) return null;
-    return new Response(
-      JSON.stringify({
-        kinds: [{ kind: "global", scopes: 1, spam: 420, ham: 980, lastTrained: null }],
-        top: [],
-        tokens: 31200,
-        pendingFeedback: 0,
-        learners,
-      }),
-      { headers: { "Content-Type": "application/json" } },
-    );
+    const stats = { kinds: [{ kind: "global", scopes: 1, spam: 420, ham: 980, lastTrained: null }], top: [], tokens: 31200, pendingFeedback: 0 };
+    return new Response(JSON.stringify({ ...stats, learners, learnersUnavailable }), { headers: { "Content-Type": "application/json" } });
   };
+  /** The Bayes section, once its numbers are shown. */
+  const bayesSection = async () => (await screen.findByRole("table", { name: "Learned messages by scope" })).closest<HTMLElement>("section")!;
+  const UNREADABLE = /could not read how users' moves into and out of Junk reached the other learners/;
 
   it("shows nothing when every learner took every move", async () => {
-    renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers", intercept: withLearners([]) });
-    const scopes = await screen.findByRole("table", { name: "Learned messages by scope" });
-    const section = scopes.closest<HTMLElement>("section")!;
-    expect(within(section).queryByRole("table", { name: "Feedback to the other learners" })).not.toBeInTheDocument();
+    renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers", intercept: withLearners([], false) });
+    const section = await bayesSection();
+    expect(within(section).queryByRole("region", { name: "Feedback to the other learners" })).not.toBeInTheDocument();
     expect(within(section).queryByText(/Some user feedback never reached/)).not.toBeInTheDocument();
+    expect(within(section).queryByText(UNREADABLE)).not.toBeInTheDocument();
+  });
+
+  it("shows nothing for an older server that does not report the learners", async () => {
+    renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers", intercept: withLearners(undefined) });
+    const section = await bayesSection();
+    expect(within(section).queryByRole("region", { name: "Feedback to the other learners" })).not.toBeInTheDocument();
+    expect(within(section).queryByText(UNREADABLE)).not.toBeInTheDocument();
+  });
+
+  // Either signal alone is enough: the flag, or a null list.
+  it.each([
+    ["the flag and a null list", null, true],
+    ["a null list only", null, undefined],
+    ["the flag only", [], true],
+  ] as const)("says when the server could not read the learners' counts (%s), which is not the same as all well", async (_, list, flag) => {
+    renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers", intercept: withLearners(list === null ? null : [], flag) });
+    const section = await bayesSection();
+    const learners = within(section).getByRole("region", { name: "Feedback to the other learners" });
+    expect(within(learners).getByText(UNREADABLE)).toHaveTextContent("Check the server log.");
+    expect(within(learners).queryByRole("table")).not.toBeInTheDocument();
+    // The Bayes numbers still show.
+    expect(within(section).getByRole("table", { name: "Learned messages by scope" })).toHaveTextContent("420");
   });
 
   it("lists the learners that needed telling again, by name, with their counts", async () => {

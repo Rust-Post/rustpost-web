@@ -44,11 +44,15 @@ export interface BayesStats {
   tokens: number;
   pendingFeedback: number;
   /**
-   * Learners told of user feedback that had to be told again (cluster-wide;
-   * only learners with something to show; empty when all is well). Older
-   * servers leave it out.
+   * Learners told of user feedback that had to be told again (cluster-wide).
+   * Only learners with something to show are listed: empty means nothing is
+   * waiting to be told again and nothing was given up. Null when the server
+   * could not read these counts (`learnersUnavailable`). Older servers leave
+   * both fields out, which reads as empty.
    */
-  learners?: LearnerStatus[];
+  learners?: LearnerStatus[] | null;
+  /** The counts above could not be read: some feedback may not have reached the learners. */
+  learnersUnavailable?: boolean;
 }
 
 export type TrainLabel = "spam" | "ham";

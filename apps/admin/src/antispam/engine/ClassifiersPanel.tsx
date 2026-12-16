@@ -156,7 +156,7 @@ function BayesNumbers({ stats }: { stats: BayesStats }) {
           </TableContainer>
         </>
       )}
-      <Learners learners={stats.learners ?? []} />
+      <Learners learners={stats.learners} unavailable={stats.learnersUnavailable === true || stats.learners === null} />
     </>
   );
 }
@@ -170,13 +170,30 @@ const LEARNER_NAMES: Record<string, MessageDescriptor> = {
 
 /**
  * Whether users' moves into and out of Junk reached the other learners.
- * Only learners that had to be told again are listed; when every one took
- * everything, nothing is shown.
+ * Only learners that had to be told again are listed; when nothing waits
+ * and nothing was given up (or an older server says nothing), nothing is
+ * shown. When the server could not read these counts, that is said: it is
+ * not the same as all being well.
  */
-function Learners({ learners }: { learners: readonly LearnerStatus[] }) {
+function Learners({ learners, unavailable }: { learners: readonly LearnerStatus[] | null | undefined; unavailable: boolean }) {
   const { t, i18n } = useLingui();
   const { intl } = useLocale();
-  if (learners.length === 0) return null;
+  if (unavailable) {
+    return (
+      <Box component="section" aria-label={t`Feedback to the other learners`} sx={{ mt: 2.5 }}>
+        <Typography variant="subtitle2" component="h3" sx={{ mb: 0.5 }}>
+          <Trans>Feedback to the other learners</Trans>
+        </Typography>
+        <Alert severity="warning" role="status">
+          <Trans>
+            The server could not read how users' moves into and out of Junk reached the other learners, so some of them may not have been told. Check
+            the server log.
+          </Trans>
+        </Alert>
+      </Box>
+    );
+  }
+  if (!learners || learners.length === 0) return null;
   const n = (value: number) => formatNumber(value, intl);
   const name = (learner: string) => (LEARNER_NAMES[learner] ? i18n._(LEARNER_NAMES[learner]!) : learner);
   const lost = learners.filter((learner) => learner.givenUp > 0).map((learner) => name(learner.learner));
