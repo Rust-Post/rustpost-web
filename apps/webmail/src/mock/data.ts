@@ -127,6 +127,8 @@ interface Spec {
   unread?: boolean;
   flagged?: boolean;
   draft?: boolean;
+  /** Category keywords the server's classifier would set (lower case, as the server stores them). */
+  keywords?: string[];
   attachments?: string[];
   inline?: { blob: string; cid: string }[];
 }
@@ -215,22 +217,22 @@ function phishingHtml(): string {
 
 const SPECS: Spec[] = [
   // Inbox: today
-  { mailbox: "inbox", from: people.lucia, cc: [people.ana], subject: "Revisión del contrato de hosting 2027", ago: 12, unread: true, flagged: true, attachments: ["Bx1a7f"], text: "Hola,\n\nTe adjunto la factura de noviembre y el borrador del contrato para 2027. ¿Podemos revisarlo el jueves a las 10:00?\n\nLos cambios principales:\n- Ampliamos el almacenamiento a 4 TB.\n- El SLA pasa a 99,95 %.\n- Precio congelado durante 12 meses.\n\nUn saludo,\nLucía" },
-  { mailbox: "inbox", from: people.github, subject: "[rustpost/server] Fix IMAP IDLE timeout handling (#482)", ago: 38, unread: true, text: "Kenji Watanabe pushed 2 commits.\n\n  a1f9c3e  Reset IDLE timer on any client activity\n  7bd2e10  Add regression test for 29-minute timeout\n\nView it on the forge: https://forge.example/rustpost/server/pull/482\n\nYou are receiving this because you were mentioned." },
-  { mailbox: "inbox", from: people.news, subject: "Issue 612: async closures, faster builds and mail at scale", ago: 95, unread: true, html: newsletterHtml() },
-  { mailbox: "inbox", from: people.priya, to: [ME, people.daniel], subject: "Q3 report: numbers for the board", ago: m(3), flagged: true, attachments: ["Bq3r9c", "Bc4h2t"], text: "Hi both,\n\nAttached is the Q3 report with the traffic chart. Highlights:\n\n• Revenue up 18% quarter over quarter\n• Churn down to 2.1%\n• Support tickets per customer down a third\n\nCan you sanity-check the chart before Friday? The board deck locks on Monday.\n\nThanks,\nPriya" },
+  { mailbox: "inbox", from: people.lucia, cc: [people.ana], subject: "Revisión del contrato de hosting 2027", ago: 12, unread: true, flagged: true, keywords: ["rp-work", "rp-invoices", "rp-actionrequired"], attachments: ["Bx1a7f"], text: "Hola,\n\nTe adjunto la factura de noviembre y el borrador del contrato para 2027. ¿Podemos revisarlo el jueves a las 10:00?\n\nLos cambios principales:\n- Ampliamos el almacenamiento a 4 TB.\n- El SLA pasa a 99,95 %.\n- Precio congelado durante 12 meses.\n\nUn saludo,\nLucía" },
+  { mailbox: "inbox", from: people.github, subject: "[rustpost/server] Fix IMAP IDLE timeout handling (#482)", ago: 38, unread: true, keywords: ["rp-development"], text: "Kenji Watanabe pushed 2 commits.\n\n  a1f9c3e  Reset IDLE timer on any client activity\n  7bd2e10  Add regression test for 29-minute timeout\n\nView it on the forge: https://forge.example/rustpost/server/pull/482\n\nYou are receiving this because you were mentioned." },
+  { mailbox: "inbox", from: people.news, subject: "Issue 612: async closures, faster builds and mail at scale", ago: 95, unread: true, keywords: ["rp-promotions"], html: newsletterHtml() },
+  { mailbox: "inbox", from: people.priya, to: [ME, people.daniel], subject: "Q3 report: numbers for the board", ago: m(3), flagged: true, keywords: ["rp-work", "rp-finance"], attachments: ["Bq3r9c", "Bc4h2t"], text: "Hi both,\n\nAttached is the Q3 report with the traffic chart. Highlights:\n\n• Revenue up 18% quarter over quarter\n• Churn down to 2.1%\n• Support tickets per customer down a third\n\nCan you sanity-check the chart before Friday? The board deck locks on Monday.\n\nThanks,\nPriya" },
   { mailbox: "inbox", from: people.marco, subject: "Re: Re: Re: Planning the offsite in Valencia", ago: m(5), unread: true, attachments: ["Bp7o1s"], text: "Great, so it's settled: Thursday to Sunday. I booked the hotel by the beach (see the photo from last year).\n\nOn Fri, 21 Nov, Emma Thompson wrote:\n> Thursday works for me if we can finish by Sunday lunch.\n>\n> On Thu, 20 Nov, Marco Rossi wrote:\n>> What about the first weekend of December?\n" },
-  { mailbox: "inbox", from: people.shop, subject: "Tu pedido #LA-20931 está en camino", ago: m(7), html: inlineLogoHtml(), inline: [{ blob: "Bl0g0n", cid: "Logo@Libreria-Atlantida" }, { blob: "Bh3r0b", cid: "hero@libreria-atlantida" }] },
+  { mailbox: "inbox", from: people.shop, subject: "Tu pedido #LA-20931 está en camino", ago: m(7), keywords: ["rp-shopping"], html: inlineLogoHtml(), inline: [{ blob: "Bl0g0n", cid: "Logo@Libreria-Atlantida" }, { blob: "Bh3r0b", cid: "hero@libreria-atlantida" }] },
   // Yesterday and this week
-  { mailbox: "inbox", from: people.travel, subject: "Confirmación de reserva VMD-48213 · Valencia", ago: d(1, 9), html: travelHtml() },
+  { mailbox: "inbox", from: people.travel, subject: "Confirmación de reserva VMD-48213 · Valencia", ago: d(1, 9), keywords: ["rp-travel"], html: travelHtml() },
   { mailbox: "inbox", from: people.emma, subject: "Re: Re: Planning the offsite in Valencia", ago: d(1, 14), text: "Thursday works for me if we can finish by Sunday lunch.\n\nEmma" },
   { mailbox: "inbox", from: people.javier, subject: "Mantenimiento programado del servidor mx2", ago: d(1, 18), unread: true, text: "Buenas,\n\nEl sábado de 02:00 a 04:00 (hora peninsular) reiniciaremos mx2 para aplicar actualizaciones del kernel. El correo entrante se encolará en mx1, no esperamos pérdida de mensajes.\n\nJavier Morales\nHosting Sur" },
   { mailbox: "inbox", from: people.daniel, subject: "Lunch & learn: property-based testing", ago: d(2), text: "Hey! I'm running a 30-minute lunch & learn on property-based testing with proptest next Wednesday. Bring your own lunch, I'll bring the shrinking examples.\n\nDaniel" },
-  { mailbox: "inbox", from: people.carmen, subject: "Licencia de obras: documentación pendiente", ago: d(2, 16), flagged: true, text: "Estimado/a vecino/a:\n\nPara continuar con la tramitación de su expediente 2026/OBR/3381 necesitamos el plano de planta firmado por el técnico. Puede presentarlo en la sede electrónica.\n\nAtentamente,\nCarmen Ruiz\nAyuntamiento de Valencia" },
+  { mailbox: "inbox", from: people.carmen, subject: "Licencia de obras: documentación pendiente", ago: d(2, 16), flagged: true, keywords: ["rp-actionrequired"], text: "Estimado/a vecino/a:\n\nPara continuar con la tramitación de su expediente 2026/OBR/3381 necesitamos el plano de planta firmado por el técnico. Puede presentarlo en la sede electrónica.\n\nAtentamente,\nCarmen Ruiz\nAyuntamiento de Valencia" },
   { mailbox: "inbox", from: people.hr, subject: "Holiday calendar for 2027", ago: d(3), text: "Hi everyone,\n\nThe 2027 holiday calendar is now in the handbook. Remember to book your summer days before the end of February.\n\nThe People Team" },
-  { mailbox: "inbox", from: people.sofia, subject: "¿Café el viernes?", ago: d(3, 12), unread: true, text: "¡Hola! Estoy en Madrid el viernes por la tarde. ¿Te apetece un café en la esquina de siempre? 😊\n\nSofía" },
+  { mailbox: "inbox", from: people.sofia, subject: "¿Café el viernes?", ago: d(3, 12), unread: true, keywords: ["rp-personal"], text: "¡Hola! Estoy en Madrid el viernes por la tarde. ¿Te apetece un café en la esquina de siempre? 😊\n\nSofía" },
   { mailbox: "inbox", from: people.kenji, subject: "Benchmarks for the new blob store", ago: d(4), attachments: ["Bc4h2t"], text: "Ran the blob store benchmarks on the test box: p99 write latency went from 41 ms to 12 ms with the new chunker. Chart attached.\n\nKenji" },
-  { mailbox: "inbox", from: people.bank, subject: "Su extracto de noviembre ya está disponible", ago: d(5), text: "Estimado cliente:\n\nSu extracto mensual ya está disponible en la banca en línea. Por su seguridad, nunca le pediremos sus claves por correo electrónico.\n\nBanco Horizonte" },
+  { mailbox: "inbox", from: people.bank, subject: "Su extracto de noviembre ya está disponible", ago: d(5), keywords: ["rp-finance"], text: "Estimado cliente:\n\nSu extracto mensual ya está disponible en la banca en línea. Por su seguridad, nunca le pediremos sus claves por correo electrónico.\n\nBanco Horizonte" },
   { mailbox: "inbox", from: people.ops, subject: "Weekly deliverability report", ago: d(6), text: "Messages delivered: 182,331\nBounced: 0.4%\nMarked as spam: 0.02%\n\nDKIM, SPF and DMARC: all passing.\n\n— RustPost Ops" },
   // Older this year
   { mailbox: "inbox", from: people.ana, subject: "Fotos de la cena de equipo", ago: d(9), attachments: ["Bp7o1s"], text: "¡Qué buena noche! Os paso la foto de grupo. Si alguien quiere el original en alta resolución, que me avise." },
@@ -264,7 +266,7 @@ const SPECS: Spec[] = [
 
   // Archive
   { mailbox: "archive", from: people.priya, subject: "Q2 report", ago: d(95), attachments: ["Bq3r9c"], text: "Q2 report attached." },
-  { mailbox: "archive", from: people.lucia, subject: "Factura octubre", ago: d(35), attachments: ["Bx1a7f"], text: "Adjunto la factura de octubre." },
+  { mailbox: "archive", from: people.lucia, subject: "Factura octubre", ago: d(35), keywords: ["rp-invoices"], attachments: ["Bx1a7f"], text: "Adjunto la factura de octubre." },
   { mailbox: "archive", from: people.marco, subject: "Onboarding checklist", ago: d(120), text: "Here's the onboarding checklist we discussed." },
   { mailbox: "archive", from: people.javier, subject: "Alta del dominio ejemplo.es", ago: d(140), text: "El dominio ya está dado de alta y los registros MX apuntan a mx1 y mx2." },
   { mailbox: "archive", from: people.kenji, subject: "Design doc: blob deduplication", ago: d(150), text: "Design doc for content-addressed blob storage is ready for review." },
@@ -329,6 +331,7 @@ export function buildEmails(now = Date.now()): Email[] {
     if (!spec.unread) keywords.$seen = true;
     if (spec.flagged) keywords.$flagged = true;
     if (spec.draft) keywords.$draft = true;
+    for (const keyword of spec.keywords ?? []) keywords[keyword] = true;
 
     const bodyValues: Email["bodyValues"] = {};
     const textBody: EmailBodyPart[] = [];

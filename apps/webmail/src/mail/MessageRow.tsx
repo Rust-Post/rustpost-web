@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
@@ -14,6 +15,8 @@ import type { AssistantNote, MailboxRole } from "@rustpost/jmap-client";
 import { memo, type DragEvent, type MouseEvent } from "react";
 import { isObscuredSubject } from "../crypto/reading/cache.ts";
 import { useDecryptedSubject } from "../crypto/reading/useDecrypted.ts";
+import { categoriesOf } from "./categories.ts";
+import { CategoryChip } from "./CategoryChip.tsx";
 import { displayName, listDate } from "./format.ts";
 import { NoteKindChip } from "./NoteParts.tsx";
 import { NOTE_KIND_LABELS } from "./noteLabels.ts";
@@ -86,6 +89,9 @@ export const MessageRow = memo(function MessageRow({
   const subject = decrypted?.trim() || (placeholder ? t`Encrypted message` : (note ? noteTitle(email.subject, note.kind) : email.subject?.trim()) || t`(no subject)`);
   const preview = note ? notePreview(email.preview) : email.preview;
   const date = listDate(email.receivedAt, locale);
+  const categories = categoriesOf(email.keywords);
+  const categoryCount = categories.length;
+  const names = categories.map((entry) => i18n._(entry.category.label)).join(", ");
   const label = [
     unread ? t`Unread` : null,
     flagged ? t`Flagged` : null,
@@ -94,6 +100,7 @@ export const MessageRow = memo(function MessageRow({
     threadSize > 1 ? t`${threadSize} messages` : null,
     note ? i18n._(NOTE_KIND_LABELS[note.kind]) : null,
     subject,
+    categoryCount > 0 ? plural(categoryCount, { one: `Category: ${names}`, other: `Categories: ${names}` }) : null,
     date,
     email.hasAttachment ? t`Has attachments` : null,
     encrypted ? t`Encrypted` : signed ? t`Signed` : null,
@@ -214,6 +221,11 @@ export const MessageRow = memo(function MessageRow({
               <NoteKindChip kind={note.kind} />
             </Box>
           )}
+          {categories.map((entry) => (
+            <Box key={entry.category.id} component="span" aria-hidden sx={{ marginInlineEnd: 0.5, verticalAlign: "1px" }}>
+              <CategoryChip category={entry.category} />
+            </Box>
+          ))}
           {subject}
           {compact && preview && (
             <Box component="span" sx={{ color: selected ? "inherit" : c.onSurfaceVariant, fontWeight: 400, opacity: selected ? 0.8 : 1 }}>

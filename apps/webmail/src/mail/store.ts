@@ -7,6 +7,7 @@ import {
   type EmailProperty,
   type Id,
   type Identity,
+  type Keyword,
   type JmapClient,
   type Mailbox,
   type MailboxRole,
@@ -178,6 +179,9 @@ export interface MoveReceipt {
 
 /** Keyword changes that go with a move (junk and not junk). */
 export type KeywordPatch = Record<string, true | null>;
+
+/** A keyword as one token of a JMAP patch path (RFC 6901: `~` and `/` escaped). */
+const pointerToken = (name: string) => name.replace(/~/g, "~0").replace(/\//g, "~1");
 
 export class SetErrorFailure extends Error {
   readonly setError: SetError;
@@ -891,12 +895,21 @@ export class MailStore {
     return Object.keys(patches).filter((id) => !response.notUpdated?.[id]);
   }
 
-  /** Sets or clears a keyword, optimistically, and reverts if the server refuses. */
-  async setKeyword(ids: Id[], keyword: "$seen" | "$flagged", value: boolean): Promise<void> {
+  /**
+   * Sets or clears keywords, optimistically, and reverts if the server
+   * refuses. Several keywords change together, in one patch per email (a
+   * category written in two cases), each named exactly as the email has
+   * it.
+   */
+  setKeyword(ids: Id[], keyword: "$seen" | "$flagged", value: boolean): Promise<void>;
+  setKeyword(ids: Id[], keywords: readonly Keyword[], value: boolean): Promise<void>;
+  async setKeyword(ids: Id[], keyword: Keyword | readonly Keyword[], value: boolean): Promise<void> {
+    const names = typeof keyword === "string" ? [keyword] : [...keyword];
+    if (names.length === 0) return;
     const before = this.#state;
     const changed = ids.filter((id) => {
       const email = before.emails[id];
-      return email && Boolean(email.keywords[keyword]) !== value;
+      return email && names.some((name) => Boolean(email.keywords[name]) !== value);
     });
     if (changed.length === 0) return;
     this.#changeStarts();
@@ -907,12 +920,14 @@ export class MailStore {
     for (const id of changed) {
       const email = emails[id]!;
       const keywords = { ...email.keywords };
-      if (value) keywords[keyword] = true;
-      else delete keywords[keyword];
+      for (const name of names) {
+        if (value) keywords[name] = true;
+        else delete keywords[name];
+      }
       emails[id] = { ...email, keywords };
       const full = messages[id]?.email;
       if (full) messages[id] = { status: "ready", email: { ...full, keywords } };
-      if (keyword === "$seen") {
+      if (names.includes("$seen") && Boolean(email.keywords.$seen) !== value) {
         for (const mailboxId of Object.keys(email.mailboxIds)) {
           unreadDelta.set(mailboxId, (unreadDelta.get(mailboxId) ?? 0) + (value ? -1 : 1));
         }
@@ -935,13 +950,13 @@ export class MailStore {
           restoredMessages[id] = { status: "ready", email: { ...full, keywords: before.emails[id].keywords } };
         }
       }
-      this.#set({ emails: restored, messages: restoredMessages, mailboxes: before.mailboxes });
+      // Only a change of $seen moved the counts.
+      this.#set({ emails: restored, messages: restoredMessages, ...(unreadDelta.size > 0 ? { mailboxes: before.mailboxes } : {}) });
     };
 
+    const patch: PatchObject = Object.fromEntries(names.map((name) => [`keywords/${pointerToken(name)}`, value ? true : null]));
     try {
-      const accepted = await this.#updateEmails(
-        Object.fromEntries(changed.map((id) => [id, { [`keywords/${keyword}`]: value ? true : null }])),
-      );
+      const accepted = await this.#updateEmails(Object.fromEntries(changed.map((id) => [id, patch])));
       const failed = changed.filter((id) => !accepted.includes(id));
       if (failed.length > 0) revert(failed);
       void this.#changeEnds(failed.length > 0 ? 0 : undefined).catch(() => {});
