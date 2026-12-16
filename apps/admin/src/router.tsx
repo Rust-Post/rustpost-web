@@ -33,6 +33,7 @@ export const ANTISPAM_SECTIONS = [
   "training",
   "reputation",
   "rspamd",
+  "classify",
   "stats",
   "test",
   "backup",

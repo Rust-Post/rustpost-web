@@ -488,6 +488,7 @@ describe("antispam: who sees it", () => {
       "Training",
       "Reputation and campaigns",
       "Rspamd",
+      "Local models",
       "Statistics",
       "Test a message",
       "Export and import",

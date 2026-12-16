@@ -38,6 +38,32 @@ export interface EngineHost {
 
 const REDACTED = "********";
 
+/** The category keywords of docs/classify.md 4, as configured. */
+const CLASSIFY_LABELS = [
+  "RP-Finance",
+  "RP-Shopping",
+  "RP-Personal",
+  "RP-Work",
+  "RP-Development",
+  "RP-Promotions",
+  "RP-Travel",
+  "RP-Invoices",
+  "RP-ActionRequired",
+];
+
+/** Words that make the mock's zero-shot model pick a category. */
+const CLASSIFY_WORDS: Record<string, RegExp> = {
+  "RP-Finance": /bank|account|payment|transfer|banco/i,
+  "RP-Shopping": /order|cart|shop|pedido/i,
+  "RP-Personal": /mom|dad|family|birthday|familia/i,
+  "RP-Work": /meeting|project|deadline|reunión/i,
+  "RP-Development": /pull request|commit|build|deploy/i,
+  "RP-Promotions": /% off|sale|discount|oferta/i,
+  "RP-Travel": /flight|hotel|booking|vuelo/i,
+  "RP-Invoices": /invoice|factura|receipt/i,
+  "RP-ActionRequired": /confirm|action required|urgent|verify/i,
+};
+
 function problem(status: number, code: string, title: string, extra: Json = {}): Response {
   return new Response(JSON.stringify({ type: "about:blank", title, status, code, ...extra }), {
     status,
@@ -162,7 +188,27 @@ export function defaultDocument(): EngineDocument {
       insecureTls: false,
     },
     // A section the console does not edit (the local models): kept as it is.
-    classify: { enabled: false, modelDir: "/var/lib/rustpost/models", quantized: true, threads: 1, maxPerMessage: 3 },
+    classify: {
+      enabled: false,
+      modelDir: "/var/lib/rustpost/models",
+      zeroShotModel: "multilingual-zeroshot-small",
+      phishingModel: "phishing-scam-detector-base",
+      quantized: true,
+      threads: 1,
+      maxConcurrent: 2,
+      maxTokens: 256,
+      phishingMaxTokens: 256,
+      phishingThreshold: 0.9,
+      hypothesisLanguage: "en",
+      labels: CLASSIFY_LABELS.map((keyword) => ({
+        keyword,
+        hypothesisEn: `This message is about ${keyword.slice(3).toLowerCase()}.`,
+        hypothesisEs: `Este mensaje trata de ${keyword.slice(3).toLowerCase()}.`,
+        threshold: 0.8,
+      })),
+      maxPerMessage: 3,
+      batchSize: 20,
+    },
   };
 }
 
@@ -647,6 +693,61 @@ export class MockEngine {
         if (order !== "sightings" && order !== "reports") return invalid([{ field: "order", code: "value.invalid" }]);
         const score = (c: SpamCampaign) => (order === "reports" ? c.spamReports + c.hamReports : c.sightings);
         return json({ items: [...this.#campaigns].sort((a, b) => score(b) - score(a)).slice(0, limit) });
+      }
+      case "GET classify": {
+        const document = this.#document;
+        const analyzer = { enabled: false, ...(document.analyzers.llm ?? {}) };
+        const classify = (document.classify ?? {}) as { enabled?: boolean; labels?: { keyword: string }[] };
+        const model = (name: string, kind: string, wanted: boolean, labels: string[]) => ({
+          model: kind,
+          wanted,
+          loaded: wanted,
+          loading: false,
+          name,
+          file: wanted ? "onnx/model_quantized.onnx" : null,
+          bytes: wanted ? 141_000_000 : null,
+          labels,
+          error: null,
+        });
+        return json({
+          available: true,
+          enabled: Boolean(classify.enabled),
+          analyzerEnabled: analyzer.enabled,
+          models: [
+            model("phishing-scam-detector-base", "phishing", analyzer.enabled, ["legitimate", "spam", "fraud"]),
+            model("multilingual-zeroshot-small", "zeroShot", Boolean(classify.enabled), ["entailment", "neutral", "contradiction"]),
+          ],
+          labels: (classify.labels ?? []).map((label) => label.keyword),
+          queue: {
+            pending: classify.enabled ? 4 : 0,
+            done: 1287,
+            skipped: 31,
+            failed: 2,
+            oldestPending: classify.enabled ? iso(this.#host.now() - 5000) : null,
+          },
+          errors: [{ at: iso(this.#host.now() - 86_400_000), error: "message 0193… could not be read: it was deleted" }],
+        });
+      }
+      case "POST classify/test": {
+        const raw = typeof body.raw === "string" ? body.raw : "";
+        if (!raw.trim()) return invalid([{ field: "raw", code: "value.required" }]);
+        if (raw.length > 2 * 1024 * 1024) return invalid([{ field: "raw", code: "value.too_long" }]);
+        const categories = CLASSIFY_LABELS.map((keyword) => {
+          const probability = CLASSIFY_WORDS[keyword]!.test(raw) ? 0.91 : 0.12;
+          return { keyword, probability, chosen: probability >= 0.8 };
+        });
+        const keywords = categories
+          .filter((category) => category.chosen)
+          .slice(0, 3)
+          .map((category) => category.keyword.toLowerCase());
+        const fraud = /paypa1|password|verify your account/i.test(raw) ? 0.94 : 0.03;
+        return json({
+          categories,
+          keywords,
+          phishing: { fraud, spam: 0.02, legitimate: Math.round((1 - fraud - 0.02) * 100) / 100 },
+          errors: [],
+          durationMs: 84.2,
+        });
       }
       case "GET bayes":
         return json(this.#bayesStats());

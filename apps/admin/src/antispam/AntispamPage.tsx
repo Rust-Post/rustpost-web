@@ -14,6 +14,7 @@ import { BackupPanel } from "./engine/BackupPanel.tsx";
 import { ClassifiersPanel } from "./engine/ClassifiersPanel.tsx";
 import { ContentFilterPanel } from "./engine/ContentFilterPanel.tsx";
 import { LinksPanel } from "./engine/LinksPanel.tsx";
+import { LocalModelsPanel } from "./engine/LocalModelsPanel.tsx";
 import { ReputationPanel } from "./engine/ReputationPanel.tsx";
 import { RspamdPanel } from "./engine/RspamdPanel.tsx";
 import { RulesPanel } from "./engine/RulesPanel.tsx";
@@ -64,6 +65,7 @@ export function AntispamPage({ section }: { section?: AntispamSection }) {
     { key: "training", label: t`Training` },
     { key: "reputation", label: t`Reputation and campaigns` },
     { key: "rspamd", label: t`Rspamd` },
+    { key: "classify", label: t`Local models` },
     { key: "stats", label: t`Statistics` },
     { key: "test", label: t`Test a message` },
     { key: "backup", label: t`Export and import` },
@@ -104,6 +106,7 @@ export function AntispamPage({ section }: { section?: AntispamSection }) {
       {current === "training" && <TrainingPanel />}
       {current === "reputation" && <ReputationPanel />}
       {current === "rspamd" && <RspamdPanel />}
+      {current === "classify" && <LocalModelsPanel />}
       {current === "stats" && <StatsPanel />}
       {current === "test" && <TestPanel />}
       {current === "backup" && <BackupPanel />}

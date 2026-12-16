@@ -86,6 +86,17 @@ test("content filter: learn from a file and follow the job", async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test("local models: see their state and classify a message", async ({ page }) => {
+  const errors = watchConsole(page);
+  await signIn(page, "./antispam/classify");
+  await expect(page.getByRole("table", { name: "Models on this server" })).toContainText("Phishing and scam detector");
+  await page.getByLabel("Message to classify").fill("Subject: Your flight booking\n\nInvoice attached");
+  await page.getByRole("button", { name: "Classify" }).click();
+  await expect(page.getByRole("region", { name: "Classification" })).toContainText("rp-travel");
+  await shot(page, "content-filter-06-local-models");
+  expect(errors).toEqual([]);
+});
+
 test("quarantine: a domain admin releases a held message", async ({ page }) => {
   const errors = watchConsole(page);
   await signIn(page, "./quarantine", "en", "lucia@example.org");
@@ -105,7 +116,7 @@ for (const locale of ["en", "pseudo-x-rtl"]) {
   test(`content filter fits a phone, ${locale}`, async ({ page }) => {
     const errors = watchConsole(page);
     await page.setViewportSize({ width: 360, height: 740 });
-    for (const section of ["content", "rules", "rspamd", "test"]) {
+    for (const section of ["content", "rules", "rspamd", "classify", "test"]) {
       await signIn(page, `./antispam/${section}`, locale);
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "en" ? "ltr" : "rtl");
       await expect(page.getByRole("tabpanel").or(page.locator("main section").first())).toBeVisible();

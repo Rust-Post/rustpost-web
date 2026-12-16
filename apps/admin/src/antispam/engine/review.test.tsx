@@ -470,3 +470,33 @@ describe("leaving with unsaved settings", () => {
     expect(calls(fetchMock, "GET", `${API}/settings`).length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("local models", () => {
+  it("shows the models and the queue, classifies a message, and turns the detector on observing", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/classify" });
+    const models = await screen.findByRole("table", { name: "Models on this server" });
+    expect(within(models).getByRole("row", { name: /Phishing and scam detector/ })).toHaveTextContent("Not in use");
+    expect(screen.getByText("Categories are off: delivered mail gets no category keywords.")).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Message to classify" }), "Subject: Your flight booking{enter}{enter}Invoice attached");
+    await user.click(screen.getByRole("button", { name: "Classify" }));
+    const result = await screen.findByRole("region", { name: "Classification" });
+    expect(within(result).getByText(/Keywords it would set/)).toHaveTextContent("rp-travel, rp-invoices");
+
+    await user.click(screen.getByRole("switch", { name: "Use the phishing and scam detector" }));
+    expect(screen.getByRole("switch", { name: "Observe only: record what it finds, count nothing" })).toBeChecked();
+    await user.click(within(screen.getByRole("region", { name: "Unsaved content filter settings" })).getByRole("button", { name: "Save changes" }));
+    await screen.findByText(/Content filter settings saved/);
+    // The whole analyzer: a partial one would take the general defaults (observe off).
+    expect(server.engine.document.analyzers.llm).toEqual({ enabled: true, multiplier: 1, observe: true });
+  });
+
+  it("says when the server runs without them", async () => {
+    renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/classify",
+      intercept: (url) => (url.endsWith("/engine/classify") ? problem(409, "classify.unavailable") : null),
+    });
+    expect(await screen.findByText("This server runs without the local models.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Message to classify" })).not.toBeInTheDocument();
+  });
+});

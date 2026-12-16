@@ -196,6 +196,7 @@ export default tseslint.config(
       "apps/admin/src/api/engine.ts",
       "apps/admin/src/api/bayes.ts",
       "apps/admin/src/api/models.ts",
+      "apps/admin/src/api/classify.ts",
       "apps/admin/src/antispam/engine/document.ts",
       "apps/admin/src/antispam/engine/settingsController.ts",
       "apps/admin/src/antispam/engine/jobsController.ts",
