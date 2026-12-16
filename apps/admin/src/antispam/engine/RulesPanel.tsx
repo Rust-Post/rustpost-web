@@ -245,6 +245,7 @@ function Rules() {
   const { t, i18n } = useLingui();
   const { controller, state, draft } = useEngine();
   const [confirming, setConfirming] = useState(false);
+  const [resetTried, setResetTried] = useState(false);
   // The catalog (ids, descriptions, defaults); weights come from the document.
   const catalog = useLoad((signal) => engineApi.rules(signal), "engine-rules");
   if (!draft) return null;
@@ -287,14 +288,19 @@ function Rules() {
         confirmLabel={t`Restore defaults`}
         busy={state.busy === "reset"}
         error={
-          state.saveError && confirming ? (
+          state.saveError && resetTried ? (
             <Alert severity="error" role="alert">
               {i18n._(engineProblem(state.saveError))}
             </Alert>
           ) : undefined
         }
-        onClose={() => setConfirming(false)}
+        onClose={() => {
+          setConfirming(false);
+          setResetTried(false);
+        }}
         onConfirm={async () => {
+          // Only this dialog's own attempt explains a failure here, not an earlier save's.
+          setResetTried(true);
           const done = await controller.resetWeights();
           // A conflict is explained by the save bar.
           if (done || controller.getState().conflict) setConfirming(false);

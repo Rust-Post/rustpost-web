@@ -213,6 +213,13 @@ export function QuarantinePage({ domain: initialDomain }: { domain?: string }) {
       setPending(null);
     } catch (failure) {
       if (authLost(failure)) return;
+      // Another administrator released or deleted it meanwhile: it is not held any more.
+      if (failure instanceof ProblemError && failure.status === 404) {
+        list.remove(pending.entry.id);
+        setPending(null);
+        toast(t`This message is not held any more: someone else released or deleted it.`);
+        return;
+      }
       setActionError(engineProblem(failure));
     } finally {
       setBusy(false);

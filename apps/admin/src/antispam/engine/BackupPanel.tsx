@@ -57,7 +57,7 @@ function Senders({ senders }: { senders: unknown[] }) {
     setStatus((previous) => previous.map((item, at) => (at === index ? { state: "busy" } : item)));
     let next: SenderStatus;
     try {
-      await antispamApi.createSender(entry);
+      await timed((signal) => antispamApi.createSender(entry, signal));
       next = { state: "added" };
     } catch (failure) {
       if (authLost(failure)) return;
@@ -238,6 +238,7 @@ function Backup() {
             type="file"
             accept=".json,application/json"
             hidden
+            disabled={dirty || importing}
             onChange={async (event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -263,6 +264,11 @@ function Backup() {
             <Alert severity="success">
               <Trans>Imported: the settings and {result.domainPolicies} domain policies.</Trans>
             </Alert>
+            {result.rspamdPasswordCleared && (
+              <Alert severity="warning" sx={{ mt: 1 }}>
+                <Trans>The file names another Rspamd host, so no saved password goes to it. Set the Rspamd password again in the Rspamd tab.</Trans>
+              </Alert>
+            )}
             {result.skippedDomains.length > 0 && (
               <Alert severity="warning" sx={{ mt: 1 }}>
                 <Trans>These domains are not on this server, so their policies were skipped:</Trans>{" "}

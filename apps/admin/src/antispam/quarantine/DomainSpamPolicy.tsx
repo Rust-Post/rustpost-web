@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -21,6 +22,7 @@ import { engineFieldMessage, engineProblem, VALUE_REQUIRED } from "../engine/tex
 import { timed } from "../engine/timed.ts";
 
 const THRESHOLD_RANGE = "threshold.range";
+const BETWEEN = msg`Hold from a score between the one for Junk and the one for refusing.`;
 
 const FOLLOW = "follow";
 const ON = "on";
@@ -72,6 +74,13 @@ function PolicyForm({ domain, policy, onSaved }: { domain: string; policy: Domai
     if (quarantine === AT) {
       if (!quarantineAt.trim()) found.quarantineThreshold = engineFieldMessage(VALUE_REQUIRED);
       else number(quarantineAt, "quarantineThreshold");
+    }
+    // Quarantine sits between Junk and refusing, where both are set here.
+    const held = next.quarantineThreshold;
+    if (typeof held === "number" && !found.quarantineThreshold) {
+      if ((next.junkThreshold !== undefined && held < next.junkThreshold) || (next.rejectThreshold !== undefined && held > next.rejectThreshold)) {
+        found.quarantineThreshold = BETWEEN;
+      }
     }
     const reject_ = fromChoice(contentReject);
     if (reject_ !== undefined) next.contentReject = reject_;
@@ -254,7 +263,15 @@ export function DomainSpamPolicy({ name }: { name: string }) {
       padded
     >
       {policy.error ? (
-        <Alert severity="error" role="alert">
+        <Alert
+          severity="error"
+          role="alert"
+          action={
+            <Button color="inherit" size="small" onClick={policy.reload}>
+              <Trans>Try again</Trans>
+            </Button>
+          }
+        >
           <Trans>The domain's spam settings can't be loaded.</Trans>
         </Alert>
       ) : !policy.data ? (

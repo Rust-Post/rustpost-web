@@ -1,5 +1,5 @@
-import { CSRF_HEADER } from "@rustpost/jmap-client";
-import { request } from "./http.ts";
+import { CSRF_HEADER, NetworkError } from "@rustpost/jmap-client";
+import { problemFrom, request } from "./http.ts";
 
 /**
  * The content filter of the admin contract (server docs/admin-api.md,
@@ -152,6 +152,8 @@ export interface ImportResult {
   version: number;
   domainPolicies: number;
   skippedDomains: string[];
+  /** The document's Rspamd is another host's: no password was kept for it. */
+  rspamdPasswordCleared?: boolean;
   /** Allowed and blocked senders of the document, to add one by one. */
   senders: unknown[];
 }
@@ -380,13 +382,19 @@ function query(params: Record<string, string | number | null | undefined>): stri
   return text ? `?${text}` : "";
 }
 
-/** Downloads a file the server answers with, as the browser would save it. */
+/**
+ * Downloads a file the server answers with. A failed answer is never the
+ * file: it fails with the problem, and the request is never sent twice.
+ */
 export async function fetchFile(path: string, signal?: AbortSignal): Promise<Blob> {
-  const response = await globalThis.fetch(path, { credentials: "same-origin", signal, headers: { Accept: "*/*" } });
-  if (!response.ok) {
-    // Let the JSON client turn the answer into a ProblemError.
-    await request("GET", path, undefined, signal);
+  let response: Response;
+  try {
+    response = await globalThis.fetch(path, { credentials: "same-origin", signal, headers: { Accept: "*/*" } });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new NetworkError(error);
   }
+  if (!response.ok) throw await problemFrom(response);
   return response.blob();
 }
 

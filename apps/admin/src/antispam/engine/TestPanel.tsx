@@ -152,7 +152,7 @@ export function TestPanel() {
       setErrors({ raw: engineFieldMessage(RAW_EMPTY) });
       return;
     }
-    inflight.current?.abort();
+    // The button is disabled while an analysis runs; the controller only lets unmounting cancel it.
     const controller = new AbortController();
     inflight.current = controller;
     setBusy(true);
@@ -165,8 +165,11 @@ export function TestPanel() {
       rcpt: parseList(rcpt),
     };
     try {
-      const answer = await timed((signal) => engineApi.analyze({ raw, envelope, verifySender, compare }, signal), { limitMs: 120_000, signal: controller.signal });
-      if (inflight.current === controller) setResult(answer);
+      const answer = await timed((signal) => engineApi.analyze({ raw, envelope, verifySender, compare }, signal), {
+        limitMs: 120_000,
+        signal: controller.signal,
+      });
+      setResult(answer);
     } catch (failure) {
       if (controller.signal.aborted || authLost(failure)) return;
       const found: Record<string, MessageDescriptor> = {};
@@ -180,10 +183,8 @@ export function TestPanel() {
       if (unplaced || Object.keys(found).length === 0) setFormError(engineProblem(failure));
       setResult(null);
     } finally {
-      if (inflight.current === controller) {
-        inflight.current = null;
-        setBusy(false);
-      }
+      inflight.current = null;
+      setBusy(false);
     }
   };
   const help = (field: string, text: string) => (errors[field] ? i18n._(errors[field]) : text);
@@ -192,9 +193,8 @@ export function TestPanel() {
     <>
       <Alert severity="info" role="note" sx={{ mb: 3 }}>
         <Trans>
-          The message is analyzed exactly as if it arrived now, but nothing is delivered, nothing is learned, no reputation changes and the
-          statistics don't count it. Only the
-          Rspamd comparison sends it outside this server, to your Rspamd.
+          The message is analyzed exactly as if it arrived now, but nothing is delivered, nothing is learned, no reputation changes and the statistics
+          don't count it. Only the Rspamd comparison sends it outside this server, to your Rspamd.
         </Trans>
       </Alert>
       <Surface title={t`Message to test`} padded>

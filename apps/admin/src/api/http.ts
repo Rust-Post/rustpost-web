@@ -52,7 +52,7 @@ export async function upload<T>(path: string, body: Blob, contentType: string, s
   return (await response.json()) as T;
 }
 
-async function problemFrom(response: Response): Promise<ProblemError> {
+export async function problemFrom(response: Response): Promise<ProblemError> {
   let problem: ProblemDocument = {};
   if ((response.headers.get("Content-Type") ?? "").includes("json")) {
     try {

@@ -47,7 +47,7 @@ const ENGINE_PROBLEMS: Record<string, MessageDescriptor> = {
   "classify.unavailable": msg`This server runs without the local models.`,
   "train.busy": msg`This server is already learning from as many files as it can hold. Wait for those jobs to finish.`,
   "job.ended": msg`The job had already ended.`,
-  "quarantine.busy": msg`The message is being released or is gone. Reload the list.`,
+  "quarantine.busy": msg`The message is being released right now. Reload the list in a moment.`,
   "model.dimension_bits": msg`This version was trained with a different number of features than the settings use. Change "Feature bits" back, or train a new version.`,
   "model.unusable": msg`This version can't be loaded by this server (it is damaged or from another version).`,
   "sender.limit": msg`The list of allowed and blocked senders is full.`,

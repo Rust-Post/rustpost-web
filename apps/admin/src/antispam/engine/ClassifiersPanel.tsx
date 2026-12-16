@@ -33,6 +33,7 @@ import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
 import { EngineNumberField, EngineSwitch, FieldGrid } from "./fields.tsx";
 import { POLLING, Poller } from "./poller.ts";
+import { TimeoutError } from "./settingsController.ts";
 import { engineFieldMessage, engineProblem } from "./text.ts";
 import { timed } from "./timed.ts";
 
@@ -313,8 +314,12 @@ function Metrics({ metrics }: { metrics: ModelMetrics | null | undefined }) {
 }
 
 /** Follows a model training until it ends, then reloads the versions. */
-function useModelTraining(onEnded: () => void): { jobId: string | null; start: (id: string) => void } {
+/** A training this page started that did not give a version. */
+type TrainingFailure = { job: string } | { error: unknown };
+
+function useModelTraining(onEnded: () => void): { jobId: string | null; failure: TrainingFailure | null; start: (id: string) => void } {
   const [jobId, setJobId] = useState<string | null>(null);
+  const [failure, setFailure] = useState<TrainingFailure | null>(null);
   useEffect(() => {
     if (!jobId) return;
     const created = new Poller(
@@ -322,9 +327,10 @@ function useModelTraining(onEnded: () => void): { jobId: string | null; start: (
         try {
           const job = await bayesApi.job(jobId, signal);
           if (jobActive(job)) return;
-        } catch (failure) {
-          // Without the jobs endpoint, the versions list is all there is.
-          if (!(failure instanceof ProblemError && failure.status === 404)) return;
+          if (job.state !== "done") setFailure({ job: job.error ?? job.state });
+        } catch (error) {
+          // Without the jobs endpoint, the versions list is all there is; any other failure ends following it.
+          if (!(error instanceof ProblemError && error.status === 404)) setFailure({ error: signal.aborted ? new TimeoutError() : error });
         }
         setJobId(null);
         onEnded();
@@ -340,7 +346,11 @@ function useModelTraining(onEnded: () => void): { jobId: string | null; start: (
       created.dispose();
     };
   }, [jobId, onEnded]);
-  return { jobId, start: setJobId };
+  const start = (id: string) => {
+    setFailure(null);
+    setJobId(id);
+  };
+  return { jobId, failure, start };
 }
 
 function VersionRow({ version, onActivate, busy }: { version: ModelVersion; onActivate: (version: ModelVersion) => void; busy: boolean }) {
@@ -436,7 +446,7 @@ function Models() {
           variant="contained"
           startIcon={starting || training.jobId ? <CircularProgress size={16} color="inherit" /> : <ModelTrainingIcon />}
           onClick={() => void train()}
-          disabled={starting || Boolean(training.jobId) || !list}
+          disabled={starting || Boolean(training.jobId) || !list || !enough}
         >
           {training.jobId ? <Trans>Training…</Trans> : <Trans>Train now</Trans>}
         </Button>
@@ -446,6 +456,19 @@ function Models() {
       {error ? (
         <Alert severity="error" role="alert" sx={{ mb: 2 }}>
           {i18n._(engineProblem(error))}
+        </Alert>
+      ) : null}
+      {training.failure ? (
+        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
+          {"job" in training.failure ? (
+            <Trans>
+              The training failed: <span dir="ltr">{training.failure.job}</span>
+            </Trans>
+          ) : (
+            <>
+              <Trans>The training could not be followed:</Trans> {i18n._(engineProblem(training.failure.error))}
+            </>
+          )}
         </Alert>
       ) : null}
       <FieldGrid columns={3}>
@@ -488,8 +511,8 @@ function Models() {
           {!enough && (
             <Alert severity="info" role="note" sx={{ mb: 1.5 }}>
               <Trans>
-                There are not enough samples yet, so a training would fail. Train the Bayesian classifier from files or mailboxes in the Training tab:
-                the same messages feed the model.
+                There are not enough samples yet, so training is not possible. Train the Bayesian classifier from files or mailboxes in the Training
+                tab: the same messages feed the model.
               </Trans>
             </Alert>
           )}

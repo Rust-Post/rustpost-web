@@ -6,7 +6,10 @@ import { REQUEST_LIMIT_MS, TimeoutError } from "./settingsController.ts";
  * `signal` (a component unmounting, a newer request) aborts it too, and then
  * it fails with the abort as usual.
  */
-export async function timed<T>(call: (signal: AbortSignal) => Promise<T>, { limitMs = REQUEST_LIMIT_MS, signal }: { limitMs?: number; signal?: AbortSignal } = {}): Promise<T> {
+export async function timed<T>(
+  call: (signal: AbortSignal) => Promise<T>,
+  { limitMs = REQUEST_LIMIT_MS, signal }: { limitMs?: number; signal?: AbortSignal } = {},
+): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {

@@ -19,6 +19,7 @@ import { Surface } from "../../components/Surface.tsx";
 import { formatNumber } from "../../format.ts";
 import { useLocale } from "../../i18n/i18n.tsx";
 import { POLLING, Poller } from "./poller.ts";
+import { TimeoutError } from "./settingsController.ts";
 import { ANALYZER_LABELS, DISPOSITION_LABELS, engineProblem } from "./text.ts";
 
 function useStats(): { stats: EngineStats | null; error: unknown; refresh: () => void } {
@@ -37,7 +38,8 @@ function useStats(): { stats: EngineStats | null; error: unknown; refresh: () =>
           setError(null);
         } catch (failure) {
           if (!live || authLost(failure)) return;
-          setError(failure);
+          // The poller aborts a read that takes too long.
+          setError(signal.aborted ? new TimeoutError() : failure);
         }
       },
       { intervalMs: POLLING.statsMs },

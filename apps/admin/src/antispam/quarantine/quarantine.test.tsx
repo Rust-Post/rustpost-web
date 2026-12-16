@@ -56,7 +56,7 @@ describe("quarantine", () => {
     await user.click(within(rows[0]!).getByRole("button", { name: /^Release/ }));
     const dialog = await screen.findByRole("dialog", { name: "Release this message?" });
     await user.click(within(dialog).getByRole("button", { name: "Release" }));
-    expect(await within(dialog).findByText("The message is being released or is gone. Reload the list.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("The message is being released right now. Reload the list in a moment.")).toBeInTheDocument();
   });
 
   it("filters by domain from the address", async () => {
@@ -134,7 +134,9 @@ describe("message trace: content filter", () => {
   });
 
   it("explains a tempfail and a refusal because of content", async () => {
-    const trace = new MockAdminServer().tracking.traces.find((candidate) => candidate.deliveries.some((delivery) => delivery.status === "quarantined"))!;
+    const trace = new MockAdminServer().tracking.traces.find((candidate) =>
+      candidate.deliveries.some((delivery) => delivery.status === "quarantined"),
+    )!;
     const changed = {
       ...trace,
       status: "rejected",
@@ -146,7 +148,10 @@ describe("message trace: content filter", () => {
     renderApp({
       signedInAs: ADMIN,
       path: `/tracking?trace=${trace.id}`,
-      intercept: (url) => (url.endsWith(`/tracking/messages/${trace.id}`) ? new Response(JSON.stringify(changed), { headers: { "Content-Type": "application/json" } }) : null),
+      intercept: (url) =>
+        url.endsWith(`/tracking/messages/${trace.id}`)
+          ? new Response(JSON.stringify(changed), { headers: { "Content-Type": "application/json" } })
+          : null,
     });
     const drawer = await screen.findByRole("dialog", { name: "Message details" });
     const timeline = await within(drawer).findByRole("list", { name: "What happened" });

@@ -717,8 +717,17 @@ export class MockEngine {
     if (!isObject(document) || document.format !== "rustpost-spam-config") return invalid([{ field: "format", code: "format.unknown" }]);
     if (body.expectedVersion !== this.#version) return problem(409, "engine.settings_changed", "Someone else changed the settings; reload them");
     const settings = isObject(document.settings) ? { ...document.settings } : {};
-    // A document without a password keeps the saved one.
-    if (isObject(settings.rspamd) && !settings.rspamd.password) settings.rspamd = { ...settings.rspamd, password: this.#document.rspamd.password };
+    // An export has no password: the saved one is kept when the document's
+    // Rspamd is this server's; for another host it is cleared and the
+    // administrator sets it again (rp-mail import_spam_configuration).
+    let passwordCleared = false;
+    const incoming = { ...defaultDocument().rspamd, ...(isObject(settings.rspamd) ? settings.rspamd : {}) };
+    if (isObject(settings.rspamd) && settings.rspamd.password === "") {
+      const saved = this.#document.rspamd;
+      const sameHosts = incoming.url === saved.url && incoming.controllerUrl === saved.controllerUrl;
+      if (sameHosts || !saved.password) settings.rspamd = { ...settings.rspamd, password: saved.password };
+      else passwordCleared = true;
+    }
     const errors = validateDocument(settings).map((error) => ({ ...error, field: `settings.${error.field}` }));
     const policies: [string, DomainPolicy][] = [];
     const skipped: string[] = [];
@@ -746,6 +755,7 @@ export class MockEngine {
       domainPolicies: policies.length,
       skippedDomains: skipped,
       senders: Array.isArray(document.senders) ? document.senders : [],
+      rspamdPasswordCleared: passwordCleared,
     });
   }
 

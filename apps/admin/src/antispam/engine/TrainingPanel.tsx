@@ -27,6 +27,9 @@ import { useVisibility } from "./useVisible.ts";
 import { timed, UPLOAD_LIMIT_MS } from "./timed.ts";
 
 const REQUIRED = engineFieldMessage(VALUE_REQUIRED);
+/** The largest file the server learns from (docs/admin-api.md, "Bayes and training"). */
+const MAX_TRAIN_BYTES = 100 * 1024 * 1024;
+const TOO_LARGE = msg`The file is too large (at most 100 MB).`;
 
 const STATES: Record<string, MessageDescriptor> = {
   queued: msg`Waiting`,
@@ -116,6 +119,14 @@ function FileTraining({ onStarted }: { onStarted: (job: Job) => void }) {
             hidden
             onChange={(event) => {
               const chosen = event.target.files?.[0] ?? null;
+              event.target.value = "";
+              // The server takes at most 100 MiB: say so before sending it.
+              if (chosen && chosen.size > MAX_TRAIN_BYTES) {
+                setFile(null);
+                setError(TOO_LARGE);
+                return;
+              }
+              setError(null);
               setFile(chosen);
               if (chosen) setFormat(/\.eml$/i.test(chosen.name) ? "eml" : /\.(mbox|mbx)$/i.test(chosen.name) ? "mbox" : format);
               event.target.value = "";

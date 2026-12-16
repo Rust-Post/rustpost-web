@@ -3,7 +3,9 @@ import Box from "@mui/material/Box";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { PageHeader } from "@rustpost/ui";
-import type { MouseEvent } from "react";
+import { useEffect, type MouseEvent } from "react";
+import { useEngine, useOptionalEngine } from "./engine/EngineContext.tsx";
+import { isDirty } from "./engine/settingsController.ts";
 import { useSession } from "../auth/session.tsx";
 import { useLinkProps, type AntispamSection } from "../router.tsx";
 import { NotFoundPage } from "../shell/SimplePages.tsx";
@@ -22,6 +24,19 @@ import { GeneralPanel } from "./GeneralPanel.tsx";
 import { SendersPanel } from "./SendersPanel.tsx";
 
 type TabKey = "general" | AntispamSection;
+
+/**
+ * The settings are kept for the console session (so unsaved edits survive
+ * other pages); each visit reads them again when there is nothing unsaved.
+ */
+function RefreshOnVisit() {
+  const { controller } = useEngine();
+  useEffect(() => {
+    const state = controller.getState();
+    if (state.base && state.busy === null && !state.conflict && !isDirty(state)) void controller.load();
+  }, [controller]);
+  return null;
+}
 const SCROLL_BUTTONS = "auto" as const;
 
 /**
@@ -33,7 +48,10 @@ export function AntispamPage({ section }: { section?: AntispamSection }) {
   const { t } = useLingui();
   const { can } = useSession();
   const link = useLinkProps();
+  const engine = useOptionalEngine();
   if (!can.serverAdmin) return <NotFoundPage />;
+  // The settings controller starts on the first visit, right after this render.
+  if (!engine) return null;
   const current: TabKey = section ?? "general";
   const tabs: { key: TabKey; label: string }[] = [
     { key: "general", label: t`General` },
@@ -53,6 +71,7 @@ export function AntispamPage({ section }: { section?: AntispamSection }) {
 
   return (
     <>
+      <RefreshOnVisit />
       <PageHeader
         title={t`Antispam`}
         description={t`How this server verifies and filters the mail it receives. Changes apply right away, without a restart.`}

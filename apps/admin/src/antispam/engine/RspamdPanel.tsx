@@ -16,17 +16,16 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { engineApi, REDACTED, type Disagreement, type RspamdTest } from "../../api/engine.ts";
 import { fieldErrors } from "../../api/http.ts";
 import { useAuthLost } from "../../auth/session.tsx";
-import { hideBelow } from "../../components/styles.ts";
+import { hideBelow, visuallyHidden } from "../../components/styles.ts";
 import { Surface } from "../../components/Surface.tsx";
 import { formatDateTime, formatNumber } from "../../format.ts";
 import { useLocale } from "../../i18n/i18n.tsx";
 import { useLinkProps } from "../../router.tsx";
 import { formatScore } from "../../tracking/format.ts";
-import { useLoad } from "../../components/useLoad.ts";
 import { usesRspamd } from "./document.ts";
 import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
@@ -130,18 +129,17 @@ function ConnectionTest() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RspamdTest | null>(null);
   const [error, setError] = useState<MessageDescriptor | null>(null);
-  const generation = useRef(0);
+  // The button is disabled while a test runs, so one test answers at a time.
   const test = async () => {
     if (!draft) return;
-    const mine = ++generation.current;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       const answer = await timed((signal) => engineApi.testRspamd(draft.rspamd, signal));
-      if (mine === generation.current) setResult(answer);
+      setResult(answer);
     } catch (failure) {
-      if (authLost(failure) || mine !== generation.current) return;
+      if (authLost(failure)) return;
       const fields = fieldErrors(failure);
       setError(
         fields.length > 0
@@ -151,7 +149,7 @@ function ConnectionTest() {
           : engineProblem(failure),
       );
     } finally {
-      if (mine === generation.current) setBusy(false);
+      setBusy(false);
     }
   };
   return (
@@ -173,7 +171,10 @@ function ConnectionTest() {
         </Alert>
       )}
       {result && <TestResult result={result} />}
-      {busy && <span aria-live="polite">{t`Testing…`}</span>}
+      {/* Always there, so screen readers announce when it starts testing. */}
+      <Box component="span" aria-live="polite" sx={visuallyHidden}>
+        {busy ? t`Testing…` : ""}
+      </Box>
     </Box>
   );
 }
@@ -224,38 +225,98 @@ function DisagreementRow({ item }: { item: Disagreement }) {
   );
 }
 
-function Disagreements() {
-  const { t } = useLingui();
-  const [pages, setPages] = useState<(string | null)[]>([null]);
-  const after = pages[pages.length - 1] ?? null;
-  const page = useLoad((signal) => engineApi.disagreements(after, 50, signal), `disagreements:${after ?? ""}`);
+/**
+ * The disagreements, page by page. Each page is asked for once per click;
+ * a failed one is shown with a retry, and an answer for a page the list has
+ * moved past (a retry, a newer click) is dropped.
+ */
+function useDisagreements() {
+  const authLost = useAuthLost();
   const [items, setItems] = useState<Disagreement[]>([]);
-  const [shownKey, setShownKey] = useState<string | null>(null);
-  const key = page.data ? `${after ?? ""}:${page.data.items.length}:${page.data.next ?? ""}` : null;
-  if (page.data && key !== shownKey) {
-    setShownKey(key);
-    setItems((previous) =>
-      after === null ? page.data!.items : [...previous, ...page.data!.items.filter((item) => !previous.some((old) => old.id === item.id))],
+  const [next, setNext] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const latest = useRef(0);
+  const fetchPage = async (after: string | null) => {
+    const mine = ++latest.current;
+    try {
+      const page = await timed((signal) => engineApi.disagreements(after, 50, signal));
+      if (mine !== latest.current) return;
+      setItems((previous) =>
+        after === null ? page.items : [...previous, ...page.items.filter((item) => !previous.some((old) => old.id === item.id))],
+      );
+      setNext(page.next);
+      setLoaded(true);
+      setError(null);
+    } catch (failure) {
+      if (mine !== latest.current || authLost(failure)) return;
+      setError(failure);
+    } finally {
+      if (mine === latest.current) setLoading(false);
+    }
+  };
+  useEffect(() => {
+    const first = timed((signal) => engineApi.disagreements(null, 50, signal));
+    const mine = ++latest.current;
+    first.then(
+      (page) => {
+        if (mine !== latest.current) return;
+        setItems(page.items);
+        setNext(page.next);
+        setLoaded(true);
+        setLoading(false);
+      },
+      (failure: unknown) => {
+        if (mine !== latest.current || authLost(failure)) return;
+        setError(failure);
+        setLoading(false);
+      },
     );
-  }
+    return () => {
+      latest.current += 1;
+    };
+  }, [authLost]);
+  const load = (after: string | null) => {
+    setLoading(true);
+    void fetchPage(after);
+  };
+  return { items, next, loaded, loading, error, more: () => load(next), retry: () => load(loaded ? next : null) };
+}
+
+function Disagreements() {
+  const { t, i18n } = useLingui();
+  const { items, next, loaded, loading, error, more, retry } = useDisagreements();
   return (
     <Surface
       title={t`Shadow mode: where the engines disagree`}
       description={t`In shadow mode both engines judge each message; one decides and the other is recorded. These messages would have gone elsewhere with the other engine.`}
     >
-      {page.error && items.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ px: { xs: 2, sm: 3 }, pb: 2.5 }}>
-          <Trans>The list can't be shown.</Trans>
-        </Typography>
-      ) : !page.data && items.length === 0 ? (
+      {error ? (
+        <Box sx={{ px: { xs: 2, sm: 3 }, pb: 2 }}>
+          <Alert
+            severity="error"
+            role="alert"
+            action={
+              <Button color="inherit" size="small" onClick={retry} disabled={loading}>
+                <Trans>Try again</Trans>
+              </Button>
+            }
+          >
+            {loaded ? <Trans>More disagreements could not be loaded:</Trans> : <Trans>The disagreements could not be loaded:</Trans>}{" "}
+            {i18n._(engineProblem(error))}
+          </Alert>
+        </Box>
+      ) : null}
+      {!loaded && !error ? (
         <Box sx={{ px: { xs: 2, sm: 3 }, pb: 2 }}>
           <Skeleton height={40} />
         </Box>
-      ) : items.length === 0 ? (
+      ) : loaded && items.length === 0 ? (
         <Typography variant="body2" color="text.secondary" sx={{ px: { xs: 2, sm: 3 }, pb: 2.5 }}>
           <Trans>No disagreement recorded.</Trans>
         </Typography>
-      ) : (
+      ) : items.length > 0 ? (
         <>
           <TableContainer>
             <Table size="small" aria-label={t`Disagreements`}>
@@ -282,15 +343,15 @@ function Disagreements() {
               </TableBody>
             </Table>
           </TableContainer>
-          {page.data?.next && (
+          {next && !error && (
             <Box sx={{ p: 2, display: "flex", justifyContent: "center" }}>
-              <Button onClick={() => setPages((previous) => [...previous, page.data!.next])} disabled={page.loading}>
+              <Button onClick={more} disabled={loading}>
                 <Trans>Show more</Trans>
               </Button>
             </Box>
           )}
         </>
-      )}
+      ) : null}
     </Surface>
   );
 }

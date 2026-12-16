@@ -7,7 +7,7 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { getPath, parseDecimal, parseList, parsePatterns, parseWholeNumber, sameJson } from "./document.ts";
 import { useEngine } from "./EngineContext.tsx";
 import { engineFieldMessage } from "./text.ts";
@@ -161,16 +161,24 @@ export function EngineSwitch({
   fallback?: boolean;
 }) {
   const { controller, state, draft } = useEngine();
+  const descriptionId = useId();
   const value = getPath(draft, path);
   const checked = typeof value === "boolean" ? value : fallback;
   return (
     <Box sx={{ mb: 1.5 }}>
       <FormControlLabel
-        control={<Switch checked={checked} onChange={(_event, next) => controller.set(path, next)} disabled={disabled || state.busy === "save"} />}
+        control={
+          <Switch
+            checked={checked}
+            onChange={(_event, next) => controller.set(path, next)}
+            disabled={disabled || state.busy === "save"}
+            slotProps={{ input: description ? { "aria-describedby": descriptionId } : {} }}
+          />
+        }
         label={label}
       />
       {description && (
-        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 760, marginInlineStart: "54px" }}>
+        <Typography id={descriptionId} variant="body2" color="text.secondary" sx={{ maxWidth: 760, marginInlineStart: "54px" }}>
           {description}
         </Typography>
       )}

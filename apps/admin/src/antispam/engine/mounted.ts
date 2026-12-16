@@ -47,6 +47,8 @@ class MountedStore<C extends Controller<S>, S> {
 export function useMounted<C extends Controller<S>, S>(
   create: () => C,
   started?: (controller: C) => void,
+  /** False: no controller yet; it is created when this turns true. */
+  enabled = true,
 ): { controller: C | null; state: S | null } {
   const [store] = useState(() => new MountedStore<C, S>());
   const latest = useRef({ create, started });
@@ -54,10 +56,11 @@ export function useMounted<C extends Controller<S>, S>(
     latest.current = { create, started };
   });
   useEffect(() => {
+    if (!enabled) return;
     store.start(latest.current.create);
     if (store.controller) latest.current.started?.(store.controller);
     return () => store.stop();
-  }, [store]);
+  }, [store, enabled]);
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   return { controller: state === null ? null : store.controller, state };
 }
