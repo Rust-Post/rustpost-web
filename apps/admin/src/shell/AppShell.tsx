@@ -8,6 +8,7 @@ import { DomainDetailPage } from "../domains/DomainDetailPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { AliasesPage } from "../aliases/AliasesPage.tsx";
 import { AntispamPage } from "../antispam/AntispamPage.tsx";
+import { QuarantinePage } from "../antispam/quarantine/QuarantinePage.tsx";
 import { LogsPage } from "../logs/LogsPage.tsx";
 import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
@@ -35,6 +36,8 @@ function Page({ route }: { route: Route }) {
       return <AliasesPage initialDomain={route.domain} />;
     case "antispam":
       return <AntispamPage section={route.section} />;
+    case "quarantine":
+      return <QuarantinePage domain={route.domain} />;
     case "mail-filters":
       return <MailFiltersPage />;
     case "tracking":
@@ -56,6 +59,8 @@ export default function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   // The tracking search lives in the URL; changing it is not a new page.
   const routeKey = JSON.stringify({ ...route, search: undefined });
+  // The Antispam sections share one page, so unsaved settings survive switching between them.
+  const pageKey = route.page === "antispam" ? route.page : routeKey;
 
   // A new page starts at the top, and focus moves to it for screen readers.
   useEffect(() => {
@@ -89,7 +94,7 @@ export default function AppShell() {
             }}
           >
             <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
-              <Page key={routeKey} route={route} />
+              <Page key={pageKey} route={route} />
             </Box>
           </Box>
         </Box>

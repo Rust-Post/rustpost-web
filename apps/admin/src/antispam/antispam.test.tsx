@@ -470,14 +470,28 @@ describe("antispam: allowed and blocked senders", () => {
 });
 
 describe("antispam: who sees it", () => {
-  it("gives a server admin the area in the navigation, with its three parts", async () => {
+  it("gives a server admin the area in the navigation, with its sections", async () => {
     const { user } = renderApp({ signedInAs: ADMIN });
     const nav = await screen.findByRole("navigation", { name: "Admin sections" });
     await user.click(within(nav).getByRole("link", { name: "Antispam" }));
     expect(await screen.findByRole("heading", { name: "Antispam", level: 1 })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Antispam" })).toHaveAttribute("aria-current", "page");
     const tabs = screen.getByRole("tablist", { name: "Antispam sections" });
-    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["General", "Blocklists (RBL)", "Allowed and blocked senders"]);
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "General",
+      "Blocklists (RBL)",
+      "Allowed and blocked senders",
+      "Content filter",
+      "Rules",
+      "Phishing and links",
+      "Classifiers",
+      "Training",
+      "Reputation and campaigns",
+      "Rspamd",
+      "Statistics",
+      "Test a message",
+      "Export and import",
+    ]);
     expect(within(tabs).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
 
     await user.click(within(tabs).getByRole("tab", { name: "Blocklists (RBL)" }));

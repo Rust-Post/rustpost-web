@@ -1,0 +1,333 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { problem, renderApp } from "../../test/renderApp.tsx";
+import { POLLING } from "./poller.ts";
+
+const ADMIN = "admin@rustpost.test";
+const API = "/api/admin/antispam/engine";
+const saved = { ...POLLING };
+
+beforeEach(() => {
+  POLLING.jobsMs = 30;
+  POLLING.modelMs = 30;
+  POLLING.statsMs = 60_000;
+});
+afterEach(() => {
+  Object.assign(POLLING, saved);
+  vi.unstubAllGlobals();
+});
+
+type Fetch = ReturnType<typeof renderApp>["fetchMock"];
+
+function calls(fetchMock: Fetch, method: string, path: string) {
+  return fetchMock.mock.calls.filter(([input, init]) => (init?.method ?? "GET") === method && new URL(String(input), "http://x").pathname === path);
+}
+const bodies = (fetchMock: Fetch, method: string, path: string) =>
+  calls(fetchMock, method, path).map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
+describe("classifiers", () => {
+  it("shows what Bayes learned and forgets a scope only after typing RESET", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers" });
+    const table = await screen.findByRole("table", { name: "Learned messages by scope" });
+    expect(within(table).getByRole("row", { name: /Whole server/ })).toHaveTextContent("420");
+    await user.click(screen.getByRole("combobox", { name: "Forget" }));
+    await user.click(await screen.findByRole("option", { name: "One user" }));
+    await user.type(screen.getByRole("textbox", { name: "User's address" }), "nobody@example.org");
+    await user.click(screen.getByRole("button", { name: "Forget…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Forget what the classifier learned?" });
+    const confirm = within(dialog).getByRole("button", { name: "Forget" });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByRole("textbox", { name: "Type RESET to confirm" }), "RESET");
+    await user.click(confirm);
+    expect(await within(dialog).findByText("There is no user with this address.")).toBeInTheDocument();
+    expect(bodies(fetchMock, "POST", `${API}/bayes/reset`)).toEqual([{ scope: "user:nobody@example.org", confirm: "RESET" }]);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("combobox", { name: "Forget" }));
+    await user.click(await screen.findByRole("option", { name: "The whole server's scope" }));
+    await user.click(screen.getByRole("button", { name: "Forget…" }));
+    const again = await screen.findByRole("dialog", { name: "Forget what the classifier learned?" });
+    await user.type(within(again).getByRole("textbox", { name: "Type RESET to confirm" }), "RESET");
+    await user.click(within(again).getByRole("button", { name: "Forget" }));
+    expect(await screen.findByText("The classifier forgot what it learned for this scope.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(screen.getByRole("table", { name: "Learned messages by scope" })).getByRole("row", { name: /Whole server/ })).toHaveTextContent(
+        "Never",
+      ),
+    );
+  });
+
+  it("trains a model version, follows the job, and rolls back after confirming", async () => {
+    const { user, fetchMock, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers" });
+    const versions = await screen.findByRole("table", { name: "Model versions" });
+    expect(within(versions).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByText(/This server uses version 7\./)).toBeInTheDocument();
+    // The samples are below the minimum: lower it, so the job can succeed.
+    server.engine.saveAsSomeoneElse((document) => ({ ...document, ml: { ...document.ml, minSamples: 100 } }));
+    await user.click(screen.getByRole("button", { name: "Train now" }));
+    expect(await screen.findByText("Training started. The new version appears here when it is done.")).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Model versions" })).getAllByRole("row")).toHaveLength(4), { timeout: 5000 });
+    expect(calls(fetchMock, "POST", `${API}/models/train`)).toHaveLength(1);
+
+    const six = within(screen.getByRole("table", { name: "Model versions" })).getByRole("row", { name: /Version 6/ });
+    await user.click(within(six).getByRole("button", { name: "Use this version" }));
+    const dialog = await screen.findByRole("dialog", { name: "Roll back to version 6?" });
+    await user.click(within(dialog).getByRole("button", { name: "Roll back" }));
+    expect(await screen.findByText("Version 6 is now in use.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/This server uses version 6\./)).toBeInTheDocument());
+  });
+
+  it("explains a version trained with other feature bits", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/classifiers" });
+    await screen.findByRole("table", { name: "Model versions" });
+    server.engine.saveAsSomeoneElse((document) => ({ ...document, ml: { ...document.ml, dimensionBits: 20 } }));
+    const six = within(screen.getByRole("table", { name: "Model versions" })).getByRole("row", { name: /Version 6/ });
+    await user.click(within(six).getByRole("button", { name: "Use this version" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Roll back" }));
+    expect(await within(dialog).findByText(/This version was trained with a different number of features/)).toBeInTheDocument();
+  });
+});
+
+describe("training", () => {
+  it("learns from an uploaded file and follows the job until it is done", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/training" });
+    const jobs = await screen.findByRole("list", { name: "Training jobs" });
+    expect(within(jobs).getAllByRole("listitem")).toHaveLength(1);
+    const file = new File(["From: a@b.example\r\nSubject: win\r\n\r\nwinner"], "spam.mbox", { type: "application/mbox" });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, file);
+    expect(screen.getByText("spam.mbox")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "File format" })).toHaveTextContent("Many messages (MBOX)");
+    await user.click(screen.getByRole("button", { name: "Learn from the file" }));
+    expect(await screen.findByText("Learning from spam.mbox started.")).toBeInTheDocument();
+    const [upload] = calls(fetchMock, "POST", `${API}/train`);
+    expect(new URL(String(upload![0]), "http://x").search).toBe("?label=spam&format=mbox");
+    expect(upload![1]!.body).toBe(file);
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Training jobs" })).getAllByRole("listitem")[0]).toHaveTextContent("Done"), {
+      timeout: 5000,
+    });
+    expect(within(screen.getByRole("list", { name: "Training jobs" })).getAllByRole("listitem")[0]).toHaveTextContent("100 read");
+  });
+
+  it("starts from a mailbox, shows the server's field errors, and cancels a running job", async () => {
+    POLLING.jobsMs = 60_000;
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/training" });
+    const account = await screen.findByRole("textbox", { name: "Account" });
+    await user.click(screen.getByRole("button", { name: "Learn from the folder" }));
+    expect(screen.getByText("This field is required.")).toBeInTheDocument();
+    await user.type(account, "ghost@example.org");
+    await user.click(screen.getByRole("button", { name: "Learn from the folder" }));
+    expect(await screen.findByText("There is no account with this address.")).toBeInTheDocument();
+    await user.clear(account);
+    await user.type(account, "lucia@example.org");
+    await user.click(screen.getByRole("button", { name: "Learn from the folder" }));
+    await screen.findByText("Learning from Junk of lucia@example.org started.");
+    const jobs = screen.getByRole("list", { name: "Training jobs" });
+    const job = within(jobs).getAllByRole("listitem")[0]!;
+    await user.click(within(job).getByRole("button", { name: /^Cancel/ }));
+    await waitFor(() =>
+      expect(within(screen.getByRole("list", { name: "Training jobs" })).getAllByRole("listitem")[0]).toHaveTextContent("Cancelled"),
+    );
+    expect(calls(fetchMock, "POST", `${API}/jobs/0193j0002/cancel`)).toHaveLength(1);
+  });
+});
+
+describe("reputation and campaigns", () => {
+  it("lists campaigns, looks a sender up and resets it after confirming", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/reputation" });
+    const campaigns = await screen.findByRole("table", { name: "Repeated messages" });
+    expect(within(campaigns).getAllByRole("row")[1]).toHaveTextContent("3f1c0a77d2e45b10");
+    await user.click(screen.getByRole("combobox", { name: "Order by" }));
+    await user.click(await screen.findByRole("option", { name: "Reports" }));
+    await waitFor(() =>
+      expect(calls(fetchMock, "GET", `${API}/campaigns`).map(([input]) => String(input))).toContain(`${API}/campaigns?limit=20&order=reports`),
+    );
+
+    await user.type(screen.getByRole("textbox", { name: "Sender" }), "nonsense");
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByText("This value isn't valid.")).toBeInTheDocument();
+    await user.clear(screen.getByRole("textbox", { name: "Sender" }));
+    await user.type(screen.getByRole("textbox", { name: "Sender" }), "bo@partner.test");
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    const result = await screen.findByRole("region", { name: "Reputation of bo@partner.test" });
+    expect(within(result).getByRole("table", { name: "Reputation by organization" })).toHaveTextContent("Bad");
+    await user.click(within(result).getByRole("button", { name: "Reset reputation" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reset this sender's reputation?" });
+    await user.click(within(dialog).getByRole("button", { name: "Reset" }));
+    expect(await screen.findByText("Reputation of bo@partner.test reset (2 counters removed).")).toBeInTheDocument();
+    expect(bodies(fetchMock, "DELETE", `${API}/reputation`)).toEqual([{ kind: "address", key: "bo@partner.test" }]);
+    expect(await screen.findByText(/The filter knows nothing about this sender/)).toBeInTheDocument();
+  });
+});
+
+describe("rspamd", () => {
+  it("tests the values as typed, before they are saved", async () => {
+    const { user, fetchMock, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/rspamd" });
+    const password = await screen.findByLabelText("Password");
+    expect(password).toHaveValue("");
+
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText("Rspamd 3.13.2 answered in 3 ms.")).toBeInTheDocument();
+    const url = screen.getByRole("textbox", { name: "Worker address" });
+    await user.clear(url);
+    await user.type(url, "http://rspamd.elsewhere.example:11333");
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText(/did not answer in time/)).toBeInTheDocument();
+    const tested = bodies(fetchMock, "POST", `${API}/rspamd/test`) as { rspamd: { url: string } }[];
+    expect(tested.at(-1)!.rspamd.url).toBe("http://rspamd.elsewhere.example:11333");
+    expect(server.engine.document.rspamd.url).toBe("http://127.0.0.1:11333");
+  });
+
+  it("shows a saved password as stars, keeps it on save, and lists shadow disagreements with their traces", async () => {
+    const { user, fetchMock, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/rspamd" });
+    await screen.findByRole("textbox", { name: "Worker address" });
+    server.engine.saveAsSomeoneElse((document) => ({ ...document, rspamd: { ...document.rspamd, password: "s3cret" } }));
+    // Someone saved: the next save reports it, and the reload shows the stars.
+    await user.click(screen.getByRole("switch", { name: "Accept a certificate that doesn't verify" }));
+    await user.click(
+      within(await screen.findByRole("region", { name: "Unsaved content filter settings" })).getByRole("button", { name: "Save changes" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Reload and keep my changes" }));
+    await waitFor(() => expect(screen.getByLabelText("Password")).toHaveValue("********"));
+    expect(screen.getByText(/A password is saved. It is never shown/)).toBeInTheDocument();
+    await user.click(
+      within(await screen.findByRole("region", { name: "Unsaved content filter settings" })).getByRole("button", { name: "Save changes" }),
+    );
+    await screen.findByText(/Content filter settings saved/);
+    const last = bodies(fetchMock, "PUT", `${API}/settings`).at(-1) as { settings: { rspamd: { password: string } } };
+    expect(last.settings.rspamd.password).toBe("********");
+    expect(server.engine.document.rspamd.password).toBe("s3cret");
+
+    // A new host: the password must be typed again.
+    const url = screen.getByRole("textbox", { name: "Worker address" });
+    await user.clear(url);
+    await user.type(url, "http://localhost:11333");
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText(/Type the password again to test it/)).toBeInTheDocument();
+
+    const disagreements = screen.getByRole("table", { name: "Disagreements" });
+    expect(within(disagreements).getAllByRole("row")).toHaveLength(3);
+    const link = within(disagreements).getAllByRole("link", { name: "Message trace" })[0]!;
+    expect(link.getAttribute("href")).toMatch(/\/tracking\?trace=[0-9a-f]{32}$/);
+  });
+});
+
+describe("statistics", () => {
+  it("shows this node's numbers and links the metrics", async () => {
+    renderApp({ signedInAs: ADMIN, path: "/antispam/stats" });
+    const times = await screen.findByRole("table", { name: "Analyzer times" });
+    expect(within(times).getByRole("row", { name: /Link blocklists/ })).toHaveTextContent("3");
+    expect(within(screen.getByRole("list", { name: "Messages by destination" })).getByText("Quarantine")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Prometheus metrics (opens in a new tab)" })).toHaveAttribute("href", `${API}/metrics`);
+    expect(screen.getByText(/mail\.rustpost\.test/)).toBeInTheDocument();
+  });
+
+  it("reads again on a timer while the page is visible, and not while it is hidden", async () => {
+    POLLING.statsMs = 40;
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const { fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/stats" });
+    await waitFor(() => expect(calls(fetchMock, "GET", `${API}/stats`).length).toBeGreaterThanOrEqual(3));
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const hidden = calls(fetchMock, "GET", `${API}/stats`).length;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(calls(fetchMock, "GET", `${API}/stats`).length).toBeLessThanOrEqual(hidden + 1);
+    visibility.mockRestore();
+  });
+});
+
+describe("test a message", () => {
+  it("shows the whole breakdown and says nothing is delivered", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/antispam/test" });
+    expect(await screen.findByText(/nothing is delivered, nothing is learned and no reputation changes/)).toBeInTheDocument();
+    const raw = screen.getByRole("textbox", { name: "Raw message" });
+    await user.click(screen.getByRole("button", { name: "Analyze" }));
+    expect(screen.getByText("Paste a message or choose a file.")).toBeInTheDocument();
+    await user.type(
+      raw,
+      'Subject: Verify{enter}Content-Type: text/html{enter}{enter}<a href="https://paypa1-secure.example/x">https://www.paypal.com</a> your password',
+    );
+    await user.type(screen.getByRole("textbox", { name: "Recipients on this server" }), "ghost@example.org");
+    await user.click(screen.getByRole("button", { name: "Analyze" }));
+    expect(await screen.findByText("This server has no mailbox with this address.")).toBeInTheDocument();
+    await user.clear(screen.getByRole("textbox", { name: "Recipients on this server" }));
+    await user.type(screen.getByRole("textbox", { name: "Recipients on this server" }), "lucia@example.org");
+    await user.click(screen.getByRole("switch", { name: "Compare with Rspamd" }));
+    await user.click(screen.getByRole("button", { name: "Analyze" }));
+    const analysis = await screen.findByRole("region", { name: "Analysis" });
+    const signals = within(analysis).getByRole("table", { name: "Signals" });
+    expect(within(signals).getByText("URL_LOOKALIKE")).toBeInTheDocument();
+    expect(within(signals).getByText("https://paypa1-secure.example/…")).toBeInTheDocument();
+    const decision = within(analysis).getByRole("region", { name: "Decision for lucia@example.org" });
+    expect(within(decision).getByText(/Rspamd, for comparison only/)).toBeInTheDocument();
+    expect(within(analysis).getByRole("table", { name: "Analyzers" })).toHaveTextContent("Skipped");
+    expect(bodies(fetchMock, "POST", `${API}/analyze`).at(-1)).toMatchObject({
+      verifySender: false,
+      compare: true,
+      envelope: { rcpt: ["lucia@example.org"] },
+    });
+  });
+});
+
+describe("export and import", () => {
+  it("downloads the configuration and imports one after confirming, then offers its senders", async () => {
+    const created: Blob[] = [];
+    // jsdom has no object URLs.
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: (blob: Blob) => (created.push(blob), "blob:x") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
+    const { user, fetchMock, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/backup" });
+    await user.click(await screen.findByRole("button", { name: "Download the configuration" }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    const exported = JSON.parse(await created[0]!.text()) as { format: string; settings: { rspamd: { password: string } } };
+    expect(exported.format).toBe("rustpost-spam-config");
+    expect(exported.settings.rspamd.password).toBe("");
+
+    const document_ = {
+      ...exported,
+      settings: { ...exported.settings, observe: true },
+      domainPolicies: [
+        { domain: "example.org", policy: { junkThreshold: 4 } },
+        { domain: "elsewhere.example", policy: {} },
+      ],
+      senders: [
+        { list: "allow", kind: "domain", value: "partner.example", action: "accept", note: "" },
+        { list: "block", kind: "domain", value: "spam.example", action: "reject", note: "" },
+      ],
+    };
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, new File([JSON.stringify(document_)], "config.json", { type: "application/json" }));
+    const dialog = await screen.findByRole("dialog", { name: "Import this configuration?" });
+    await user.click(within(dialog).getByRole("button", { name: "Import" }));
+    const result = await screen.findByRole("region", { name: "Import result" });
+    expect(within(result).getByText("Imported: the settings and 1 domain policies.")).toBeInTheDocument();
+    expect(within(result).getByText("elsewhere.example")).toBeInTheDocument();
+    expect(server.engine.document.observe).toBe(true);
+    expect(bodies(fetchMock, "POST", `${API}/import`)[0]).toMatchObject({ expectedVersion: 0 });
+
+    const senders = within(result).getByRole("table", { name: "Senders in the file" });
+    await user.click(within(senders).getByRole("button", { name: "Add spam.example" }));
+    await waitFor(() => expect(within(senders).getByRole("row", { name: /spam\.example/ })).toHaveTextContent("Added"));
+    await user.click(within(senders).getByRole("button", { name: "Add partner.example" }));
+    expect(await within(senders).findByText("This sender is already on the allowed or the blocked list.")).toBeInTheDocument();
+  });
+
+  it("refuses a file that is not a configuration", async () => {
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/backup",
+      intercept: (url, init) =>
+        url.endsWith("/import") && init.method === "POST"
+          ? problem(422, "request.invalid", { errors: [{ field: "format", code: "format.unknown" }] })
+          : null,
+    });
+    await screen.findByRole("button", { name: "Download the configuration" });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, new File(["{}"], "other.json", { type: "application/json" }));
+    const dialog = await screen.findByRole("dialog", { name: "Import this configuration?" });
+    await user.click(within(dialog).getByRole("button", { name: "Import" }));
+    expect(await within(dialog).findByText("This isn't a configuration exported by RustPost.")).toBeInTheDocument();
+  });
+});
