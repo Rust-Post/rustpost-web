@@ -21,6 +21,14 @@ export {
 } from "./client.ts";
 export { AuthApi } from "./auth.ts";
 export {
+  DEFAULT_SPAM_PREFERENCES,
+  SPAM_SENSITIVITIES,
+  SpamPreferencesApi,
+  spamPreferencesFrom,
+  type SpamPreferences,
+  type SpamSensitivity,
+} from "./spam.ts";
+export {
   OAuthApi,
   isOAuthRedirect,
   type OAuthAuthorizeAnswer,

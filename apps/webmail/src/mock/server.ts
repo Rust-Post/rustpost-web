@@ -203,6 +203,8 @@ export class MockServer {
   #options: MockServerOptions;
   #arrived = false;
   #startedAt: number;
+  /** Content filter preferences by account. */
+  #spamPreferences = new Map<string, { sensitivity: string; quarantine: boolean }>();
   readonly calendar: MockCalendar;
   readonly contacts: MockContacts;
   readonly sieve: MockSieve;
@@ -385,7 +387,7 @@ export class MockServer {
     this.#maybeDeliver();
 
     const headers = new Headers(init.headers);
-    if ((method === "POST" || method === "DELETE") && headers.get("X-RustPost-Request") !== "1") {
+    if ((method === "POST" || method === "PUT" || method === "DELETE") && headers.get("X-RustPost-Request") !== "1") {
       return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
     }
     const upload = /^\/jmap\/upload\/([^/]+)\/?$/.exec(pathname);
@@ -398,11 +400,11 @@ export class MockServer {
       if (target !== account.id && (account !== this.#demo || !this.contacts.mayUploadTo(target))) return problem(404, "not_found", "Not found");
       return this.#upload(init.body, headers.get("Content-Type") ?? "application/octet-stream", target, account);
     }
-    if (method === "POST" && !headers.get("Content-Type")?.startsWith("application/json")) {
+    if ((method === "POST" || method === "PUT") && !headers.get("Content-Type")?.startsWith("application/json")) {
       return problem(400, "request.invalid", "Expected a JSON body");
     }
     let body: Json = {};
-    if (method === "POST") {
+    if (method === "POST" || method === "PUT") {
       try {
         body = JSON.parse(String(init.body ?? "{}")) as Json;
       } catch {
@@ -426,6 +428,10 @@ export class MockServer {
         return json(this.#session(this.#account()));
       case "POST /jmap/api":
         return json(await this.#api(body, this.#account()));
+      case "GET /api/spam/preferences":
+        return json(this.spamPreferences);
+      case "PUT /api/spam/preferences":
+        return this.#saveSpamPreferences(body);
     }
     if (this.oauth) {
       const answer = (result: ReturnType<MockOAuth["check"]>) => ("problem" in result ? problem(result.status ?? 400, ...result.problem) : json(result.body, result.status));
@@ -450,6 +456,23 @@ export class MockServer {
       }
     }
     return problem(404, "not_found", "Not found");
+  }
+
+  /** The content filter preferences of whoever holds the session (web-api.md "Spam preferences"); the defaults until saved. */
+  get spamPreferences(): { sensitivity: string; quarantine: boolean } {
+    return this.#spamPreferences.get(this.#account().id) ?? { sensitivity: "normal", quarantine: true };
+  }
+
+  /** As the server: both fields optional (their defaults), nothing else, and only known values. */
+  #saveSpamPreferences(body: unknown): Response {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return problem(400, "request.invalid", "Expected an object");
+    const { sensitivity = "normal", quarantine = true, ...rest } = body as Json;
+    if (Object.keys(rest).length > 0) return problem(400, "request.invalid", "Unknown field");
+    if (typeof sensitivity !== "string" || !["low", "normal", "high"].includes(sensitivity)) return problem(400, "request.invalid", "sensitivity must be low, normal or high");
+    if (typeof quarantine !== "boolean") return problem(400, "request.invalid", "quarantine must be true or false");
+    const saved = { sensitivity, quarantine };
+    this.#spamPreferences.set(this.#account().id, saved);
+    return json(saved);
   }
 
   /** Stores an upload with the mail of `account`, who sent it, and answers under `accountId`, the account the address named. */

@@ -511,3 +511,28 @@ describe("mock server: the account another tab signed in as", () => {
     }
   });
 });
+
+describe("mock server: spam preferences", () => {
+  const send = (server: MockServer, method: string, body?: unknown, headers: Record<string, string> = { "Content-Type": "application/json", "X-RustPost-Request": "1" }) =>
+    server.handle("/api/spam/preferences", { method, headers, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) });
+
+  it("answers the defaults, saves both fields and reads them back", async () => {
+    const { server } = mockClient();
+    expect(await (await send(server, "GET"))!.json()).toEqual({ sensitivity: "normal", quarantine: true });
+    const saved = await send(server, "PUT", { sensitivity: "high", quarantine: false });
+    expect(saved!.status).toBe(200);
+    expect(await saved!.json()).toEqual({ sensitivity: "high", quarantine: false });
+    expect(await (await send(server, "GET"))!.json()).toEqual({ sensitivity: "high", quarantine: false });
+  });
+
+  it("refuses unknown values and fields, a body that is not JSON, and a PUT without the CSRF header", async () => {
+    const { server } = mockClient();
+    for (const body of [{ sensitivity: "paranoid" }, { quarantine: "no" }, { sensitivity: "low", quarantine: true, threshold: 3 }, [], "{"]) {
+      const answer = (await send(server, "PUT", body))!;
+      expect(answer.status, JSON.stringify(body)).toBe(400);
+      expect(await answer.json()).toMatchObject({ code: "request.invalid" });
+    }
+    expect((await send(server, "PUT", { sensitivity: "low" }, { "Content-Type": "application/json" }))!.status).toBe(403);
+    expect(server.spamPreferences).toEqual({ sensitivity: "normal", quarantine: true });
+  });
+});
