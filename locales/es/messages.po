@@ -5430,6 +5430,10 @@ msgstr "Se rechazaron algunos datos."
 msgid "Some fields need attention."
 msgstr "Revisa los campos marcados."
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Someone signed in to another account in this browser. Reload the page to see that account's junk email settings."
+msgstr "Alguien ha iniciado sesión con otra cuenta en este navegador. Recarga la página para ver los ajustes de correo no deseado de esa cuenta."
+
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/crypto/errors.ts
 msgid "Something went wrong. Try again."

@@ -371,6 +371,10 @@ msgstr "Una lista de bloqueo que funciona incluye esta entrada."
 msgid "Above 0.5, at most 1."
 msgstr "Mayor que 0.5, como máximo 1."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Absolute, the same on every server."
+msgstr "Absoluta, la misma en todos los servidores."
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Accept a certificate that doesn't verify"
 msgstr "Aceptar un certificado que no se puede verificar"
@@ -1011,6 +1015,18 @@ msgstr "Cancelado"
 msgid "Cancelling…"
 msgstr "Cancelando…"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Categories"
+msgstr "Categorías"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Categories are off: delivered mail gets no category keywords."
+msgstr "Las categorías están desactivadas: el correo entregado no recibe palabras clave de categoría."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Categories set on delivered mail"
+msgstr "Categorías que se asignan al correo entregado"
+
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 #: apps/admin/src/antispam/engine/EngineTraceView.tsx
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
@@ -1020,6 +1036,10 @@ msgstr "Categoría"
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "Category caps"
 msgstr "Límites por categoría"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Category classifier"
+msgstr "Clasificador de categorías"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate"
@@ -1077,9 +1097,17 @@ msgstr "Elige un ámbito."
 msgid "Choose the user who receives the mail."
 msgstr "Elige el usuario que recibe el correo."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Classification"
+msgstr "Clasificación"
+
 #: apps/admin/src/antispam/AntispamPage.tsx
 msgid "Classifiers"
 msgstr "Clasificadores"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Classify"
+msgstr "Clasificar"
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Clear filters"
@@ -2210,6 +2238,10 @@ msgstr "Del 0 al 10000."
 msgid "From 0 to 10000. Past it, mail is kept and not forwarded until the next day."
 msgstr "Del 0 al 10000. Pasado el límite, el correo se guarda y no se reenvía hasta el día siguiente."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "From 0.5 to 0.999."
+msgstr "De 0,5 a 0,999."
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "From 1 to 100."
 msgstr "Del 1 al 100."
@@ -2218,9 +2250,17 @@ msgstr "Del 1 al 100."
 msgid "From 1 to 1024 KB. Rules made in the webmail need a few KB."
 msgstr "De 1 a 1024 KB. Las reglas hechas en el correo web ocupan unos pocos KB."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "From 1 to 16."
+msgstr "De 1 a 16."
+
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "From 1 to 3650."
 msgstr "De 1 a 3650."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "From 1 to 5."
+msgstr "De 1 a 5."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "From 10 to 24. Versions trained with other bits can't be used."
@@ -2366,6 +2406,10 @@ msgid "Hide password"
 msgstr "Ocultar contraseña"
 
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Hold from a score between the one for Junk and the one for refusing."
+msgstr "Retén a partir de una puntuación entre la de Correo no deseado y la de rechazo."
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "Hold from a score of…"
 msgstr "Retener desde una puntuación de…"
 
@@ -2493,6 +2537,10 @@ msgstr "Se entrega en la bandeja de entrada de <0>{0}</0> tal como llegó. Liber
 msgid "It isn't delivered until an administrator releases it from the Quarantine page; otherwise it is deleted when it expires."
 msgstr "No se entrega hasta que un administrador lo libera desde la página Cuarentena; si no, se elimina cuando caduca."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "It loads the model in memory on every server. Start with \"Observe only\" and look at the traces before letting it count."
+msgstr "Carga el modelo en memoria en todos los servidores. Empieza con «Solo observar» y revisa los seguimientos antes de dejar que cuente."
+
 #: apps/admin/src/api/problems.ts
 msgid "It no longer exists. Someone may have deleted it."
 msgstr "Ya no existe. Puede que alguien lo haya eliminado."
@@ -2511,6 +2559,10 @@ msgstr "Todavía tiene {usersText} y {aliasesText}. Un dominio solo se puede eli
 #: apps/admin/src/antispam/engine/EngineTraceView.tsx
 msgid "It would have chosen {0}, with a total of <0>{1}</0> (content <1>{2}</1>)."
 msgstr "Habría elegido {0}, con un total de <0>{1}</0> (contenido <1>{2}</1>)."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "It would set no category keyword."
+msgstr "No asignaría ninguna palabra clave de categoría."
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Its domains"
@@ -2575,6 +2627,19 @@ msgstr "Conservar la contraseña guardada"
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Key prefix"
 msgstr "Prefijo de las claves"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Keyword"
+msgstr "Palabra clave"
+
+#. placeholder {0}: result.keywords.join(", ")
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Keywords it would set: <0>{0}</0>"
+msgstr "Palabras clave que asignaría: <0>{0}</0>"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Keywords per message"
+msgstr "Palabras clave por mensaje"
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -2824,7 +2889,12 @@ msgstr "Lo lista todo"
 msgid "Load more"
 msgstr "Cargar más"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Loaded"
+msgstr "Cargado"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -2851,6 +2921,11 @@ msgstr "Cargando el mensaje"
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Local AI model"
 msgstr "Modelo de IA local"
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Local models"
+msgstr "Modelos locales"
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Log loss"
@@ -3007,6 +3082,10 @@ msgstr "Detalles del mensaje"
 msgid "Message storage"
 msgstr "Almacenamiento de mensajes"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Message to classify"
+msgstr "Mensaje para clasificar"
+
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Message to test"
 msgstr "Mensaje para probar"
@@ -3078,13 +3157,22 @@ msgstr "Falta"
 msgid "Mobile"
 msgstr "Móvil"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Model"
 msgstr "Modelo"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Model directory"
+msgstr "Directorio de modelos"
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Model versions"
 msgstr "Versiones del modelo"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Models on this server"
+msgstr "Modelos en este servidor"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Module"
@@ -3093,6 +3181,10 @@ msgstr "Módulo"
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "More are ignored, so nobody can poison it."
 msgstr "Los demás se ignoran, para que nadie pueda envenenarlo."
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "More disagreements could not be loaded:"
+msgstr "No se pudieron cargar más discrepancias:"
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "More filters"
@@ -3191,6 +3283,10 @@ msgstr "Nunca"
 msgid "new list"
 msgstr "nueva lista"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "New mail gets keywords such as rp-finance within seconds; mail already stored is not classified. The webmail shows them as labels."
+msgstr "El correo nuevo recibe palabras clave como rp-finance en segundos; el correo ya guardado no se clasifica. El correo web las muestra como etiquetas."
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "New password"
 msgstr "Nueva contraseña"
@@ -3220,6 +3316,7 @@ msgstr "Próximo intento: <0>{when}</0> ({relative})"
 msgid "Next page"
 msgstr "Página siguiente"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "No"
 msgstr "No"
@@ -3379,9 +3476,17 @@ msgstr "No cuenta: en su lugar cuenta una señal más fuerte del mismo tipo."
 msgid "Not counted: observation only."
 msgstr "No cuenta: solo observación."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Not in use"
+msgstr "Sin usar"
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Not listed"
 msgstr "No listado"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Not loaded"
+msgstr "No cargado"
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Not sent: automatic replies are turned off for this domain or the server."
@@ -3448,6 +3553,10 @@ msgstr "Solo observación: nada de lo que encontró cambió la entrega."
 msgid "Observe only"
 msgstr "Solo observar"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Observe only: record what it finds, count nothing"
+msgstr "Solo observar: registra lo que encuentra, no cuenta nada"
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Off"
@@ -3495,6 +3604,10 @@ msgstr "Activado desde el {from}"
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "On from {from} until {until}"
 msgstr "Activado del {from} al {until}"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "On this server"
+msgstr "En este servidor"
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "On until {until}"
@@ -3757,6 +3870,21 @@ msgstr "Phishing"
 msgid "Phishing and links"
 msgstr "Phishing y enlaces"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Phishing and scam detector"
+msgstr "Detector de phishing y estafas"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Phishing from a probability of"
+msgstr "Phishing a partir de una probabilidad de"
+
+#. placeholder {0}: percent(result.phishing.fraud, intl)
+#. placeholder {1}: percent(result.phishing.spam, intl)
+#. placeholder {2}: percent(result.phishing.legitimate, intl)
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Phishing or scam: {0}. Advertising: {1}. Legitimate: {2}."
+msgstr "Phishing o estafa: {0}. Publicidad: {1}. Legítimo: {2}."
+
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Phishing protection"
 msgstr "Protección contra phishing"
@@ -3784,6 +3912,10 @@ msgstr "Dirección principal, no se puede quitar"
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Private key (PEM)"
 msgstr "Clave privada (PEM)"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Probability"
+msgstr "Probabilidad"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 #~ msgid "Profile"
@@ -3906,6 +4038,10 @@ msgstr "Servidor receptor: <0>{remoteHost}</0> (<1>{remoteIp}</1>)."
 msgid "Receiving server: <0>{remoteHost}</0>."
 msgstr "Servidor receptor: <0>{remoteHost}</0>."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Recent errors on this server"
+msgstr "Errores recientes en este servidor"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Recipient"
 msgstr "Destinatario"
@@ -3930,6 +4066,7 @@ msgstr "Recomendado"
 msgid "Recommended value"
 msgstr "Valor recomendado"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -4636,6 +4773,14 @@ msgstr "Ubicación de servicios"
 msgid "Services that hide where a link goes."
 msgstr "Servicios que ocultan adónde lleva un enlace."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Set"
+msgstr "Asignada"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Set category keywords on delivered mail"
+msgstr "Asignar palabras clave de categoría al correo entregado"
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "set for this domain"
 msgstr "fijado para este dominio"
@@ -4744,6 +4889,10 @@ msgstr "Iniciar sesión con otra cuenta"
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Sign out and lose your unsaved changes?"
+msgstr "¿Cerrar sesión y perder los cambios sin guardar?"
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Sign the zone of the server's name with DNSSEC and publish its DS record at its registrar."
 msgstr "Firma con DNSSEC la zona del nombre del servidor y publica su registro DS en su registrador."
@@ -4798,6 +4947,7 @@ msgstr "Firmado, pero las firmas no se validan (bogus)"
 msgid "Signing in…"
 msgstr "Iniciando sesión…"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Size"
@@ -4909,6 +5059,10 @@ msgstr "SPF enumera los servidores autorizados a enviar correo del dominio, para
 msgid "SRV records point mail apps to the ports for sending (submission) and reading (IMAP) mail."
 msgstr "Los registros SRV indican a las aplicaciones de correo los puertos para enviar (submission) y leer (IMAP) correo."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "State"
+msgstr "Estado"
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/text.ts
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
@@ -4928,6 +5082,10 @@ msgstr "Estadísticas"
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Status"
 msgstr "Estado"
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Stay"
+msgstr "Quedarme"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Step {number} of {total}: {title}"
@@ -5220,6 +5378,10 @@ msgstr "El filtro de contenido funciona con sus valores predeterminados integrad
 msgid "The content filter scored what the message says as spam, and refusing because of content is on."
 msgstr "El filtro de contenido puntuó lo que dice el mensaje como spam, y el rechazo por contenido está activado."
 
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "The content filter settings you changed in Antispam are not saved yet."
+msgstr "Los ajustes del filtro de contenido que cambiaste en Antispam aún no están guardados."
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "The controller (for learning) failed:"
 msgstr "El controlador (para el aprendizaje) falló:"
@@ -5231,6 +5393,10 @@ msgstr "El controlador aceptó la contraseña."
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The copy has its own outbound trace."
 msgstr "La copia tiene su propio seguimiento de salida."
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "The disagreements could not be loaded:"
+msgstr "No se pudieron cargar las discrepancias:"
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
@@ -5309,8 +5475,13 @@ msgid "The file is empty."
 msgstr "El archivo está vacío."
 
 #: apps/admin/src/antispam/engine/text.ts
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "The file is too large (at most 100 MB)."
 msgstr "El archivo es demasiado grande (como máximo 100 MB)."
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "The file names another Rspamd host, so no saved password goes to it. Set the Rspamd password again in the Rspamd tab."
+msgstr "El archivo indica otro host de Rspamd, así que no se le envía ninguna contraseña guardada. Vuelve a establecer la contraseña de Rspamd en la pestaña Rspamd."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The filter forwards to more addresses than one message may go to; the extra ones were ignored."
@@ -5339,10 +5510,6 @@ msgstr "La tarea ya había terminado."
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
 msgstr "El registro de la clave todavía no está en el DNS, así que no se puede activar."
-
-#: apps/admin/src/antispam/engine/RspamdPanel.tsx
-msgid "The list can't be shown."
-msgstr "No se puede mostrar la lista."
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "The list could not be refreshed, so it may be out of date:"
@@ -5497,8 +5664,8 @@ msgid "The message is analyzed exactly as if it arrived now, but nothing is deli
 msgstr "El mensaje se analiza exactamente como si llegara ahora, pero no se entrega nada, no se aprende nada, ninguna reputación cambia y las estadísticas no lo cuentan. Solo la comparación con Rspamd lo envía fuera de este servidor, a tu Rspamd."
 
 #: apps/admin/src/antispam/engine/text.ts
-msgid "The message is being released or is gone. Reload the list."
-msgstr "El mensaje se está liberando o ya no existe. Recarga la lista."
+msgid "The message is being released right now. Reload the list in a moment."
+msgstr "El mensaje se está liberando ahora mismo. Recarga la lista en un momento."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message is bulk mail (Precedence header)."
@@ -5915,6 +6082,15 @@ msgstr "Los registros TLSA solo usan tipos con los que los servidores de correo 
 msgid "The total score reached the threshold."
 msgstr "La puntuación total alcanzó el umbral."
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The training could not be followed:"
+msgstr "No se pudo seguir el entrenamiento:"
+
+#. placeholder {0}: training.failure.job
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The training failed: <0>{0}</0>"
+msgstr "El entrenamiento falló: <0>{0}</0>"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The two passwords are different."
 msgstr "Las dos contraseñas son distintas."
@@ -5946,6 +6122,10 @@ msgstr "El usuario o la contraseña no son correctos."
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "The whole Message-ID header, with or without the angle brackets. Capital letters matter."
 msgstr "La cabecera Message-ID completa, con o sin los signos < >. Se distinguen mayúsculas y minúsculas."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "The whole message, header fields included. Nothing is stored, delivered or learned."
+msgstr "El mensaje completo, con sus cabeceras. No se guarda, entrega ni aprende nada."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "The whole server's scope"
@@ -5992,8 +6172,8 @@ msgid "Then"
 msgstr "Después"
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
-msgid "There are not enough samples yet, so a training would fail. Train the Bayesian classifier from files or mailboxes in the Training tab: the same messages feed the model."
-msgstr "Aún no hay suficientes muestras, así que un entrenamiento fallaría. Entrena el clasificador bayesiano con archivos o buzones en la pestaña Entrenamiento: los mismos mensajes alimentan el modelo."
+msgid "There are not enough samples yet, so training is not possible. Train the Bayesian classifier from files or mailboxes in the Training tab: the same messages feed the model."
+msgstr "Todavía no hay suficientes muestras, así que no es posible entrenar. Entrena el clasificador bayesiano con archivos o buzones en la pestaña Entrenamiento: los mismos mensajes alimentan el modelo."
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "There are too many brands (at most 500)."
@@ -6165,6 +6345,10 @@ msgstr "Esta clave nunca se usó para firmar correo. Si ya publicaste su registr
 msgid "This list has too many entries."
 msgstr "Esta lista tiene demasiadas entradas."
 
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "This message is not held any more: someone else released or deleted it."
+msgstr "Este mensaje ya no está retenido: otra persona lo liberó o lo eliminó."
+
 #: apps/admin/src/setup/messages.ts
 msgid "This page needs the setup link from the server's log. Open that link, or paste its token below."
 msgstr "Esta página necesita el enlace de configuración del registro del servidor. Abre ese enlace o pega su token abajo."
@@ -6245,6 +6429,7 @@ msgstr "Este servidor funciona sin el filtro de contenido."
 msgid "This server runs without the content filter's model."
 msgstr "Este servidor funciona sin el modelo del filtro de contenido."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/engine/text.ts
 msgid "This server runs without the local models."
 msgstr "Este servidor funciona sin los modelos locales."
@@ -6257,6 +6442,10 @@ msgstr "Este servidor aún no usa ninguna versión."
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "This server uses version {0}."
 msgstr "Este servidor usa la versión {0}."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "This server was built without model support, so the local models never run. See \"Building with model support\" in the operator's guide."
+msgstr "Este servidor se compiló sin soporte de modelos, así que los modelos locales nunca se ejecutan. Consulta «Compilar con soporte de modelos» en la guía del operador."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "This server's DNS resolver doesn't pass DNSSEC signatures along, so nothing could be validated, and the server can't use DANE for its own deliveries either. This isn't about the domain's records: point the server at a resolver that supports DNSSEC."
@@ -6295,6 +6484,10 @@ msgstr "Esta versión se entrenó con un número de características distinto de
 #: apps/admin/src/api/problems.ts
 msgid "This would leave you or the server without a server administrator. Ask another server administrator to do it."
 msgstr "Esto te dejaría a ti o al servidor sin administrador del servidor. Pídeselo a otro administrador del servidor."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Threads per inference"
+msgstr "Hilos por inferencia"
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Thresholds"
@@ -6444,7 +6637,10 @@ msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y dest
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/EngineSection.tsx
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/components/LoadError.tsx
@@ -6460,6 +6656,10 @@ msgstr "Vuelve a intentarlo para obtener el registro desde sus líneas más reci
 msgid "Try another search or filter."
 msgstr "Prueba otra búsqueda u otro filtro."
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Try the models"
+msgstr "Probar los modelos"
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "Trying again"
 msgstr "Reintentando"
@@ -6467,6 +6667,10 @@ msgstr "Reintentando"
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
 msgstr "Actívalo solo si la lista de bloqueo tiene datos IPv6; la prueba te lo dice."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Two optional models that run on this server, on the CPU: a phishing and scam detector that adds to the score, and a classifier that sets category keywords (Finance, Travel, Invoices…) on delivered mail. No message leaves the server."
+msgstr "Dos modelos opcionales que se ejecutan en este servidor, en la CPU: un detector de phishing y estafas que suma a la puntuación, y un clasificador que asigna palabras clave de categoría (Finanzas, Viajes, Facturas…) al correo entregado. Ningún mensaje sale del servidor."
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Type"
@@ -6569,6 +6773,10 @@ msgstr "Usa la dirección y la contraseña de una cuenta con rol de administraci
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Use the built-in engine's score"
 msgstr "Usar la puntuación del motor integrado"
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Use the phishing and scam detector"
+msgstr "Usar el detector de phishing y estafas"
 
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "Use the server's"
@@ -6693,6 +6901,14 @@ msgstr "Ver el mensaje como texto"
 msgid "Waiting"
 msgstr "En espera"
 
+#. placeholder {0}: n(status.queue.pending)
+#. placeholder {1}: n(status.queue.done)
+#. placeholder {2}: n(status.queue.skipped)
+#. placeholder {3}: n(status.queue.failed)
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Waiting: {0}. Done: {1}. Skipped: {2}. Failed: {3}."
+msgstr "En espera: {0}. Hechos: {1}. Omitidos: {2}. Fallidos: {3}."
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Warnings and errors"
 msgstr "Advertencias y errores"
@@ -6767,6 +6983,10 @@ msgstr "Lo que puede guardar cada usuario."
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "What the filter adds to each delivered message."
 msgstr "Lo que el filtro añade a cada mensaje entregado."
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "What the loaded models make of a message."
+msgstr "Lo que los modelos cargados opinan de un mensaje."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "What the server process is logging right now, to see a problem while it happens."
@@ -6913,6 +7133,7 @@ msgstr "X-Spam-Score: la puntuación total"
 msgid "X-Spam-Status: the verdict and the rules that fired"
 msgstr "X-Spam-Status: el veredicto y las reglas que se activaron"
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "Yes"
 msgstr "Sí"

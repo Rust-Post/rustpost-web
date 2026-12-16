@@ -5430,6 +5430,10 @@ msgstr ""
 msgid "Some fields need attention."
 msgstr ""
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Someone signed in to another account in this browser. Reload the page to see that account's junk email settings."
+msgstr ""
+
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/crypto/errors.ts
 msgid "Something went wrong. Try again."
