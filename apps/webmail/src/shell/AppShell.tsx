@@ -52,8 +52,8 @@ export default function AppShell() {
   const pendingMessage = useRef<{ id: Id | null } | null>(null);
   const [messageIntent, setMessageIntent] = useState(0);
   const [closeSettings, setCloseSettings] = useState(0);
-  /** A message waits for the settings to close (they may ask about unsaved changes first). */
-  const afterSettings = useRef(false);
+  /** A message that waits for the settings to close (they may ask about unsaved changes first); Mail does not see it until then. */
+  const afterSettings = useRef<{ id: Id | null } | null>(null);
   const settingsOpen = useRef(false);
   useEffect(() => {
     settingsOpen.current = settings !== null;
@@ -97,15 +97,15 @@ export default function AppShell() {
         return draft;
       },
       openMessage: (id) => {
-        pendingMessage.current = { id };
         setActive(MAIL);
         if (!settingsOpen.current) {
+          pendingMessage.current = { id };
           setMessageIntent((count) => count + 1);
           return;
         }
         // The message shows in Mail, not under the settings: it opens once they have closed, the user's
         // answer about unsaved changes included (a click on that answer must not cancel it).
-        afterSettings.current = true;
+        afterSettings.current = { id };
         setCloseSettings((count) => count + 1);
       },
       messageIntent,
@@ -141,7 +141,8 @@ export default function AppShell() {
           onClose={() => {
             setSettings(null);
             if (afterSettings.current) {
-              afterSettings.current = false;
+              pendingMessage.current = afterSettings.current;
+              afterSettings.current = null;
               setMessageIntent((count) => count + 1);
             }
           }}

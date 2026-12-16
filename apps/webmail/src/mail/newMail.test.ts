@@ -362,8 +362,11 @@ describe("NewMailWatcher", () => {
     answer({ kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [created("A", { receivedAt: new Date(NOW + 40_000).toISOString() })] });
     for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(shown).toEqual([]);
+    // Asked again, from the same state.
+    const calls = read.mock.calls.length;
     await advance(60_000);
-    expect(read.mock.calls.at(-1)![0]).toBe("1");
+    expect(read.mock.calls.length).toBeGreaterThan(calls);
+    expect(read.mock.calls[calls]![0]).toBe("1");
   });
 
   it("keeps its point valid through a long wait after failures, for a page that takes over meanwhile", async () => {
@@ -424,6 +427,26 @@ describe("NewMailWatcher", () => {
     second.instance.start();
     await second.advance(0);
     expect(read.mock.calls.at(-1)![0]).toBe("2");
+  });
+
+  it("does not show mail that came while it read its first state again, after the server lost the state", async () => {
+    const clock = { now: NOW };
+    // The run started at NOW; the state is lost half an hour later. M came while the new first state was read.
+    const lateM = new Date(NOW + 30 * 60_000 + 500).toISOString();
+    const answers: NewMailAnswer[] = [
+      { kind: "start", state: "1", newest: null },
+      { kind: "lost" },
+      { kind: "start", state: "5", newest: lateM },
+      { kind: "changes", state: "6", hasMore: false, inbox: "inbox", created: [created("M", { receivedAt: lateM })] },
+    ];
+    const { instance, shown, advance } = watcher(async () => answers.shift()!, undefined, {}, clock);
+    instance.start();
+    await advance(0);
+    // The answers come a second after M.
+    clock.now = NOW + 30 * 60_000 + 1_500;
+    await advance(1_000);
+    await advance(30_000);
+    expect(shown).toEqual([]);
   });
 
   it("goes on after its time limit when the request never answers, and ignores the late answer", async () => {

@@ -471,6 +471,56 @@ describe("new mail notifier", () => {
     expect(screen.queryByRole("heading", { level: 2, name: email.subject! })).not.toBeInTheDocument();
   });
 
+  it("lets a click with no pointer during the first load win over a notification clicked before", async () => {
+    const { server, release } = await slowStart();
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    act(() => void document.body.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await release();
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    expect(screen.queryByRole("heading", { level: 2, name: email.subject! })).not.toBeInTheDocument();
+  });
+
+  it("opens the message only after the settings close, also when Mail was not open", async () => {
+    const { user, server, fetchMock } = await watching();
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(await within(dialog).findByRole("button", { name: "Out of office" }));
+    await user.click(await within(dialog).findByRole("switch", { name: "Send automatic replies" }));
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    // Reading the message the link opens takes a while: long enough for the answer about unsaved changes.
+    const real = fetchMock.getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    fetchMock.mockImplementation(async (input, init) => {
+      if (typeof init?.body === "string" && init.body.includes(`"ids":["${email.id}"]`)) await held;
+      return real(input, init);
+    });
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    const confirm = await screen.findByRole("dialog", { name: "Discard changes?" });
+    await settle();
+    await user.click(within(confirm).getByRole("button", { name: "Discard" }));
+    await act(async () => release());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument());
+    expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
+  });
+
+  it("starts afresh from a saved point whose numbers are not finite", async () => {
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", '{"since":"e1","bound":1e309,"shown":[],"until":' + (Date.now() + 60_000) + "}");
+    const { server } = await watching();
+    expect(jmapCalls(server).some(([name]) => name === "Email/changes")).toBe(false);
+  });
+
+  it("starts afresh from a saved point whose time limit is not a number", async () => {
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: "e1", bound: 0, shown: [], until: String(Date.now() + 60_000) }));
+    const { server } = await watching();
+    expect(jmapCalls(server).some(([name]) => name === "Email/changes")).toBe(false);
+  });
+
   it("does not watch when sound and desktop notifications are off", async () => {
     FakeNotification.permission = "granted";
     localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false, newMailSound: false }));

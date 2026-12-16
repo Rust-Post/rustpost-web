@@ -12,7 +12,7 @@ import { CORE_CAPABILITY, MethodError, type Comparator, type EmailAddress, type 
  *    answer, or where the watcher before it left off, see 6), it is in the
  *    Inbox, unread, not a draft and not junk when the answer that names it was
  *    made, and it was received after the newest message the Inbox had then
- *    (after this watcher started, by this page's clock, if that one is dated later)
+ *    (or after that answer came, by this page's clock, if that one is dated later)
  *    and less than a day before watching started (for an empty Inbox).
  *    Mail that was there before, mail that existed elsewhere and is moved into
  *    the Inbox, and mail imported with an old date (an IMAP migration) are
@@ -255,8 +255,9 @@ export class NewMailWatcher {
         return true;
       case "start":
         this.#since = answer.state;
+        // Up to the Inbox's newest as the answer came: what came while it was read is in it, not new (rule 1).
         // A message dated in the future does not hold back what comes next.
-        if (answer.newest !== null) this.#bound = Math.max(this.#bound, Math.min(Date.parse(answer.newest), this.#startedAt));
+        if (answer.newest !== null) this.#bound = Math.max(this.#bound, Math.min(Date.parse(answer.newest), this.#now()));
         return false;
       case "changes": {
         this.#since = answer.state;

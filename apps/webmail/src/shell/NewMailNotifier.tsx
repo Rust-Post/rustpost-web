@@ -26,7 +26,7 @@ function readPoint(key: string): WatchPoint | null {
   try {
     const saved = localStorage.getItem(key);
     const point = saved === null ? null : (JSON.parse(saved) as WatchPoint | null);
-    return point && typeof point.since === "string" && typeof point.bound === "number" && typeof point.until === "number" && Array.isArray(point.shown) ? point : null;
+    return point && typeof point.since === "string" && Number.isFinite(point.bound) && Number.isFinite(point.until) && Array.isArray(point.shown) ? point : null;
   } catch {
     return null;
   }

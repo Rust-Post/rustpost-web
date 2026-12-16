@@ -99,8 +99,9 @@ class World {
   /** Each watcher's current start, and the start of the active one. */
   readonly sessionOf = [0, 0];
   sessions = 0;
-  /** Where the last run left off, as the pages share it (localStorage). */
+  /** Where the last run left off, as the pages share it (localStorage), and the watcher start that saved it. */
   store: WatchPoint | null = null;
+  storeSession = 0;
   sessionStartedAt = 0;
   /** The run went on from `store`: its first read must ask from there. */
   resumedFrom: string | null = null;
@@ -163,9 +164,10 @@ class World {
     this.sessionStarts.set(this.session, this.now);
     if (resume && fresh) {
       this.resumedFrom = this.store!.since;
-      // It goes on with the bound handed over, which never goes back past where the run started (rule 6).
-      if (this.store!.bound < this.bounds.get(this.run)!) this.fail(`rule 6, the bound handed over goes back past where run ${this.run} started`);
-      this.sessionBounds.set(this.session, this.store!.bound);
+      // It goes on with the bound of the watcher that saved the point, as the world knows it (rule 6).
+      const expected = this.sessionBounds.get(this.storeSession)!;
+      if (this.store!.bound !== expected) this.fail(`rule 6, the point hands over bound ${this.store!.bound}, not ${expected} of the watcher that saved it`);
+      this.sessionBounds.set(this.session, expected);
     } else {
       this.resumedFrom = null;
       this.run = ++this.runs;
@@ -224,6 +226,9 @@ class World {
       resume: () => this.store,
       save: (point) => {
         if ((page !== this.active && page !== this.leaving) || !this.watchers[page]!.running) this.fail(`rule 6, page ${page} saved while it does not watch`);
+        // A watcher that only keeps another's point valid (after a failure) hands over that one's bound.
+        const touched = point !== null && this.store !== null && point.since === this.store.since && point.bound === this.store.bound;
+        if (!touched) this.storeSession = this.sessionOf[page]!;
         this.store = point;
       },
     }));
@@ -425,7 +430,8 @@ class World {
     const current = this.watchers[request.page]!.running && this.sessionOf[request.page] === request.session && this.run !== 0;
     if (how === "resolve" && request.answer?.kind === "start" && !before && current && request.answer.newest !== null) {
       const session = request.session;
-      this.sessionBounds.set(session, Math.max(this.sessionBounds.get(session)!, Math.min(Date.parse(request.answer.newest), this.sessionStarts.get(session)!)));
+      // Up to the Inbox's newest as the answer came, or that moment for a future-dated one (rule 1).
+      this.sessionBounds.set(session, Math.max(this.sessionBounds.get(session)!, Math.min(Date.parse(request.answer.newest), this.now)));
     }
     if (this.askedNow) {
       this.askedNow = false;

@@ -263,6 +263,8 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     const options = { capture: true, signal: waiting.signal };
     document.addEventListener("pointerdown", cancel, options);
     document.addEventListener("keydown", cancel, options);
+    // Assistive technology may click with no pointer (as for links).
+    document.addEventListener("click", cancel, options);
     store.start().then(go, cancel);
   }, [messageIntent, takeMessageIntent, store]);
 
