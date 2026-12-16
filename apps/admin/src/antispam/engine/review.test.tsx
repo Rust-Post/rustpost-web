@@ -500,3 +500,81 @@ describe("local models", () => {
     expect(screen.queryByRole("textbox", { name: "Message to classify" })).not.toBeInTheDocument();
   });
 });
+
+describe("local models and training, third review", () => {
+  const job = (state: string) => ({
+    id: "j1",
+    kind: "train-model",
+    state,
+    params: {},
+    progress: {},
+    error: null,
+    createdBy: ADMIN,
+    createdAt: "2026-12-15T10:00:00Z",
+    updatedAt: "2026-12-15T10:00:01Z",
+  });
+  const jobPath = (url: string) => /\/engine\/jobs\/[^/]+$/.test(new URL(url, "http://x").pathname);
+
+  it("says a cancelled training was cancelled, not that it failed", async () => {
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/classifiers",
+      intercept: (url) => (jobPath(url) ? jsonAnswer(job("cancelled")) : null),
+    });
+    await user.click(await screen.findByRole("button", { name: "Train now" }));
+    expect(await screen.findByText("The training was cancelled.")).toBeInTheDocument();
+    expect(screen.queryByText(/The training failed/)).not.toBeInTheDocument();
+  });
+
+  it("ends the session when following a training is answered auth.required", async () => {
+    let expired = false;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/classifiers",
+      // Only reading the job answers 401, and then the check that confirms the session: nothing else would end it.
+      intercept: (url) =>
+        (jobPath(url) && (expired = true)) || (expired && new URL(url, "http://x").pathname === "/api/admin/me")
+          ? problem(401, "auth.required")
+          : null,
+    });
+    await user.click(await screen.findByRole("button", { name: "Train now" }));
+    expect(await screen.findByText("Your session has ended. Sign in again.")).toBeInTheDocument();
+  });
+
+  it("explains a model directory the server refuses", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/antispam/classify" });
+    const directory = await screen.findByRole("textbox", { name: "Model directory" });
+    await user.clear(directory);
+    await user.type(directory, "models/../x");
+    await user.click(within(screen.getByRole("region", { name: "Unsaved content filter settings" })).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(directory).toBeInvalid());
+    expect(directory).toHaveAccessibleDescription(/Enter an absolute path without "\.\."/);
+  });
+
+  it("reads the models' state again after their switches are saved", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/antispam/classify" });
+    const models = await screen.findByRole("table", { name: "Models on this server" });
+    expect(within(models).getByRole("row", { name: /Phishing and scam detector/ })).toHaveTextContent("Not in use");
+    await user.click(screen.getByRole("switch", { name: "Use the phishing and scam detector" }));
+    await user.click(within(screen.getByRole("region", { name: "Unsaved content filter settings" })).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("table", { name: "Models on this server" })).getByRole("row", { name: /Phishing and scam detector/ }),
+      ).toHaveTextContent("Loaded"),
+    );
+  });
+
+  it("fills a saved classify section's missing fields, as the server does", async () => {
+    const server = new MockAdminServer();
+    server.signInAs(ADMIN);
+    const headers = { "Content-Type": "application/json", "X-RustPost-Request": "1" };
+    const first = (await (await server.handle(`http://x${API}/settings`, {}))!.json()) as { settings: Record<string, unknown>; version: number };
+    const saved = await server.handle(`http://x${API}/settings`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ settings: { ...first.settings, classify: { enabled: true } }, expectedVersion: first.version }),
+    });
+    expect(saved!.status).toBe(200);
+    expect(server.engine.document.classify).toMatchObject({ enabled: true, modelDir: "/var/lib/rustpost/models", maxPerMessage: 3 });
+  });
+});

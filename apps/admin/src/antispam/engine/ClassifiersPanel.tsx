@@ -315,9 +315,10 @@ function Metrics({ metrics }: { metrics: ModelMetrics | null | undefined }) {
 
 /** Follows a model training until it ends, then reloads the versions. */
 /** A training this page started that did not give a version. */
-type TrainingFailure = { job: string } | { error: unknown };
+type TrainingFailure = { job: string } | { cancelled: true } | { error: unknown };
 
 function useModelTraining(onEnded: () => void): { jobId: string | null; failure: TrainingFailure | null; start: (id: string) => void } {
+  const authLost = useAuthLost();
   const [jobId, setJobId] = useState<string | null>(null);
   const [failure, setFailure] = useState<TrainingFailure | null>(null);
   useEffect(() => {
@@ -327,8 +328,14 @@ function useModelTraining(onEnded: () => void): { jobId: string | null; failure:
         try {
           const job = await bayesApi.job(jobId, signal);
           if (jobActive(job)) return;
-          if (job.state !== "done") setFailure({ job: job.error ?? job.state });
+          if (job.state === "cancelled") setFailure({ cancelled: true });
+          else if (job.state !== "done") setFailure({ job: job.error ?? job.state });
         } catch (error) {
+          // A lost session ends like everywhere else.
+          if (authLost(error)) {
+            setJobId(null);
+            return;
+          }
           // Without the jobs endpoint, the versions list is all there is; any other failure ends following it.
           if (!(error instanceof ProblemError && error.status === 404)) setFailure({ error: signal.aborted ? new TimeoutError() : error });
         }
@@ -345,7 +352,7 @@ function useModelTraining(onEnded: () => void): { jobId: string | null; failure:
       document.removeEventListener("visibilitychange", visible);
       created.dispose();
     };
-  }, [jobId, onEnded]);
+  }, [jobId, onEnded, authLost]);
   const start = (id: string) => {
     setFailure(null);
     setJobId(id);
@@ -459,8 +466,10 @@ function Models() {
         </Alert>
       ) : null}
       {training.failure ? (
-        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
-          {"job" in training.failure ? (
+        <Alert severity={"cancelled" in training.failure ? "info" : "error"} role="alert" sx={{ mb: 2 }}>
+          {"cancelled" in training.failure ? (
+            <Trans>The training was cancelled.</Trans>
+          ) : "job" in training.failure ? (
             <Trans>
               The training failed: <span dir="ltr">{training.failure.job}</span>
             </Trans>

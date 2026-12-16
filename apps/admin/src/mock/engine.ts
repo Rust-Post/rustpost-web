@@ -237,7 +237,8 @@ function withDefaults(input: Json): Json {
   const defaults = defaultDocument() as unknown as Json;
   const merged: Json = { ...defaults, ...input };
   for (const [section, value] of Object.entries(defaults)) {
-    if (isObject(value) && isObject(input[section]) && !["analyzers", "rules", "categories", "classify"].includes(section)) {
+    // Maps of named entries are taken as they are; sections (classify too) get their missing fields, as serde does.
+    if (isObject(value) && isObject(input[section]) && !["analyzers", "rules", "categories"].includes(section)) {
       const inner = { ...value, ...(input[section] as Json) };
       for (const [key, nested] of Object.entries(value)) {
         if (isObject(nested) && isObject((input[section] as Json)[key])) inner[key] = { ...nested, ...((input[section] as Json)[key] as Json) };
@@ -354,6 +355,12 @@ export function validateDocument(input: unknown): FieldError[] {
   if (!between(r.goodMessages, 1, 1e6)) bad("reputation.goodMessages", "value.range");
   if (!between(r.spikeFactor, 2, 1000)) bad("reputation.spikeFactor", "value.range");
   errors.push(...validateRspamd(d.rspamd, d.mode));
+  // The local models (rp_spam::classify::ClassifySettings::validate), in part.
+  const k = (d.classify ?? {}) as Record<string, unknown>;
+  if (typeof k.modelDir !== "string" || !k.modelDir.startsWith("/") || k.modelDir.split("/").includes("..")) bad("classify.modelDir", "path.invalid");
+  if (!between(k.phishingThreshold, 0.5, 0.999)) bad("classify.phishingThreshold", "value.range");
+  if (!whole(k.maxPerMessage, 1, 5)) bad("classify.maxPerMessage", "value.range");
+  if (!whole(k.threads, 1, 16)) bad("classify.threads", "value.range");
   return errors;
 }
 

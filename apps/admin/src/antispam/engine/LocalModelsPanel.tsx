@@ -335,6 +335,15 @@ export function LocalModelsPanel() {
   const { t } = useLingui();
   const status = useLoad((signal) => timed((limited) => classifyApi.status(limited), { signal }), "classify-status");
   const unavailable = status.error instanceof ProblemError && status.error.code === "classify.unavailable";
+  // A save of the switches changes which models are wanted: read their state again.
+  const saves = useEngine().state.saved;
+  const { reload } = status;
+  const seenSaves = useRef(saves);
+  useEffect(() => {
+    if (saves === seenSaves.current) return;
+    seenSaves.current = saves;
+    reload();
+  }, [saves, reload]);
   return (
     <>
       <EngineSection>
