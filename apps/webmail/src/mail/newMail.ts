@@ -9,9 +9,10 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  *
  * 1. Only a message that came into the Inbox after watching started is
  *    shown: it was created after the state this run read first, it is in the
- *    Inbox, unread and not a draft when the answer that names it was made, and
- *    it was received after the newest message the Inbox had then and less than
- *    a day before watching started (by this page's clock, for an empty Inbox).
+ *    Inbox, unread, not a draft and not junk when the answer that names it was
+ *    made, and it was received after the newest message the Inbox had then
+ *    (after watching started, by this page's clock, if that one is dated later)
+ *    and less than a day before watching started (for an empty Inbox).
  *    Mail that was there before, mail that existed elsewhere and is moved into
  *    the Inbox, and mail imported with an old date (an IMAP migration) are
  *    never shown.
@@ -24,7 +25,9 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  *    When the server cannot tell the changes since that state, the run reads a
  *    new first state and shows nothing of the gap (rule 1 wins over missing one).
  * 5. One request at a time, each with a time limit; `stop` aborts the one in
- *    flight. While running there is always a request in flight or one due.
+ *    flight. While running there is always a request in flight or one due,
+ *    whatever `show` does. After failures in a row the next request waits
+ *    longer, up to `MAX_BACKOFF` intervals.
  */
 
 /** A new message, as shown. */
@@ -65,6 +68,9 @@ export interface NewMailWatcherOptions {
 /** How old mail may be, when the Inbox was empty as watching started (rule 1). */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/** The most intervals a request waits after failures in a row (rule 5). */
+const MAX_BACKOFF = 8;
+
 export const NEW_MAIL_INTERVAL_MS = 30_000;
 export const NEW_MAIL_TIMEOUT_MS = 20_000;
 
@@ -77,8 +83,12 @@ export class NewMailWatcher {
   #running = false;
   /** The state the next request asks from; null until the run's first answer, or after the server lost it. */
   #since: string | null = null;
+  /** When this run started, by this page's clock, in ms. */
+  #startedAt = 0;
   /** Mail received at or before this is not new (rule 1), in ms. */
   #bound = 0;
+  /** Requests that failed in a row. */
+  #failures = 0;
   readonly #shown = new Set<Id>();
   /** The request in flight. */
   #request: AbortController | null = null;
@@ -99,7 +109,9 @@ export class NewMailWatcher {
     if (this.#running) return;
     this.#running = true;
     this.#since = null;
-    this.#bound = (this.#options.now ?? Date.now)() - MAX_AGE_MS;
+    this.#failures = 0;
+    this.#startedAt = (this.#options.now ?? Date.now)();
+    this.#bound = this.#startedAt - MAX_AGE_MS;
     this.#schedule(0);
   }
 
@@ -113,7 +125,7 @@ export class NewMailWatcher {
     this.#request = null;
   }
 
-  /** Asks now rather than at the next tick (the page came back, the network is back). */
+  /** Asks now rather than at the next tick (the network is back). */
   check(): void {
     if (!this.#running || this.#request) return;
     this.#schedule(0);
@@ -148,8 +160,9 @@ export class NewMailWatcher {
     // Stopped meanwhile: this run is over (rule 3).
     if (epoch !== this.#epoch) return;
     this.#request = null;
+    this.#failures = answer ? 0 : this.#failures + 1;
     const more = answer ? this.#take(answer) : false;
-    this.#schedule(more ? 0 : this.#intervalMs);
+    this.#schedule(more ? 0 : this.#intervalMs * Math.min(MAX_BACKOFF, 2 ** Math.max(0, this.#failures - 1)));
   }
 
   /** Applies the answer to the request from `#since`. Returns whether to ask again at once. */
@@ -160,7 +173,8 @@ export class NewMailWatcher {
         return true;
       case "start":
         this.#since = answer.state;
-        if (answer.newest !== null) this.#bound = Math.max(this.#bound, Date.parse(answer.newest));
+        // A message dated in the future does not hold back what comes next.
+        if (answer.newest !== null) this.#bound = Math.max(this.#bound, Math.min(Date.parse(answer.newest), this.#startedAt));
         return false;
       case "changes": {
         this.#since = answer.state;
@@ -172,6 +186,8 @@ export class NewMailWatcher {
               email.mailboxIds[inbox] === true &&
               !email.keywords.$seen &&
               !email.keywords.$draft &&
+              !email.keywords.$junk &&
+              !email.keywords.$phishing &&
               // A server may name a message again (rule 2).
               !this.#shown.has(email.id) &&
               Date.parse(email.receivedAt) > this.#bound,
@@ -179,7 +195,11 @@ export class NewMailWatcher {
           .sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
         for (const email of arrivals) this.#shown.add(email.id);
         if (arrivals.length > 0) {
-          this.#options.show(arrivals.map(({ id, from, subject, receivedAt }) => ({ id, from, subject, receivedAt })));
+          try {
+            this.#options.show(arrivals.map(({ id, from, subject, receivedAt }) => ({ id, from, subject, receivedAt })));
+          } catch {
+            // Not shown, and not shown again: the watching goes on (rule 5).
+          }
         }
         return answer.hasMore;
       }

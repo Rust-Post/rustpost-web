@@ -39,6 +39,7 @@ interface Message {
   inbox: boolean;
   seen: boolean;
   draft: boolean;
+  junk: boolean;
   receivedAt: number;
   /** Imported with a date of its own, in the past. */
   oldDated: boolean;
@@ -102,6 +103,8 @@ class World {
   received = this.now;
   /** Per run: mail received at or before this is not new (rule 1), as the world knows it. */
   readonly bounds = new Map<number, number>();
+  /** Per run: when the user started it. */
+  readonly startedAt = new Map<number, number>();
   /** States the server can no longer answer from. */
   readonly forgotten = new Set<string>();
   /** States whose "lost" answer the watcher took, in the current run. */
@@ -119,6 +122,7 @@ class World {
       now: () => this.now,
       setTimer: (run, ms) => {
         const timer: Timer = { at: this.now + ms, run, cancelled: false, fired: false, kind: ms === TIMEOUT ? "limit" : "poll" };
+        if (timer.kind === "poll" && ms > 8 * INTERVAL) this.fail(`rule 5, waits ${ms} ms, more than 8 intervals`);
         this.timers.push(timer);
         return () => {
           timer.cancelled = true;
@@ -162,7 +166,7 @@ class World {
 
   // The server ----------------------------------------------------------------
 
-  arrive({ inbox = true, seen = false, draft = false, oldDated = false } = {}) {
+  arrive({ inbox = true, seen = false, draft = false, junk = false, oldDated = false, future = false } = {}) {
     this.received = Math.max(this.received + 1000, this.now);
     this.state++;
     const message: Message = {
@@ -170,16 +174,23 @@ class World {
       inbox,
       seen,
       draft,
+      junk,
       oldDated,
-      // An old date: years ago, or just before the newest mail.
-      receivedAt: oldDated ? (this.next() < 0.5 ? 1_000 + this.messages.length : this.received - Math.floor(this.next() * 20) * 1000 - 1500) : this.received,
+      // An old date: years ago, or just before the newest mail; or a date years ahead.
+      receivedAt: future
+        ? this.now + 365 * DAY
+        : oldDated
+          ? this.next() < 0.5
+            ? 1_000 + this.messages.length
+            : this.received - Math.floor(this.next() * 20) * 1000 - 1500
+          : this.received,
       born: this.state,
       arrivedInRun: this.run,
       step: this.steps,
       deleted: false,
     };
     this.messages.push(message);
-    this.log(`arrive ${message.id} ${inbox ? "inbox" : "other"}${seen ? " seen" : ""}${draft ? " draft" : ""}${oldDated ? " old" : ""}`);
+    this.log(`arrive ${message.id} ${inbox ? "inbox" : "other"}${seen ? " seen" : ""}${draft ? " draft" : ""}${junk ? " junk" : ""}${oldDated ? " old" : ""}${future ? " future" : ""}`);
   }
 
   live(): Message[] {
@@ -211,12 +222,14 @@ class World {
       const page = created.slice(0, PAGE);
       const hasMore = created.length > PAGE;
       const state = hasMore ? page[page.length - 1]!.born : this.state;
-      request.snapshot = new Map(page.map((message) => [message.id, { ...message }]));
+      // Now and then the account has no Inbox at all.
+      const noInbox = this.next() < 0.03;
+      request.snapshot = new Map(page.map((message) => [message.id, { ...message, inbox: message.inbox && !noInbox }]));
       request.answer = {
         kind: "changes",
         state: String(state),
         hasMore,
-        inbox: INBOX,
+        inbox: noInbox ? null : INBOX,
         created: page.map(
           (message): Created => ({
             id: message.id,
@@ -224,7 +237,7 @@ class World {
             subject: `Subject ${message.id}`,
             receivedAt: iso(message.receivedAt),
             mailboxIds: { [message.inbox ? INBOX : OTHER]: true },
-            keywords: { ...(message.seen ? { $seen: true } : {}), ...(message.draft ? { $draft: true } : {}) },
+            keywords: { ...(message.seen ? { $seen: true } : {}), ...(message.draft ? { $draft: true } : {}), ...(message.junk ? { $junk: true } : {}) },
           }),
         ),
       };
@@ -238,7 +251,7 @@ class World {
   qualifies(request: Request, id: Id): boolean {
     const then = request.snapshot?.get(id);
     const bound = this.bounds.get(request.run) ?? Infinity;
-    return then !== undefined && then.inbox && !then.seen && !then.draft && then.receivedAt > bound && then.arrivedInRun === request.run && request.run !== 0;
+    return then !== undefined && then.inbox && !then.seen && !then.draft && !then.junk && then.receivedAt > bound && then.arrivedInRun === request.run && request.run !== 0;
   }
 
   onShow(arrivals: Arrival[]) {
@@ -260,6 +273,11 @@ class World {
       else if (message.receivedAt <= (this.bounds.get(this.run) ?? Infinity)) this.fail(`rule 1, shown ${arrival.id}, received before the bound`);
       else if (message.arrivedInRun !== this.run) this.fail(`rule 1, shown ${arrival.id}, which arrived in run ${message.arrivedInRun}, in run ${this.run}`);
       if (!this.qualifies(request, arrival.id)) this.fail(`rule 1, shown ${arrival.id}, which #${request.seq}'s answer does not make new mail`);
+    }
+    // The browser may refuse to show it.
+    if (this.next() < 0.1) {
+      this.log("  show throws");
+      throw new Error("Illegal constructor");
     }
   }
 
@@ -298,9 +316,14 @@ class World {
     await this.flush();
     // A first state taken: mail received up to the Inbox's newest then is not new (rule 1).
     if (how === "resolve" && request.answer?.kind === "start" && !before && request.run === this.run && this.run !== 0 && request.answer.newest !== null) {
-      this.bounds.set(this.run, Math.max(this.bounds.get(this.run)!, Date.parse(request.answer.newest)));
+      this.bounds.set(this.run, Math.max(this.bounds.get(this.run)!, Math.min(Date.parse(request.answer.newest), this.startedAt.get(this.run)!)));
     }
     const taken = how === "resolve" && !before && request.run === this.run && this.run !== 0;
+    // An answer ends the failures in a row: the next request is due within one interval.
+    if (taken) {
+      const late = this.timers.some((timer) => timer.kind === "poll" && !timer.cancelled && !timer.fired && timer.at > this.now + INTERVAL);
+      if (late) this.fail(`rule 5, after #${request.seq} answered, the next request waits more than one interval`);
+    }
     if (taken && request.answer?.kind === "lost") this.lostTaken.add(request.since!);
     // More changes wait: they are asked for at once.
     if (taken && request.answer?.kind === "changes" && request.answer.hasMore) {
@@ -345,7 +368,9 @@ class World {
       if (kind < 0.55) this.arrive({ inbox: true });
       else if (kind < 0.65) this.arrive({ inbox: true, seen: true });
       else if (kind < 0.7) this.arrive({ inbox: true, draft: true });
+      else if (kind < 0.75) this.arrive({ inbox: true, junk: true });
       else if (kind < 0.85) this.arrive({ inbox: false });
+      else if (kind < 0.88) this.arrive({ inbox: true, future: true });
       else this.arrive({ inbox: true, oldDated: true });
     } else if (r < 0.22) {
       const message = this.live().length ? this.pick(this.live()) : null;
@@ -360,6 +385,7 @@ class World {
       if (this.run === 0) {
         this.run = ++this.runs;
         this.bounds.set(this.run, this.now - DAY);
+        this.startedAt.set(this.run, this.now);
         this.lostTaken.clear();
         this.log(`user starts run ${this.run}`);
         this.watcher.start();

@@ -1,18 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, arrivingEmail } from "../mock/data.ts";
+import { JmapClient } from "@rustpost/jmap-client";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { jmapNewMailReader, NewMailWatcher, type Arrival, type Created, type NewMailAnswer, type NewMailWatcherOptions } from "./newMail.ts";
 
 const NOW = Date.parse("2026-12-15T12:00:00Z");
 
 /** A watcher on a hand-driven clock; `answers` answer its reads in order. */
-function watcher(read: NewMailWatcherOptions["read"]) {
+function watcher(read: NewMailWatcherOptions["read"], onShow: (arrivals: Arrival[]) => void = () => {}) {
   const shown: Arrival[][] = [];
   let now = NOW;
   const timers: { at: number; run: () => void; done: boolean }[] = [];
   const instance = new NewMailWatcher({
     read,
-    show: (arrivals) => shown.push(arrivals),
+    show: (arrivals) => {
+      shown.push(arrivals);
+      onShow(arrivals);
+    },
     now: () => now,
     intervalMs: 30_000,
     timeoutMs: 20_000,
@@ -36,17 +40,19 @@ function watcher(read: NewMailWatcherOptions["read"]) {
     }
     now = until;
   };
-  return { instance, shown, advance };
+  /** Polls and requests due, not yet run. */
+  const due = () => timers.filter((timer) => !timer.done);
+  return { instance, shown, advance, due };
 }
 
-function created(id: string, overrides: Partial<{ inbox: boolean; seen: boolean; receivedAt: string }> = {}): Created {
+function created(id: string, overrides: Partial<{ inbox: boolean; seen: boolean; receivedAt: string; keywords: Record<string, boolean> }> = {}): Created {
   return {
     id,
     from: [{ name: "Ana", email: "ana@example.com" }],
     subject: `About ${id}`,
     receivedAt: overrides.receivedAt ?? new Date(NOW + 1000).toISOString(),
     mailboxIds: { [overrides.inbox === false ? "other" : "inbox"]: true },
-    keywords: overrides.seen ? { $seen: true } : {},
+    keywords: { ...(overrides.seen ? { $seen: true } : {}), ...overrides.keywords },
   };
 }
 
@@ -104,6 +110,116 @@ describe("NewMailWatcher", () => {
     await advance(0);
     await advance(30_000);
     expect(shown).toEqual([]);
+  });
+
+  it("goes on when showing fails", async () => {
+    let state = 1;
+    const read = vi.fn(async (since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> =>
+      since === null ? { kind: "start", state: "1", newest: null } : { kind: "changes", state: String(++state), hasMore: false, inbox: "inbox", created: [created(`M${state}`, { receivedAt: new Date(NOW + state * 1000).toISOString() })] },
+    );
+    let calls = 0;
+    const { instance, shown, advance, due } = watcher(read, () => {
+      if (++calls === 1) throw new Error("Illegal constructor");
+    });
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    expect(due()).toHaveLength(1);
+    await advance(30_000);
+    expect(shown.flat().map((arrival) => arrival.id)).toEqual(["M2", "M3"]);
+  });
+
+  it("is not held back by a message dated in the future", async () => {
+    const answers: NewMailAnswer[] = [
+      { kind: "start", state: "1", newest: new Date(NOW + 365 * 86_400_000).toISOString() },
+      { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [created("new", { receivedAt: new Date(NOW + 10_000).toISOString() })] },
+    ];
+    const { instance, shown, advance } = watcher(async () => answers.shift()!);
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    expect(shown.flat().map((arrival) => arrival.id)).toEqual(["new"]);
+  });
+
+  it("leaves out junk and phishing that land in the Inbox, and shows the rest oldest first", async () => {
+    const at = (ms: number) => new Date(NOW + ms).toISOString();
+    const answers: NewMailAnswer[] = [
+      { kind: "start", state: "1", newest: null },
+      {
+        kind: "changes",
+        state: "2",
+        hasMore: false,
+        inbox: "inbox",
+        created: [
+          created("later", { receivedAt: at(9_000) }),
+          created("spam", { receivedAt: at(5_000), keywords: { $junk: true } }),
+          created("phish", { receivedAt: at(6_000), keywords: { $phishing: true } }),
+          created("draft", { receivedAt: at(7_000), keywords: { $draft: true } }),
+          created("first", { receivedAt: at(2_000) }),
+        ],
+      },
+    ];
+    const { instance, shown, advance } = watcher(async () => answers.shift()!);
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    expect(shown.flat().map((arrival) => arrival.id)).toEqual(["first", "later"]);
+  });
+
+  it("asks at once when told the network is back, once the first answer is in", async () => {
+    const read = vi.fn(async (since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> =>
+      since === null ? { kind: "start", state: "1", newest: null } : { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [] },
+    );
+    const { instance, advance } = watcher(read);
+    instance.start();
+    await advance(0);
+    expect(read).toHaveBeenCalledTimes(1);
+    instance.check();
+    await advance(0);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits longer after failures in a row, and as usual after an answer", async () => {
+    let fail = true;
+    const read = vi.fn(async (_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => {
+      if (fail) throw new Error("network");
+      return { kind: "start", state: "1", newest: null };
+    });
+    const { instance, advance } = watcher(read);
+    instance.start();
+    await advance(0); // fails: 1
+    await advance(30_000); // fails: 2, next in 60 s
+    expect(read).toHaveBeenCalledTimes(2);
+    await advance(59_000);
+    expect(read).toHaveBeenCalledTimes(2);
+    await advance(1_000); // fails: 3, next in 120 s
+    for (let i = 0; i < 6; i++) await advance(240_000); // never more than 8 intervals
+    const calls = read.mock.calls.length;
+    await advance(240_000);
+    expect(read.mock.calls.length).toBe(calls + 1);
+    fail = false;
+    await advance(240_000); // answers
+    const answered = read.mock.calls.length;
+    await advance(30_000);
+    expect(read.mock.calls.length).toBe(answered + 1);
+  });
+
+  it("starts a new run without the failures of the one before", async () => {
+    const read = vi.fn(async (_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => {
+      throw new Error("network");
+    });
+    const { instance, advance } = watcher(read);
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    await advance(60_000);
+    await advance(120_000); // four failures in a row
+    instance.stop();
+    instance.start();
+    await advance(0); // fails: the first of this run
+    const calls = read.mock.calls.length;
+    await advance(30_000);
+    expect(read.mock.calls.length).toBe(calls + 1);
   });
 
   it("goes on after its time limit when the request never answers, and ignores the late answer", async () => {
@@ -165,7 +281,53 @@ describe("NewMailWatcher", () => {
   });
 });
 
+/** A JMAP client whose API answers are `answer`'s, for the method calls it is sent; the session is the mock server's. */
+function cannedClient(answer: (calls: [string, Record<string, unknown>, string][]) => [string, Record<string, unknown>, string][]) {
+  const { server } = mockClient();
+  const sent: [string, Record<string, unknown>, string][][] = [];
+  const client = new JmapClient({
+    fetch: async (url, init) => {
+      if (String(url).endsWith("/jmap/api")) {
+        const calls = (JSON.parse(String(init?.body)) as { methodCalls: [string, Record<string, unknown>, string][] }).methodCalls;
+        sent.push(calls);
+        return new Response(JSON.stringify({ methodResponses: answer(calls), sessionState: "s" }), { headers: { "Content-Type": "application/json" } });
+      }
+      return (await server.handle(url, init)) ?? new Response(null, { status: 404 });
+    },
+  });
+  return { client, sent };
+}
+
 describe("jmapNewMailReader", () => {
+  it("reads one page of changes, with what makes mail new, from the Inbox wherever it is listed", async () => {
+    const { client, sent } = cannedClient((calls) =>
+      calls.map(([name, , id]) => {
+        if (name === "Email/changes") return [name, { accountId: ACCOUNT_ID, oldState: "s1", newState: "s7", hasMoreChanges: true, created: ["a"], updated: [], destroyed: [] }, id];
+        if (name === "Email/get") {
+          return [name, { accountId: ACCOUNT_ID, state: "s9", notFound: [], list: [{ id: "a", mailboxIds: { box2: true }, keywords: { $seen: true, $junk: true }, from: null, subject: "Hi", receivedAt: "2026-12-15T12:00:00Z" }] }, id];
+        }
+        return [name, { accountId: ACCOUNT_ID, state: "m1", notFound: [], list: [{ id: "box1", role: "archive" }, { id: "box2", role: "inbox" }] }, id];
+      }),
+    );
+    const answer = await jmapNewMailReader(client, ACCOUNT_ID)("s1", new AbortController().signal);
+    expect(answer).toEqual({
+      kind: "changes",
+      state: "s7",
+      hasMore: true,
+      inbox: "box2",
+      created: [{ id: "a", from: null, subject: "Hi", receivedAt: "2026-12-15T12:00:00Z", mailboxIds: { box2: true }, keywords: { $seen: true, $junk: true } }],
+    });
+    const changes = sent[0]!.find(([name]) => name === "Email/changes")!;
+    expect(changes[1]).toMatchObject({ sinceState: "s1", maxChanges: 256 });
+    const get = sent[0]!.find(([name]) => name === "Email/get")!;
+    expect(get[1]["#ids"]).toEqual({ resultOf: changes[2], name: "Email/changes", path: "/created" });
+  });
+
+  it("fails, rather than starting over, on any other error of the server", async () => {
+    const { client } = cannedClient((calls) => calls.map(([name, , id]) => (name === "Email/changes" ? ["error", { type: "serverFail" }, id] : [name, { accountId: ACCOUNT_ID, state: "x", notFound: [], list: [] }, id])));
+    await expect(jmapNewMailReader(client, ACCOUNT_ID)("s1", new AbortController().signal)).rejects.toThrow("serverFail");
+  });
+
   it("reads where to start, then the mail created since, from the server", async () => {
     const { server, client } = mockClient();
     const read = jmapNewMailReader(client, ACCOUNT_ID);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 /** What this browser lets the page do with notifications: the permission, or nothing at all. */
 export type NotificationAccess = NotificationPermission | "unsupported";
@@ -25,35 +25,35 @@ export async function requestNotificationAccess(): Promise<NotificationAccess> {
   }
 }
 
+function subscribe(listener: () => void): () => void {
+  let status: PermissionStatus | null = null;
+  let gone = false;
+  // Changes in the browser's site settings, where the Permissions API tells them.
+  navigator.permissions
+    ?.query({ name: "notifications" })
+    .then((result) => {
+      if (gone) return;
+      status = result;
+      status.addEventListener("change", listener);
+    })
+    .catch(() => {});
+  window.addEventListener("focus", listener);
+  document.addEventListener("visibilitychange", listener);
+  return () => {
+    gone = true;
+    status?.removeEventListener("change", listener);
+    window.removeEventListener("focus", listener);
+    document.removeEventListener("visibilitychange", listener);
+  };
+}
+
 /**
- * The permission, followed as it changes: in the browser's site settings
- * (where the Permissions API says so), or when the page comes back.
+ * The permission, read afresh on every render (asking for it re-renders the
+ * page that asked) and followed as it changes: in the browser's site
+ * settings, where the Permissions API tells, or when the page comes back.
  */
 export function useNotificationAccess(): NotificationAccess {
-  const [access, setAccess] = useState(notificationAccess);
-  useEffect(() => {
-    const update = () => setAccess(notificationAccess());
-    update();
-    let status: PermissionStatus | null = null;
-    let gone = false;
-    navigator.permissions
-      ?.query({ name: "notifications" })
-      .then((result) => {
-        if (gone) return;
-        status = result;
-        status.addEventListener("change", update);
-      })
-      .catch(() => {});
-    window.addEventListener("focus", update);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      gone = true;
-      status?.removeEventListener("change", update);
-      window.removeEventListener("focus", update);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
-  return access;
+  return useSyncExternalStore(subscribe, notificationAccess, notificationAccess);
 }
 
 /**
@@ -83,4 +83,68 @@ export function useLeader(name: string | null): boolean {
     };
   }, [name, locks]);
   return name !== null && (!locks || held === name);
+}
+
+/** How long another page counts as looked at after it last said so. */
+const PRESENCE_TTL_MS = 45_000;
+/** How often a page that is looked at says so again. */
+const PRESENCE_BEAT_MS = 15_000;
+const PRESENCE_CHANNEL = "rustpost.presence";
+
+interface PresenceNote {
+  page: string;
+  looking: boolean;
+}
+
+/**
+ * Whether the user is looking at a page of this app in this browser: this
+ * one, or another that said so in the last `PRESENCE_TTL_MS` (BroadcastChannel).
+ * A page says so when it gains or loses focus or sight, when it goes away,
+ * and again every `PRESENCE_BEAT_MS` while it is looked at; a page that died
+ * without a word stops counting after the TTL. Returns what stops it.
+ */
+export function watchPresence(now: () => number = Date.now): { lookedAt: () => boolean; stop: () => void } {
+  const looking = () => document.visibilityState === "visible" && document.hasFocus();
+  const Channel = globalThis.BroadcastChannel;
+  if (typeof Channel !== "function") return { lookedAt: looking, stop: () => {} };
+  const page = crypto.randomUUID();
+  const others = new Map<string, number>();
+  const channel = new Channel(PRESENCE_CHANNEL);
+  channel.onmessage = (event: MessageEvent<PresenceNote>) => {
+    const note = event.data;
+    if (typeof note?.page !== "string" || note.page === page) return;
+    if (note.looking) others.set(note.page, now());
+    else others.delete(note.page);
+  };
+  const say = (value = looking()) => {
+    try {
+      channel.postMessage({ page, looking: value } satisfies PresenceNote);
+    } catch {
+      // Closed: the page is going away.
+    }
+  };
+  const changed = () => say();
+  const gone = () => say(false);
+  const beat = setInterval(() => looking() && say(true), PRESENCE_BEAT_MS);
+  window.addEventListener("focus", changed);
+  window.addEventListener("blur", changed);
+  document.addEventListener("visibilitychange", changed);
+  window.addEventListener("pagehide", gone);
+  say();
+  return {
+    lookedAt: () => {
+      if (looking()) return true;
+      const since = now() - PRESENCE_TTL_MS;
+      return [...others.values()].some((at) => at > since);
+    },
+    stop: () => {
+      gone();
+      clearInterval(beat);
+      window.removeEventListener("focus", changed);
+      window.removeEventListener("blur", changed);
+      document.removeEventListener("visibilitychange", changed);
+      window.removeEventListener("pagehide", gone);
+      channel.close();
+    },
+  };
 }
