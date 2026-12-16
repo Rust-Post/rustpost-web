@@ -34,7 +34,7 @@ const initialDocument = (): EngineDocument =>
     analyzers: {},
     rules: {},
     categories: {},
-    rspamd: { url: "http://127.0.0.1:11333", password: "" },
+    rspamd: { url: "http://127.0.0.1:11333", password: "", breaker: { failures: 5, openSeconds: 30 } },
     // A section this console does not know: it must survive every save.
     classify: { enabled: false, labels: ["rp-finance"] },
   }) as unknown as EngineDocument;
@@ -46,7 +46,19 @@ const FIELDS: [string, unknown[]][] = [
   ["rspamd.url", ["http://127.0.0.1:11333", "http://rspamd.test:11333"]],
   ["rules.URL_IP", [undefined, { weight: 2 }, { enabled: false }]],
   ["analyzers.bayes", [undefined, { enabled: false, multiplier: 1, observe: false }, { enabled: true, multiplier: 2, observe: false }]],
+  // A parent and one of its children.
+  ["rspamd.breaker", [{ failures: 5, openSeconds: 30 }, { failures: 9, openSeconds: 30 }]],
+  ["rspamd.breaker.failures", [3, 5, 9]],
 ];
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}.`);
+
+/** The value `path` has in `settings` with every other edit applied. */
+function reference(settings: unknown, edits: Readonly<Record<string, unknown>>, path: string): unknown {
+  let document = settings;
+  for (const [other, value] of Object.entries(edits)) if (!under(other, path)) document = setPath(document, other, value);
+  return getPath(document, path);
+}
 
 class FakeServer {
   version = 0;
@@ -184,6 +196,8 @@ async function run(seed: number, steps: number): Promise<void> {
   /** What the administrator meant, by path, while it is an edit. */
   const intent = new Map<string, unknown>();
   let lastVersion = -1;
+  let lastSaved = 0;
+  let expectFieldError = false;
   let frozen: unknown = null;
 
   const check = () => {
@@ -198,10 +212,17 @@ async function run(seed: number, steps: number): Promise<void> {
     }
     // Rule 4: a refused save stops saves until a reload answers.
     if (state.base && state.conflict !== conflict) failures.push(`conflict is ${state.conflict}, expected ${conflict}`);
-    // Rule 1: an edit is a change.
+    const live = pending.filter((request) => !request.signal.aborted);
+    const saving = live.some((request) => request.kind === "save");
+    // Rule 1: an edit is a change (a save in flight may still change what the server has).
     for (const path of Object.keys(state.edits)) {
-      if (state.base && sameJson(getPath(state.base.settings, path), state.edits[path])) failures.push(`edit of ${path} equals the server's`);
+      if (state.base && !saving && sameJson(reference(state.base.settings, state.edits, path), state.edits[path])) failures.push(`edit of ${path} equals the server's`);
     }
+    // Rule 6: a successful save leaves no field error; a refused one names its field.
+    if (state.saved > lastSaved && Object.keys(state.fieldErrors).length > 0) failures.push("field errors left after a successful save");
+    lastSaved = state.saved;
+    if (expectFieldError && !state.fieldErrors["limits.maxUrls"]) failures.push("a refused field has no error");
+    expectFieldError = false;
     // Rule 7: nothing runs past its time limit.
     for (const request of pending) {
       if (!request.signal.aborted && timers.now - request.sentAt >= LIMIT) failures.push(`${request.kind} #${request.id} ran past its limit`);
@@ -215,11 +236,10 @@ async function run(seed: number, steps: number): Promise<void> {
     // Rule 1: an edit is never lost.
     const draft = draftOf(state);
     for (const [path, value] of intent) {
-      if (!sameJson(getPath(draft, path), value)) failures.push(`edit of ${path} lost`);
-      else if (!(path in state.edits)) intent.delete(path);
+      if (!sameJson(getPath(draft, path), value)) failures.push(`edit of ${path} lost: meant ${JSON.stringify(value)}, draft ${JSON.stringify(getPath(draft, path))}, edits ${JSON.stringify(state.edits)}, base ${JSON.stringify(getPath(state.base?.settings, path))}`);
+      else if (!(path in state.edits) && !saving) intent.delete(path);
     }
     // Rule 2: one request at a time, and busy says so.
-    const live = pending.filter((request) => !request.signal.aborted);
     if (live.length > 1) failures.push(`${live.length} requests in flight`);
     if ((state.busy !== null) !== live.length > 0) failures.push(`busy is ${state.busy} with ${live.length} requests in flight`);
     // Rule 7: nothing outlives its time limit.
@@ -232,6 +252,7 @@ async function run(seed: number, steps: number): Promise<void> {
     const code = !result.ok && result.error instanceof ProblemError ? result.error.code : null;
     if (request.kind !== "load" && code === "engine.settings_changed") conflict = true;
     if (request.kind === "load" && result.ok) conflict = false;
+    if (request.kind === "save" && code === "request.invalid") expectFieldError = true;
     if (result.ok) request.resolve(result.value);
     else request.reject(result.error);
   };
@@ -260,7 +281,17 @@ async function run(seed: number, steps: number): Promise<void> {
       const value = pick(values);
       trace.push(`set ${path} = ${JSON.stringify(value)}`);
       controller.set(path, value);
-      if (state.base) intent.set(path, value);
+      if (state.base) {
+        // Setting a parent replaces what was meant for its children; setting a child changes its parent.
+        for (const [other, meant] of [...intent]) {
+          if (under(other, path)) intent.delete(other);
+          else if (under(path, other)) intent.set(other, setPath(meant, path.slice(other.length + 1), value));
+        }
+        intent.set(path, value);
+      }
+      const after = controller.getState();
+      if (Object.keys(after.invalid).some((other) => under(other, path))) failures.push(`set ${path} left its invalid text`);
+      if (Object.keys(after.fieldErrors).some((other) => under(other, path))) failures.push(`set ${path} left its field error`);
     } else if (roll < 0.25) {
       trace.push("type invalid text in limits.maxMimeParts");
       controller.setInvalid("limits.maxMimeParts", "abc");
@@ -272,6 +303,8 @@ async function run(seed: number, steps: number): Promise<void> {
       trace.push("discard");
       controller.discard();
       intent.clear();
+      const after = controller.getState();
+      if (Object.keys(after.invalid).length > 0 || Object.keys(after.fieldErrors).length > 0) failures.push("discard left invalid text or field errors");
     } else if (roll < 0.4) {
       trace.push(`save (can: ${canSave(state)}, conflict: ${state.conflict})`);
       void controller.save();
@@ -318,7 +351,7 @@ async function run(seed: number, steps: number): Promise<void> {
     check();
   }
   if (failures.length > 0) {
-    throw new Error(`seed ${seed}: ${failures.join("; ")}\n${trace.slice(-60).join("\n")}`);
+    throw new Error(`seed ${seed}: ${failures.join("; ")}\n${trace.slice(-(Number(process.env.TRACE ?? 60))).join("\n")}`);
   }
 }
 

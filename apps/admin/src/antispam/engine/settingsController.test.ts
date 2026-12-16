@@ -191,4 +191,52 @@ describe("engine settings controller", () => {
     expect(controller.getState().unavailable).toBe(true);
     expect(controller.getState().loadError).toBeNull();
   });
+
+  it("keeps an edit made during a save that puts a field back to its saved value", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 300);
+    void controller.save();
+    controller.set("limits.maxUrls", 200);
+    expect(controller.getState().edits).toEqual({ "limits.maxUrls": 200 });
+    saves[0]!.answer.resolve(view(doc({ limits: { maxUrls: 300 } }), 2));
+    await tick();
+    expect(draftOf(controller.getState())!.limits.maxUrls).toBe(200);
+  });
+
+  it("keeps a child set back to its saved value under an edited parent", async () => {
+    const { controller, loads } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc({ rspamd: { breaker: { failures: 3, openSeconds: 30 } } }), 1));
+    await tick();
+    controller.set("rspamd.breaker", { failures: 9, openSeconds: 60 });
+    controller.set("rspamd.breaker.failures", 3);
+    expect(draftOf(controller.getState())!.rspamd.breaker).toEqual({ failures: 3, openSeconds: 60 });
+  });
+
+  it("clears every invalid text and field error on discard, and field errors on a successful save", async () => {
+    const { controller, loads, saves } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 0);
+    void controller.save();
+    saves[0]!.answer.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "rules.X.weight", code: "weight.range" }] } as { code: string }, null));
+    await tick();
+    controller.setInvalid("observe", "x");
+    controller.discard();
+    expect(controller.getState().invalid).toEqual({});
+    expect(controller.getState().fieldErrors).toEqual({});
+    controller.set("limits.maxUrls", 0);
+    void controller.save();
+    saves[1]!.answer.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "rules.X.weight", code: "weight.range" }] } as { code: string }, null));
+    await tick();
+    controller.set("limits.maxUrls", 10);
+    void controller.save();
+    saves[2]!.answer.resolve(view(doc({ limits: { maxUrls: 10 } }), 2));
+    await tick();
+    expect(controller.getState().fieldErrors).toEqual({});
+  });
 });

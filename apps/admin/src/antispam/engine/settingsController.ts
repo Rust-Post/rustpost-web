@@ -12,8 +12,11 @@ import { getPath, sameJson, setPath } from "./document.ts";
  * Rules:
  *
  * 1. Only the administrator changes an edit (setting a field, discarding).
- *    An edit equal to what the server has is dropped: it is no longer a
- *    change. Nothing the server answers removes an edit that differs.
+ *    An edit equal to what the server has (or will have, once the save in
+ *    flight lands), counting the other edits, is dropped: it is no longer
+ *    a change. Nothing the server answers removes an edit that differs.
+ *    Setting a field also clears its invalid text and its field errors;
+ *    discarding clears them all.
  * 2. A save sends the draft (the shown settings plus every edit) with the
  *    version of the settings shown, and only when nothing else is in
  *    flight, nothing typed is invalid and no conflict is pending. A reset
@@ -120,10 +123,24 @@ function problemCode(error: unknown): string | null {
   return error instanceof ProblemError ? error.code : null;
 }
 
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}.`);
+
+/**
+ * What `path` would hold without its own edit: `settings` with every other
+ * edit applied (a parent path's edit may carry a value for it).
+ */
+function referenceFor(settings: EngineDocument, edits: Readonly<Record<string, unknown>>, path: string): unknown {
+  let document = settings;
+  for (const [other, value] of Object.entries(edits)) {
+    if (!under(other, path)) document = setPath(document, other, value);
+  }
+  return getPath(document, path);
+}
+
 function withoutUnchanged(edits: Record<string, unknown>, settings: EngineDocument): Record<string, unknown> {
   const kept: Record<string, unknown> = {};
   for (const [path, value] of Object.entries(edits)) {
-    if (!sameJson(getPath(settings, path), value)) kept[path] = value;
+    if (!sameJson(referenceFor(settings, edits, path), value)) kept[path] = value;
   }
   return kept;
 }
@@ -146,6 +163,8 @@ export class EngineSettingsController {
   /** Bumped by every request; an answer for an older one is stale (rule 5). */
   #generation = 0;
   #inflight: AbortController | null = null;
+  /** The document of the save in flight. */
+  #sentDraft: EngineDocument | null = null;
   #disposed = false;
 
   constructor(io: EngineIo, { timers = REALTIME, limitMs = REQUEST_LIMIT_MS }: { timers?: Timers; limitMs?: number } = {}) {
@@ -187,7 +206,7 @@ export class EngineSettingsController {
       this.#timers.clear(timer);
       if (this.#inflight === controller) this.#inflight = null;
     }
-    return this.#disposed || generation !== this.#generation ? null : result;
+    return generation !== this.#generation ? null : result;
   }
 
   /**
@@ -229,10 +248,13 @@ export class EngineSettingsController {
     for (const existing of Object.keys(edits)) {
       if (existing.startsWith(`${path}.`)) delete edits[existing];
     }
-    if (sameJson(getPath(state.base!.settings, path), value)) delete edits[path];
+    // While a save is in flight the server will have either the shown settings or what was sent.
+    const unchanged =
+      sameJson(referenceFor(state.base!.settings, edits, path), value) &&
+      (this.#sentDraft === null || sameJson(referenceFor(this.#sentDraft, edits, path), value));
+    if (unchanged) delete edits[path];
     else edits[path] = value;
-    const invalid = { ...state.invalid };
-    delete invalid[path];
+    const invalid = Object.fromEntries(Object.entries(state.invalid).filter(([other]) => !under(other, path)));
     this.#set({ edits, invalid, fieldErrors: errorsWithout(state.fieldErrors, path) });
   }
 
@@ -249,10 +271,10 @@ export class EngineSettingsController {
       this.#set({ edits: {}, invalid: {}, fieldErrors: {}, overlap: null, saveError: null });
       return;
     }
-    const under = (path: string) => paths.some((prefix) => path === prefix || path.startsWith(`${prefix}.`));
-    const edits = Object.fromEntries(Object.entries(state.edits).filter(([path]) => !under(path)));
-    const invalid = Object.fromEntries(Object.entries(state.invalid).filter(([path]) => !under(path)));
-    const fieldErrors = Object.fromEntries(Object.entries(state.fieldErrors).filter(([path]) => !under(path)));
+    const listed = (path: string) => paths.some((prefix) => under(path, prefix));
+    const edits = Object.fromEntries(Object.entries(state.edits).filter(([path]) => !listed(path)));
+    const invalid = Object.fromEntries(Object.entries(state.invalid).filter(([path]) => !listed(path)));
+    const fieldErrors = Object.fromEntries(Object.entries(state.fieldErrors).filter(([path]) => !listed(path)));
     this.#set({ edits, invalid, fieldErrors });
   }
 
@@ -260,12 +282,13 @@ export class EngineSettingsController {
     const state = this.#state;
     if (this.#disposed || !canSave(state)) return false;
     const base = state.base!;
-    const sent = { ...state.edits } as Record<string, unknown>;
     const draft = draftOf(state)!;
     this.#set({ busy: "save", saveError: null });
+    this.#sentDraft = draft;
     const result = await this.#run((signal) => this.#io.save(draft, base.version, signal));
     if (!result) return false;
-    return this.#finish(result, sent);
+    this.#sentDraft = null;
+    return this.#finish(result, draft);
   }
 
   /** Puts weights, multipliers and caps back to their defaults (server side). */
@@ -275,16 +298,18 @@ export class EngineSettingsController {
     this.#set({ busy: "reset", saveError: null });
     const result = await this.#run((signal) => this.#io.resetWeights(state.base!.version, signal));
     if (!result) return false;
-    return this.#finish(result, {});
+    return this.#finish(result, null);
   }
 
-  #finish(result: { ok: true; value: EngineSettings } | { ok: false; error: unknown }, sent: Record<string, unknown>): boolean {
+  #finish(result: { ok: true; value: EngineSettings } | { ok: false; error: unknown }, sent: EngineDocument | null): boolean {
     const state = this.#state;
     if (result.ok) {
-      // Edits made while the save was in flight stay (rule 3).
+      // Edits made while the save was in flight stay (rule 3): wherever the
+      // draft now differs from what was sent.
+      const draft = draftOf(state);
       const later: Record<string, unknown> = {};
       for (const [path, value] of Object.entries(state.edits)) {
-        if (!(path in sent) || !sameJson(sent[path], value)) later[path] = value;
+        if (!sent || !sameJson(getPath(sent, path), getPath(draft, path))) later[path] = value;
       }
       const accepted = this.#accept(result.value, later);
       // The server took the whole document: nothing it refused is left.
@@ -292,18 +317,20 @@ export class EngineSettingsController {
       return true;
     }
     const code = problemCode(result.error);
+    // Nothing is in flight any more: an edit made meanwhile that equals the shown settings is no change.
+    const edits = state.base ? withoutUnchanged(state.edits as Record<string, unknown>, state.base.settings) : state.edits;
     if (code === "engine.settings_changed") {
-      this.#set({ busy: null, conflict: true, saveError: null });
+      this.#set({ busy: null, edits, conflict: true, saveError: null });
       return false;
     }
     const fields = fieldErrors(result.error);
     if (code === "request.invalid" && fields.length > 0) {
       const errors: Record<string, string> = {};
       for (const entry of fields) errors[entry.field] ??= entry.code;
-      this.#set({ busy: null, fieldErrors: errors, saveError: null });
+      this.#set({ busy: null, edits, fieldErrors: errors, saveError: null });
       return false;
     }
-    this.#set({ busy: null, saveError: result.error, unavailable: code === "engine.unavailable" || state.unavailable });
+    this.#set({ busy: null, edits, saveError: result.error, unavailable: code === "engine.unavailable" || state.unavailable });
     return false;
   }
 
