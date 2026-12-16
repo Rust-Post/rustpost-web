@@ -34,6 +34,7 @@ msgstr ""
 #: apps/webmail/src/mail/MessageRow.tsx
 #: apps/webmail/src/mail/NoteParts.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/shell/NewMailNotifier.tsx
 msgid "(no subject)"
 msgstr ""
 
@@ -110,6 +111,11 @@ msgstr ""
 #. placeholder {0}: -minutes
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# minute after the start} other {# minutes after the start}}"
+msgstr ""
+
+#. placeholder {0}: arrivals.length
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "{0, plural, one {# new message} other {# new messages}}"
 msgstr ""
 
 #. placeholder {0}: busyNow.length
@@ -2107,7 +2113,7 @@ msgstr ""
 msgid "Download secret key"
 msgstr ""
 
-#: apps/webmail/src/compose/ComposeProvider.tsx
+#: apps/webmail/src/compose/Composer.tsx
 msgid "Draft discarded"
 msgstr ""
 
@@ -3410,6 +3416,7 @@ msgid "Message commands"
 msgstr ""
 
 #: apps/webmail/src/compose/ComposeProvider.tsx
+#: apps/webmail/src/compose/Composer.tsx
 msgid "Message sent"
 msgstr ""
 
@@ -3688,6 +3695,10 @@ msgstr ""
 msgid "New key"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "New mail notifications"
+msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/AddressChip.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
@@ -3939,6 +3950,18 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "Nothing was shared. This page now shows the account signed in to this browser; check it before you decide."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications are on"
 msgstr ""
 
 #: apps/webmail/src/compose/Editor.tsx
@@ -5099,6 +5122,10 @@ msgstr ""
 msgid "Show {name}"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only."
+msgstr ""
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Show all"
 msgstr ""
@@ -5816,7 +5843,7 @@ msgstr ""
 msgid "The message was sent, but it is still in Drafts."
 msgstr ""
 
-#. placeholder {0}: outcome.bccFailed.join(", ")
+#. placeholder {0}: failed.join(", ")
 #: apps/webmail/src/compose/Composer.tsx
 msgid "The message was sent, but not to {0}."
 msgstr ""
@@ -6055,6 +6082,14 @@ msgstr ""
 msgid "This browser"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "This browser cannot show notifications."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "This browser does not show notifications from a web page."
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "This calendar is full."
 msgstr ""
@@ -6240,6 +6275,7 @@ msgstr ""
 
 #: apps/webmail/src/mail/MailModule.tsx
 msgid "This message no longer exists."
+msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "This message was already sent, without your last changes. To send it again with them, press Send."
@@ -6513,6 +6549,10 @@ msgstr ""
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Unknown key"
+msgstr ""
+
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "Unknown sender"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -6910,6 +6950,10 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "You will return to"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "You will see one here when new mail comes into your Inbox."
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx

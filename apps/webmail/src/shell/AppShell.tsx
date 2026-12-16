@@ -9,6 +9,8 @@ import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.t
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { isTyping } from "../mail/shortcuts.ts";
 import { MailProvider } from "../mail/MailProvider.tsx";
+import type { Id } from "@rustpost/jmap-client";
+import { NewMailNotifier } from "./NewMailNotifier.tsx";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
 import { CryptoHost } from "../crypto/CryptoHost.tsx";
@@ -47,6 +49,8 @@ export default function AppShell() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const pendingCompose = useRef<ComposeDraft | null>(null);
   const [composeIntent, setComposeIntent] = useState(0);
+  const pendingMessage = useRef<{ id: Id | null } | null>(null);
+  const [messageIntent, setMessageIntent] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -85,9 +89,20 @@ export default function AppShell() {
         pendingCompose.current = null;
         return draft;
       },
+      openMessage: (id) => {
+        pendingMessage.current = { id };
+        setMessageIntent((count) => count + 1);
+        setActive(MAIL);
+      },
+      messageIntent,
+      takeMessageIntent: () => {
+        const intent = pendingMessage.current;
+        pendingMessage.current = null;
+        return intent;
+      },
       openSettings,
     }),
-    [searchText, searchPlaceholder, active, composeIntent, openSettings],
+    [searchText, searchPlaceholder, active, composeIntent, messageIntent, openSettings],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);
@@ -109,6 +124,7 @@ export default function AppShell() {
         <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
         <RunWatcher />
         <CryptoHost />
+        <NewMailNotifier />
       </MailProvider>
     </ShellContext>
   );

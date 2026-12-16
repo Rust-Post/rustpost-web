@@ -74,7 +74,7 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
   const actions = useMailActions();
   const compose = useCompose();
   const toast = useToast();
-  const { searchText, setSearchText, setSearchPlaceholder, composeIntent, takeComposeIntent } = useShell();
+  const { searchText, setSearchText, setSearchPlaceholder, composeIntent, takeComposeIntent, messageIntent, takeMessageIntent } = useShell();
 
   const mailboxStatus = useMailState(store, (state) => state.mailboxStatus);
   const mailboxId = useMailState(store, (state) => state.mailboxId);
@@ -222,6 +222,23 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     },
     [store, setSearchText, toast, t],
   );
+
+  // A new-mail notification was clicked: its message opens, or the Inbox for several.
+  useEffect(() => {
+    const intent = takeMessageIntent();
+    if (!intent) return;
+    // After the first load, which would otherwise open the Inbox over it.
+    store.start().then(
+      () => {
+        if (intent.id) openLinked(intent.id);
+        else {
+          const inbox = store.mailboxByRole("inbox");
+          if (inbox) openMailbox(inbox.id);
+        }
+      },
+      () => {},
+    );
+  }, [messageIntent, takeMessageIntent, store, openLinked, openMailbox]);
 
   const chooseNoteKind = useCallback(
     (kind: NoteKind | null) => {

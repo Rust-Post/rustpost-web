@@ -1,0 +1,245 @@
+import { MethodError, type Comparator, type EmailAddress, type EmailProperty, type Id, type JmapClient } from "@rustpost/jmap-client";
+
+/**
+ * Watches for new mail, to notify the user while the page is open
+ * (NewMailNotifier shows what this finds). It keeps the state and makes every
+ * decision; the requests and the clock come in through `NewMailWatcherOptions`.
+ *
+ * Rules, checked by newMail.model.test.ts:
+ *
+ * 1. Only a message that came into the Inbox after watching started is
+ *    shown: it was created after the state this run read first, it is in the
+ *    Inbox, unread and not a draft when the answer that names it was made, and
+ *    it was received after the newest message the Inbox had then and less than
+ *    a day before watching started (by this page's clock, for an empty Inbox).
+ *    Mail that was there before, mail that existed elsewhere and is moved into
+ *    the Inbox, and mail imported with an old date (an IMAP migration) are
+ *    never shown.
+ * 2. A message is shown at most once by this watcher.
+ * 3. After `stop`, nothing is shown, not even from an answer to a request sent
+ *    before; `start` begins a new run with its own first state (rule 1), so
+ *    nothing that arrived while stopped is shown.
+ * 4. A failed request, one past its time limit and an aborted one show
+ *    nothing and leave the state as it was: the next one asks again from there.
+ *    When the server cannot tell the changes since that state, the run reads a
+ *    new first state and shows nothing of the gap (rule 1 wins over missing one).
+ * 5. One request at a time, each with a time limit; `stop` aborts the one in
+ *    flight. While running there is always a request in flight or one due.
+ */
+
+/** A new message, as shown. */
+export interface Arrival {
+  id: Id;
+  from: EmailAddress[] | null;
+  subject: string | null;
+  receivedAt: string;
+}
+
+/** A message the server created since the state asked about, as it is now. */
+export interface Created extends Arrival {
+  mailboxIds: Partial<Record<Id, boolean>>;
+  keywords: Partial<Record<string, boolean>>;
+}
+
+export type NewMailAnswer =
+  /** The answer to `read(null)`: where a run starts. `newest` is when the Inbox's newest message was received; null when it is empty. */
+  | { kind: "start"; state: string; newest: string | null }
+  /** What was created since the state asked about. `inbox` is null when the account has none. */
+  | { kind: "changes"; state: string; hasMore: boolean; inbox: Id | null; created: Created[] }
+  /** The server cannot tell what changed since that state. */
+  | { kind: "lost" };
+
+export interface NewMailWatcherOptions {
+  /** With `since` null, where to start; otherwise what was created since then. */
+  read(since: string | null, signal: AbortSignal): Promise<NewMailAnswer>;
+  /** New messages, oldest first. Called only while running. */
+  show(arrivals: Arrival[]): void;
+  /** Runs `run` after `ms`; returns what cancels it. */
+  setTimer(run: () => void, ms: number): () => void;
+  intervalMs?: number;
+  timeoutMs?: number;
+  /** This page's clock, in ms. */
+  now?: () => number;
+}
+
+/** How old mail may be, when the Inbox was empty as watching started (rule 1). */
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export const NEW_MAIL_INTERVAL_MS = 30_000;
+export const NEW_MAIL_TIMEOUT_MS = 20_000;
+
+export class NewMailWatcher {
+  readonly #options: NewMailWatcherOptions;
+  readonly #intervalMs: number;
+  readonly #timeoutMs: number;
+  /** Bumped by `stop`: a request of an earlier run is stale. */
+  #epoch = 0;
+  #running = false;
+  /** The state the next request asks from; null until the run's first answer, or after the server lost it. */
+  #since: string | null = null;
+  /** Mail received at or before this is not new (rule 1), in ms. */
+  #bound = 0;
+  readonly #shown = new Set<Id>();
+  /** The request in flight. */
+  #request: AbortController | null = null;
+  /** Cancels the next request that is due. */
+  #due: (() => void) | null = null;
+
+  constructor(options: NewMailWatcherOptions) {
+    this.#options = options;
+    this.#intervalMs = options.intervalMs ?? NEW_MAIL_INTERVAL_MS;
+    this.#timeoutMs = options.timeoutMs ?? NEW_MAIL_TIMEOUT_MS;
+  }
+
+  get running(): boolean {
+    return this.#running;
+  }
+
+  start(): void {
+    if (this.#running) return;
+    this.#running = true;
+    this.#since = null;
+    this.#bound = (this.#options.now ?? Date.now)() - MAX_AGE_MS;
+    this.#schedule(0);
+  }
+
+  stop(): void {
+    this.#running = false;
+    // What is under way belongs to the run that ends (rule 3).
+    this.#epoch++;
+    this.#due?.();
+    this.#due = null;
+    this.#request?.abort();
+    this.#request = null;
+  }
+
+  /** Asks now rather than at the next tick (the page came back, the network is back). */
+  check(): void {
+    if (!this.#running || this.#request) return;
+    this.#schedule(0);
+  }
+
+  #schedule(ms: number): void {
+    this.#due?.();
+    this.#due = this.#options.setTimer(() => {
+      this.#due = null;
+      void this.#read();
+    }, ms);
+  }
+
+  async #read(): Promise<void> {
+    const epoch = this.#epoch;
+    const since = this.#since;
+    const request = new AbortController();
+    this.#request = request;
+    const cancelLimit = this.#options.setTimer(() => request.abort(), this.#timeoutMs);
+    let answer: NewMailAnswer | null = null;
+    try {
+      // An abort (the time limit) ends the wait by itself, whether or not the request heeds it (rules 4 and 5).
+      answer = await new Promise<NewMailAnswer>((resolve, reject) => {
+        request.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        this.#options.read(since, request.signal).then(resolve, reject);
+      });
+    } catch {
+      answer = null;
+    } finally {
+      cancelLimit();
+    }
+    // Stopped meanwhile: this run is over (rule 3).
+    if (epoch !== this.#epoch) return;
+    this.#request = null;
+    const more = answer ? this.#take(answer) : false;
+    this.#schedule(more ? 0 : this.#intervalMs);
+  }
+
+  /** Applies the answer to the request from `#since`. Returns whether to ask again at once. */
+  #take(answer: NewMailAnswer): boolean {
+    switch (answer.kind) {
+      case "lost":
+        this.#since = null;
+        return true;
+      case "start":
+        this.#since = answer.state;
+        if (answer.newest !== null) this.#bound = Math.max(this.#bound, Date.parse(answer.newest));
+        return false;
+      case "changes": {
+        this.#since = answer.state;
+        const { inbox } = answer;
+        const arrivals = answer.created
+          .filter(
+            (email) =>
+              inbox !== null &&
+              email.mailboxIds[inbox] === true &&
+              !email.keywords.$seen &&
+              !email.keywords.$draft &&
+              // A server may name a message again (rule 2).
+              !this.#shown.has(email.id) &&
+              Date.parse(email.receivedAt) > this.#bound,
+          )
+          .sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
+        for (const email of arrivals) this.#shown.add(email.id);
+        if (arrivals.length > 0) {
+          this.#options.show(arrivals.map(({ id, from, subject, receivedAt }) => ({ id, from, subject, receivedAt })));
+        }
+        return answer.hasMore;
+      }
+    }
+  }
+}
+
+/** The most created messages one request reads. */
+const MAX_CHANGES = 256;
+const RECEIVED_AT: EmailProperty = "receivedAt";
+const NEWEST_FIRST: Comparator[] = [{ property: RECEIVED_AT, isAscending: false }];
+const IDS = "/ids";
+const CREATED = "/created";
+const CREATED_PROPERTIES: EmailProperty[] = ["id", "mailboxIds", "keywords", "from", "subject", "receivedAt"];
+
+/** `NewMailWatcherOptions.read` over JMAP, for one account. */
+export function jmapNewMailReader(client: JmapClient, accountId: Id): NewMailWatcherOptions["read"] {
+  return async (since, signal): Promise<NewMailAnswer> => {
+    const batch = client.batch();
+    if (since === null) {
+      const mailboxes = batch.call("Mailbox/get", { accountId, ids: null, properties: ["id", "role"] });
+      const state = batch.call("Email/get", { accountId, ids: [], properties: ["id"] });
+      const result = await batch.send(signal);
+      const inbox = result.get(mailboxes).list.find((mailbox) => mailbox.role === "inbox");
+      const emailState = result.get(state).state;
+      let newest: string | null = null;
+      if (inbox) {
+        // Read after the state: a message that comes in between moves the bound past it, and is left out rather than shown twice.
+        const latest = client.batch();
+        const query = latest.call("Email/query", { accountId, filter: { inMailbox: inbox.id }, sort: NEWEST_FIRST, limit: 1 });
+        const get = latest.call("Email/get", { accountId, "#ids": query.ref(IDS), properties: ["id", "receivedAt"] });
+        const answer = await latest.send(signal);
+        newest = answer.get(get).list[0]?.receivedAt ?? null;
+      }
+      return { kind: "start", state: emailState, newest };
+    }
+    const changes = batch.call("Email/changes", { accountId, sinceState: since, maxChanges: MAX_CHANGES });
+    const get = batch.call("Email/get", {
+      accountId,
+      "#ids": changes.ref(CREATED),
+      properties: CREATED_PROPERTIES,
+    });
+    const mailboxes = batch.call("Mailbox/get", { accountId, ids: null, properties: ["id", "role"] });
+    const result = await batch.send(signal);
+    let changed;
+    try {
+      changed = result.get(changes);
+    } catch (error) {
+      if (error instanceof MethodError && error.type === "cannotCalculateChanges") return { kind: "lost" };
+      throw error;
+    }
+    const inbox = result.get(mailboxes).list.find((mailbox) => mailbox.role === "inbox")?.id ?? null;
+    const created = result.get(get).list.map((email) => ({
+      id: email.id,
+      from: email.from ?? null,
+      subject: email.subject ?? null,
+      receivedAt: email.receivedAt,
+      mailboxIds: email.mailboxIds ?? {},
+      keywords: email.keywords ?? {},
+    }));
+    return { kind: "changes", state: changed.newState, hasMore: changed.hasMoreChanges, inbox, created };
+  };
+}

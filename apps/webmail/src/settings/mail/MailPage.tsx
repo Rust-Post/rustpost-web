@@ -3,14 +3,16 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import { useId } from "react";
+import Typography from "@mui/material/Typography";
+import { useId, useState } from "react";
+import { requestNotificationAccess, useNotificationAccess } from "../../shell/notifications.ts";
 import { Section } from "../Section.tsx";
 import { updateSettings, useSettings, type ReadingPane } from "../store.ts";
 
 export default function MailPage() {
   const { t } = useLingui();
   const settings = useSettings();
-  const ids = { pane: useId(), conversation: useId() };
+  const ids = { pane: useId(), conversation: useId(), notifications: useId() };
   return (
     <>
       <Section title={t`Reading pane`} id={ids.pane}>
@@ -36,6 +38,82 @@ export default function MailPage() {
           label={t`Conversation view`}
         />
       </Section>
+      <NotificationsSection id={ids.notifications} />
     </>
+  );
+}
+
+/**
+ * New-mail notifications, in this browser. On needs the setting and the
+ * browser's permission; turning it on asks for the permission, and shows one
+ * notification to say it works (some browsers show none from a page).
+ */
+const ON_TAG = "rustpost-notifications-on";
+const ICON = "/icon-192.png";
+const GRANTED = "granted";
+const DENIED = "denied";
+const FAILED = "failed";
+const UNSUPPORTED = "unsupported";
+
+function NotificationsSection({ id }: { id: string }) {
+  const { t } = useLingui();
+  const settings = useSettings();
+  const access = useNotificationAccess();
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState<"denied" | "failed" | null>(null);
+  const on = settings.newMailNotifications && access === GRANTED;
+
+  const turnOn = async () => {
+    setProblem(null);
+    setAsking(true);
+    const answer = await requestNotificationAccess();
+    setAsking(false);
+    if (answer !== GRANTED) {
+      setProblem(answer === DENIED ? DENIED : null);
+      return;
+    }
+    try {
+      new Notification(t`Notifications are on`, { body: t`You will see one here when new mail comes into your Inbox.`, tag: ON_TAG, icon: ICON });
+    } catch {
+      setProblem(FAILED);
+      return;
+    }
+    updateSettings({ newMailNotifications: true });
+  };
+
+  const note =
+    access === "unsupported"
+      ? t`This browser cannot show notifications.`
+      : access === DENIED || problem === DENIED
+        ? t`Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on.`
+        : problem === FAILED
+          ? t`This browser does not show notifications from a web page.`
+          : null;
+
+  return (
+    <Section
+      title={t`Notifications`}
+      id={id}
+      description={t`Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only.`}
+    >
+      <FormControlLabel
+        control={
+          <Switch
+            checked={on}
+            disabled={asking || access === UNSUPPORTED || access === DENIED}
+            onChange={(event) => {
+              if (event.target.checked) void turnOn();
+              else updateSettings({ newMailNotifications: false });
+            }}
+          />
+        }
+        label={t`New mail notifications`}
+      />
+      {note && (
+        <Typography variant="body2" color="text.secondary" role="status" sx={{ mt: 0.5 }}>
+          {note}
+        </Typography>
+      )}
+    </Section>
   );
 }
