@@ -9,7 +9,7 @@ import { jmapNewMailReader, NewMailWatcher, type Arrival } from "../mail/newMail
 import { useSettings } from "../settings/store.ts";
 import { playChime, prepareChime } from "./chime.ts";
 import { chooseAlerts } from "./newMailAlerts.ts";
-import { lookedAtHere, secureContext, useLeader, useNotificationAccess, watchPresence, type Presence } from "./notifications.ts";
+import { lookedAtHere, secureContext, useLeader, useLookedAt, useNotificationAccess } from "./notifications.ts";
 import { useShell } from "./ShellContext.tsx";
 import { useToast } from "./toasts.tsx";
 
@@ -17,26 +17,17 @@ import { useToast } from "./toasts.tsx";
 const SEPARATE = 3;
 const ICON = "/icon-192.png";
 const LOCK_PREFIX = "rustpost.new-mail.";
-const ARRIVALS_CHANNEL = "rustpost.new-mail";
 const SUMMARY_TAG_PREFIX = "rustpost-new-mail-";
 const MESSAGE_TAG_PREFIX = "rustpost-mail-";
-
-/** What the page that found new mail tells the other pages of the browser. */
-interface ArrivalsNote {
-  accountId: Id;
-  arrivals: Arrival[];
-}
 
 /**
  * New mail alerts (settings: Mail, Notifications): a chime, a notice in the
  * page and desktop notifications. One page of the browser per account
- * watches (the others would only repeat it), whatever module is open and
- * whether or not the page is in view, and tells the other pages what it
- * found; each page then does what `chooseAlerts` says, so that the page the
- * user looks at chimes and shows a notice, or the finder chimes and shows a
- * desktop notification when the user looks at none. A click on a desktop
- * notification brings the page to the front with the message open. What it
- * showed is closed when it stops: turned off, signed out, another account.
+ * watches, whatever module is open and whether or not it is in view: the page
+ * the user looks at, or looked at last (useLeader), so that only it alerts,
+ * once per batch, as `chooseAlerts` says. A click on a desktop notification
+ * brings the page to the front with the message open. What it showed is
+ * closed when it stops: turned off, signed out, another account.
  */
 export function NewMailNotifier() {
   const { t } = useLingui();
@@ -48,7 +39,8 @@ export function NewMailNotifier() {
   const desktop = settings.newMailNotifications && access === "granted" && secureContext();
   const sound = settings.newMailSound;
   const enabled = desktop || sound;
-  const leader = useLeader(enabled ? LOCK_PREFIX + me.accountId : null);
+  const lookedAt = useLookedAt();
+  const leader = useLeader(enabled ? LOCK_PREFIX + me.accountId : null, lookedAt);
   const authLost = useAuthLost();
   const { accountId } = me;
 
@@ -96,12 +88,9 @@ export function NewMailNotifier() {
     }
   };
 
-  const presence = useRef<Presence | null>(null);
-
-  /** One batch of new mail, found here (`finder`) or heard from the page that found it. */
-  const alert = (arrivals: Arrival[], finder: boolean) => {
-    const place = { here: presence.current?.here() ?? lookedAtHere(), elsewhere: presence.current?.elsewhere() ?? false, finder };
-    const choice = chooseAlerts(place, { sound, desktop });
+  /** One batch of new mail, found by this page. */
+  const alert = (arrivals: Arrival[]) => {
+    const choice = chooseAlerts(lookedAtHere(), { sound, desktop });
     if (choice.chime) playChime();
     if (choice.notice) {
       const [first] = arrivals;
@@ -120,7 +109,7 @@ export function NewMailNotifier() {
     if (authLost(error)) return;
     if (error instanceof MethodError && error.type === "accountNotFound") closeAll();
   };
-  // What the watcher and the channel call: those of the last render, which know the language, the settings and the shell of now.
+  // What the watcher calls: those of the last render, which know the language, the settings and the shell of now.
   const alertRef = useRef(alert);
   const lostRef = useRef(lost);
   useEffect(() => {
@@ -128,28 +117,7 @@ export function NewMailNotifier() {
     lostRef.current = lost;
   });
 
-  // Every page says whether it is looked at, and hears what the finder found.
-  const channel = useRef<BroadcastChannel | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    const watching = watchPresence();
-    presence.current = watching;
-    const Channel = globalThis.BroadcastChannel;
-    const heard = typeof Channel === "function" ? new Channel(ARRIVALS_CHANNEL) : null;
-    if (heard) {
-      heard.onmessage = (event: MessageEvent<ArrivalsNote>) => {
-        if (event.data?.accountId === accountId && Array.isArray(event.data.arrivals)) alertRef.current(event.data.arrivals, false);
-      };
-    }
-    channel.current = heard;
-    return () => {
-      watching.stop();
-      heard?.close();
-      if (channel.current === heard) channel.current = null;
-    };
-  }, [enabled, accountId]);
-
-  // The chime may sound once the user did something on this page.
+  // The chime may sound once the user did something on this page (and again after the browser suspended it).
   useEffect(() => (sound ? prepareChime() : undefined), [sound]);
 
   useEffect(() => {
@@ -163,14 +131,7 @@ export function NewMailNotifier() {
           lostRef.current(error);
           throw error;
         }),
-      show: (arrivals) => {
-        try {
-          channel.current?.postMessage({ accountId, arrivals } satisfies ArrivalsNote);
-        } catch {
-          // Closed: this page is going away; it still alerts below.
-        }
-        alertRef.current(arrivals, true);
-      },
+      show: (arrivals) => alertRef.current(arrivals),
       setTimer: (run, ms) => {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);

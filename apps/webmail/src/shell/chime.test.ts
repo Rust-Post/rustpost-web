@@ -60,6 +60,43 @@ describe("chime", () => {
     expect(FakeAudioContext.chimes()).toBe(1);
   });
 
+  it("readies the audio again on a later click, after the browser suspended it", async () => {
+    FakeAudioContext.policy = "gesture";
+    const stop = prepareChime();
+    FakeAudioContext.gesture();
+    await tick();
+    FakeAudioContext.made[0]!.state = "suspended";
+    FakeAudioContext.gesture();
+    await tick();
+    playChime();
+    expect(FakeAudioContext.chimes()).toBe(1);
+    stop();
+  });
+
+  it("readies the audio on a tap, which activates the page only when the finger lifts", async () => {
+    FakeAudioContext.policy = "gesture";
+    const stop = prepareChime();
+    window.dispatchEvent(new Event("pointerdown"));
+    FakeAudioContext.inGesture = true;
+    window.dispatchEvent(new Event("pointerup"));
+    FakeAudioContext.inGesture = false;
+    await tick();
+    playChime();
+    expect(FakeAudioContext.chimes()).toBe(1);
+    stop();
+  });
+
+  it("stops listening when stopped", async () => {
+    FakeAudioContext.policy = "gesture";
+    const stop = prepareChime();
+    stop();
+    FakeAudioContext.gesture();
+    await tick();
+    playChime();
+    await tick();
+    expect(FakeAudioContext.chimes()).toBe(0);
+  });
+
   it("does nothing where the browser has no Web Audio", () => {
     vi.stubGlobal("AudioContext", undefined);
     expect(() => playChime()).not.toThrow();

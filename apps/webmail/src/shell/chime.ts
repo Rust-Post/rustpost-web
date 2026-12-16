@@ -1,15 +1,18 @@
 /**
  * The new-mail chime: two short tones made with Web Audio, so there is no
  * sound file to ship. Browsers let a page play sound only after the user did
- * something on it (a click, a key); `prepareChime` makes the audio ready on
- * the first such gesture, and until then the chime stays silent.
+ * something on it (a click, a tap, a key), and some (Safari) only resume
+ * audio inside such a gesture, also after they suspended it in the
+ * background; `prepareChime` readies the audio on every gesture while it is
+ * not running, and until then the chime stays silent.
  */
 
 /** The two notes, in Hz, and how long each sounds, in seconds. */
 const NOTES = [880, 1318.5];
 const NOTE_S = 0.14;
 const VOLUME = 0.18;
-const GESTURES: (keyof WindowEventMap)[] = ["pointerdown", "keydown"];
+/** A tap activates the page only when the finger lifts: pointerup, touchend, click. */
+const GESTURES: (keyof WindowEventMap)[] = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
 /** A chime that waits longer than this for the audio to resume is dropped: it would sound late, for mail long seen. */
 const LATE_MS = 500;
 
@@ -26,18 +29,16 @@ function audio(): AudioContext | null {
   return context;
 }
 
-/** Readies the audio on the user's next gesture on this page. Returns what stops waiting for it. */
+/** Readies the audio on the user's gestures on this page, while it is not running. Returns what stops listening. */
 export function prepareChime(): () => void {
   const ready = () => {
     const ctx = audio();
-    if (ctx?.state === "suspended") void ctx.resume().catch(() => {});
-    stop();
-  };
-  const stop = () => {
-    for (const gesture of GESTURES) window.removeEventListener(gesture, ready, true);
+    if (ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
   };
   for (const gesture of GESTURES) window.addEventListener(gesture, ready, true);
-  return stop;
+  return () => {
+    for (const gesture of GESTURES) window.removeEventListener(gesture, ready, true);
+  };
 }
 
 /** Plays the chime, if the page may play sound by now; otherwise nothing. */

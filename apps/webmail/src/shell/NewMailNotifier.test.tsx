@@ -1,12 +1,13 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { arrivingEmail } from "../mock/data.ts";
 import { OTHER_ACCOUNT } from "../mock/credentials.ts";
 import type { MockServerOptions } from "../mock/server.ts";
 import { NewMailWatcher } from "../mail/newMail.ts";
 import { DEFAULT_SETTINGS } from "../settings/store.ts";
 import { FakeAudioContext } from "../test/fakeAudio.ts";
+import { installFakeLocks } from "../test/fakeLocks.ts";
 import { resetChime } from "./chime.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 
@@ -39,9 +40,22 @@ beforeEach(() => {
   vi.stubGlobal("Notification", FakeNotification);
   FakeAudioContext.reset();
   vi.stubGlobal("AudioContext", FakeAudioContext);
+  locks = installFakeLocks();
 });
 
+let locks: ReturnType<typeof installFakeLocks>;
+
+/** Another page of the webmail that holds the lock of the demo account; `leave` closes it. */
+async function otherPageHolds() {
+  let leave = () => {};
+  // Taken from it when the user turns to the page under test.
+  navigator.locks.request("rustpost.new-mail.A7c2f9d1", {}, () => new Promise<void>((resolve) => (leave = resolve))).catch(() => {});
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  return { leave: () => act(() => leave()) };
+}
+
 afterEach(() => {
+  locks.remove();
   resetChime();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -197,22 +211,6 @@ describe("new mail notifier", () => {
     expect(FakeNotification.shown).toEqual([]);
   });
 
-  it("shows nothing while the user looks at another page of the webmail, and shows again once it is gone", async () => {
-    const { server } = await watching();
-    const other = new BroadcastChannel("rustpost.presence");
-    other.postMessage({ page: "other", looking: true });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-    await deliver(server);
-    await waitFor(() => expect(jmapCalls(server).filter(([name]) => name === "Email/changes")).toHaveLength(1));
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(FakeNotification.shown).toEqual([]);
-    other.postMessage({ page: "other", looking: false });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-    await deliver(server);
-    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
-    other.close();
-  });
-
   it("closes what it showed when the user signs out", async () => {
     const { user, server } = await watching();
     await deliver(server);
@@ -258,51 +256,19 @@ describe("new mail notifier", () => {
     expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
   });
 
-  it("shows nothing while a page that was looked at before this one started still is", async () => {
-    // Another page, looked at, that answers when asked.
-    const other = new BroadcastChannel("rustpost.presence");
-    other.onmessage = (event: MessageEvent<{ query?: boolean }>) => {
-      if (event.data.query) other.postMessage({ page: "other", looking: true });
-    };
-    const { server } = await watching();
-    await deliver(server);
-    await waitFor(() => expect(changesAsked(server)).toBe(1));
-    await settle();
-    expect(FakeNotification.shown).toEqual([]);
-    other.close();
-  });
-
-  it("forgets a looked-at page that has said nothing for a while", async () => {
-    const other = new BroadcastChannel("rustpost.presence");
-    const { server } = await watching();
-    other.postMessage({ page: "other", looking: true });
-    await settle();
-    const later = Date.now() + 60_000;
-    vi.spyOn(Date, "now").mockReturnValue(later);
-    await deliver(server);
-    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
-    other.close();
-  });
-
   it("stops watching and closes what it showed when it is turned off in another tab", async () => {
     const stop = vi.spyOn(NewMailWatcher.prototype, "stop");
     const { server } = await watching();
-    const other = new BroadcastChannel("rustpost.presence");
-    const heard: { looking: boolean }[] = [];
-    other.onmessage = (event: MessageEvent<{ looking: boolean }>) => heard.push(event.data);
+    expect(locks.holder("rustpost.new-mail.A7c2f9d1")).toBeDefined();
     await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
     localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false, newMailSound: false }));
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: "rustpost.settings" })));
     expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
     expect(stop).toHaveBeenCalled();
-    // And this page no longer says where it stands, even when asked.
+    // And it lets go of the lock, for another page.
     await settle();
-    heard.length = 0;
-    other.postMessage({ page: "other", looking: false, query: true });
-    await settle();
-    expect(heard).toEqual([]);
-    other.close();
+    expect(locks.holder("rustpost.new-mail.A7c2f9d1")).toBeUndefined();
     const asked = changesAsked(server);
     await deliver(server);
     await settle();
@@ -352,27 +318,17 @@ describe("new mail notifier", () => {
     expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(false);
   });
 
-  it("watches only from the page that holds the lock of the account", async () => {
-    const asked: { name: string; grant: () => void }[] = [];
-    Object.defineProperty(navigator, "locks", {
-      configurable: true,
-      value: {
-        // Another page holds every lock until `grant`.
-        request: (name: string, _options: unknown, callback: () => Promise<void> | void) =>
-          new Promise<void>((resolve) => asked.push({ name, grant: () => void Promise.resolve(callback()).then(() => resolve()) })),
-      },
-    });
-    onTestFinished(() => void Reflect.deleteProperty(navigator, "locks"));
+  it("watches only from the page that holds the lock of the account, and takes over when that page goes", async () => {
+    const other = await otherPageHolds();
     FakeNotification.permission = "granted";
     localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
     const { server } = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await settle();
     const firstRead = () => jmapCalls(server).some(([name, args]) => name === "Email/query" && args.limit === 1);
-    expect(asked.map((lock) => lock.name)).toEqual(["rustpost.new-mail.A7c2f9d1"]);
     expect(firstRead()).toBe(false);
-    // The page that held it goes away: this one takes over.
-    act(() => asked[0]!.grant());
+    other.leave();
     await waitFor(() => expect(firstRead()).toBe(true));
   });
 
@@ -424,64 +380,12 @@ describe("new mail sound", () => {
     expect(FakeAudioContext.chimes()).toBe(1);
   });
 
-  it("does nothing here while the user looks at another page, and tells the other pages what came", async () => {
-    const other = new BroadcastChannel("rustpost.presence");
-    other.onmessage = (event: MessageEvent<{ query?: boolean }>) => {
-      if (event.data.query) other.postMessage({ page: "other", looking: true });
-    };
-    const heard: { accountId: string; arrivals: { id: string }[] }[] = [];
-    const arrivals = new BroadcastChannel("rustpost.new-mail");
-    arrivals.onmessage = (event: MessageEvent<(typeof heard)[number]>) => heard.push(event.data);
-    const { server } = await listening();
-    const email = arrive(server);
-    await waitFor(() => expect(heard).toHaveLength(1));
-    expect(heard[0]).toMatchObject({ accountId: "A7c2f9d1", arrivals: [{ id: email.id }] });
-    await settle();
-    expect(FakeAudioContext.chimes()).toBe(0);
-    other.close();
-    arrivals.close();
-  });
-
-  it("chimes on the page the user looks at when another page found the mail, for this account only", async () => {
-    // Another page holds the lock, so this one only hears.
-    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: () => new Promise(() => {}) } });
-    onTestFinished(() => void Reflect.deleteProperty(navigator, "locks"));
-    vi.spyOn(document, "hasFocus").mockReturnValue(true);
-    renderApp({ signedIn: true });
-    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await settle();
-    const finder = new BroadcastChannel("rustpost.new-mail");
-    const arrival = { id: "Ex1", from: [{ name: "Ana", email: "ana@example.com" }], subject: "Lunch", receivedAt: new Date().toISOString() };
-    finder.postMessage({ accountId: "someone-else", arrivals: [arrival] });
-    await settle();
-    expect(FakeAudioContext.chimes()).toBe(0);
-    finder.postMessage({ accountId: "A7c2f9d1", arrivals: [arrival] });
-    expect(await screen.findByText("New message from Ana: Lunch")).toBeInTheDocument();
-    expect(FakeAudioContext.chimes()).toBe(1);
-    finder.close();
-  });
-
   it("chimes in a browser that allows sound only for audio readied in a gesture, once the user clicked the page", async () => {
     FakeAudioContext.policy = "gesture";
     const { server } = await listening();
     FakeAudioContext.gesture(document.body);
     arrive(server);
     await waitFor(() => expect(FakeAudioContext.chimes()).toBe(1));
-  });
-
-  it("does not chime on a page that only heard of the mail while the user looks at none", async () => {
-    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: () => new Promise(() => {}) } });
-    onTestFinished(() => void Reflect.deleteProperty(navigator, "locks"));
-    vi.spyOn(document, "hasFocus").mockReturnValue(false);
-    renderApp({ signedIn: true });
-    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await settle();
-    const finder = new BroadcastChannel("rustpost.new-mail");
-    finder.postMessage({ accountId: "A7c2f9d1", arrivals: [{ id: "Ex2", from: null, subject: "Hi", receivedAt: new Date().toISOString() }] });
-    await settle();
-    // The page that found it chimes.
-    expect(FakeAudioContext.chimes()).toBe(0);
-    finder.close();
   });
 
   it("does not chime when the sound is off, and still shows the desktop notification", async () => {
@@ -491,6 +395,24 @@ describe("new mail sound", () => {
     arrive(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
     expect(FakeAudioContext.chimes()).toBe(0);
+  });
+
+  it("takes over on the page the user turns to, which then chimes and shows the notice", async () => {
+    await otherPageHolds();
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const { server } = renderApp({ signedIn: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    const firstRead = () => jmapCalls(server).some(([name, args]) => name === "Email/query" && args.limit === 1);
+    expect(firstRead()).toBe(false);
+    // The user turns to this page: it takes the job from the other.
+    focused.mockReturnValue(true);
+    act(() => window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(firstRead()).toBe(true));
+    await settle();
+    const email = arrive(server);
+    expect(await screen.findByText(`New message from ${email.from![0]!.name}: ${email.subject}`)).toBeInTheDocument();
+    expect(FakeAudioContext.chimes()).toBe(1);
   });
 
   it("is on by default, plays when turned on, and stays off when turned off", async () => {
