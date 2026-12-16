@@ -53,8 +53,6 @@ export interface Settings {
   newMailNotifications: boolean;
   /** A chime when new mail comes into the Inbox, in this browser. */
   newMailSound: boolean;
-  /** When new-mail alerts were last turned on (ms), after being off: a page goes on from no point saved before (newMail.ts rule 6). */
-  newMailOnSince: number;
 }
 
 const STORAGE_KEY = "rustpost.settings";
@@ -86,7 +84,6 @@ export const DEFAULT_SETTINGS: Settings = {
   peopleNameOrder: "auto",
   newMailNotifications: false,
   newMailSound: true,
-  newMailOnSince: 0,
 };
 
 function load(): Settings {

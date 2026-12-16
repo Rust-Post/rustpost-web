@@ -219,8 +219,6 @@ describe("new mail notifier", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await screen.findByLabelText("Username");
     expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
-    // The next sign-in starts afresh.
-    expect(localStorage.getItem("rustpost.new-mail.point.A7c2f9d1")).toBeNull();
   });
 
   it("hands a session that is gone to the sign-in, as every other request does", async () => {
@@ -355,37 +353,122 @@ describe("new mail notifier", () => {
   });
 
   it("goes on from where the page before it left off", async () => {
-    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: "e1", bound: 0, shown: [], at: Date.now() }));
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: "e1", bound: 0, shown: [], until: Date.now() + 60_000 }));
     const { server } = await watching();
     // No first state of its own: it asks for what changed since the page before.
     expect(jmapCalls(server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(false);
     expect(jmapCalls(server).find(([name]) => name === "Email/changes")?.[1]).toMatchObject({ sinceState: "e1" });
   });
 
-  it("does not go on from a point saved before alerts were last turned on", async () => {
-    // A page that was closing saved it after alerts went off; they came back on later.
-    const now = Date.now();
-    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: "e1", bound: 0, shown: [], at: now - 10_000 }));
-    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailOnSince: now - 5_000 }));
-    vi.spyOn(document, "hasFocus").mockReturnValue(false);
-    const view = renderApp({ signedIn: true });
-    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(true));
-    expect(jmapCalls(view.server).some(([name]) => name === "Email/changes")).toBe(false);
-  });
-
-  it("notes when alerts come back on after being all off", async () => {
-    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailSound: false }));
-    const { user, section } = await openNotificationSettings();
-    const before = Date.now();
-    await user.click(within(section).getByRole("switch", { name: "Play a sound" }));
-    expect(JSON.parse(localStorage.getItem("rustpost.settings")!).newMailOnSince).toBeGreaterThanOrEqual(before);
-  });
-
   it("starts afresh from a saved point it cannot read", async () => {
-    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: 5, bound: 0, shown: [], at: Date.now() }));
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify({ since: 5, bound: 0, shown: [], until: Date.now() + 60_000 }));
     const { server } = await watching();
     expect(jmapCalls(server).some(([name]) => name === "Email/changes")).toBe(false);
+  });
+
+  it("shows its desktop notifications silently: the chime is the sound", async () => {
+    const { server } = await watching();
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    expect(FakeNotification.shown[0]!.options.silent).toBe(true);
+  });
+
+  it("closes its desktop notifications when those are turned off, while the sound stays on", async () => {
+    const { server } = await watching();
+    await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: false, newMailSound: true }));
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "rustpost.settings" })));
+    expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
+    // Still watching, for the sound.
+    const asked = changesAsked(server);
+    await deliver(server);
+    await waitFor(() => expect(changesAsked(server)).toBeGreaterThan(asked));
+  });
+
+  it("keeps the point of the page that watches when this page mounts twice (React's StrictMode)", async () => {
+    // Another page watches and saved where it stands.
+    const other = await otherPageHolds();
+    const point = { since: "e1", bound: 0, shown: [], until: Date.now() + 60_000 };
+    localStorage.setItem("rustpost.new-mail.point.A7c2f9d1", JSON.stringify(point));
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    renderApp({ signedIn: true, strict: true });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    expect(JSON.parse(localStorage.getItem("rustpost.new-mail.point.A7c2f9d1")!)).toEqual(point);
+    other.leave();
+  });
+
+  it("opens the message once the settings have closed, after the user discards unsaved changes", async () => {
+    const { user, server } = await watching();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    await user.click(await within(dialog).findByRole("button", { name: "Out of office" }));
+    await user.click(await within(dialog).findByRole("switch", { name: "Send automatic replies" }));
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    const confirm = await screen.findByRole("dialog", { name: "Discard changes?" });
+    await user.click(within(confirm).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument());
+    expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
+  });
+
+  it("opens the Inbox with nothing selected for a notification that counts several messages", async () => {
+    const { user, server } = await watching();
+    const list = screen.getByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(within(list).getAllByRole("option")[1]!);
+    await waitFor(() => expect(within(list).queryByRole("option", { selected: true })).toBeInTheDocument());
+    await deliver(server, 4);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    await waitFor(() => expect(within(screen.getByRole("listbox", { name: /Messages in Inbox/ })).queryByRole("option", { selected: true })).not.toBeInTheDocument());
+  });
+
+  /** Signed in, notifications on, with the mail list's first load held until `release`. */
+  async function slowStart() {
+    FakeNotification.permission = "granted";
+    localStorage.setItem("rustpost.settings", JSON.stringify({ ...DEFAULT_SETTINGS, newMailNotifications: true }));
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    vi.spyOn(window, "focus").mockImplementation(() => {});
+    const view = renderApp({ signedIn: true });
+    const real = view.fetchMock.getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holding = true;
+    view.fetchMock.mockImplementation(async (input, init) => {
+      // The mail list asks for the folders with their names; the watcher only for their roles.
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (holding && body.includes('"Mailbox/get"') && body.includes('"name"')) {
+        holding = false;
+        await held;
+      }
+      return real(input, init);
+    });
+    await waitFor(() => expect(jmapCalls(view.server).some(([name, args]) => name === "Email/query" && args.limit === 1)).toBe(true));
+    await settle();
+    return { ...view, release: () => act(async () => release()) };
+  }
+
+  it("opens the message a notification names once the first load is over", async () => {
+    const { server, release } = await slowStart();
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    await release();
+    expect(await screen.findByRole("heading", { level: 2, name: email.subject! })).toBeInTheDocument();
+  });
+
+  it("lets what the user does during the first load win over a notification clicked before", async () => {
+    const { server, release } = await slowStart();
+    const email = await deliver(server);
+    await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
+    act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true })));
+    await release();
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await settle();
+    expect(screen.queryByRole("heading", { level: 2, name: email.subject! })).not.toBeInTheDocument();
   });
 
   it("does not watch when sound and desktop notifications are off", async () => {

@@ -74,12 +74,12 @@ function NotificationsSection({ id }: { id: string }) {
       return;
     }
     try {
-      new Notification(t`Notifications are on`, { body: t`You will see one here when new mail comes into your Inbox.`, tag: ON_TAG, icon: ICON });
+      new Notification(t`Notifications are on`, { body: t`You will see one here when new mail comes into your Inbox.`, tag: ON_TAG, icon: ICON, silent: true });
     } catch {
       setProblem(FAILED);
       return;
     }
-    updateSettings({ newMailNotifications: true, ...(settings.newMailSound ? {} : { newMailOnSince: Date.now() }) });
+    updateSettings({ newMailNotifications: true });
   };
 
   const insecure = !secureContext();
@@ -105,9 +105,7 @@ function NotificationsSection({ id }: { id: string }) {
           <Switch
             checked={settings.newMailSound}
             onChange={(event) => {
-              const on = event.target.checked;
-              // Alerts were all off: what came meanwhile is not alerted when they come back.
-              updateSettings({ newMailSound: on, ...(on && !settings.newMailNotifications ? { newMailOnSince: Date.now() } : {}) });
+              updateSettings({ newMailSound: event.target.checked });
               // How it sounds; this click also lets the page play it later.
               if (event.target.checked) playChime();
             }}

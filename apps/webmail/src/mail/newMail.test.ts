@@ -271,8 +271,24 @@ describe("NewMailWatcher", () => {
     expect(second.shown.flat().map((arrival) => arrival.id)).toEqual(["B"]);
   });
 
-  it("starts afresh rather than from a point saved too long ago", async () => {
-    const point: WatchPoint = { since: "5", bound: 0, shown: [], at: NOW - 81_000 };
+  it("keeps a newer point another page saved when it hears its own state was lost", async () => {
+    let point: WatchPoint | null = null;
+    const answers: NewMailAnswer[] = [{ kind: "start", state: "1", newest: null }, { kind: "lost" }];
+    const { instance, advance } = watcher(async () => answers.shift() ?? { kind: "start", state: "9", newest: null }, undefined, {
+      resume: () => point,
+      save: (next) => void (point = next),
+    });
+    instance.start();
+    await advance(0);
+    // Another page took over and saved where it stands.
+    point = { since: "7", bound: 0, shown: ["X"], until: NOW + 120_000 };
+    await advance(30_000);
+    expect(point).toMatchObject({ since: "9" });
+    expect(point!.shown).toEqual(["X"]);
+  });
+
+  it("starts afresh rather than from a point no longer valid", async () => {
+    const point: WatchPoint = { since: "5", bound: 0, shown: [], until: NOW - 1_000 };
     const read = vi.fn(async (_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => ({ kind: "start", state: "9", newest: null }));
     const { instance, advance } = watcher(read, undefined, { resume: () => point, save: () => {} });
     instance.start();
@@ -280,12 +296,16 @@ describe("NewMailWatcher", () => {
     expect(read.mock.calls[0]![0]).toBeNull();
   });
 
-  it("saves no point to go on from once the server lost its state", async () => {
+  it("forgets the point once the server lost its state, if it is still that state", async () => {
     const saved: (WatchPoint | null)[] = [];
+    let point: WatchPoint | null = null;
     const answers: NewMailAnswer[] = [{ kind: "start", state: "1", newest: null }, { kind: "lost" }];
     const { instance, advance } = watcher(async () => answers.shift() ?? { kind: "start", state: "2", newest: null }, undefined, {
-      resume: () => null,
-      save: (point) => void saved.push(point),
+      resume: () => point,
+      save: (next) => {
+        point = next;
+        saved.push(next);
+      },
     });
     instance.start();
     await advance(0);
@@ -317,13 +337,93 @@ describe("NewMailWatcher", () => {
     expect(read.mock.calls.at(-1)![0]).toBe("2");
   });
 
-  it("starts afresh rather than from a point dated after now", async () => {
-    const point: WatchPoint = { since: "5", bound: 0, shown: [], at: NOW + 3_600_000 };
+  it("starts afresh rather than from a point valid for longer than any watcher makes it (a clock set back)", async () => {
+    const point: WatchPoint = { since: "5", bound: 0, shown: [], until: NOW + 3_600_000 };
     const read = vi.fn(async (_since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => ({ kind: "start", state: "9", newest: null }));
     const { instance, advance } = watcher(read, undefined, { resume: () => point, save: () => {} });
     instance.start();
     await advance(0);
     expect(read.mock.calls[0]![0]).toBeNull();
+  });
+
+  it("does not take an answer that comes after its time limit, even before the late timer fires", async () => {
+    let answer: (value: NewMailAnswer) => void = () => {};
+    const read = vi.fn((since: string | null, _signal: AbortSignal) =>
+      since === null ? Promise.resolve<NewMailAnswer>({ kind: "start", state: "1", newest: null }) : new Promise<NewMailAnswer>((resolve) => (answer = resolve)),
+    );
+    const clock = { now: NOW };
+    // The clock moves past the time limit before its timer runs (timers run late).
+    const { instance, shown, advance } = watcher(read, undefined, {}, clock);
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    expect(read.mock.calls.at(-1)![0]).toBe("1");
+    clock.now += 21_000;
+    answer({ kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [created("A", { receivedAt: new Date(NOW + 40_000).toISOString() })] });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(shown).toEqual([]);
+    await advance(60_000);
+    expect(read.mock.calls.at(-1)![0]).toBe("1");
+  });
+
+  it("keeps its point valid through a long wait after failures, for a page that takes over meanwhile", async () => {
+    let point: WatchPoint | null = null;
+    let online = true;
+    const read = vi.fn(async (since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> => {
+      if (!online) throw new Error("offline");
+      return since === null ? { kind: "start", state: "1", newest: null } : { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [] };
+    });
+    const handOver = { resume: () => point, save: (saved: WatchPoint | null) => void (point = saved) };
+    const clock = { now: NOW };
+    const first = watcher(read, undefined, handOver, clock);
+    first.instance.start();
+    await first.advance(0);
+    await first.advance(30_000);
+    online = false;
+    // Four failures in a row: the next request is due 240 s later.
+    await first.advance(30_000 + 30_000 + 60_000 + 120_000);
+    // The user turns to another page between two of those requests.
+    await first.advance(90_000);
+    first.instance.stop();
+    online = true;
+    const second = watcher(read, undefined, handOver, clock);
+    second.instance.start();
+    await second.advance(0);
+    expect(read.mock.calls.at(-1)![0]).toBe("2");
+  });
+
+  it("keeps the ids of a whole page of changes for the page that takes over", async () => {
+    let point: WatchPoint | null = null;
+    const many = Array.from({ length: 60 }, (_, i) => created(`M${i}`, { receivedAt: new Date(NOW + 1000 + i).toISOString() }));
+    const answers: NewMailAnswer[] = [
+      { kind: "start", state: "1", newest: null },
+      { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: many },
+    ];
+    const { instance, advance } = watcher(async () => answers.shift()!, undefined, { resume: () => point, save: (saved) => void (point = saved) });
+    instance.start();
+    await advance(0);
+    await advance(30_000);
+    expect(point!.shown).toHaveLength(60);
+  });
+
+  it("leaves a point valid until its next request is due, and a time limit and an interval more", async () => {
+    let point: WatchPoint | null = null;
+    const read = vi.fn(async (since: string | null, _signal: AbortSignal): Promise<NewMailAnswer> =>
+      since === null ? { kind: "start", state: "1", newest: null } : { kind: "changes", state: "2", hasMore: false, inbox: "inbox", created: [] },
+    );
+    const handOver = { resume: () => point, save: (saved: WatchPoint | null) => void (point = saved) };
+    const clock = { now: NOW };
+    const first = watcher(read, undefined, handOver, clock);
+    first.instance.start();
+    await first.advance(0);
+    await first.advance(30_000);
+    // The page closes right after that answer; another takes over a minute later.
+    first.instance.stop();
+    clock.now += 60_000;
+    const second = watcher(read, undefined, handOver, clock);
+    second.instance.start();
+    await second.advance(0);
+    expect(read.mock.calls.at(-1)![0]).toBe("2");
   });
 
   it("goes on after its time limit when the request never answers, and ignores the late answer", async () => {
@@ -386,7 +486,7 @@ describe("NewMailWatcher", () => {
 });
 
 /** A JMAP client whose API answers are `answer`'s, for the method calls it is sent; the session is the mock server's. */
-function cannedClient(answer: (calls: [string, Record<string, unknown>, string][]) => [string, Record<string, unknown>, string][]) {
+function cannedClient(answer: (calls: [string, Record<string, unknown>, string][]) => [string, Record<string, unknown>, string][], core: Record<string, unknown> = {}) {
   const { server } = mockClient();
   const sent: [string, Record<string, unknown>, string][][] = [];
   const client = new JmapClient({
@@ -396,7 +496,12 @@ function cannedClient(answer: (calls: [string, Record<string, unknown>, string][
         sent.push(calls);
         return new Response(JSON.stringify({ methodResponses: answer(calls), sessionState: "s" }), { headers: { "Content-Type": "application/json" } });
       }
-      return (await server.handle(url, init)) ?? new Response(null, { status: 404 });
+      const response = (await server.handle(url, init)) ?? new Response(null, { status: 404 });
+      if (!String(url).endsWith("/jmap/session")) return response;
+      // The session the server announces, with the core limits the test gives.
+      const session = (await response.json()) as { capabilities: Record<string, Record<string, unknown>> };
+      session.capabilities["urn:ietf:params:jmap:core"] = { ...session.capabilities["urn:ietf:params:jmap:core"], ...core };
+      return new Response(JSON.stringify(session), { headers: { "Content-Type": "application/json" } });
     },
   });
   return { client, sent };
@@ -437,6 +542,19 @@ describe("jmapNewMailReader", () => {
     );
     const answer = await jmapNewMailReader(client, ACCOUNT_ID)("s1", new AbortController().signal);
     expect(answer.kind === "changes" && answer.created[0]!.keywords).toEqual({});
+  });
+
+  it("asks for no more changes than the server lets Email/get read", async () => {
+    const { client, sent } = cannedClient(
+      (calls) =>
+        calls.map(([name, , id]) => {
+          if (name === "Email/changes") return [name, { accountId: ACCOUNT_ID, oldState: "s1", newState: "s2", hasMoreChanges: false, created: [], updated: [], destroyed: [] }, id];
+          return [name, { accountId: ACCOUNT_ID, state: "x", notFound: [], list: [] }, id];
+        }),
+      { maxObjectsInGet: 100 },
+    );
+    await jmapNewMailReader(client, ACCOUNT_ID)("s1", new AbortController().signal);
+    expect(sent[0]!.find(([name]) => name === "Email/changes")![1]).toMatchObject({ maxChanges: 100 });
   });
 
   it("fails, rather than starting over, on any other error of the server", async () => {

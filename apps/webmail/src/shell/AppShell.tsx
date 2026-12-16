@@ -52,6 +52,12 @@ export default function AppShell() {
   const pendingMessage = useRef<{ id: Id | null } | null>(null);
   const [messageIntent, setMessageIntent] = useState(0);
   const [closeSettings, setCloseSettings] = useState(0);
+  /** A message waits for the settings to close (they may ask about unsaved changes first). */
+  const afterSettings = useRef(false);
+  const settingsOpen = useRef(false);
+  useEffect(() => {
+    settingsOpen.current = settings !== null;
+  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -92,9 +98,14 @@ export default function AppShell() {
       },
       openMessage: (id) => {
         pendingMessage.current = { id };
-        setMessageIntent((count) => count + 1);
         setActive(MAIL);
-        // The message shows in Mail, not under the settings (closing them when closed changes nothing).
+        if (!settingsOpen.current) {
+          setMessageIntent((count) => count + 1);
+          return;
+        }
+        // The message shows in Mail, not under the settings: it opens once they have closed, the user's
+        // answer about unsaved changes included (a click on that answer must not cancel it).
+        afterSettings.current = true;
         setCloseSettings((count) => count + 1);
       },
       messageIntent,
@@ -124,7 +135,18 @@ export default function AppShell() {
           </Box>
         </Box>
         <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-        <SettingsSheet request={settings} closeRequest={closeSettings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
+        <SettingsSheet
+          request={settings}
+          closeRequest={closeSettings}
+          onClose={() => {
+            setSettings(null);
+            if (afterSettings.current) {
+              afterSettings.current = false;
+              setMessageIntent((count) => count + 1);
+            }
+          }}
+          onPageShown={rememberPage}
+        />
         <RunWatcher />
         <CryptoHost />
         <NewMailNotifier />

@@ -223,22 +223,48 @@ function MailView({ store, mailboxes, folderName }: { store: MailStore; mailboxe
     [store, setSearchText, toast, t],
   );
 
-  // A new-mail notification was clicked: its message opens, or the Inbox for several.
+  // A new-mail notification was clicked: its message opens, or the Inbox for several, with nothing selected.
+  // Before the first load is over it waits for it (which would otherwise open the Inbox over it); what the user
+  // does meanwhile, another click, or leaving Mail cancels it. Not a re-render: the intent is taken once.
+  const opens = useRef({ openLinked, openMailbox });
+  useEffect(() => {
+    opens.current = { openLinked, openMailbox };
+  });
+  const pendingOpen = useRef<(() => void) | null>(null);
+  useEffect(() => () => pendingOpen.current?.(), []);
   useEffect(() => {
     const intent = takeMessageIntent();
     if (!intent) return;
-    // After the first load, which would otherwise open the Inbox over it.
-    store.start().then(
-      () => {
-        if (intent.id) openLinked(intent.id);
-        else {
-          const inbox = store.mailboxByRole("inbox");
-          if (inbox) openMailbox(inbox.id);
-        }
-      },
-      () => {},
-    );
-  }, [messageIntent, takeMessageIntent, store, openLinked, openMailbox]);
+    pendingOpen.current?.();
+    let live = true;
+    const waiting = new AbortController();
+    const cancel = () => {
+      live = false;
+      waiting.abort();
+      if (pendingOpen.current === cancel) pendingOpen.current = null;
+    };
+    const go = () => {
+      if (!live) return;
+      cancel();
+      if (intent.id) {
+        opens.current.openLinked(intent.id);
+        return;
+      }
+      const inbox = store.mailboxByRole("inbox");
+      if (!inbox) return;
+      store.select(null);
+      opens.current.openMailbox(inbox.id);
+    };
+    if (store.getState().mailboxStatus === "ready") {
+      go();
+      return;
+    }
+    pendingOpen.current = cancel;
+    const options = { capture: true, signal: waiting.signal };
+    document.addEventListener("pointerdown", cancel, options);
+    document.addEventListener("keydown", cancel, options);
+    store.start().then(go, cancel);
+  }, [messageIntent, takeMessageIntent, store]);
 
   const chooseNoteKind = useCallback(
     (kind: NoteKind | null) => {

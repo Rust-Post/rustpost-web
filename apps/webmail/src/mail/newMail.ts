@@ -1,4 +1,4 @@
-import { MethodError, type Comparator, type EmailAddress, type EmailProperty, type Id, type JmapClient } from "@rustpost/jmap-client";
+import { CORE_CAPABILITY, MethodError, type Comparator, type EmailAddress, type EmailProperty, type Id, type JmapClient } from "@rustpost/jmap-client";
 
 /**
  * Watches for new mail, to notify the user while the page is open
@@ -22,22 +22,25 @@ import { MethodError, type Comparator, type EmailAddress, type EmailProperty, ty
  * 3. After `stop`, nothing is shown, not even from an answer to a request sent
  *    before; `start` begins a new run with its own first state (rule 1), so
  *    nothing that arrived while stopped is shown, unless it goes on where
- *    another watcher left off (6), which only the caller may allow.
- * 4. A failed request, one past its time limit and an aborted one show
- *    nothing and leave the state as it was: the next one asks again from there.
+ *    another watcher left off (6): then what came since that point is shown,
+ *    a window no longer than the point stays valid.
+ * 4. A failed request, one past its time limit (also when its answer comes
+ *    before the late timer fires) and an aborted one show nothing and leave
+ *    the state as it was: the next one asks again from there.
  *    When the server cannot tell the changes since that state, the run reads a
  *    new first state and shows nothing of the gap (rule 1 wins over missing one).
  * 5. One request at a time, each with a time limit; `stop` aborts the one in
  *    flight. While running there is always a request in flight or one due,
  *    whatever `show` does. After failures in a row the next request waits
  *    longer, up to `MAX_BACKOFF` intervals.
- * 6. A run that starts where another left off (`resume`, saved by `save`
- *    within `resumeMs` and not later than now) goes on from its state and its
- *    bound, and shows none of what it showed: a watcher that takes over from
- *    another in another page misses nothing and repeats nothing. While its
- *    requests fail, a run keeps the saved point fresh, as it is, so that it
- *    does not age. The caller offers no point saved before the user last turned
- *    watching on, so that rule 3 holds then.
+ * 6. A run that starts where another left off (`resume`, a point saved by
+ *    `save` and still valid) goes on from its state and its bound, and shows
+ *    none of what it showed: a watcher that takes over from another in another
+ *    page misses nothing and repeats nothing. A point stays valid until the
+ *    watcher that saved it is due to ask again, with a time limit and an
+ *    interval to spare, also through the waits after failures; a watcher that
+ *    stopped lets it expire. A run that hears its state was lost forgets the
+ *    point only if it is still that state.
  */
 
 /** Where a run stands, for the watcher that takes over (rule 6). */
@@ -46,8 +49,8 @@ export interface WatchPoint {
   bound: number;
   /** The last messages shown, newest last. */
   shown: Id[];
-  /** When it was saved, by the clock of the page that saved it. */
-  at: number;
+  /** Until when it may be gone on from, by the clock of the pages of the browser. */
+  until: number;
 }
 
 /** A new message, as shown. */
@@ -89,10 +92,8 @@ export interface NewMailWatcherOptions {
   save?: (point: WatchPoint | null) => void;
 }
 
-/** How many shown ids a saved point keeps. */
-const KEEP_SHOWN = 50;
-/** How far ahead of this page's clock a saved point may be: pages of one browser share a clock. */
-const CLOCK_SLACK_MS = 5_000;
+/** How many shown ids a saved point keeps: two pages of changes, what two watchers may both read at a handover. */
+const KEEP_SHOWN = 512;
 
 /** How old mail may be, when the Inbox was empty as watching started (rule 1). */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -134,9 +135,9 @@ export class NewMailWatcher {
     return this.#running;
   }
 
-  /** How recent a saved point must be to go on from it: two polls and a time limit. */
-  get #resumeMs(): number {
-    return 2 * this.#intervalMs + this.#timeoutMs;
+  /** How long a point stays valid when the next request is due in `delay`: its time limit and an interval to spare. */
+  #validFor(delay: number): number {
+    return delay + this.#timeoutMs + this.#intervalMs;
   }
 
   start(): void {
@@ -145,8 +146,10 @@ export class NewMailWatcher {
     this.#failures = 0;
     this.#startedAt = (this.#options.now ?? Date.now)();
     const point = this.#options.resume?.() ?? null;
+    // Valid now, and not for longer than a watcher can make it (a clock set back makes old points look new).
+    const valid = point !== null && point.until >= this.#startedAt && point.until - this.#startedAt <= this.#validFor(MAX_BACKOFF * this.#intervalMs);
     // What the page before showed is read with every answer (#take).
-    if (point && point.at <= this.#startedAt + CLOCK_SLACK_MS && this.#startedAt - point.at <= this.#resumeMs) {
+    if (point && valid) {
       this.#since = point.since;
       this.#bound = point.bound;
     } else {
@@ -183,6 +186,7 @@ export class NewMailWatcher {
   async #read(): Promise<void> {
     const epoch = this.#epoch;
     const since = this.#since;
+    const sentAt = this.#now();
     const request = new AbortController();
     this.#request = request;
     const cancelLimit = this.#options.setTimer(() => request.abort(), this.#timeoutMs);
@@ -201,35 +205,45 @@ export class NewMailWatcher {
     // Stopped meanwhile: this run is over (rule 3).
     if (epoch !== this.#epoch) return;
     this.#request = null;
+    // Past its time limit, though its timer has not fired yet (timers run late): not taken (rule 4).
+    if (answer && this.#now() - sentAt >= this.#timeoutMs) answer = null;
     this.#failures = answer ? 0 : this.#failures + 1;
     const more = answer ? this.#take(answer) : false;
+    const delay = more ? 0 : this.#intervalMs * Math.min(MAX_BACKOFF, 2 ** Math.max(0, this.#failures - 1));
     if (epoch === this.#epoch) {
-      if (answer) this.#save();
-      else this.#touch();
+      if (answer?.kind === "lost") this.#forget(since);
+      else if (answer) this.#save(delay);
+      else this.#touch(delay);
     }
     // `show` stopped, started again or asked now: that holds (rules 3 and 5).
     if (epoch !== this.#epoch || this.#due) return;
-    this.#schedule(more ? 0 : this.#intervalMs * Math.min(MAX_BACKOFF, 2 ** Math.max(0, this.#failures - 1)));
+    this.#schedule(delay);
   }
 
-  /** After a failure, while this run still has a state: the saved point stays fresh as it is, whoever saved it (rule 6). */
-  #touch(): void {
+  #now(): number {
+    return (this.#options.now ?? Date.now)();
+  }
+
+  /** After a failure, while this run still has a state: the saved point stays valid as it is, whoever saved it, until this run asks again (rule 6). */
+  #touch(delay: number): void {
     const point = this.#since === null ? null : this.#options.resume?.();
-    if (point) this.#options.save?.({ ...point, at: (this.#options.now ?? Date.now)() });
+    if (point) this.#options.save?.({ ...point, until: Math.max(point.until, this.#now() + this.#validFor(delay)) });
   }
 
-  #save(): void {
-    if (!this.#options.save) return;
-    // Lost: the next watcher starts afresh as this one does (rule 4).
-    if (this.#since === null) {
-      this.#options.save(null);
-      return;
-    }
+  /** The server lost `since`: the point goes too, if it is still that state; a newer one saved by another watcher stays (rule 6). */
+  #forget(since: string | null): void {
+    if (this.#options.resume?.()?.since === since) this.#options.save?.(null);
+  }
+
+  #save(delay: number): void {
+    if (this.#since === null || !this.#options.save) return;
+    // What another watcher saved as shown stays known (rule 2).
+    for (const id of this.#options.resume?.()?.shown ?? []) this.#shown.add(id);
     this.#options.save({
       since: this.#since,
       bound: this.#bound,
       shown: [...this.#shown].slice(-KEEP_SHOWN),
-      at: (this.#options.now ?? Date.now)(),
+      until: this.#now() + this.#validFor(delay),
     });
   }
 
@@ -306,7 +320,11 @@ export function jmapNewMailReader(client: JmapClient, accountId: Id): NewMailWat
       }
       return { kind: "start", state: emailState, newest };
     }
-    const changes = batch.call("Email/changes", { accountId, sinceState: since, maxChanges: MAX_CHANGES });
+    // Every id it names may be created, and Email/get takes no more than the server allows (maxObjectsInGet).
+    const session = await client.session(false, signal);
+    const core = session.capabilities[CORE_CAPABILITY] as { maxObjectsInGet?: number } | undefined;
+    const maxChanges = Math.max(1, Math.min(MAX_CHANGES, core?.maxObjectsInGet ?? MAX_CHANGES));
+    const changes = batch.call("Email/changes", { accountId, sinceState: since, maxChanges });
     const get = batch.call("Email/get", {
       accountId,
       "#ids": changes.ref(CREATED),

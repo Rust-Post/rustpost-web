@@ -60,6 +60,8 @@ interface Request {
   run: number;
   /** The start of a watcher that sent it: an answer to an earlier one is stale. */
   session: number;
+  /** The page whose watcher sent it. */
+  page: number;
   /** The answer, as the server made it; undefined until then. */
   answer?: NewMailAnswer;
   /** What the answer said about each message it names, as the server made it. */
@@ -84,8 +86,8 @@ interface Timer {
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** How recent a saved point must be to go on from it, as NewMailWatcher counts it. */
-const RESUME_MS = 2 * INTERVAL + TIMEOUT;
+/** The longest a saved point may still be valid for, as NewMailWatcher counts it: the longest wait, a time limit and an interval. */
+const MAX_VALID_MS = 8 * INTERVAL + TIMEOUT + INTERVAL;
 
 class World {
   readonly next: () => number;
@@ -122,6 +124,9 @@ class World {
   received = this.now;
   /** Per run: mail received at or before this is not new (rule 1), as the world knows it. */
   readonly bounds = new Map<number, number>();
+  /** Per watcher start (session): mail received at or before this is not new, as the world knows it; and when it started. */
+  readonly sessionBounds = new Map<number, number>();
+  readonly sessionStarts = new Map<number, number>();
   /** Per run: when the user started it. */
   readonly startedAt = new Map<number, number>();
   /** States the server can no longer answer from. */
@@ -154,15 +159,20 @@ class World {
     this.sessionOf[this.active] = ++this.sessions;
     // A future-dated newest message is clamped to when this watcher started (rule 1).
     this.sessionStartedAt = this.now;
-    const fresh = this.store !== null && this.now - this.store.at <= RESUME_MS && this.now >= this.store.at;
+    const fresh = this.store !== null && this.store.until >= this.now && this.store.until - this.now <= MAX_VALID_MS;
+    this.sessionStarts.set(this.session, this.now);
     if (resume && fresh) {
       this.resumedFrom = this.store!.since;
+      // It goes on with the bound handed over, which never goes back past where the run started (rule 6).
+      if (this.store!.bound < this.bounds.get(this.run)!) this.fail(`rule 6, the bound handed over goes back past where run ${this.run} started`);
+      this.sessionBounds.set(this.session, this.store!.bound);
     } else {
       this.resumedFrom = null;
       this.run = ++this.runs;
       this.bounds.set(this.run, this.now - DAY);
       this.startedAt.set(this.run, this.now);
       this.lostTaken.clear();
+      this.sessionBounds.set(this.session, this.now - DAY);
     }
     this.log(`page ${this.active} starts (session ${this.session}, run ${this.run}${this.resumedFrom ? `, from ${this.resumedFrom}` : ""})`);
     this.watcher.start();
@@ -185,7 +195,7 @@ class World {
         };
       },
       read: (since, signal) => {
-        const request = { seq: this.requests.length + 1, since, signal, sentAt: this.now, run: this.run, session: this.sessionOf[page]!, outcome: "pending", abortedEarly: false } as Request;
+        const request = { seq: this.requests.length + 1, since, signal, sentAt: this.now, run: this.run, session: this.sessionOf[page]!, page, outcome: "pending", abortedEarly: false } as Request;
         if (page !== this.active && page !== this.leaving) this.fail(`page ${page} reads while page ${this.active} watches`);
         // Going on from the page before: the first read asks from where it left off (rule 6).
         if (this.resumedFrom !== null && page === this.active) {
@@ -319,7 +329,7 @@ class World {
   /** Whether the answer of `request` says this message is new mail (rule 1). */
   qualifies(request: Request, id: Id): boolean {
     const then = request.snapshot?.get(id);
-    const bound = this.bounds.get(request.run) ?? Infinity;
+    const bound = this.sessionBounds.get(request.session) ?? Infinity;
     return then !== undefined && then.inbox && !then.seen && !then.draft && !then.junk && then.receivedAt > bound && then.arrivedInRun === request.run && request.run !== 0;
   }
 
@@ -340,7 +350,7 @@ class World {
       this.shownThisDelivery.add(arrival.id);
       const message = this.messages.find((m) => m.id === arrival.id);
       if (!message) this.fail(`shown ${arrival.id}, which never existed`);
-      else if (message.receivedAt <= (this.bounds.get(this.run) ?? Infinity)) this.fail(`rule 1, shown ${arrival.id}, received before the bound`);
+      else if (message.receivedAt <= (this.sessionBounds.get(request.session) ?? Infinity)) this.fail(`rule 1, shown ${arrival.id}, received before the bound`);
       else if (message.arrivedInRun !== this.run) this.fail(`rule 1, shown ${arrival.id}, which arrived in run ${message.arrivedInRun}, in run ${this.run}`);
       if (!this.qualifies(request, arrival.id)) this.fail(`rule 1, shown ${arrival.id}, which #${request.seq}'s answer does not make new mail`);
     }
@@ -376,8 +386,13 @@ class World {
     const polls = this.timers.filter((timer) => timer.kind === "poll" && !timer.cancelled && !timer.fired);
     if (this.watcher.running !== (this.run !== 0)) this.fail(`watcher says running=${this.watcher.running}, user run ${this.run} (${when})`);
     if (this.leaving === null && this.watchers[1 - this.active]!.running) this.fail(`page ${1 - this.active} still watches after it handed over (${when})`);
-    if (live.length > (this.leaving === null ? 1 : 2)) this.fail(`rule 5, ${live.length} requests in flight (${when})`);
-    if (this.run !== 0 && live.length === 0 && polls.length === 0) this.fail(`rule 5, running with nothing in flight or due (${when})`);
+    // Per watcher: one request at a time, and always one in flight or due.
+    for (const page of [0, 1]) {
+      const mine = live.filter((request) => request.page === page);
+      if (mine.length > 1) this.fail(`rule 5, page ${page} has ${mine.length} requests in flight (${when})`);
+      const watching = this.watchers[page]!.running && (page === this.active || page === this.leaving);
+      if (watching && mine.length === 0 && !polls.some((timer) => timer.page === page)) this.fail(`rule 5, page ${page} watches with nothing in flight or due (${when})`);
+    }
     if (this.run === 0 && live.length > 0) this.fail(`rule 5, request #${live[0]!.seq} still in flight after stop (${when})`);
     if (this.run === 0 && polls.length > 0) this.fail(`rule 5, a poll is still due after stop (${when})`);
     for (const request of live) {
@@ -406,8 +421,11 @@ class World {
     }
     await this.flush();
     // A first state taken: mail received up to the Inbox's newest then is not new (rule 1).
-    if (how === "resolve" && request.answer?.kind === "start" && !before && request.session === this.session && this.run !== 0 && request.answer.newest !== null) {
-      this.bounds.set(this.run, Math.max(this.bounds.get(this.run)!, Math.min(Date.parse(request.answer.newest), this.sessionStartedAt)));
+    // Taken by the watcher that asked, while it still watches (the active page, or the one leaving).
+    const current = this.watchers[request.page]!.running && this.sessionOf[request.page] === request.session && this.run !== 0;
+    if (how === "resolve" && request.answer?.kind === "start" && !before && current && request.answer.newest !== null) {
+      const session = request.session;
+      this.sessionBounds.set(session, Math.max(this.sessionBounds.get(session)!, Math.min(Date.parse(request.answer.newest), this.sessionStarts.get(session)!)));
     }
     if (this.askedNow) {
       this.askedNow = false;
@@ -427,11 +445,12 @@ class World {
     // Per watcher: the page that handed over does not know what the other one heard.
     if (taken && request.answer?.kind === "lost") this.lostTaken.add(`${request.session}:${request.since}`);
     if (taken && request.answer?.kind === "start") this.lostTaken.delete(`${request.session}:${request.answer.state}`);
-    // More changes wait: they are asked for at once.
-    if (taken && request.answer?.kind === "changes" && request.answer.hasMore) {
-      const asking = this.requests.some((other) => other.seq > request.seq && other.outcome !== "rejected");
-      const due = this.timers.some((timer) => timer.kind === "poll" && !timer.cancelled && !timer.fired && timer.at <= this.now);
-      if (!asking && !due) this.fail(`rule 5, #${request.seq} said more changes wait, and nothing asks for them now`);
+    // More changes wait: the watcher that heard so asks for them at once, unless it stopped or started again.
+    const stillThere = this.watchers[request.page]!.running && this.sessionOf[request.page] === request.session;
+    if ((taken || takenByLeaving) && stillThere && request.answer?.kind === "changes" && request.answer.hasMore) {
+      const asking = this.requests.some((other) => other.page === request.page && other.seq > request.seq && other.outcome !== "rejected");
+      const due = this.timers.some((timer) => timer.page === request.page && timer.kind === "poll" && !timer.cancelled && !timer.fired && timer.at <= this.now);
+      if (!asking && !due) this.fail(`rule 5, #${request.seq} said more changes wait, and page ${request.page} does not ask for them now`);
     }
     // An answer in time, of this run, to the request in flight: what it makes new mail is shown now (rule 1, and nothing missed).
     if (how === "resolve" && request.answer?.kind === "changes" && !before && request.session === this.session && this.run !== 0) {
@@ -493,7 +512,7 @@ class World {
         // The user turns to the other page: it takes over (rule 6). The page
         // before hears of it a moment later when going on from it is possible.
         this.log(`page ${1 - this.active} takes over`);
-        const fresh = this.store !== null && this.now - this.store.at <= RESUME_MS;
+        const fresh = this.store !== null && this.store.until >= this.now && this.store.until - this.now <= MAX_VALID_MS;
         this.stopLeaving();
         if (fresh && this.next() < 0.6) this.leaving = this.active;
         else this.watcher.stop();

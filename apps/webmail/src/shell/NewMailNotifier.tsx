@@ -26,7 +26,7 @@ function readPoint(key: string): WatchPoint | null {
   try {
     const saved = localStorage.getItem(key);
     const point = saved === null ? null : (JSON.parse(saved) as WatchPoint | null);
-    return point && typeof point.since === "string" && typeof point.bound === "number" && typeof point.at === "number" && Array.isArray(point.shown) ? point : null;
+    return point && typeof point.since === "string" && typeof point.bound === "number" && typeof point.until === "number" && Array.isArray(point.shown) ? point : null;
   } catch {
     return null;
   }
@@ -96,6 +96,8 @@ export function NewMailNotifier() {
         // One per batch: a later one adds to it rather than silently taking its place.
         tag: SUMMARY_TAG_PREFIX + arrivals[0]!.id,
         icon: ICON,
+        // The chime is the sound, when it is on: no second one from the system.
+        silent: true,
       });
       keep(notification, null);
       return;
@@ -106,6 +108,8 @@ export function NewMailNotifier() {
         // The same message from another page replaces this one rather than adding to it.
         tag: MESSAGE_TAG_PREFIX + arrival.id,
         icon: ICON,
+        // The chime is the sound, when it is on: no second one from the system.
+        silent: true,
       });
       keep(notification, arrival.id);
     }
@@ -135,9 +139,7 @@ export function NewMailNotifier() {
   // What the watcher calls: those of the last render, which know the language, the settings and the shell of now.
   const alertRef = useRef(alert);
   const lostRef = useRef(lost);
-  const onSinceRef = useRef(settings.newMailOnSince);
   useEffect(() => {
-    onSinceRef.current = settings.newMailOnSince;
     alertRef.current = alert;
     lostRef.current = lost;
   });
@@ -145,33 +147,32 @@ export function NewMailNotifier() {
   // The chime may sound once the user did something on this page (and again after the browser suspended it).
   useEffect(() => (sound ? prepareChime() : undefined), [sound]);
 
-  // Turned off, or gone (signed out, another account): what was shown goes, and the next run starts afresh (newMail.ts rule 3).
-  const pointKey = POINT_PREFIX + accountId;
+  // Desktop notifications turned off (sound may stay on), or gone with the shell (signed out, another account): what was shown goes.
   useEffect(() => {
-    if (enabled) return;
+    if (desktop) return;
     for (const notification of open) notification.close();
     open.clear();
-    writePoint(pointKey, null);
-  }, [enabled, open, pointKey]);
+  }, [desktop, open]);
   useEffect(
     () => () => {
       for (const notification of open) notification.close();
       open.clear();
-      writePoint(pointKey, null);
     },
-    [open, pointKey],
+    [open],
   );
+  // Turned off: the next run starts afresh (newMail.ts rule 3). Not on unmount: a page that remounts (React's StrictMode
+  // does in development) would wipe the point of the page that watches.
+  const pointKey = POINT_PREFIX + accountId;
+  useEffect(() => {
+    if (!enabled) writePoint(pointKey, null);
+  }, [enabled, pointKey]);
 
   useEffect(() => {
     // Only while enabled: a page holds the lock no longer than that.
     if (!leader) return;
     const reader = jmapNewMailReader(jmap, accountId);
     const watcher = new NewMailWatcher({
-      // Not a point saved before alerts were last turned on (rule 3): a page that was closing may have saved it after they went off.
-      resume: () => {
-        const point = readPoint(pointKey);
-        return point && point.at >= onSinceRef.current ? point : null;
-      },
+      resume: () => readPoint(pointKey),
       save: (point) => writePoint(pointKey, point),
       // A session that is gone is the session's business, as for every other request.
       read: (since, signal) =>
