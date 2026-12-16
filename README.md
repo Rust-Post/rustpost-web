@@ -5,12 +5,12 @@ repository), built with React, MUI and Vite. Both are static single-page apps:
 Node.js is only the build toolchain, and the RustPost server serves the built
 files.
 
-**Early development.** The webmail v1 reads mail: sign in, folders, a
-virtualized message list, a reading pane with safe HTML rendering, flags and
-read state. Sending, moving and deleting wait for the server and show as
-"coming soon".
+**It works, but it still needs testing and may have bugs.** The webmail
+reads, writes and sends mail, and has calendars, people, rules, encryption
+and settings.
 
-The admin console (served under `/admin/`) manages domains, checks their DNS
+The admin console (served under `/admin/`) manages the server's TLS
+certificate (built-in ACME, upload, key rotation), manages domains, checks their DNS
 records live and rotates their DKIM keys, and manages users (passwords,
 quota, disabling, aliases, admin roles) and aliases. Server admins also
 configure the inbound filter under "Antispam": the switch, thresholds and
