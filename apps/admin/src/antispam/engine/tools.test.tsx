@@ -164,6 +164,19 @@ describe("feedback to the other learners", () => {
     expect(warning).not.toHaveTextContent("Campaigns");
     expect(within(section).getByRole("row", { name: /Campaigns/ })).toBeInTheDocument();
   });
+
+  it("names every learner that lost feedback as a list of the reader's language", async () => {
+    renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/classifiers",
+      intercept: withLearners([
+        { learner: "rspamd", retrying: 0, stalled: 0, retold: 3, givenUp: 2 },
+        { learner: "campaign", retrying: 0, stalled: 0, retold: 0, givenUp: 1 },
+      ]),
+    });
+    const section = (await screen.findByRole("table", { name: "Feedback to the other learners" })).closest<HTMLElement>("section")!;
+    expect(within(section).getByText(/Some user feedback never reached/)).toHaveTextContent("Some user feedback never reached Rspamd and Campaigns:");
+  });
 });
 
 describe("training", () => {

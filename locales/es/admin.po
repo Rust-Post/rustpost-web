@@ -5023,8 +5023,12 @@ msgstr "Algunos registros no se pudieron comprobar. Vuelve a comprobarlos en un 
 
 #. placeholder {0}: lost.join(", ")
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
-msgid "Some user feedback never reached {0}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
-msgstr "Parte de lo que hicieron los usuarios nunca llegó a {0}: falló demasiadas veces o ya no se pudo leer su mensaje. Esos movimientos sí enseñaron al clasificador bayesiano."
+#~ msgid "Some user feedback never reached {0}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
+#~ msgstr "Parte de lo que hicieron los usuarios nunca llegó a {0}: falló demasiadas veces o ya no se pudo leer su mensaje. Esos movimientos sí enseñaron al clasificador bayesiano."
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Some user feedback never reached {lostList}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
+msgstr "Parte de lo que hicieron los usuarios nunca llegó a {lostList}: falló demasiadas veces o ya no se pudo leer su mensaje. Esos movimientos sí enseñaron al clasificador bayesiano."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Someone else changed the settings meanwhile. Reload them and try again."
@@ -5973,8 +5977,12 @@ msgid "The server can't write its configuration file <0>{configPath}</0>. Make t
 msgstr "El servidor no puede escribir su archivo de configuración <0>{configPath}</0>. Haz que ese directorio admita escritura para el servidor (con Docker: móntalo sin :ro y con propietario uid 999) y vuelve a cargar esta página."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
-msgid "The server could not read how users' moves into and out of Junk reached the other learners, so some of them may not have been told. Check the server log."
-msgstr "El servidor no pudo leer cómo llegó a los demás componentes lo que los usuarios mueven a Correo no deseado o sacan de allí, así que puede que a algunos no se les haya comunicado. Revisa el registro del servidor."
+#~ msgid "The server could not read how users' moves into and out of Junk reached the other learners, so some of them may not have been told. Check the server log."
+#~ msgstr "El servidor no pudo leer cómo llegó a los demás componentes lo que los usuarios mueven a Correo no deseado o sacan de allí, así que puede que a algunos no se les haya comunicado. Revisa el registro del servidor."
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The server could not read how users' moves into and out of Junk reached the other learners, so whether each of them was told is unknown. Check the server log."
+msgstr "El servidor no pudo leer cómo llegó a los demás componentes lo que los usuarios mueven a Correo no deseado o sacan de allí, así que no se sabe si a cada uno se le comunicó. Revisa el registro del servidor."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The server doesn't know this analyzer."

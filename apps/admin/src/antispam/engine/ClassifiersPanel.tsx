@@ -186,8 +186,8 @@ function Learners({ learners, unavailable }: { learners: readonly LearnerStatus[
         </Typography>
         <Alert severity="warning" role="status">
           <Trans>
-            The server could not read how users' moves into and out of Junk reached the other learners, so some of them may not have been told. Check
-            the server log.
+            The server could not read how users' moves into and out of Junk reached the other learners, so whether each of them was told is unknown.
+            Check the server log.
           </Trans>
         </Alert>
       </Box>
@@ -197,6 +197,7 @@ function Learners({ learners, unavailable }: { learners: readonly LearnerStatus[
   const n = (value: number) => formatNumber(value, intl);
   const name = (learner: string) => (LEARNER_NAMES[learner] ? i18n._(LEARNER_NAMES[learner]!) : learner);
   const lost = learners.filter((learner) => learner.givenUp > 0).map((learner) => name(learner.learner));
+  const lostList = new Intl.ListFormat(intl, { style: "long", type: "conjunction" }).format(lost);
   return (
     <Box component="section" aria-label={t`Feedback to the other learners`} sx={{ mt: 2.5 }}>
       <Typography variant="subtitle2" component="h3" sx={{ mb: 0.5 }}>
@@ -211,7 +212,7 @@ function Learners({ learners, unavailable }: { learners: readonly LearnerStatus[
       {lost.length > 0 && (
         <Alert severity="warning" role="status" sx={{ mb: 1.5 }}>
           <Trans>
-            Some user feedback never reached {lost.join(", ")}: it failed too many times, or its message could no longer be read. Those moves still
+            Some user feedback never reached {lostList}: it failed too many times, or its message could no longer be read. Those moves still
             taught the Bayesian classifier.
           </Trans>
         </Alert>
