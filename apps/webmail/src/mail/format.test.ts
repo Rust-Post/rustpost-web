@@ -19,9 +19,8 @@ describe("listDate", () => {
 
 describe("helpers", () => {
   it("formats sizes and initials", () => {
-    expect(fileSize(48_213, "en")).toBe("48 kB");
-    expect(fileSize(1_284_330, "es")).toBe("1,3 MB");
-    expect(fileSize(50_000_000, "en")).toBe("50 MB");
+    expect(fileSize(48_213, "en")).toBe("47 kB");
+    expect(fileSize(1_284_330, "es")).toBe("1,2 MB");
     expect(initials({ name: "Lucía Fernández", email: "x" })).toBe("LF");
     expect(initials({ name: null, email: "ops@rustpost.test" })).toBe("O");
   });

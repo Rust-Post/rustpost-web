@@ -342,13 +342,17 @@ async function run(seed: number, stats: Record<string, number>) {
   /** Where a version is: in Drafts, or in Sent when the answer to sending it was lost. */
   const versionOf = (id: string | null) => world.drafts.get(id ?? "") ?? world.sent.find((message) => message.id === id)?.content;
   const list = () => controller.getState().attachments;
-  /** The parts waiting for room, as of the last check, and those that came in since by a removal. */
+  /** The parts that came in at some point, and the ones that waited, as of the last check. */
+  const cameIn = new Set<string>();
   let waiting = new Set<string>();
-  const admitted = new Set<string>();
-  /** Rule 10, worked out here: the parts that are not refused and that go out or are listed. */
+  /** The parts may be over the limit: the person brought an image back, or turned Encrypt on, which takes failed files kept here. */
+  let overAllowed = false;
+  /** Whether a part goes out with the message as the person sees it: a file, or an image in the body. */
+  const goesOut = (part: DraftAttachment) => !part.inline || images.some(({ cid }) => cid === part.cid);
+  /** Rule 10, worked out here: what came in and goes out. */
   const counted = () =>
     list()
-      .filter((part) => part.status !== "error" && (!part.inline || part.status !== "ready" || images.some(({ cid }) => cid === part.cid)))
+      .filter((part) => part.status !== "error" && goesOut(part))
       .reduce((sum, part) => sum + part.size, 0);
 
   const type = () => {
@@ -383,6 +387,7 @@ async function run(seed: number, stats: Record<string, number>) {
     const [back] = deleted.filter(({ cid }) => list().some((attachment) => attachment.cid === cid));
     if (!back) return;
     touched = true;
+    overAllowed = true;
     deleted = deleted.filter((image) => image !== back);
     images.push(back);
     world.bringBack(back.cid);
@@ -393,21 +398,7 @@ async function run(seed: number, stats: Record<string, number>) {
     if (attachment.inline && fromBody) deleteImage(attachment.cid!);
     files = files.filter((name) => attachment.inline || name !== attachment.name);
     world.takeOut(attachment.inline ? attachment.cid! : attachment.name);
-    const before = counted();
-    const waited = list().filter((part) => part.error === "overTotal").map((part) => part.key);
     controller.removeAttachment(attachment.key);
-    for (const key of waited) if (list().some((part) => part.key === key && part.error !== "overTotal")) admitted.add(key);
-    // Rule 10: what fits now came in, in order, and nothing that does not.
-    if (counted() > LIMIT && before <= LIMIT) failures.push(`removing ${attachment.name} let in more than there is room for: ${counted()}`);
-    let held = counted();
-    for (const part of list()) {
-      if (part.error !== "overTotal") continue;
-      if (part.size <= controller.maxUploadBytes && held + part.size <= LIMIT) {
-        failures.push(`${part.name} waits, although it fits after ${held} bytes`);
-        held += part.size;
-      }
-    }
-    if (admitted.size > 0) stats.admitted = (stats.admitted ?? 0) + admitted.size;
   };
   const checkClosed = (outcome: CloseOutcome) => {
     if (!outcome.ok) {
@@ -472,12 +463,28 @@ async function run(seed: number, stats: Record<string, number>) {
       if (!same(went, expected)) failures.push(`sent ${JSON.stringify(went)}, shown ${JSON.stringify(expected)}`);
     }
     // Rule 10: what is over the limit is not sent or closed, and says why.
-    // A part waiting for room comes in only when the person removes another one.
+    // Rule 10. A part that came in stays in; one that waited and comes in is counted.
     for (const part of list()) {
-      if (waiting.has(part.key) && part.error !== "overTotal" && !admitted.has(part.key)) failures.push(`${part.name} was waiting for room, and is ${part.status} now`);
+      if (part.error === "overTotal" && cameIn.has(part.key)) failures.push(`${part.name} came in, and waits again`);
+      if (part.error !== "overTotal" && waiting.has(part.key)) stats.admitted = (stats.admitted ?? 0) + 1;
+      if (part.status !== "error") cameIn.add(part.key);
     }
     waiting = new Set(list().filter((part) => part.error === "overTotal").map((part) => part.key));
-    admitted.clear();
+    // Whatever goes out and fits came in, in order: nothing waits that there is room for.
+    let held = counted();
+    for (const part of list()) {
+      if (part.error !== "overTotal" || !goesOut(part) || held + part.size > LIMIT) continue;
+      failures.push(`${part.name} waits, although it fits after ${held} bytes`);
+      held += part.size;
+    }
+    // The total the composer shows is the one worked out here.
+    // Once it is over (discarded, sent), the controller's state stays as it was.
+    if (!discarded && !gone && controller.getState().attachedBytes !== counted()) failures.push(`the composer shows ${controller.getState().attachedBytes} bytes of parts, they add up to ${counted()}`);
+    // Nothing comes in that there is no room for; only bringing an image back or Encrypt can take the parts over.
+    if (counted() <= LIMIT) overAllowed = false;
+    else if (!overAllowed) failures.push(`the parts add up to ${counted()} bytes`);
+    // A part that waits and goes out holds the message back.
+    if (list().some((part) => part.error === "overTotal" && goesOut(part)) && controller.unfinished() === null) failures.push("a part waits and nothing holds the message back");
     if (counted() > LIMIT) stats.heldBack = (stats.heldBack ?? 0) + 1;
     if (counted() > LIMIT && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
     failures.push(...world.failures);
@@ -494,7 +501,7 @@ async function run(seed: number, stats: Record<string, number>) {
     ["remove attachment", () => list().length > 0 && remove(rng.pick(list()), true)],
     ["sign", () => ((touched = true), controller.setSecurity({ sign: !controller.getState().sign }))],
     ["default security", () => controller.setSecurity({ sign: true }, true)],
-    ["encrypt", () => ((touched = true), controller.setSecurity({ encrypt: !controller.getState().encrypt }))],
+    ["encrypt", () => ((touched = true), (overAllowed = true), controller.setSecurity({ encrypt: !controller.getState().encrypt }))],
     ["close", close],
     ["close", close],
     ["send", send],

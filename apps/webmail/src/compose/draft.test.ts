@@ -287,6 +287,19 @@ describe("DraftController", () => {
       expect(controller.getState().attachments[1]).toMatchObject({ status: "error", error: "overTotal" });
     });
 
+    it("lets in a smaller waiting file that fits behind a larger one that does not", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.addFiles([bytes(7, "seven")]);
+      const [two] = controller.addFiles([bytes(2, "two")]);
+      controller.addFiles([bytes(8, "eight"), bytes(3, "three")]);
+      const state = () => controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}`);
+      expect(state().slice(2)).toEqual(["eight:overTotal", "three:overTotal"]);
+      await uploaded();
+      controller.removeAttachment(two!.key);
+      expect(state().slice(1)).toEqual(["eight:overTotal", "three:uploading"]);
+      await uploaded();
+    });
+
     it("lets a waiting file in once: a later removal does not upload it again", async () => {
       const { controller, client, uploaded } = setup({ maxAttachmentsBytes: 20 });
       const upload = vi.spyOn(client, "upload");
@@ -300,6 +313,56 @@ describe("DraftController", () => {
       await uploaded();
       expect(upload).toHaveBeenCalledTimes(3);
       expect(controller.getState().attachments).toEqual([expect.objectContaining({ key: waiting!.key, status: "ready" })]);
+    });
+
+    const image = (controller: DraftController, size: number) => {
+      const [added] = controller.addFiles([{ blob: new Blob([new Uint8Array(size)], { type: "image/png" }), name: `image${size}.png`, type: "image/png" }], true);
+      return { added: added!, html: `<p>x<img src="${added!.previewUrl}" data-cid="${added!.cid}"></p>` };
+    };
+
+    it("lets a waiting file in when an image is taken out of the body", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const shot = image(controller, 6);
+      controller.update({ html: shot.html });
+      await uploaded();
+      const [file] = controller.addFiles([bytes(6, "file")]);
+      expect(file).toMatchObject({ error: "overTotal" });
+      controller.update({ html: "<p>x</p>" });
+      expect(controller.getState().attachments.find((part) => part.key === file!.key)).toMatchObject({ status: "uploading" });
+      expect(controller.getState().attachedBytes).toBe(6);
+      await uploaded();
+      expect(controller.unfinished()).toBeNull();
+    });
+
+    it("does not count an image out of the body while it uploads", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const shot = image(controller, 6);
+      controller.update({ html: shot.html });
+      // Undo takes it out before its upload ends.
+      controller.update({ html: "<p>x</p>" });
+      expect(controller.addFiles([bytes(6)])[0]).toMatchObject({ status: "uploading" });
+      await uploaded();
+      expect(controller.unfinished()).toBeNull();
+    });
+
+    it("does not let in, nor count, a waiting image that is out of the body", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.addPending([
+        { name: "a.pdf", type: "application/pdf", size: 6, bytes: Promise.resolve(new Blob([new Uint8Array(6)])) },
+        { name: "chart.png", type: "image/png", size: 6, inline: true, cid: "chart@rustpost", previewUrl: "blob:x/chart", bytes: Promise.resolve(new Blob([new Uint8Array(6)])) },
+      ]);
+      controller.update({ html: '<p>x<img src="blob:x/chart" data-cid="chart@rustpost"></p>' });
+      await uploaded();
+      expect(controller.unfinished()).toBe("tooLarge");
+      // The person deletes the image from the body: it no longer holds the message back.
+      controller.update({ html: "<p>x</p>" });
+      expect(controller.unfinished()).toBeNull();
+      const [b] = controller.addFiles([bytes(5, "b")]);
+      expect(b).toMatchObject({ error: "overTotal" });
+      controller.removeAttachment(controller.getState().attachments[0]!.key);
+      const state = () => controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}`);
+      expect(state()).toEqual(["chart.png:overTotal", "b:uploading"]);
+      await uploaded();
     });
 
     it("does not upload a part whose bytes arrive after it was removed", async () => {
@@ -631,6 +694,23 @@ describe("DraftController", () => {
       const before = server.requests.length;
       expect(await controller.close()).toEqual({ ok: true });
       expect(server.requests).toHaveLength(before);
+    });
+
+    it("counts again, when Encrypt is turned back on, a file whose upload failed but whose bytes are kept here (rule 10)", async () => {
+      const { client, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p>Plan</p>", encrypt: true },
+      );
+      controller.addFiles([{ blob: new Blob([new Uint8Array(4)]), name: "kept.bin", type: "application/octet-stream" }]);
+      expect(controller.getState().attachedBytes).toBe(4);
+      vi.spyOn(client, "upload").mockRejectedValue(new TypeError("network"));
+      controller.setSecurity({ encrypt: false });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed" }));
+      expect(controller.getState().attachedBytes).toBe(0);
+      controller.setSecurity({ encrypt: true });
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+      expect(controller.getState().attachedBytes).toBe(4);
     });
 
     it("uploads a part that arrives after Encrypt was turned off", async () => {

@@ -27,6 +27,8 @@ export const LIST_MAX_HEIGHT = 128;
 /** One row: in a short composer the list shrinks to it, and no further. */
 const LIST_MIN_HEIGHT = 56;
 
+
+
 /**
  * Files attached to the message being written, with upload progress. Inline
  * images are listed until they are ready: they hold back sending and closing,
@@ -60,14 +62,21 @@ export function AttachmentList({
   const count = listed.length;
   const waiting = listed.filter((attachment) => attachment.error === "overTotal").length;
   const over = totalBytes > maxTotalBytes || waiting > 0;
+  const summarized = count > 1 || over;
   return (
-    <Box sx={{ flex: "0 1 auto", display: "flex", flexDirection: "column" }}>
-      {/* Read out when it changes: a file that does not fit is told, not only drawn in red. */}
-      <Typography id={summaryId} role="status" aria-live="polite" variant="caption" component="div" sx={{ px: 2, pt: 0.75, color: over ? c.error : "text.secondary", display: count > 1 || waiting > 0 ? undefined : "none" }}>
-        {plural(count, { one: "# attachment", other: "# attachments" })}, {t`${total} of ${totalLimit}`}
-        {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
+    // The summary over a list that gives way down to one row. A grid, because its smallest height is then
+    // the summary, however many lines it takes, and one row: a flex column would not shrink below the list's content.
+    <Box sx={{ display: "grid", gridTemplateRows: `auto minmax(${LIST_MIN_HEIGHT}px, auto)`, flex: "0 1 auto" }}>
+      {/* Read out when it changes: a file that does not fit is told, not only drawn in red. Always there, so the first change is heard. */}
+      <Typography id={summaryId} role="status" variant="caption" component="div" sx={{ px: 2, pt: summarized ? 0.75 : 0, color: over ? c.error : "text.secondary" }}>
+        {summarized && (
+          <>
+            {plural(count, { one: "# attachment", other: "# attachments" })}, {t`${total} of ${totalLimit}`}
+            {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
+          </>
+        )}
       </Typography>
-      <Box component="ul" aria-label={t`Attachments`} aria-describedby={summaryId} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", alignContent: "flex-start", gap: 1, minHeight: LIST_MIN_HEIGHT, maxHeight: LIST_MAX_HEIGHT, overflowY: "auto" }}>
+      <Box component="ul" aria-label={t`Attachments`} aria-describedby={summaryId} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", alignContent: "flex-start", gap: 1, minHeight: 0, maxHeight: LIST_MAX_HEIGHT, overflowY: "auto" }}>
         {listed.map((attachment) => {
           const Icon = attachment.status === "error" ? ErrorOutlineIcon : iconFor(attachment.type);
           const size = fileSize(attachment.size, intlLocale(locale));

@@ -5378,6 +5378,10 @@ msgstr "Some addresses are not valid. Correct or remove the ones in red."
 msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
 msgstr "Some attachments or images could not be uploaded. Remove them, or add them again."
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images do not fit in the {limit} limit per message. Remove some of them."
+msgstr "Some attachments or images do not fit in the {limit} limit per message. Remove some of them."
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Some details were refused: {fields}."
@@ -5670,8 +5674,8 @@ msgstr "The approval was for another account than <0>{0}</0>, which you are sign
 #~ msgstr "The attachments add up to more than {limit}. Remove some of them."
 
 #: apps/webmail/src/compose/Composer.tsx
-msgid "The attachments and images add up to more than {limit}. Remove some of them."
-msgstr "The attachments and images add up to more than {limit}. Remove some of them."
+#~ msgid "The attachments and images add up to more than {limit}. Remove some of them."
+#~ msgstr "The attachments and images add up to more than {limit}. Remove some of them."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
