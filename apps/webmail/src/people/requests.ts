@@ -423,3 +423,16 @@ export function hasHiddenData(card: Partial<ContactCard>): boolean {
     [...Object.values(card.emails ?? {}), ...Object.values(card.phones ?? {}), ...Object.values(card.addresses ?? {})].some((entry) => Boolean(entry.label))
   );
 }
+
+/**
+ * `labels` with the ones in `typed` added. People type lists with commas or
+ * semicolons, so these separate labels and never end up in one (they also
+ * separate a vCard's CATEGORIES). Trimmed, without empty or repeated ones.
+ */
+export function addLabels(labels: string[], typed: string | string[]): string[] {
+  const parts = (Array.isArray(typed) ? typed : [typed])
+    .flatMap((text) => text.split(/[,;]/))
+    .map((label) => label.trim())
+    .filter(Boolean);
+  return [...new Set([...labels, ...parts])];
+}

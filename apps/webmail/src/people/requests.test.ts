@@ -1,6 +1,6 @@
 import type { ContactCard } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
-import {
+import { addLabels,
   canSave,
   cardToDraft,
   createCard,
@@ -179,5 +179,13 @@ describe("groups, copies and ids", () => {
     expect(hasHiddenData(BO)).toBe(true); // the "Studio" label
     expect(hasHiddenData({ ...BO, emails: { e1: { address: "bo@example.net" } } })).toBe(false);
     expect(hasHiddenData({ ...BO, emails: {}, "rustpost:hasKey": true })).toBe(true);
+  });
+});
+
+describe("addLabels", () => {
+  it("splits at commas and semicolons, trims, and drops empty and repeated labels", () => {
+    expect(addLabels(["Family"], "Friends, Clients;  Gym ,, family,Family")).toEqual(["Family", "Friends", "Clients", "Gym", "family"]);
+    expect(addLabels([], ["a, b", " c "])).toEqual(["a", "b", "c"]);
+    expect(addLabels(["x"], "  ")).toEqual(["x"]);
   });
 });
