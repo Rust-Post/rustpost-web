@@ -317,9 +317,15 @@ export class DraftController {
   #set(patch: Partial<DraftState>) {
     if (this.#disposed) return;
     this.#state = { ...this.#state, ...patch };
+    // While rule 10 is decided, its own changes wait for the decision: listeners hear of the state once, decided.
+    if (this.#deciding) return;
     // Rule 10 is decided after every change of what goes out: the parts (added, removed, failed, a new size) or
     // the body that shows images. Here, so that no path can leave it out.
-    if ((patch.attachments !== undefined || patch.html !== undefined) && !this.#deciding) this.#reconcile();
+    if (patch.attachments !== undefined || patch.html !== undefined) this.#reconcile();
+    this.#notify();
+  }
+
+  #notify() {
     for (const listener of this.#listeners) listener();
   }
 
@@ -384,7 +390,8 @@ export class DraftController {
     }
     if (wasEncrypted && patch.encrypt === false) {
       for (const attachment of this.#state.attachments) {
-        if (attachment.local && !attachment.blobId && !this.#uploads.has(attachment.key)) {
+        // Not one that waits for room, nor one that failed: only #reconcile lets a part in (rule 10).
+        if (attachment.local && !attachment.blobId && attachment.status !== "error" && !this.#uploads.has(attachment.key)) {
           this.#patchAttachment(attachment.key, { status: "uploading" });
           void this.#upload(attachment.key, attachment.local);
         }
@@ -1104,7 +1111,15 @@ export class DraftController {
   }
 
   #patchAttachment(key: string, patch: Partial<DraftAttachment>) {
+    if (!this.#state.attachments.some((attachment) => attachment.key === key)) return; // removed meanwhile
     this.#set({ attachments: this.#state.attachments.map((attachment) => (attachment.key === key ? { ...attachment, ...patch } : attachment)) });
+  }
+
+  /** How far an upload got. It changes nothing that goes out, so rule 10 is not decided again for it. */
+  #progress(key: string, loaded: number) {
+    if (this.#disposed) return;
+    this.#state = { ...this.#state, attachments: this.#state.attachments.map((attachment) => (attachment.key === key ? { ...attachment, loaded } : attachment)) };
+    this.#notify();
   }
 
   async #upload(key: string, blob: Blob): Promise<void> {
@@ -1115,7 +1130,7 @@ export class DraftController {
     try {
       const answer = await this.#env.client.upload(blob, attachment?.type ?? blob.type, {
         signal: controller.signal,
-        onProgress: (loaded) => this.#patchAttachment(key, { loaded }),
+        onProgress: (loaded) => this.#progress(key, loaded),
       });
       if (!this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
       this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
@@ -1146,6 +1161,8 @@ export class DraftController {
   dispose(): void {
     this.#cancelTimer();
     for (const upload of this.#uploads.values()) upload.abort();
+    // The bytes of waiting parts (a forwarded part's are in memory) are let go of with the composer.
+    this.#waiting.clear();
     this.#disposed = true;
   }
 

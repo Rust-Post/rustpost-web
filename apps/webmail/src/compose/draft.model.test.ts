@@ -473,6 +473,7 @@ async function run(seed: number, stats: Record<string, number>) {
     // Rule 10: what is over the limit is not sent or closed, and says why.
     // Rule 10. A part that came in stays in; one that waited and comes in is counted.
     for (const part of list()) {
+      if (part.error === "overTotal" && part.status !== "error") failures.push(`${part.name} waits for room and is ${part.status}`);
       if (part.error === "overTotal" && cameIn.has(part.key)) failures.push(`${part.name} came in, and waits again`);
       if (part.error !== "overTotal" && waiting.has(part.key)) stats.admitted = (stats.admitted ?? 0) + 1;
       if (part.status !== "error") cameIn.add(part.key);

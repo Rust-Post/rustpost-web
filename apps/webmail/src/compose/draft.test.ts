@@ -416,6 +416,33 @@ describe("DraftController", () => {
       expect(controller.getState().attachedBytes).toBe(5);
     });
 
+    it("does not count a failed upload as a file waiting for room", async () => {
+      const { controller, client, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      vi.spyOn(client, "upload").mockRejectedValueOnce(new TypeError("network"));
+      controller.addFiles([bytes(4, "broken")]);
+      await uploaded();
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed" });
+      expect(controller.getState().waiting).toBe(0);
+    });
+
+    it("tells its listeners of a state already decided, once per change", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const [a] = controller.addFiles([bytes(6, "a")]);
+      controller.addFiles([bytes(6, "b")]);
+      await uploaded();
+      const seen: string[] = [];
+      controller.subscribe(() => {
+        const state = controller.getState();
+        const waiting = state.attachments.filter((part) => part.error === "overTotal").length;
+        seen.push(`${state.attachedBytes}/${controller.attachedBytes()} ${state.waiting}/${waiting}`);
+      });
+      controller.removeAttachment(a!.key);
+      // Every state a listener sees is decided: the total and the waiting count it shows are the real ones.
+      for (const line of seen) expect(line).toMatch(/^(\d+)\/\1 (\d+)\/\2$/);
+      expect(seen.length).toBeLessThanOrEqual(2);
+      await uploaded();
+    });
+
     it("does not upload a part whose bytes arrive after it was removed", async () => {
       const { controller, client } = setup();
       const upload = vi.spyOn(client, "upload");
@@ -794,6 +821,29 @@ describe("DraftController", () => {
       controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 8, bytes: Promise.resolve(new Blob([new Uint8Array(3)])) }]);
       await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "ready", size: 3 }));
       expect(controller.getState().attachedBytes).toBe(3);
+    });
+
+    it("does not upload a file that waits for room when Encrypt is turned off, and lets it in once there is room", async () => {
+      const { client, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, maxAttachmentsBytes: 10, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p>Plan</p>", encrypt: true },
+      );
+      controller.addFiles([{ blob: new Blob([new Uint8Array(6)]), name: "kept.bin", type: "application/octet-stream" }]);
+      const failing = vi.spyOn(client, "upload").mockRejectedValueOnce(new TypeError("network"));
+      controller.setSecurity({ encrypt: false });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed" }));
+      failing.mockRestore();
+      controller.addFiles([{ blob: new Blob([new Uint8Array(6)]), name: "second.bin", type: "application/octet-stream" }]);
+      await vi.waitFor(() => expect(controller.getState().attachments[1]).toMatchObject({ status: "ready" }));
+      controller.setSecurity({ encrypt: true });
+      const upload = vi.spyOn(client, "upload");
+      controller.setSecurity({ encrypt: false });
+      expect(upload).not.toHaveBeenCalled();
+      expect(controller.getState().attachedBytes).toBeLessThanOrEqual(10);
+      controller.removeAttachment(controller.getState().attachments[1]!.key);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "ready", error: undefined }));
+      expect(controller.unfinished()).toBeNull();
     });
 
     it("uploads a part that arrives after Encrypt was turned off", async () => {
