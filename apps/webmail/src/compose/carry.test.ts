@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { inMessageOrder } from "./carry.ts";
+
+describe("inMessageOrder", () => {
+  const file = (name: string) => `file:${name}`;
+
+  it("keeps a file before an image that comes after it in the message", () => {
+    // [file6, image6] with room for one: the file was first, so it must stay first.
+    expect(inMessageOrder(["report.pdf", "chart.png"], ["chart.png"], ["image:chart.png"], file)).toEqual(["file:report.pdf", "image:chart.png"]);
+  });
+
+  it("puts each image in its place among the files, and the ones only in the body after them", () => {
+    const attachments = ["a.png", "b.pdf", "c.png", "d.pdf"];
+    const referenced = ["a.png", "c.png", "body.png"];
+    const images = ["image:a", "image:c", "image:body"];
+    expect(inMessageOrder(attachments, referenced, images, file)).toEqual(["image:a", "file:b.pdf", "image:c", "file:d.pdf", "image:body"]);
+  });
+
+  it("leaves out the files that are not carried, and keeps the images", () => {
+    expect(inMessageOrder(["a.pdf", "b.png"], ["b.png"], ["image:b"], () => null)).toEqual(["image:b"]);
+  });
+});

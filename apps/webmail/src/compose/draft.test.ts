@@ -4,7 +4,7 @@ import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { deferred } from "../test/deferred.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { recipient } from "./addresses.ts";
-import { DraftController, type ProtectedHooks, type Timers } from "./draft.ts";
+import { DraftController, serverLimit, type ProtectedHooks, type Timers } from "./draft.ts";
 import { moveToSent } from "./moveToSent.ts";
 import { ComposeSessions } from "./sessions.ts";
 
@@ -33,7 +33,7 @@ function manualTimers() {
   };
 }
 
-function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachmentsBytes?: number } = {}) {
+function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachmentsBytes?: number; maxUploadBytes?: number } = {}) {
   const { client, server } = mockClient({ canSend: options.canSend });
   const clock = manualTimers();
   let saved = 0;
@@ -47,6 +47,7 @@ function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachm
       timers: clock.timers,
       onSaved: () => saved++,
       maxAttachmentsBytes: options.maxAttachmentsBytes,
+      maxUploadBytes: options.maxUploadBytes,
     },
     { identityId: "I1", html: "<p></p>" },
   );
@@ -223,6 +224,19 @@ describe("DraftController", () => {
   });
 
   describe("the limit of the whole message (rule 10)", () => {
+    it("takes the limits the server announces, zero included, and the default only when there is none (CodeRabbit on #30)", () => {
+      expect(serverLimit(0, 50)).toBe(0);
+      expect(serverLimit(7, 50)).toBe(7);
+      for (const absent of [undefined, null, "10", -1, 1.5, Number.NaN]) expect(serverLimit(absent, 50)).toBe(50);
+    });
+
+    it("lets in only empty files when the limit is zero", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 0 });
+      const added = controller.addFiles([bytes(1, "one"), bytes(0, "empty")]);
+      expect(added.map((part) => part.error ?? part.status)).toEqual(["overTotal", "uploading"]);
+      await uploaded();
+    });
+
     const bytes = (n: number, name = `f${n}.bin`) => ({ blob: new Blob([new Uint8Array(n)]), name, type: "application/octet-stream" });
 
     it("refuses, before uploading it, a file that takes the parts over the limit", async () => {
@@ -276,15 +290,17 @@ describe("DraftController", () => {
       expect(controller.getState().attachments[0]).toMatchObject({ name: "big", status: "ready" });
     });
 
-    it("counts the files already there when parts come back from the server, and lets go of the bytes of a refused one", async () => {
+    it("counts the files already there when parts come back from the server, and fails a waiting one whose bytes cannot be had", async () => {
       const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
       controller.addFiles([bytes(6)]);
-      // Its download fails: with nobody waiting for it, that must not be an unhandled rejection.
       controller.addPending([{ name: "carried.pdf", type: "application/pdf", size: 5, bytes: Promise.reject(new TypeError("network")) }]);
       expect(controller.getState().attachments[1]).toMatchObject({ name: "carried.pdf", status: "error", error: "overTotal" });
       await uploaded();
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(controller.getState().attachments[1]).toMatchObject({ status: "error", error: "overTotal" });
+      // Not "waiting for room": making room would not bring it, so the person is told it failed.
+      expect(controller.getState().attachments[1]).toMatchObject({ status: "error", error: "failed" });
+      expect(controller.getState().waiting).toBe(0);
+      expect(controller.unfinished()).toBe("attachmentFailed");
     });
 
     it("lets in a smaller waiting file that fits behind a larger one that does not", async () => {
@@ -375,6 +391,38 @@ describe("DraftController", () => {
       await uploaded();
       expect(controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}:${part.size}`)).toEqual(["fwd.pdf:ready:3", "later:ready:5"]);
       expect(controller.getState().attachedBytes).toBe(8);
+    });
+
+    it("lets a waiting forwarded part in when its bytes turn out to fit (CodeRabbit on #30)", async () => {
+      // Announced as 6 and 5, the downloads hold 6 and 3: 9 bytes, under the limit of 10.
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.update({ to: [recipient({ name: null, email: "a@example.org" })], subject: "x" });
+      controller.addPending([
+        { name: "six.pdf", type: "application/pdf", size: 6, bytes: Promise.resolve(new Blob([new Uint8Array(6)])) },
+        { name: "three.pdf", type: "application/pdf", size: 5, bytes: Promise.resolve(new Blob([new Uint8Array(3)])) },
+      ]);
+      expect(controller.getState().attachments[1]).toMatchObject({ error: "overTotal" });
+      await uploaded();
+      await uploaded();
+      expect(controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}:${part.size}`)).toEqual(["six.pdf:ready:6", "three.pdf:ready:3"]);
+      expect(controller.getState().attachedBytes).toBe(9);
+      expect(controller.unfinished()).toBeNull();
+    });
+
+    it("keeps a waiting forwarded part waiting at its real size, and refuses one larger than one upload", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10, maxUploadBytes: 12 });
+      controller.addFiles([bytes(8)]);
+      const big = deferred<Blob>();
+      controller.addPending([
+        { name: "four.pdf", type: "application/pdf", size: 3, bytes: Promise.resolve(new Blob([new Uint8Array(4)])) },
+        { name: "huge.pdf", type: "application/pdf", size: 5, bytes: big.promise },
+      ]);
+      big.resolve(new Blob([new Uint8Array(13)]));
+      await uploaded();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const state = controller.getState().attachments.slice(1).map((part) => `${part.name}:${part.error ?? part.status}:${part.size}`);
+      expect(state).toEqual(["four.pdf:overTotal:4", "huge.pdf:tooLarge:13"]);
+      expect(controller.getState().waiting).toBe(1);
     });
 
     it("holds the message back, and shows the real total, when a forwarded part turns out larger than it said", async () => {

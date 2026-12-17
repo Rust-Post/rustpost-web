@@ -294,7 +294,7 @@ async function run(seed: number, stats: Record<string, number>) {
   const world = new World(content, () => !healthy && rng.chance(0.15), () => !healthy && !calm && rng.chance(0.15));
   let timer: (() => void) | null = null;
   const reopened = rng.chance(0.4);
-  const forwarded = !reopened && rng.chance(0.3);
+  const forwarded = !reopened && rng.chance(0.5);
   if (reopened || forwarded) {
     text = "text 0";
     files = ["carried.pdf"];
@@ -302,6 +302,8 @@ async function run(seed: number, stats: Record<string, number>) {
   }
   /** What forwarded parts said they were: one can turn out larger, or smaller, when its bytes arrive. */
   const announced = new Map<string, number>();
+  /** The size of the bytes of the forwarded parts that arrived. */
+  const downloaded = new Map<string, number>();
   const original = reopened ? world.store(content()) : null;
   // A message that was sent can be put back into Drafts; others were sent too.
   world.submitted("D99");
@@ -323,12 +325,18 @@ async function run(seed: number, stats: Record<string, number>) {
   );
   if (reopened || forwarded) {
     // A forwarded message can carry more than one message may hold; a reopened draft cannot.
-    const sizes = forwarded && !calm && rng.chance(0.5) ? [45_000_000, 45_000_000] : [1, 1];
+    const sizes = forwarded && !calm && rng.chance(0.7) ? [45_000_000, 45_000_000] : [1, 1];
     // The size a part says is not always the size of its bytes.
-    const actual = (size: number) => (size === 1 ? 1 : size + rng.pick([0, 0, -20_000_000, 20_000_000]));
+    const actual = (size: number) => (size === 1 ? 1 : size + rng.pick([0, -20_000_000, -30_000_000, 20_000_000]));
     const bytes = (name: string, size: number) => {
       const real = actual(size);
-      return world.request(`download ${name}`, () => (real === 1 ? new Blob(["x"]) : fakeBlob(real)));
+      const download = world.request(`download ${name}`, () => (real === 1 ? new Blob(["x"]) : fakeBlob(real)));
+      // Once its bytes are here, they say how large the part is (rule 10).
+      download.then(
+        (blob) => downloaded.set(name, blob.size),
+        () => {},
+      );
+      return download;
     };
     announced.set("carried.pdf", sizes[0]!).set("carried.png", sizes[1]!);
     controller.addPending([
@@ -476,15 +484,18 @@ async function run(seed: number, stats: Record<string, number>) {
       if (part.error === "overTotal" && part.status !== "error") failures.push(`${part.name} waits for room and is ${part.status}`);
       if (part.error === "overTotal" && cameIn.has(part.key)) failures.push(`${part.name} came in, and waits again`);
       if (part.error !== "overTotal" && waiting.has(part.key)) stats.admitted = (stats.admitted ?? 0) + 1;
+      if (part.error !== "overTotal" && waiting.has(part.key) && (downloaded.get(part.name) ?? Infinity) < announced.get(part.name)!) stats.shrunkIn = (stats.shrunkIn ?? 0) + 1;
       if (part.status !== "error") cameIn.add(part.key);
     }
     waiting = new Set(list().filter((part) => part.error === "overTotal").map((part) => part.key));
     // Whatever goes out and fits came in, in order: nothing waits that there is room for.
     let held = counted();
     for (const part of list()) {
-      if (part.error !== "overTotal" || !goesOut(part) || held + part.size > LIMIT) continue;
-      failures.push(`${part.name} waits, although it fits after ${held} bytes`);
-      held += part.size;
+      // A part whose bytes are here is as large as they are, whatever it said.
+      const size = downloaded.get(part.name) ?? part.size;
+      if (part.error !== "overTotal" || !goesOut(part) || held + size > LIMIT) continue;
+      failures.push(`${part.name} waits, although its ${size} bytes fit after ${held}`);
+      held += size;
     }
     // The total the composer shows is the one worked out here.
     // Once it is over (discarded, sent), the controller's state stays as it was.
@@ -660,5 +671,7 @@ describe("DraftController (model)", () => {
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
     for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "admitted"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
+    expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(2);
   }, 120_000);
 });

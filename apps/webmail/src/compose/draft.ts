@@ -140,6 +140,14 @@ type Stored = { ok: true; draftId: Id } | { ok: false; error: SetError };
 
 export const DEFAULT_MAX_UPLOAD = 50_000_000;
 export const DEFAULT_MAX_ATTACHMENTS = 50_000_000;
+
+/**
+ * A limit the server announces (an UnsignedInt of RFC 8620/8621), or the
+ * default when it announces none. Zero is a limit like any other.
+ */
+export function serverLimit(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+}
 export const AUTOSAVE_MS = 3000;
 export const ENCRYPTED_AUTOSAVE_MS = 30_000;
 
@@ -248,7 +256,8 @@ export function newContentId(): string {
  *    not sent or closed, and says why; the draft is saved without it. Should
  *    the parts get over the limit all the same (an image brought back into the
  *    body, a forwarded part larger than it said), it is not sent, saved or
- *    closed either.
+ *    closed either. A forwarded part that waits counts at the size of its
+ *    bytes once they are here; if they cannot be had, it fails.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -1035,9 +1044,28 @@ export class DraftController {
     });
     added.forEach((attachment, index) => {
       const bytes = entries[index]!.bytes;
-      // Fetched already, whether or not the part comes in: whatever comes of it is read only if it does.
+      // Fetched already, whether or not the part comes in.
       bytes.catch(() => {});
-      if (attachment.error === "overTotal") this.#waiting.set(attachment.key, bytes);
+      if (attachment.error !== "overTotal") return;
+      this.#waiting.set(attachment.key, bytes);
+      // While it waits, its bytes tell its real size, and that size decides whether it fits (rule 10).
+      const stillWaiting = () => this.#waiting.get(attachment.key) === bytes;
+      bytes.then(
+        (blob) => {
+          if (!stillWaiting()) return;
+          if (blob.size > this.maxUploadBytes) {
+            this.#waiting.delete(attachment.key);
+            return this.#patchAttachment(attachment.key, { size: blob.size, error: "tooLarge" });
+          }
+          this.#waiting.set(attachment.key, blob);
+          this.#patchAttachment(attachment.key, { size: blob.size });
+        },
+        // Failed, whether it waits or came in meanwhile: making room would not bring it.
+        () => {
+          this.#waiting.delete(attachment.key);
+          this.#failed(attachment.key, "failed");
+        },
+      );
     });
     const stored = this.#stored.get(this.#state.draftId ?? "");
     for (const attachment of added) stored?.add(attachment.key);
