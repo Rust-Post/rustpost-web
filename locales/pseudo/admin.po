@@ -14,6 +14,10 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "\"{extension}\" isn't a valid type. Use 1 to 32 letters, digits, - or _."
+msgstr ""
+
 #. placeholder {0}: domain.aliases
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "{0, plural, one {# alias} other {# aliases}}"
@@ -258,6 +262,14 @@ msgstr ""
 msgid "A certificate you got elsewhere, with its private key. The server checks that they match and name this server before it uses them."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "A custom list"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "A custom list doesn't change when RustPost is upgraded."
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "A directory on this server (simplest, for one server)"
 msgstr ""
@@ -288,6 +300,10 @@ msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, then wait at least the TTL the old TLSA records had before switching or restarting; restarting first makes DANE senders hold back mail until DNS catches up. Keep both records until the certificate with the new key is served."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "A list can have at most {maxTypes} types."
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
@@ -385,6 +401,14 @@ msgstr ""
 msgid "Active script"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add {added}"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Add a custom blocklist"
 msgstr ""
@@ -446,6 +470,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Add to the score"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add types"
 msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -539,6 +567,10 @@ msgstr ""
 msgid "Allow automatic replies (out of office)"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Allow password-protected archives"
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Allow sender"
 msgstr ""
@@ -581,6 +613,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Another ACME authority"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Another administrator changed these settings"
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -712,12 +748,40 @@ msgstr ""
 msgid "Block a sender"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Block dangerous attachment types"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Block password-protected archives"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Block password-protected archives (ZIP, RAR, 7z)"
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Block sender"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked attachment types of {name} saved."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked attachments"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked attachments of {name}"
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Blocked senders"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked types"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -1308,6 +1372,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "Discard the new key?"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Discard them"
 msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
@@ -2105,6 +2173,10 @@ msgstr ""
 msgid "Last change"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Last changed {changedAt}"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Last hour"
 msgstr ""
@@ -2209,6 +2281,10 @@ msgstr ""
 #: apps/admin/src/tracking/TrackingPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Loading"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Loading blocked attachment types…"
 msgstr ""
 
 #: apps/admin/src/sieve/DomainFilters.tsx
@@ -2317,6 +2393,10 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Mail to any of these addresses arrives in this mailbox."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. The sender gets the refusal; nothing is delivered."
 msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -2765,6 +2845,10 @@ msgstr ""
 msgid "One of the names isn't in a domain this server hosts."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "One of the types isn't valid. Use 1 to 32 letters, digits, - or _."
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Only a server administrator can change admin roles."
 msgstr ""
@@ -3054,6 +3138,10 @@ msgstr ""
 msgid "Read the subscriber agreement"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Reapply my changes"
+msgstr ""
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Reason, shown to the user"
 msgstr ""
@@ -3159,6 +3247,10 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Remove .{extension}"
+msgstr ""
+
 #. placeholder {0}: alias.address
 #. placeholder {0}: entry.value
 #. placeholder {0}: list.name
@@ -3178,6 +3270,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Remove {deletingName}?"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Remove {removed}"
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -3247,6 +3343,10 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Reset password"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Reset to defaults"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -3344,6 +3444,10 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Save blocked types"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -3827,6 +3931,10 @@ msgstr ""
 msgid "Submitted by <0>{account}</0>."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Such as exe or .js. Separate several with commas or spaces."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Such as ZeroSSL, Google Trust Services or a private step-ca."
 msgstr ""
@@ -3894,6 +4002,10 @@ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "That user no longer exists."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The {count} types RustPost blocks by default: programs, scripts, shortcuts and disk images. The list follows RustPost updates, so new dangerous types are blocked when the server is upgraded."
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
@@ -4072,6 +4184,10 @@ msgstr ""
 msgid "The copy has its own outbound trace."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The default list"
+msgstr ""
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The DNS lookup didn't work, so nothing is known about this record. Check again in a moment."
 msgstr ""
@@ -4175,6 +4291,14 @@ msgstr ""
 #: apps/admin/src/certificates/AcmeSection.tsx
 #~ msgid "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
 #~ msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The list isn't valid."
+msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "The log is empty"
@@ -4794,6 +4918,10 @@ msgstr ""
 msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Their mail is delivered to the inbox without blocklists or a score. SPF, DKIM and DMARC are still checked and recorded in the message's headers."
 msgstr ""
@@ -4852,6 +4980,10 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -5150,6 +5282,14 @@ msgstr ""
 msgid "Try another search or filter."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Turn blocking off"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Turn blocking on"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
 msgstr ""
@@ -5207,6 +5347,10 @@ msgstr ""
 msgid "Use a certificate no TLSA record accepts?"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Use a custom list"
+msgstr ""
+
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
 msgstr ""
@@ -5261,6 +5405,10 @@ msgstr ""
 
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Use the address and password of an account with an admin role."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Use the default list"
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
@@ -5454,6 +5602,10 @@ msgstr ""
 msgid "Whether users' filters run when mail arrives."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Which types are blocked"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Why DANE ruled the server out"
 msgstr ""
@@ -5464,6 +5616,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Why this entry exists, for whoever reads the list later."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "With blocking off, mail with programs, scripts and other dangerous files is delivered and sent. The lists below are kept."
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
