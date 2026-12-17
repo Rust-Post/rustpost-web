@@ -108,6 +108,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
   let timers: Timer[] = [];
   const clock: Clock = {
     setTimeout: (callback, ms) => {
+      // Rule 7: every request's time limit is the same 30 s.
+      if (ms !== REQUEST_MS) fail("rule 7", `a time limit of ${ms} ms`);
       const timer = { id: ++timerSeq, at: now + ms, callback };
       timers.push(timer);
       return timer.id;
@@ -176,8 +178,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (kind === "put") {
       // Rule 2: only unsaved edits are saved.
       if (!isDirty(state)) fail("rule 2", "a save without unsaved edits");
-      // Rule 4: not while the edits of a conflict wait to be reapplied or discarded.
-      if (state.conflict) fail("rule 4", "a save while a conflict is open");
+      // Rule 4: not while the edits of a conflict wait to be reapplied or discarded, or a 409 is checked.
+      if (state.conflict || state.checking) fail("rule 4", "a save while a conflict is open or checked");
       // Rule 3: the revision the draft was made from, and the draft shown.
       if (!state.base || body!.expectedRevision !== state.base.revision) {
         fail("rule 3", `expectedRevision ${body!.expectedRevision}, base ${state.base?.revision}`);
@@ -279,6 +281,14 @@ async function runModel(seed: number, steps: number): Promise<void> {
         fail("rule 3", `${name} r${policy.revision} is not what the server had`);
       }
     }
+    // Rule 4: a 409 being checked keeps exactly its edits in the form, and is no conflict yet.
+    if (state.checking) {
+      if (state.checking.from.domain !== domain) fail("rule 1", "a 409 checked for another domain");
+      if (!exactDraft(state.draft, state.checking.mine)) fail("rule 4", "the form does not show the edits a 409 is checked for");
+      if (state.conflict) fail("rule 4", "a conflict and a 409 being checked at once");
+    }
+    // Rule 4: a conflict is shown only when the policy saved differs from the edits.
+    if (state.conflict && state.saved && sameDraft(toDraft(state.saved), state.conflict.mine)) fail("rule 4", "a conflict with the saved policy itself");
     // Rule 9: without unsaved edits, the form shows the latest policy read.
     if (state.draft && state.saved && !isDirty(state)) {
       if (!sameDraft(state.draft, toDraft(state.saved)) || state.base?.revision !== state.saved.revision) {
@@ -309,10 +319,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (before.saving && after.saving && !exactDraft(before.draft, after.draft)) fail("rule 2", "the draft changed while saving");
     // Rule 4: unsaved edits stay in the form, or are kept in the conflict.
     if (isDirty(before)) {
-      const kept = (after.draft !== null && sameDraft(after.draft, before.draft!)) || (after.conflict !== null && sameDraft(after.conflict.mine, before.draft!));
+      const kept =
+        (after.draft !== null && sameDraft(after.draft, before.draft!)) ||
+        (after.conflict !== null && sameDraft(after.conflict.mine, before.draft!)) ||
+        (after.checking !== null && sameDraft(after.checking.mine, before.draft!));
       if (!kept) fail("rule 4", "unsaved edits were dropped");
-      // Rule 3: base moves under unsaved edits only when the server has them.
-      if (after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
+      // Rule 3: base moves under unsaved edits only when the server has them (or the read deciding a 409 moved them to the conflict).
+      if (!before.checking && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
         fail("rule 3", `base moved from r${before.base.revision} to r${after.base.revision} under unsaved edits`);
       }
     }
@@ -323,6 +336,23 @@ async function runModel(seed: number, steps: number): Promise<void> {
         (after.saved !== null && sameDraft(toDraft(after.saved), mine));
       if (!kept) fail("rule 4", "the edits of a conflict were dropped");
     }
+    if (before.checking) {
+      const mine = before.checking.mine;
+      const kept =
+        (after.checking !== null && sameDraft(after.checking.mine, mine)) ||
+        (after.conflict !== null && sameDraft(after.conflict.mine, mine)) ||
+        (after.saved !== null && sameDraft(toDraft(after.saved), mine));
+      if (!kept) fail("rule 4", "the edits of a 409 being checked were dropped");
+    }
+    // Rule 10: a save is confirmed once, by its answer or by the read that adopts it.
+    const expected =
+      delivered?.outcome.ok &&
+      (delivered.kind === "put" ||
+        (before.checking !== null && sameDraft(toDraft(delivered.outcome.value), before.checking.mine)) ||
+        (before.checking === null && isDirty(before) && sameDraft(toDraft(delivered.outcome.value), before.draft!)))
+        ? 1
+        : 0;
+    if (after.confirmed - before.confirmed !== expected) fail("rule 10", `confirmed went from ${before.confirmed} to ${after.confirmed}, expected +${expected}`);
     if (!delivered) return;
     const outcome = delivered.outcome;
     if (delivered.kind === "get") reached.add(outcome.ok ? "read" : "read failed");
@@ -336,14 +366,15 @@ async function runModel(seed: number, steps: number): Promise<void> {
       reached.add(`save failed ${status}`);
       // Rule 6: a failure changes neither the policy nor the draft.
       if (after.saved !== before.saved) fail("rule 6", "a failed save changed the saved policy");
-      if (status !== 409 && !exactDraft(after.draft, before.draft)) fail("rule 6", "a failed save changed the draft");
+      if (!exactDraft(after.draft, before.draft)) fail("rule 6", "a failed save changed the draft");
+      // Rule 6: an unknown outcome is said as such.
+      if ((status === 0 || status >= 500) && !after.saveFailure?.unknown) fail("rule 6", "an unknown outcome is not said as unknown");
       // Rule 6: read again when the outcome is unknown, or after a 409.
       if ((status === 409 || status === 0 || status >= 500) && !getSentThisStep) fail("rule 6", `no read after ${explain(outcome.error)}`);
       // Rule 5: the read the save cancelled is sent again.
       if (delivered.cancelledRead && !getSentThisStep) fail("rule 5", "the read the save cancelled was not sent again");
-      if (status === 409 && !after.conflict) fail("rule 4", "a 409 left no conflict");
-      // Rule 4: after a 409 the form waits for the policy saved now, not the stale edits.
-      if (status === 409 && after.draft !== null && isDirty(after)) fail("rule 4", "the form still shows the edits that got a 409");
+      // Rule 4: a 409 is checked before it is a conflict.
+      if (status === 409 && (!after.checking || !sameDraft(after.checking.mine, before.draft!) || after.conflict)) fail("rule 4", "a 409 was not checked first");
       // Rule 8.
       if (status === 422) {
         const fields = ((outcome.error as ProblemError).problem as { errors: { field: string }[] }).errors;
@@ -356,6 +387,19 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (delivered.kind === "get" && outcome.ok && after.saved === null) fail("rule 6", "a read's answer was not shown");
     // Rule 6: a successful read or save clears a read's failure.
     if (outcome.ok && after.loadError !== null) fail("rule 6", "a failed read is still shown after a successful answer");
+    if (delivered.kind === "get" && outcome.ok && before.checking) {
+      // Rule 4: the read decides the 409.
+      const through = sameDraft(toDraft(outcome.value), before.checking.mine);
+      reached.add(through ? "409 that went through" : "409 that is a conflict");
+      if (after.checking) fail("rule 4", "a read did not decide the 409");
+      if (through && after.conflict) fail("rule 4", "a 409 whose edits are saved shown as a conflict");
+      if (!through && !(after.conflict && sameDraft(after.conflict.mine, before.checking.mine) && after.draft && sameDraft(after.draft, toDraft(outcome.value)))) {
+        fail("rule 4", "a 409 that is a conflict does not show the saved policy and offer the edits");
+      }
+    }
+    if (delivered.kind === "get" && outcome.ok && before.saveFailure?.unknown && after.saveFailure && isDirty(after) && after.saveFailure.unknown) {
+      fail("rule 6", "a read without the edits left their outcome unknown");
+    }
     if (delivered.kind === "get" && outcome.ok && after.saved?.revision === outcome.value.revision) {
       // Rule 6: a read showing the draft adopts it; a 409 with exactly my edits is no conflict.
       if (after.draft && sameDraft(after.draft, toDraft(after.saved)) && isDirty(after)) fail("rule 6", "a read showing the draft did not adopt it");
@@ -440,6 +484,15 @@ async function runModel(seed: number, steps: number): Promise<void> {
       const draft = before.draft;
       if (name === "reapply" && before.conflict && before.draft) reached.add("reapplied");
       void action();
+      const acted = controller.getState();
+      if (!stopped) {
+        // Rule 4, for user steps too: only discard and reapply end a conflict; nothing the user does ends a 409 being checked.
+        if (before.conflict && name !== "discard" && name !== "reapply" && !(acted.conflict && sameDraft(acted.conflict.mine, before.conflict.mine))) {
+          fail("rule 4", `${name} dropped the edits of a conflict`);
+        }
+        if (before.checking && !(acted.checking && exactDraft(acted.draft, before.checking.mine))) fail("rule 4", `${name} changed a 409 being checked`);
+        if (before.checking) reached.add("edit while a 409 is checked");
+      }
       // A failure was about the edits it was sent with: a new edit clears it.
       const edited = controller.getState();
       if (!stopped && draft && edited.draft && !exactDraft(draft, edited.draft) && edited.saveFailure) fail("rule 6", `${name} kept the failure of other edits`);
@@ -562,6 +615,9 @@ describe("attachments controller: model", () => {
       "read failed",
       "saved",
       "save while a conflict is open",
+      "409 that went through",
+      "409 that is a conflict",
+      "edit while a 409 is checked",
       "save failed 0",
       "save failed 409",
       "save failed 422",

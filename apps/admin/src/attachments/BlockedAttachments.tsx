@@ -17,18 +17,19 @@ import Skeleton from "@mui/material/Skeleton";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
 import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
-import { LoadError } from "../components/LoadError.tsx";
 import { Surface } from "../components/Surface.tsx";
 import { formatDateTime } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { useToast } from "../shell/toasts.tsx";
+import { NetworkError } from "@rustpost/jmap-client";
 import {
   AttachmentsController,
   isDirty,
+  outcomeUnknown,
   RequestTimeout,
   type AttachmentsIo,
   type AttachmentsState,
@@ -59,23 +60,11 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
 }
 
 /** What the administrator changed before another administrator's save got in (rule 4 of the controller). */
-function ConflictAlert({
-  conflict,
-  loaded,
-  ready,
-  onReapply,
-  onDiscard,
-}: {
-  conflict: Conflict;
-  /** The policy saved now is shown. */
-  loaded: boolean;
-  ready: boolean;
-  onReapply: () => void;
-  onDiscard: () => void;
-}) {
+function ConflictAlert({ conflict, ready, onReapply, onDiscard }: { conflict: Conflict; ready: boolean; onReapply: () => void; onDiscard: () => void }) {
   const { t } = useLingui();
   const ref = useRef<HTMLDivElement>(null);
-  // The form goes away while the saved policy is read: keyboard users land here, not on the page.
+  const titleId = useId();
+  // Focused once the read decided it: read out once, as a region (not also as an alert).
   useEffect(() => ref.current?.focus(), []);
   const changes: Changes = changesOf(conflict.from, conflict.mine);
   const lines: string[] = [];
@@ -92,6 +81,8 @@ function ConflictAlert({
     <Alert
       ref={ref}
       tabIndex={-1}
+      role="region"
+      aria-labelledby={titleId}
       severity="warning"
       sx={{ mb: 2 }}
       action={
@@ -105,17 +96,13 @@ function ConflictAlert({
         </Box>
       }
     >
-      <AlertTitle>
+      <AlertTitle id={titleId}>
         <Trans>Another administrator changed these settings</Trans>
       </AlertTitle>
-      {loaded ? (
-        <Trans>
-          They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply
-          or discard your changes before saving again. Your changes were:
-        </Trans>
-      ) : (
-        <Trans>They saved while you were editing, so your changes were not saved. Your changes were:</Trans>
-      )}
+      <Trans>
+        They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply or
+        discard your changes before saving again. Your changes were:
+      </Trans>
       <Box component="ul" sx={{ my: 0.5, pl: 2.5 }}>
         {lines.map((line) => (
           <li key={line} dir="auto">
@@ -135,18 +122,51 @@ function listError(failure: SaveFailure | null, i18nText: { invalid: (extension:
   return i18nText.other;
 }
 
-/** The form of one domain. It unmounts when the domain changes, so what is typed stays with its domain. */
-function AttachmentsForm({ name, state, controller }: { name: string; state: AttachmentsState; controller: AttachmentsController }) {
+/** What a failed save means for the administrator (rule 6 of the controller). */
+function useSaveFailureText(): (failure: SaveFailure) => string {
   const { t, i18n } = useLingui();
+  return (failure) => {
+    const { error } = failure;
+    const noAnswer = error instanceof RequestTimeout || error instanceof NetworkError;
+    if (failure.unknown) {
+      return noAnswer
+        ? t`The server didn't answer, so your changes may have been saved. The form will show what is stored as soon as the server answers.`
+        : t`The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers.`;
+    }
+    // The outcome was unknown, and a read showed the policy without the changes.
+    if (outcomeUnknown(error)) return t`Your changes were not saved: what is stored now doesn't have them. Save them again.`;
+    return i18n._(problemMessage(error));
+  };
+}
+
+/** What a failed read means; a time limit has its own words. */
+function useLoadFailureText(): (error: unknown) => string {
+  const { t, i18n } = useLingui();
+  return (error) => (error instanceof RequestTimeout ? t`The server didn't answer in time.` : i18n._(problemMessage(error)));
+}
+
+/** The form of one domain. It unmounts when the domain changes, so what is typed stays with its domain. */
+function AttachmentsForm({
+  name,
+  state,
+  controller,
+  saveRef,
+}: {
+  name: string;
+  state: AttachmentsState;
+  controller: AttachmentsController;
+  saveRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const { t } = useLingui();
   const { intl } = useLocale();
-  const toast = useToast();
+  const saveFailureText = useSaveFailureText();
   const labelId = useId();
   const [text, setText] = useState("");
   const [typedError, setTypedError] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   /** After a removal, focus goes to the remove button that took its place. */
   const focusAfter = useRef<number | null>(null);
-  const { draft, saved, saving, saveFailure, conflict } = state;
+  const { draft, saved, saving, saveFailure, conflict, checking } = state;
   const custom = draft?.custom;
   useEffect(() => {
     const index = focusAfter.current;
@@ -157,11 +177,12 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
     target?.focus();
   }, [custom, name]);
   if (!draft || !saved) return null;
-  const busy = saving;
+  // Saving, or checking what a 409 means: the edits stay as they are (rules 2 and 4).
+  const busy = saving || checking !== null;
   // Typed but not added yet counts when it changes the list: saving adds it first.
   const typed = draft.useDefaults ? null : parseExtensions(text);
   const typedChanges = typed !== null && (typed.invalid !== null || typed.extensions.some((extension) => !draft.custom.includes(extension)));
-  const dirty = isDirty(state) || typedChanges;
+  const canSave = !busy && conflict === null && (isDirty(state) || typedChanges);
   const invalidText = (extension: string | null) =>
     extension === null
       ? t`One of the types isn't valid. Use 1 to 32 letters, digits, - or _.`
@@ -189,8 +210,10 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
     setText("");
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
+    // Save stays focusable while it can't be used (aria-disabled): a click then does nothing.
+    if (!canSave) return;
     // Typed but not added yet: add it first, as the administrator meant to.
     if (typed && text.trim()) {
       if (typed.invalid !== null) {
@@ -201,8 +224,8 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
       controller.add(typed.extensions);
       setText("");
     }
-    const outcome = await controller.save();
-    if (outcome === "saved") toast(t`Blocked attachment types of ${name} saved.`);
+    // The card says "saved" when the controller confirms it (rule 10).
+    void controller.save();
   };
 
   return (
@@ -307,14 +330,14 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
               helperText={fieldError ?? t`Such as exe or .js. Separate several with commas or spaces.`}
               size="small"
               sx={{ flex: "1 1 260px", maxWidth: 420 }}
-              // An error under the field is announced, whether it comes from typing or from the server.
-              slotProps={{ htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false }, formHelperText: { role: fieldError ? "alert" : undefined } }}
+              // A polite live region that is there before its text changes: an error under the field is announced.
+              slotProps={{ htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false }, formHelperText: { "aria-live": "polite" } as object }}
             />
             <Button variant="outlined" onClick={addTyped} disabled={busy || !text.trim()} sx={{ mt: 0.25 }}>
               <Trans>Add</Trans>
             </Button>
             <Button onClick={() => controller.resetToDefaults()} disabled={busy} sx={{ mt: 0.25 }}>
-              <Trans>Reset to defaults</Trans>
+              <Trans>Copy the default list</Trans>
             </Button>
           </Box>
         </Box>
@@ -333,20 +356,29 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
         </Typography>
       </Box>
 
-      {saveFailure?.form && (
-        <Alert severity="error" role="alert" sx={{ mt: 2 }}>
-          {saveFailure.error instanceof RequestTimeout
-            ? t`The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved.`
-            : i18n._(problemMessage(saveFailure.error))}
-        </Alert>
-      )}
+      {/* Mounted empty with the form, filled when a save fails: announced once. */}
+      <Box role="alert" sx={{ mt: saveFailure?.form ? 2 : 0 }}>
+        {saveFailure?.form && (
+          <Alert severity={saveFailure.unknown ? "warning" : "error"} role="none">
+            {saveFailureText(saveFailure)}
+          </Alert>
+        )}
+      </Box>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 2, mt: 2 }}>
         {changedAt !== null && (
           <Typography variant="body2" color="text.secondary" sx={{ marginInlineEnd: "auto" }}>
             <Trans>Last changed {changedAt}</Trans>
           </Typography>
         )}
-        <Button type="submit" variant="contained" disabled={busy || !dirty || conflict !== null} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}>
+        <Button
+          ref={saveRef}
+          type="submit"
+          variant="contained"
+          // aria-disabled, not disabled: focus stays here while it saves, instead of falling to the page.
+          aria-disabled={!canSave}
+          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}
+          sx={{ "&[aria-disabled='true']": { bgcolor: "action.disabledBackground", color: "action.disabled", boxShadow: "none", cursor: "default" } }}
+        >
           <Trans>Save blocked types</Trans>
         </Button>
       </Box>
@@ -362,19 +394,35 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
 export function BlockedAttachments({ name }: { name: string }) {
   const { t } = useLingui();
   const authLost = useAuthLost();
+  const toast = useToast();
+  const loadFailureText = useLoadFailureText();
+  const saveRef = useRef<HTMLButtonElement>(null);
   const [controller] = useState(() => new AttachmentsController(io));
   // Before paint: the policy of the domain left is never shown under the new name.
   useLayoutEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
   const saveError = state.saveFailure?.error;
-  const { loadError } = state;
+  const { loadError, domain, confirmed } = state;
   useEffect(() => {
     if (saveError) authLost(saveError);
   }, [saveError, authLost]);
   useEffect(() => {
     if (loadError) authLost(loadError);
   }, [loadError, authLost]);
+  // "Saved" once per save the controller confirms: by its answer, or by the read that found it stored (rule 10).
+  const seen = useRef({ domain, confirmed });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { domain, confirmed };
+    if (domain !== null && domain === before.domain && confirmed > before.confirmed) toast(t`Blocked attachment types of ${domain} saved.`);
+  }, [domain, confirmed, toast, t]);
+  const reason = state.loadError ? loadFailureText(state.loadError) : "";
+  /** After the edits of a conflict are dealt with, the keyboard goes on from Save. */
+  const back = (action: () => void) => () => {
+    action();
+    saveRef.current?.focus();
+  };
 
   return (
     <Surface
@@ -382,30 +430,56 @@ export function BlockedAttachments({ name }: { name: string }) {
       description={
         <Trans>
           Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside
-          ZIP archives are checked too. The sender gets the refusal; nothing is delivered.
+          ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or
+          unusual archives, are refused too. The sender gets the refusal; nothing is delivered.
         </Trans>
       }
       padded
     >
+      {/* Live regions, mounted empty and filled later, so what they say is announced. */}
+      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: state.checking ? 2 : 0 }}>
+        {state.checking && (
+          <>
+            <CircularProgress size={16} />
+            <Typography variant="body2">
+              <Trans>Checking what is saved…</Trans>
+            </Typography>
+          </>
+        )}
+      </Box>
+      <Box role="alert" sx={{ mb: state.loadError ? 2 : 0 }}>
+        {state.loadError ? (
+          <Alert
+            severity="error"
+            role="none"
+            action={
+              <Button color="inherit" size="small" onClick={controller.refresh} disabled={state.loading}>
+                <Trans>Try again</Trans>
+              </Button>
+            }
+          >
+            {state.draft ? t`Couldn't check what is saved. ${reason}` : reason}
+          </Alert>
+        ) : null}
+      </Box>
       {state.conflict && (
         <ConflictAlert
           conflict={state.conflict}
-          loaded={state.draft !== null}
           ready={state.draft !== null && !state.saving}
-          onReapply={controller.reapply}
-          onDiscard={controller.discard}
+          onReapply={back(controller.reapply)}
+          onDiscard={back(controller.discard)}
         />
       )}
-      {state.loadError && !state.draft ? (
-        <LoadError error={state.loadError} onRetry={controller.refresh} />
-      ) : !state.draft ? (
-        <Box role="status" aria-label={t`Loading blocked attachment types…`}>
-          <Skeleton height={40} />
-          <Skeleton height={40} />
-          <Skeleton height={40} />
-        </Box>
+      {!state.draft ? (
+        state.loadError ? null : (
+          <Box role="status" aria-label={t`Loading blocked attachment types…`}>
+            <Skeleton height={40} />
+            <Skeleton height={40} />
+            <Skeleton height={40} />
+          </Box>
+        )
       ) : (
-        <AttachmentsForm name={name} state={state} controller={controller} />
+        <AttachmentsForm name={name} state={state} controller={controller} saveRef={saveRef} />
       )}
     </Surface>
   );

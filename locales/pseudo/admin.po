@@ -765,8 +765,12 @@ msgid "Block sender"
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Blocked attachment types of {name} saved."
+msgid "Blocked attachment types of {domain} saved."
 msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "Blocked attachment types of {name} saved."
+#~ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Blocked attachments"
@@ -901,6 +905,10 @@ msgstr ""
 msgid "Checking the DNS records…"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Checking what is saved…"
+msgstr ""
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Checking…"
 msgstr ""
@@ -1032,6 +1040,10 @@ msgstr ""
 msgid "Copy script"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Copy the default list"
+msgstr ""
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Copy the line \"{message}\" of {time}"
 msgstr ""
@@ -1073,6 +1085,15 @@ msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Couldn't check"
+msgstr ""
+
+#. placeholder {0}: loadFailureText(state.loadError)
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "Couldn't check what is saved. {0}"
+#~ msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Couldn't check what is saved. {reason}"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -2396,7 +2417,11 @@ msgid "Mail to any of these addresses arrives in this mailbox."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. The sender gets the refusal; nothing is delivered."
+#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. The sender gets the refusal; nothing is delivered."
+#~ msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
 msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -3346,8 +3371,8 @@ msgid "Reset password"
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Reset to defaults"
-msgstr ""
+#~ msgid "Reset to defaults"
+#~ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Result"
@@ -4694,7 +4719,15 @@ msgid "The server couldn't read the authority's directory. Check the address, an
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved."
+#~ msgid "The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved."
+#~ msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The server didn't answer in time."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The server didn't answer, so your changes may have been saved. The form will show what is stored as soon as the server answers."
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -4711,6 +4744,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The server gets its certificate from the authority below and renews it by itself, well before it expires."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -4995,8 +5032,8 @@ msgstr ""
 #~ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved while you were editing, so your changes were not saved. Your changes were:"
-msgstr ""
+#~ msgid "They saved while you were editing, so your changes were not saved. Your changes were:"
+#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."
@@ -5274,6 +5311,7 @@ msgstr ""
 msgid "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
@@ -5708,6 +5746,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Your changes are kept over the settings saved now. Review them, then save again."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes were not saved: what is stored now doesn't have them. Save them again."
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx

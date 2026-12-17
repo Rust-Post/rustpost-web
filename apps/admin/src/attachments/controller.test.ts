@@ -38,9 +38,12 @@ async function flush() {
 function setup() {
   const calls: Call[] = [];
   let timers: { id: number; callback: () => void }[] = [];
+  /** The time limit of each request, in ms. */
+  const limits: number[] = [];
   let seq = 0;
   const clock: Clock = {
-    setTimeout: (callback) => {
+    setTimeout: (callback, ms) => {
+      limits.push(ms);
       timers.push({ id: ++seq, callback });
       return seq;
     },
@@ -60,7 +63,7 @@ function setup() {
     timers = [];
     for (const timer of due) timer.callback();
   };
-  return { calls, controller, expire, state: () => controller.getState() };
+  return { calls, controller, expire, limits, state: () => controller.getState() };
 }
 
 async function opened(domain = "example.org", first = policy("example.org", 3)) {
@@ -118,7 +121,12 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
     expect(await outcome).toBe("conflict");
-    expect(state().draft).toBeNull();
+    // Not a conflict yet: the edits stay in the form, frozen, until the read decides.
+    expect(state().conflict).toBeNull();
+    expect(state().checking?.mine.custom).toEqual(["exe", "js", "lnk"]);
+    expect(state().draft?.custom).toEqual(["exe", "js", "lnk"]);
+    controller.setEnabled(false);
+    expect(state().draft?.enabled).toBe(true);
     expect(calls[2]!.kind).toBe("get");
     // Another administrator added iso and turned blocking off.
     calls[2]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["exe", "iso", "js"], enabled: false }));
@@ -336,6 +344,59 @@ describe("attachments controller", () => {
     controller.add(Array.from({ length: 500 - DEFAULTS.length }, (_, index) => `x${index}`));
     void controller.save();
     expect(calls[1]!.body?.extensions).toHaveLength(500);
+  });
+
+  it("confirms a save when the read after its 409 shows exactly the edits (review: the false conflict alert)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setBlockEncrypted(true);
+    // Stored, but answered 500; the read after it fails too.
+    const first = controller.save();
+    calls[1]!.reject(new ProblemError(500, { code: "server.error" }));
+    expect(await first).toBe("failed");
+    expect(state().saveFailure?.unknown).toBe(true);
+    calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    expect(state().loadError).not.toBeNull();
+    // Saving again gets a 409: the revision moved with the first save.
+    const second = controller.save();
+    calls[3]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    expect(await second).toBe("conflict");
+    expect(state().conflict).toBeNull();
+    const before = state().confirmed;
+    calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    await flush();
+    expect(state()).toMatchObject({ conflict: null, checking: null, saveFailure: null, loadError: null, confirmed: before + 1 });
+    expect(isDirty(state())).toBe(false);
+  });
+
+  it("treats a 409 with another code as a failure, not a conflict (review #24)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "domain.not_empty" }));
+    expect(await outcome).toBe("failed");
+    expect(state()).toMatchObject({ checking: null, conflict: null, saveFailure: { form: true, unknown: false } });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("gives every request a 30 s time limit (review #32)", async () => {
+    const { controller, limits } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    expect(limits).toEqual([30_000, 30_000]);
+  });
+
+  it("says a lost save was not saved once a read shows the policy without it", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await outcome;
+    expect(state().saveFailure?.unknown).toBe(true);
+    calls[2]!.resolve(policy("example.org", 3));
+    await flush();
+    expect(state().saveFailure).toMatchObject({ unknown: false, form: true });
+    expect(state().confirmed).toBe(0);
   });
 
   it("copies the built-in list into the custom one", async () => {

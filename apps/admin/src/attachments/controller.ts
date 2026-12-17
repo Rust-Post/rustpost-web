@@ -24,9 +24,11 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    does not move `base`, so the save is refused (409) instead of
  *    overwriting a change the administrator has not seen.
  * 4. Unsaved edits are never dropped behind the administrator's back. A read
- *    replaces the draft only while it has no unsaved edits. On 409
- *    `attachments.changed` the edits are kept in `conflict` and the policy is
- *    read again; the form then shows the policy saved now, and the edits stay
+ *    replaces the draft only while it has no unsaved edits. A 409
+ *    `attachments.changed` is not yet a conflict: the edits stay in the form,
+ *    frozen (`checking`), while the policy is read again. If the read shows
+ *    exactly the edits, the save went through (rule 10). Otherwise they move
+ *    to `conflict`, the form shows the policy saved now, and the edits stay
  *    offered until the administrator reapplies or discards them: until then
  *    no save is sent, so a second 409 cannot replace them. They are
  *    reapplied as changes (what was turned on or off, added, removed), on top
@@ -38,18 +40,21 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    policy or the draft. After a failed save whose outcome is unknown (no
  *    answer, time limit, server error), and after a 409, the policy is read
  *    again. A read that shows exactly the draft adopts it (the lost save went
- *    through), and a 409 whose policy is exactly the administrator's edits is
- *    no conflict. A save's failure is about the edits it was sent with: it
- *    is not shown while another save waits, after an edit, or once those
- *    edits are saved. A successful read or save clears a read's failure.
- * 9. A draft without unsaved edits shows the latest saved policy: when edits
- *    are undone, or a read adopts them, the draft and `base` move to the
- *    policy read last.
+ *    through). Until such a read lands, the failure says the outcome is
+ *    unknown; a read without the edits makes it known (not saved). A save's
+ *    failure is about the edits it was sent with: it is not shown while
+ *    another save waits, after an edit, or once those edits are saved. A
+ *    successful read or save clears a read's failure.
  * 7. Every request ends: each has a time limit, and `stop()` or opening
  *    another domain cancels every pending request and timer. After `stop()`
  *    nothing changes and nothing is sent until `open()`.
  * 8. A 422 names the field: an invalid extension or too many go under the
  *    list; anything else is said for the whole form.
+ * 9. A draft without unsaved edits shows the latest saved policy: when edits
+ *    are undone, or a read adopts them, the draft and `base` move to the
+ *    policy read last.
+ * 10. Each save the server holds is confirmed once (`confirmed` counts up):
+ *    by its own answer, or by the read that adopts its edits (rules 4 and 6).
  */
 
 export interface AttachmentsIo {
@@ -85,6 +90,8 @@ export interface SaveFailure {
   list: { code: string; extension: string | null } | null;
   /** Something to say for the whole form. */
   form: boolean;
+  /** No answer or a server error: the edits may be saved, until a read tells (rule 6). */
+  unknown: boolean;
 }
 
 export interface Conflict {
@@ -100,7 +107,7 @@ export interface AttachmentsState {
   saved: AttachmentPolicy | null;
   /** The policy the draft was made from (rule 3). */
   base: AttachmentPolicy | null;
-  /** What the form shows; null until a policy is read (and again after a 409, until it is). */
+  /** What the form shows; null until a policy is read. */
   draft: Draft | null;
   loading: boolean;
   /** The last read failed. */
@@ -109,6 +116,10 @@ export interface AttachmentsState {
   saveFailure: SaveFailure | null;
   /** Edits a save of another administrator made stale (rule 4). */
   conflict: Conflict | null;
+  /** Edits that got a 409, frozen in the form while the read that decides it waits (rule 4). */
+  checking: Conflict | null;
+  /** How many saves were confirmed (rule 10). */
+  confirmed: number;
 }
 
 export type SaveOutcome = "saved" | "conflict" | "invalid" | "failed" | "refused" | "stale";
@@ -124,7 +135,19 @@ export function outcomeUnknown(failure: unknown): boolean {
 }
 
 function empty(domain: string | null): AttachmentsState {
-  return { domain, saved: null, base: null, draft: null, loading: false, loadError: null, saving: false, saveFailure: null, conflict: null };
+  return {
+    domain,
+    saved: null,
+    base: null,
+    draft: null,
+    loading: false,
+    loadError: null,
+    saving: false,
+    saveFailure: null,
+    conflict: null,
+    checking: null,
+    confirmed: 0,
+  };
 }
 
 interface Pending {
@@ -205,9 +228,9 @@ export class AttachmentsController {
   save = async (): Promise<SaveOutcome> => {
     const state = this.#state;
     const { domain, draft, base } = state;
-    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state) || state.conflict) return "refused";
+    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state) || state.conflict || state.checking) return "refused";
     if (!draft.useDefaults && draft.custom.length > ATTACHMENT_LIMITS.maxExtensions) {
-      this.#set({ saveFailure: { error: null, list: { code: "value.range", extension: null }, form: false } });
+      this.#set({ saveFailure: { error: null, list: { code: "value.range", extension: null }, form: false, unknown: false } });
       return "invalid";
     }
     // Its answer would predate the save (rule 5).
@@ -231,7 +254,7 @@ export class AttachmentsController {
     this.#save = null;
     this.#end(pending);
     // No conflict is open: a save is refused meanwhile (rule 4).
-    this.#set({ saved: policy, base: policy, draft: toDraft(policy), saving: false, loadError: null });
+    this.#set({ saved: policy, base: policy, draft: toDraft(policy), saving: false, loadError: null, confirmed: this.#state.confirmed + 1 });
     return "saved";
   };
 
@@ -251,7 +274,7 @@ export class AttachmentsController {
   /** Applies the edits that got a 409 on top of the form (rule 4). */
   reapply = (): void => {
     const { conflict, draft, saved } = this.#state;
-    // No conflict is open while a save waits (rule 4); after stop `#set` changes nothing.
+    // No conflict is open while a save waits or a 409 is checked (rule 4); after stop `#set` changes nothing.
     if (!conflict || !draft || !saved) return;
     this.#set({ draft: applyChanges(draft, changesOf(conflict.from, conflict.mine), saved.defaults), conflict: null });
   };
@@ -263,32 +286,42 @@ export class AttachmentsController {
 
   #edit(change: (draft: Draft) => Draft): void {
     const { draft } = this.#state;
-    // Rule 2: the draft being saved stays as it was sent.
-    if (this.#save || !draft) return;
+    // Rule 2: the draft being saved stays as it was sent; rule 4: so do the edits a 409 is checked for.
+    if (this.#save || this.#state.checking || !draft) return;
     this.#set({ draft: change(draft), saveFailure: null });
   }
 
-  /** A policy read from the server for the current domain (rules 3, 4, 6 and 9). */
+  /** A policy read from the server for the current domain (rules 3, 4, 6, 9 and 10). */
   #adopt(policy: AttachmentPolicy): void {
-    const { draft, conflict } = this.#state;
+    const state = this.#state;
+    const { draft, conflict, checking, saveFailure } = state;
     const fresh = toDraft(policy);
+    const confirmed = state.confirmed + 1;
+    if (checking) {
+      // The read that decides a 409 (rule 4): the edits are in, or they are a conflict.
+      if (sameDraft(fresh, checking.mine)) this.#set({ saved: policy, base: policy, draft: fresh, checking: null, confirmed });
+      else this.#set({ saved: policy, base: policy, draft: fresh, checking: null, conflict: checking });
+      return;
+    }
     // The edits of a conflict are in the policy now: nothing is left to reapply (rule 6).
     const open = conflict && !sameDraft(fresh, conflict.mine) ? conflict : null;
     if (!draft) {
       this.#set({ saved: policy, base: policy, draft: fresh, conflict: open });
     } else if (sameDraft(draft, fresh)) {
-      // The draft is what is saved now: nothing is left to save (rule 6).
-      this.#set({ saved: policy, base: policy, conflict: open });
+      // The draft is what is saved now: a lost save went through (rules 6 and 10).
+      this.#set({ saved: policy, base: policy, conflict: open, confirmed: isDirty(state) ? confirmed : state.confirmed });
     } else {
       // Edits keep their base (rule 3); a draft without edits follows the read (rule 9, in `settle`).
-      this.#set({ saved: policy, conflict: open });
+      // A save whose outcome was unknown did not go through (rule 6).
+      const known = saveFailure?.unknown ? { ...saveFailure, unknown: false } : saveFailure;
+      this.#set({ saved: policy, conflict: open, saveFailure: known });
     }
   }
 
   #failed(failure: unknown, edits: Conflict, body: UpdateAttachmentPolicy, cancelledRead: boolean): SaveOutcome {
     if (failure instanceof ProblemError && failure.status === 409 && failure.code === "attachments.changed") {
-      // The form waits for the policy saved now (rule 4).
-      this.#set({ saving: false, draft: null, conflict: edits });
+      // Not yet a conflict: the read decides it (rule 4).
+      this.#set({ saving: false, checking: edits });
       this.refresh();
       return "conflict";
     }
@@ -297,8 +330,9 @@ export class AttachmentsController {
       if (cancelledRead) this.refresh();
       return "invalid";
     }
-    this.#set({ saving: false, saveFailure: { error: failure, list: null, form: true } });
-    if (outcomeUnknown(failure) || cancelledRead) this.refresh();
+    const unknown = outcomeUnknown(failure);
+    this.#set({ saving: false, saveFailure: { error: failure, list: null, form: true, unknown } });
+    if (unknown || cancelledRead) this.refresh();
     return "failed";
   }
 
@@ -370,5 +404,5 @@ function invalidFailure(failure: ProblemError, body: UpdateAttachmentPolicy): Sa
     const index = match[1] === undefined ? null : Number(match[1]);
     list ??= { code: entry.code, extension: index === null ? null : (body.extensions[index] ?? null) };
   }
-  return { error: failure, list, form: form || list === null };
+  return { error: failure, list, form: form || list === null, unknown: false };
 }
