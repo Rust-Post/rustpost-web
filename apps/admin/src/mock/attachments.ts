@@ -1,0 +1,110 @@
+import { ATTACHMENT_LIMITS, normalizeExtension, validExtension, type AttachmentPolicy } from "../api/attachments.ts";
+import type { FieldError } from "../api/types.ts";
+import type { Answer } from "./antispam.ts";
+
+/**
+ * The blocked attachment types of each domain (server docs/attachments.md
+ * section 6), in memory. acme.example has a custom list and refuses
+ * password-protected archives; the other domains use the defaults.
+ */
+
+type Json = Record<string, unknown>;
+
+/** `rp_mime::attachments::DEFAULT_BLOCKED` (docs/attachments.md section 2). */
+export const DEFAULT_BLOCKED = [
+  "ade", "adp", "apk", "appref-ms", "application", "appx", "appxbundle", "bat", "cab", "chm", "cmd", "com", "cpl",
+  "diagcab", "diagcfg", "diagpack", "dll", "dmg", "ex_", "exe", "gadget", "hta", "img", "inf", "ins", "iso", "isp", "jar",
+  "jnlp", "js", "jse", "lib", "lnk", "mde", "mjs", "msc", "msi", "msix", "msixbundle", "msp", "mst", "nsh", "pif", "ps1",
+  "psm1", "reg", "scf", "scr", "sct", "settingcontent-ms", "shb", "sys", "url", "vb", "vbe", "vbs", "vhd", "vhdx", "vxd",
+  "wsc", "wsf", "wsh", "xll",
+].sort();
+
+interface Stored {
+  enabled: boolean;
+  /** null: the built-in list. */
+  extensions: string[] | null;
+  blockEncrypted: boolean;
+  revision: number;
+  updatedAt: number;
+}
+
+export class MockAttachments {
+  #now: () => number;
+  #policies = new Map<string, Stored>();
+
+  constructor(now: () => number) {
+    this.#now = now;
+    this.#policies.set("acme.example", {
+      enabled: true,
+      extensions: ["bat", "cmd", "exe", "js", "lnk", "msi", "ps1", "scr", "vbs"],
+      blockEncrypted: true,
+      revision: 2,
+      updatedAt: Math.floor(now() / 1000) - 12 * 86_400,
+    });
+  }
+
+  policy(domain: string): AttachmentPolicy {
+    const stored = this.#policies.get(domain);
+    return {
+      domain,
+      enabled: stored?.enabled ?? true,
+      useDefaults: !stored || stored.extensions === null,
+      extensions: stored?.extensions ? [...stored.extensions] : [...DEFAULT_BLOCKED],
+      blockEncrypted: stored?.blockEncrypted ?? false,
+      defaults: [...DEFAULT_BLOCKED],
+      revision: stored?.revision ?? 0,
+      updatedAt: stored?.updatedAt ?? null,
+    };
+  }
+
+  /** Test helper: another administrator saves this policy. */
+  changeAs(domain: string, change: { enabled?: boolean; extensions?: string[] | null; blockEncrypted?: boolean }): AttachmentPolicy {
+    const current = this.policy(domain);
+    this.#policies.set(domain, {
+      enabled: change.enabled ?? current.enabled,
+      extensions: change.extensions === undefined ? (current.useDefaults ? null : current.extensions) : change.extensions && [...new Set(change.extensions)].sort(),
+      blockEncrypted: change.blockEncrypted ?? current.blockEncrypted,
+      revision: current.revision + 1,
+      updatedAt: Math.floor(this.#now() / 1000),
+    });
+    return this.policy(domain);
+  }
+
+  /** Deleting a domain deletes its policy (rule 11). */
+  forget(domain: string): void {
+    this.#policies.delete(domain);
+  }
+
+  /** `GET` and `PUT .../domains/{name}/attachments`; the caller checks roles. */
+  handle(method: string, domain: string, body: Json): Answer {
+    if (method === "GET") return { status: 200, body: this.policy(domain) };
+    if (method !== "PUT") return { status: 404 };
+    const errors: FieldError[] = [];
+    for (const field of ["enabled", "useDefaults", "blockEncrypted"] as const) {
+      if (typeof body[field] !== "boolean") errors.push({ field, code: "value.invalid" });
+    }
+    const revision = body.expectedRevision;
+    if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) errors.push({ field: "expectedRevision", code: "value.invalid" });
+    const raw = body.extensions;
+    let extensions: string[] = [];
+    if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string")) {
+      errors.push({ field: "extensions", code: "value.invalid" });
+    } else if (body.useDefaults !== true) {
+      const bad = (raw as string[]).findIndex((entry) => !validExtension(normalizeExtension(entry)));
+      extensions = [...new Set((raw as string[]).map(normalizeExtension))].sort();
+      if (bad >= 0) errors.push({ field: `extensions[${bad}]`, code: "extension.invalid" });
+      else if (extensions.length > ATTACHMENT_LIMITS.maxExtensions) errors.push({ field: "extensions", code: "value.range" });
+    }
+    if (errors.length > 0) return { status: 422, errors };
+    const current = this.policy(domain);
+    if (revision !== current.revision) return { status: 409, code: "attachments.changed" };
+    this.#policies.set(domain, {
+      enabled: body.enabled as boolean,
+      extensions: body.useDefaults ? null : extensions,
+      blockEncrypted: body.blockEncrypted as boolean,
+      revision: current.revision + 1,
+      updatedAt: Math.floor(this.#now() / 1000),
+    });
+    return { status: 200, body: this.policy(domain) };
+  }
+}

@@ -10,6 +10,7 @@ import {
   type MockUser,
 } from "./data.ts";
 import { MockAntispam } from "./antispam.ts";
+import { MockAttachments } from "./attachments.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
@@ -86,6 +87,7 @@ export class MockAdminServer {
   #antispam: MockAntispam;
   #tracking: MockTracking;
   #sieve: MockSieve;
+  #attachments: MockAttachments;
   #setup = new MockSetup();
   #tls: MockTls;
 
@@ -93,6 +95,7 @@ export class MockAdminServer {
     this.#options = options;
     this.#antispam = new MockAntispam(() => this.#now());
     this.#sieve = new MockSieve(() => this.#now());
+    this.#attachments = new MockAttachments(() => this.#now());
     this.#users = buildUsers(this.#now());
     this.#aliases = buildAliases(this.#users);
     this.#session = options.storage?.getItem(SESSION_KEY) ?? null;
@@ -116,6 +119,11 @@ export class MockAdminServer {
   /** Mail filters, with their test helpers. */
   get sieve(): MockSieve {
     return this.#sieve;
+  }
+
+  /** Blocked attachment types, with their test helpers. */
+  get attachments(): MockAttachments {
+    return this.#attachments;
   }
 
   /** The first-run setup API, as a server in setup mode answers it. */
@@ -234,6 +242,14 @@ export class MockAdminServer {
         if (method !== "GET" && !actor.serverAdmin) return this.#forbidden();
         return this.#answer(this.#sieve.handleDomain(method, target.name, body));
       }
+      if (key && sub === "attachments") {
+        // Server admins and the domain's own admins read and change it (docs/attachments.md rule 10).
+        const target = this.#domain(key);
+        if (!target) return problem(404, "not_found", "Unknown domain");
+        if (segments.length > 3) return problem(404, "not_found", "Not found");
+        if (!actor.manages(target.name)) return this.#forbidden();
+        return this.#answer(this.#attachments.handle(method, target.name, body));
+      }
       if (key && (sub === "dns" || sub === "dkim")) {
         const target = this.#domain(key);
         if (!target) return problem(404, "not_found", "Unknown domain");
@@ -307,9 +323,10 @@ export class MockAdminServer {
     return problem(404, "not_found", "Not found");
   }
 
-  #answer(answer: { status: number; body?: unknown; errors?: FieldError[] }): Response {
+  #answer(answer: { status: number; body?: unknown; errors?: FieldError[]; code?: string }): Response {
     if (answer.errors) return invalid(answer.errors);
     if (answer.status === 404) return problem(404, "not_found", "Not found");
+    if (answer.code) return problem(answer.status, answer.code, answer.code);
     return answer.status === 204 ? noContent() : json(answer.body, answer.status);
   }
 
@@ -470,6 +487,7 @@ export class MockAdminServer {
     }
     this.#domains = this.#domains.filter((candidate) => candidate !== domain);
     this.#dns.forget(domain.name);
+    this.#attachments.forget(domain.name);
     return noContent();
   }
 
