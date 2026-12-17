@@ -354,15 +354,66 @@ describe("DraftController", () => {
       controller.update({ html: '<p>x<img src="blob:x/chart" data-cid="chart@rustpost"></p>' });
       await uploaded();
       expect(controller.unfinished()).toBe("tooLarge");
-      // The person deletes the image from the body: it no longer holds the message back.
+      expect(controller.getState().waiting).toBe(1);
+      // The person deletes the image from the body: it no longer holds the message back, nor waits.
       controller.update({ html: "<p>x</p>" });
       expect(controller.unfinished()).toBeNull();
+      expect(controller.getState().waiting).toBe(0);
       const [b] = controller.addFiles([bytes(5, "b")]);
       expect(b).toMatchObject({ error: "overTotal" });
       controller.removeAttachment(controller.getState().attachments[0]!.key);
       const state = () => controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}`);
       expect(state()).toEqual(["chart.png:overTotal", "b:uploading"]);
       await uploaded();
+    });
+
+    it("lets a waiting file in when a forwarded part turns out smaller than it said", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 8, bytes: Promise.resolve(new Blob([new Uint8Array(3)])) }]);
+      const [later] = controller.addFiles([bytes(5, "later")]);
+      expect(later).toMatchObject({ error: "overTotal" });
+      await uploaded();
+      expect(controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}:${part.size}`)).toEqual(["fwd.pdf:ready:3", "later:ready:5"]);
+      expect(controller.getState().attachedBytes).toBe(8);
+    });
+
+    it("holds the message back, and shows the real total, when a forwarded part turns out larger than it said", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.update({ to: [recipient({ name: null, email: "a@example.org" })], subject: "x" });
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 4, bytes: Promise.resolve(new Blob([new Uint8Array(9)])) }]);
+      controller.addFiles([bytes(5, "later")]);
+      await uploaded();
+      expect(controller.getState().attachedBytes).toBe(14);
+      expect(controller.unfinished()).toBe("tooLarge");
+    });
+
+    it("saves parts that come exactly to the limit", async () => {
+      const { controller, client, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.addFiles([bytes(10)]);
+      await uploaded();
+      const call = vi.spyOn(client, "call");
+      expect(await controller.save()).toBe(true);
+      expect(call).toHaveBeenCalledWith("Email/set", expect.objectContaining({ create: expect.anything() }));
+    });
+
+    it("counts the parts a draft is opened with", () => {
+      const { client, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers },
+        { identityId: "I1", html: "<p></p>", attachments: [{ key: "k1", name: "a.pdf", type: "application/pdf", size: 7, status: "ready", loaded: 7, inline: false, blobId: "B1" }] },
+      );
+      expect(controller.getState().attachedBytes).toBe(7);
+    });
+
+    it("keeps the room of pasted images that fit for them, before the editor puts them into the body", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const png = (size: number, name: string) => ({ blob: new Blob([new Uint8Array(size)], { type: "image/png" }), name, type: "image/png" });
+      const [first, second] = controller.addFiles([png(5, "first.png"), png(6, "second.png")], true);
+      expect(second).toMatchObject({ error: "overTotal", inline: false });
+      controller.update({ html: `<p><img src="${first!.previewUrl}" data-cid="${first!.cid}"></p>` });
+      await uploaded();
+      expect(controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}`)).toEqual(["first.png:ready", "second.png:overTotal"]);
+      expect(controller.getState().attachedBytes).toBe(5);
     });
 
     it("does not upload a part whose bytes arrive after it was removed", async () => {
@@ -711,6 +762,38 @@ describe("DraftController", () => {
       controller.setSecurity({ encrypt: true });
       expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
       expect(controller.getState().attachedBytes).toBe(4);
+    });
+
+    it("lets a failed file kept here in again with Encrypt only if there is room (rule 10)", async () => {
+      const { client, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, maxAttachmentsBytes: 10, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p>Plan</p>", encrypt: true },
+      );
+      controller.addFiles([{ blob: new Blob([new Uint8Array(6)]), name: "kept.bin", type: "application/octet-stream" }]);
+      const upload = vi.spyOn(client, "upload").mockRejectedValueOnce(new TypeError("network"));
+      controller.setSecurity({ encrypt: false });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed" }));
+      upload.mockRestore();
+      controller.addFiles([{ blob: new Blob([new Uint8Array(6)]), name: "second.bin", type: "application/octet-stream" }]);
+      await vi.waitFor(() => expect(controller.getState().attachments[1]).toMatchObject({ status: "ready" }));
+      controller.setSecurity({ encrypt: true });
+      expect(controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}`)).toEqual(["kept.bin:overTotal", "second.bin:ready"]);
+      expect(controller.getState().attachedBytes).toBe(6);
+      // Room again: it comes in, kept here.
+      controller.removeAttachment(controller.getState().attachments[1]!.key);
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+    });
+
+    it("counts a forwarded part kept here for an encrypted message at the size of its bytes", async () => {
+      const { client, clock } = setup();
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p>Plan</p>", encrypt: true },
+      );
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 8, bytes: Promise.resolve(new Blob([new Uint8Array(3)])) }]);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "ready", size: 3 }));
+      expect(controller.getState().attachedBytes).toBe(3);
     });
 
     it("uploads a part that arrives after Encrypt was turned off", async () => {

@@ -300,6 +300,8 @@ async function run(seed: number, stats: Record<string, number>) {
     files = ["carried.pdf"];
     images = [{ cid: "carried@rustpost", src: "blob:x/carried" }];
   }
+  /** What forwarded parts said they were: one can turn out larger, or smaller, when its bytes arrive. */
+  const announced = new Map<string, number>();
   const original = reopened ? world.store(content()) : null;
   // A message that was sent can be put back into Drafts; others were sent too.
   world.submitted("D99");
@@ -322,7 +324,13 @@ async function run(seed: number, stats: Record<string, number>) {
   if (reopened || forwarded) {
     // A forwarded message can carry more than one message may hold; a reopened draft cannot.
     const sizes = forwarded && !calm && rng.chance(0.5) ? [45_000_000, 45_000_000] : [1, 1];
-    const bytes = (name: string, size: number) => world.request(`download ${name}`, () => (size === 1 ? new Blob(["x"]) : fakeBlob(size)));
+    // The size a part says is not always the size of its bytes.
+    const actual = (size: number) => (size === 1 ? 1 : size + rng.pick([0, 0, -20_000_000, 20_000_000]));
+    const bytes = (name: string, size: number) => {
+      const real = actual(size);
+      return world.request(`download ${name}`, () => (real === 1 ? new Blob(["x"]) : fakeBlob(real)));
+    };
+    announced.set("carried.pdf", sizes[0]!).set("carried.png", sizes[1]!);
     controller.addPending([
       { name: "carried.pdf", type: "application/pdf", size: sizes[0]!, bytes: bytes("carried.pdf", sizes[0]!) },
       { name: "carried.png", type: "image/png", size: sizes[1]!, inline: true, cid: "carried@rustpost", previewUrl: "blob:x/carried", bytes: bytes("carried.png", sizes[1]!) },
@@ -345,7 +353,7 @@ async function run(seed: number, stats: Record<string, number>) {
   /** The parts that came in at some point, and the ones that waited, as of the last check. */
   const cameIn = new Set<string>();
   let waiting = new Set<string>();
-  /** The parts may be over the limit: the person brought an image back, or turned Encrypt on, which takes failed files kept here. */
+  /** The parts may be over the limit: the person brought an image back. */
   let overAllowed = false;
   /** Whether a part goes out with the message as the person sees it: a file, or an image in the body. */
   const goesOut = (part: DraftAttachment) => !part.inline || images.some(({ cid }) => cid === part.cid);
@@ -480,9 +488,13 @@ async function run(seed: number, stats: Record<string, number>) {
     // The total the composer shows is the one worked out here.
     // Once it is over (discarded, sent), the controller's state stays as it was.
     if (!discarded && !gone && controller.getState().attachedBytes !== counted()) failures.push(`the composer shows ${controller.getState().attachedBytes} bytes of parts, they add up to ${counted()}`);
-    // Nothing comes in that there is no room for; only bringing an image back or Encrypt can take the parts over.
+    // Nothing comes in that there is no room for. Only bringing an image back, or a part larger than it said
+    // (by as much as it grew), can take the parts over.
+    const grown = list()
+      .filter((part) => part.status !== "error" && goesOut(part) && part.size > (announced.get(part.name) ?? part.size))
+      .reduce((sum, part) => sum + part.size - announced.get(part.name)!, 0);
     if (counted() <= LIMIT) overAllowed = false;
-    else if (!overAllowed) failures.push(`the parts add up to ${counted()} bytes`);
+    else if (!overAllowed && counted() - grown > LIMIT) failures.push(`the parts add up to ${counted()} bytes`);
     // A part that waits and goes out holds the message back.
     if (list().some((part) => part.error === "overTotal" && goesOut(part)) && controller.unfinished() === null) failures.push("a part waits and nothing holds the message back");
     if (counted() > LIMIT) stats.heldBack = (stats.heldBack ?? 0) + 1;
@@ -501,7 +513,7 @@ async function run(seed: number, stats: Record<string, number>) {
     ["remove attachment", () => list().length > 0 && remove(rng.pick(list()), true)],
     ["sign", () => ((touched = true), controller.setSecurity({ sign: !controller.getState().sign }))],
     ["default security", () => controller.setSecurity({ sign: true }, true)],
-    ["encrypt", () => ((touched = true), (overAllowed = true), controller.setSecurity({ encrypt: !controller.getState().encrypt }))],
+    ["encrypt", () => ((touched = true), controller.setSecurity({ encrypt: !controller.getState().encrypt }))],
     ["close", close],
     ["close", close],
     ["send", send],

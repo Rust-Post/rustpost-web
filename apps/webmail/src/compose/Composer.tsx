@@ -406,6 +406,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             attachments={state.attachments}
             maxBytes={controller.maxUploadBytes}
             totalBytes={state.attachedBytes}
+            waiting={state.waiting}
             maxTotalBytes={controller.maxAttachmentsBytes}
             onRemove={removeAttachment}
           />

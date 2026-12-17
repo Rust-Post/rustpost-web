@@ -53,6 +53,8 @@ export interface DraftState extends DraftFields {
   notice: Notice | null;
   /** What the parts that go out add up to (rule 10), for the composer to show. */
   attachedBytes: number;
+  /** How many parts that would go out wait for room (rule 10). */
+  waiting: number;
 }
 
 export type SendProblem = "noRecipients" | "invalidRecipients" | "uploading" | "attachmentFailed" | "tooLarge" | "noIdentity" | "noDrafts" | "alreadySent";
@@ -245,7 +247,8 @@ export function newContentId(): string {
  *    that came in never goes back to waiting. While one waits, the message is
  *    not sent or closed, and says why; the draft is saved without it. Should
  *    the parts get over the limit all the same (an image brought back into the
- *    body), it is not sent, saved or closed either.
+ *    body, a forwarded part larger than it said), it is not sent, saved or
+ *    closed either.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -298,6 +301,7 @@ export class DraftController {
       sending: false,
       notice: null,
       attachedBytes: attachedBytes(initial.attachments ?? [], shownCids(initial.html ?? "")),
+      waiting: 0,
     };
     this.#reopened = initial.draftId ?? null;
     if (initial.draftId) this.#stored.set(initial.draftId, new Set());
@@ -313,6 +317,9 @@ export class DraftController {
   #set(patch: Partial<DraftState>) {
     if (this.#disposed) return;
     this.#state = { ...this.#state, ...patch };
+    // Rule 10 is decided after every change of what goes out: the parts (added, removed, failed, a new size) or
+    // the body that shows images. Here, so that no path can leave it out.
+    if ((patch.attachments !== undefined || patch.html !== undefined) && !this.#deciding) this.#reconcile();
     for (const listener of this.#listeners) listener();
   }
 
@@ -320,8 +327,6 @@ export class DraftController {
   update(fields: Partial<DraftFields>): void {
     this.#version++;
     this.#set({ ...fields, dirty: true });
-    // An image taken out of the body or put back changes what goes out (rule 10).
-    if (fields.html !== undefined && this.#state.attachments.length > 0) this.#reconcile();
     this.#schedule();
   }
 
@@ -369,9 +374,12 @@ export class DraftController {
     if (byDefault && this.#version === 0) this.#set(patch);
     else this.update(patch);
     if (this.#keepsLocal()) {
-      // Their upload failed, but nothing has to be uploaded any more.
+      // Their upload failed, but nothing has to be uploaded any more: they come in again like waiting files,
+      // if there is room (rule 10). Counted again as they were, they could take the parts over the limit.
       for (const attachment of this.#state.attachments) {
-        if (attachment.local && attachment.status === "error") this.#patchAttachment(attachment.key, { status: "ready", error: undefined });
+        if (!attachment.local || attachment.status !== "error") continue;
+        this.#waiting.set(attachment.key, attachment.local);
+        this.#patchAttachment(attachment.key, { error: "overTotal" });
       }
     }
     if (wasEncrypted && patch.encrypt === false) {
@@ -382,7 +390,6 @@ export class DraftController {
         }
       }
     }
-    this.#reconcile();
   }
 
   /** Bytes of an attachment for a protected message: kept here, or downloaded. */
@@ -989,12 +996,20 @@ export class DraftController {
       const image = inline ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {};
       return keep ? { ...base, status: "ready", loaded: blob.size, inline, local: blob, ...image } : { ...base, status: "uploading", inline, ...image };
     });
-    this.#set({ attachments: [...this.#state.attachments, ...added] });
     added.forEach((attachment, index) => {
-      if (attachment.status === "uploading") void this.#upload(attachment.key, files[index]!.blob);
       if (attachment.error === "overTotal") this.#waiting.set(attachment.key, files[index]!.blob);
     });
-    // Nothing waiting can fit now that did not before: only the total changes.
+    // Decided above. The editor puts the images into the body right after: deciding again before that would
+    // give their room away. Nothing waiting can fit now that did not before, so only the total changes.
+    this.#deciding = true;
+    try {
+      this.#set({ attachments: [...this.#state.attachments, ...added] });
+    } finally {
+      this.#deciding = false;
+    }
+    added.forEach((attachment, index) => {
+      if (attachment.status === "uploading") void this.#upload(attachment.key, files[index]!.blob);
+    });
     this.#recount();
     if (added.length > 0) this.update({});
     return added;
@@ -1011,44 +1026,53 @@ export class DraftController {
       // A waiting image stays in the body: removing its part takes it out (rule 3).
       return { key: nextKey(), name: entry.name, type: entry.type, size: entry.size, status: "error", error, loaded: 0, inline: Boolean(entry.inline), cid: entry.cid, previewUrl: entry.previewUrl };
     });
-    this.#set({ attachments: [...this.#state.attachments, ...added] });
-    const stored = this.#stored.get(this.#state.draftId ?? "");
-    for (const attachment of added) stored?.add(attachment.key);
     added.forEach((attachment, index) => {
       const bytes = entries[index]!.bytes;
       // Fetched already, whether or not the part comes in: whatever comes of it is read only if it does.
       bytes.catch(() => {});
       if (attachment.error === "overTotal") this.#waiting.set(attachment.key, bytes);
     });
-    this.#reconcile();
+    const stored = this.#stored.get(this.#state.draftId ?? "");
+    for (const attachment of added) stored?.add(attachment.key);
+    // Listed, and let in as far as there is room.
+    this.#set({ attachments: [...this.#state.attachments, ...added] });
   }
 
   /**
-   * Rule 10 in one place, after anything that changes what goes out: the
-   * waiting parts that go out and fit come in, in the order they were added,
-   * and the total is kept in the state. A part that came in stays in.
+   * Rule 10 in one place, run by `#set` after every change of what goes out:
+   * the waiting parts that go out and fit come in, in the order they were
+   * added, and the total is kept in the state. A part that came in stays in.
    */
   #reconcile() {
-    if (this.#disposed) return;
-    const shown = shownCids(this.#state.html);
-    let held = attachedBytes(this.#state.attachments, shown);
-    for (const attachment of this.#state.attachments) {
-      const bytes = this.#waiting.get(attachment.key);
-      if (!bytes) continue;
-      // An image out of the body does not go out: it waits until it is back.
-      if (attachment.inline && !shown.has(attachment.cid ?? "")) continue;
-      if (held + attachment.size > this.maxAttachmentsBytes) continue;
-      held += attachment.size;
-      this.#waiting.delete(attachment.key);
-      this.#patchAttachment(attachment.key, { status: "uploading", error: undefined });
-      this.#carry(attachment.key, bytes);
+    this.#deciding = true;
+    try {
+      const shown = shownCids(this.#state.html);
+      let held = attachedBytes(this.#state.attachments, shown);
+      for (const attachment of this.#state.attachments) {
+        const bytes = this.#waiting.get(attachment.key);
+        if (!bytes) continue;
+        // An image out of the body does not go out: it waits until it is back.
+        if (attachment.inline && !shown.has(attachment.cid ?? "")) continue;
+        if (held + attachment.size > this.maxAttachmentsBytes) continue;
+        held += attachment.size;
+        this.#waiting.delete(attachment.key);
+        this.#patchAttachment(attachment.key, { status: "uploading", error: undefined });
+        this.#carry(attachment.key, bytes);
+      }
+      this.#recount(shown);
+    } finally {
+      this.#deciding = false;
     }
-    this.#recount(shown);
   }
 
+  /** While rule 10 is being decided: the changes it makes do not decide it again. */
+  #deciding = false;
+
   #recount(shown = shownCids(this.#state.html)) {
-    const total = attachedBytes(this.#state.attachments, shown);
-    if (total !== this.#state.attachedBytes) this.#set({ attachedBytes: total });
+    const parts = this.#state.attachments;
+    const total = attachedBytes(parts, shown);
+    const waiting = parts.filter((attachment) => attachment.error === "overTotal" && (!attachment.inline || shown.has(attachment.cid ?? ""))).length;
+    if (total !== this.#state.attachedBytes || waiting !== this.#state.waiting) this.#set({ attachedBytes: total, waiting });
   }
 
   /** Uploads a part that came in once its bytes are here, or keeps them here for an encrypted message. */
@@ -1056,7 +1080,7 @@ export class DraftController {
     const deliver = (blob: Blob) => {
       if (this.#disposed || !this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
       // Encrypt may have changed since: where the bytes go is decided now.
-      if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size });
+      if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size });
       else void this.#upload(key, blob);
     };
     if (bytes instanceof Blob) return deliver(bytes);
@@ -1066,7 +1090,6 @@ export class DraftController {
   /** A part that failed no longer counts: its room may let a waiting one in. */
   #failed(key: string, error: "tooLarge" | "failed") {
     this.#patchAttachment(key, { status: "error", error });
-    this.#reconcile();
   }
 
   /** Encrypted messages carry their attachments inside, so the bytes stay here. */
@@ -1114,16 +1137,15 @@ export class DraftController {
     this.#uploads.get(key)?.abort();
     const attachment = this.#state.attachments.find((candidate) => candidate.key === key);
     if (attachment?.previewUrl && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(attachment.previewUrl);
-    this.#set({ attachments: this.#state.attachments.filter((candidate) => candidate.key !== key) });
+    // Its bytes are let go of (a forwarded part's are in memory) before the parts change.
     this.#waiting.delete(key);
-    this.#reconcile();
+    this.#set({ attachments: this.#state.attachments.filter((candidate) => candidate.key !== key) });
     this.update({});
   }
 
   dispose(): void {
     this.#cancelTimer();
     for (const upload of this.#uploads.values()) upload.abort();
-    this.#waiting.clear();
     this.#disposed = true;
   }
 

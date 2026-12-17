@@ -222,8 +222,8 @@ msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr "{count, plural, one {{text}, once} other {{text}, # times}}"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
-msgid "{count, plural, one {# attachment} other {# attachments}}"
-msgstr "{count, plural, one {# attachment} other {# attachments}}"
+#~ msgid "{count, plural, one {# attachment} other {# attachments}}"
+#~ msgstr "{count, plural, one {# attachment} other {# attachments}}"
 
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
@@ -531,8 +531,12 @@ msgid "{title} moved to {day}, {time}"
 msgstr "{title} moved to {day}, {time}"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
-msgid "{total} of {totalLimit}"
-msgstr "{total} of {totalLimit}"
+#~ msgid "{total} of {totalLimit}"
+#~ msgstr "{total} of {totalLimit}"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{total} of {totalLimit} per message"
+msgstr "{total} of {totalLimit} per message"
 
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{unknown, plural, one {# has no information} other {# have no information}}"

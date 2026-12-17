@@ -70,8 +70,8 @@ for (const layout of cases) {
     // Send is in view, whole.
     expect(send.y).toBeGreaterThanOrEqual(viewport.top);
     expect(send.y + send.height).toBeLessThanOrEqual(viewport.bottom + 1);
-    // So is the title row: the composer does not scroll it away.
-    const title = await box(root.getByRole("button", { name: /Close|Discard/ }).first());
+    // So is the title: the composer does not scroll it away.
+    const title = await box(root.getByRole("heading", { level: 2 }));
     expect(title.y).toBeGreaterThanOrEqual(viewport.top - 1);
   });
 }
