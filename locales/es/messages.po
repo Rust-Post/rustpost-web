@@ -285,6 +285,10 @@ msgstr "{count, plural, one {¿Enviar una invitación a # asistente?} other {¿E
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr "{count, plural, one {¿Enviar una actualización a # asistente?} other {¿Enviar una actualización a # asistentes?}}"
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{count} attachments, {total} of {totalLimit}"
+msgstr "{count} adjuntos, {total} de {totalLimit}"
+
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "{count} recipients have no encryption key: {list}"
 msgstr "{count} destinatarios no tienen clave de cifrado: {list}"
@@ -4215,6 +4219,10 @@ msgstr "Fuera de la oficina"
 msgid "Outlook and Apple Mail then show only “[...]” as the subject."
 msgstr "Outlook y Apple Mail mostrarán entonces solo «[...]» como asunto."
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Over the {totalLimit} limit per message"
+msgstr "Supera el límite de {totalLimit} por mensaje"
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Pager"
@@ -5645,6 +5653,10 @@ msgstr "La aprobación fue para <0>{0}</0>, pero tienes la sesión iniciada como
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr "La aprobación fue para otra cuenta distinta de <0>{0}</0>, con la que tienes la sesión iniciada. La lista de abajo es solo de esta cuenta: para ver si la aplicación tiene acceso, inicia sesión con la cuenta que la aprobó."
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The attachments add up to more than {limit}. Remove some of them."
+msgstr "Los adjuntos suman más de {limit}. Quita algunos."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr "Se eliminan el calendario y todos sus eventos, aquí y en tus dispositivos. No se avisa a nadie."
@@ -5723,6 +5735,10 @@ msgstr "No se pudo guardar el borrador: un adjunto ya no está disponible."
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
 msgstr "No se pudo guardar el borrador: un borrador cifrado necesita tu propia clave. Desactiva Cifrar o añade una clave."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: the attachments are over the size limit. Remove some of them."
+msgstr "No se pudo guardar el borrador: los adjuntos superan el límite de tamaño. Quita algunos."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: the From address is not yours."

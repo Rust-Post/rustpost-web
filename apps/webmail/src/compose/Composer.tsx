@@ -20,6 +20,7 @@ import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { fileSize } from "../mail/format.ts";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
 import { draftErrorMessage, sendErrorMessage, sendRequestErrorMessage } from "../mail/errors.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
@@ -93,6 +94,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return t`Wait until the attachments finish uploading.`;
       case "attachmentFailed":
         return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
+      case "tooLarge": {
+        const limit = fileSize(controller.maxAttachmentsBytes, intlLocale(locale));
+        return t`The attachments add up to more than ${limit}. Remove some of them.`;
+      }
       case "alreadySent":
         return t`This message was already sent, without your last changes. To send it again with them, press Send.`;
       case "noIdentity":
@@ -114,7 +119,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     security.handleProblem(state.notice.crypto);
   });
   // What an upload caused is over when the upload is.
-  const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" ? controller.unfinished() !== problem.kind : false;
+  const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" || problem?.kind === "tooLarge" ? controller.unfinished() !== problem.kind : false;
   useEffect(() => {
     // For good: the next upload does not bring it back.
     if (overtaken) controller.setNotice(null);
@@ -391,7 +396,13 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
               onFiles={addFiles}
             />
           </Box>
-          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={removeAttachment} />
+          <AttachmentList
+            attachments={state.attachments}
+            maxBytes={controller.maxUploadBytes}
+            totalBytes={controller.attachedBytes()}
+            maxTotalBytes={controller.maxAttachmentsBytes}
+            onRemove={removeAttachment}
+          />
           {security.notes}
           {problem && !overtaken && (
             <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1 }}>
@@ -421,9 +432,12 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
                 event.target.value = "";
               }}
             />
-            <Typography role="status" aria-live="polite" variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
-              {savedText}
-            </Typography>
+            {/* Cut short in a narrow composer: the whole of an error is in its tooltip. */}
+            <Tooltip title={state.saveStatus === "error" ? savedText : ""}>
+              <Typography role="status" aria-live="polite" variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
+                {savedText}
+              </Typography>
+            </Tooltip>
             <Tooltip title={busy ? "" : t`Discard draft`}>
               <IconButton aria-label={t`Discard draft`} disabled={busy} onClick={() => ((!state.dirty || controller.isEmpty()) && !state.draftId ? discard() : setConfirm("discard"))}>
                 <DeleteOutlineIcon />

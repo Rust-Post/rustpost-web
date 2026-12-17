@@ -18,7 +18,7 @@ import { useToast } from "../shell/toasts.tsx";
 import { AddressBook, ContactsSource, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
-import { DEFAULT_MAX_UPLOAD, DraftController, newContentId, type DraftAttachment, type DraftFields } from "./draft.ts";
+import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, newContentId, type DraftAttachment, type DraftFields } from "./draft.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { shownCids } from "./html.ts";
 import { ComposeSessions, type Session } from "./sessions.ts";
@@ -92,6 +92,11 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       },
       maxUploadBytes:
         Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
+      maxAttachmentsBytes:
+        Number(
+          (store.session?.accounts[store.accountId]?.accountCapabilities["urn:ietf:params:jmap:mail"] as { maxSizeAttachmentsPerEmail?: number } | undefined)
+            ?.maxSizeAttachmentsPerEmail,
+        ) || DEFAULT_MAX_ATTACHMENTS,
       onSaved: () => store.touched(),
       onNotMoved: () => toast(t`The message was sent, but it is still in Drafts.`, { lasting: true }),
       refreshFolders: (signal: AbortSignal) => store.reloadMailboxes(signal),

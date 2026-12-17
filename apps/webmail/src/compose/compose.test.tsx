@@ -431,6 +431,26 @@ describe("composer", () => {
     expect(tiles()).toEqual(["plan.pdf", "map.pdf"]);
   });
 
+  it("refuses a file over the limit of the whole message where it is listed, and keeps the list from covering the message", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true });
+    const root = await openNew(user);
+    // Files that say they are large, without the bytes.
+    const file = (name: string, size: number) => Object.defineProperty(new File(["x"], name, { type: "application/zip" }), "size", { value: size });
+    const input = within(root).getByTestId("compose-file-input");
+    fireEvent.change(input, { target: { files: [file("T31.zip", 40_000_000)] } });
+    fireEvent.change(input, { target: { files: [file("Dual colour.3mf", 37_000_000)] } });
+    const list = within(root).getByRole("list", { name: "Attachments" });
+    expect(within(list).getByRole("listitem", { name: /^Dual colour\.3mf, Over the .+ limit per message$/ })).toBeInTheDocument();
+    expect(within(root).getByText(/^2 attachments, .+ of .+$/)).toBeInTheDocument();
+    // Many files scroll inside the list instead of growing over the fields and the body.
+    expect(getComputedStyle(list).maxHeight).toBe("128px");
+    expect(getComputedStyle(list).overflowY).toBe("auto");
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+  });
+
   it("sends once when Ctrl+Enter is pressed twice", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });

@@ -285,6 +285,10 @@ msgstr ""
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{count} attachments, {total} of {totalLimit}"
+msgstr ""
+
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "{count} recipients have no encryption key: {list}"
 msgstr ""
@@ -4215,6 +4219,10 @@ msgstr ""
 msgid "Outlook and Apple Mail then show only “[...]” as the subject."
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Over the {totalLimit} limit per message"
+msgstr ""
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Pager"
@@ -5645,6 +5653,10 @@ msgstr ""
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The attachments add up to more than {limit}. Remove some of them."
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr ""
@@ -5722,6 +5734,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: the attachments are over the size limit. Remove some of them."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts

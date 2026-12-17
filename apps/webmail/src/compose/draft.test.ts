@@ -33,7 +33,7 @@ function manualTimers() {
   };
 }
 
-function setup(options: { identities?: Identity[]; canSend?: boolean } = {}) {
+function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachmentsBytes?: number } = {}) {
   const { client, server } = mockClient({ canSend: options.canSend });
   const clock = manualTimers();
   let saved = 0;
@@ -46,6 +46,7 @@ function setup(options: { identities?: Identity[]; canSend?: boolean } = {}) {
       identities: () => list,
       timers: clock.timers,
       onSaved: () => saved++,
+      maxAttachmentsBytes: options.maxAttachmentsBytes,
     },
     { identityId: "I1", html: "<p></p>" },
   );
@@ -219,6 +220,75 @@ describe("DraftController", () => {
     expect(server.blob(ready.blobId!)).toBeTruthy();
     const object = controller.emailObject();
     expect(object.attachments).toEqual([{ blobId: ready.blobId, name: "notes.txt", type: "text/plain", disposition: "attachment" }]);
+  });
+
+  describe("the limit of the whole message (rule 10)", () => {
+    const bytes = (n: number, name = `f${n}.bin`) => ({ blob: new Blob([new Uint8Array(n)]), name, type: "application/octet-stream" });
+
+    it("refuses, before uploading it, a file that takes the parts over the limit", async () => {
+      // The reported case, scaled down: 40 MB and then 37 MB, with 50 MB per message.
+      const { controller, client, uploaded } = setup({ maxAttachmentsBytes: 50 });
+      const upload = vi.spyOn(client, "upload");
+      controller.addFiles([bytes(40, "T31.zip")]);
+      const [second] = controller.addFiles([bytes(37, "Dual colour.3mf")]);
+      expect(second).toMatchObject({ status: "error", error: "overTotal" });
+      await uploaded();
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(controller.attachedBytes()).toBe(40);
+      expect(controller.unfinished()).toBe("attachmentFailed");
+      // Removing the refused file is the way out (rule 3).
+      controller.removeAttachment(second!.key);
+      expect(controller.unfinished()).toBeNull();
+    });
+
+    it("refuses only the files of one pick that do not fit, and keeps the others", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const added = controller.addFiles([bytes(4, "a"), bytes(4, "b"), bytes(4, "c"), bytes(1, "d")]);
+      expect(added.map((part) => part.error ?? part.status)).toEqual(["uploading", "uploading", "overTotal", "uploading"]);
+      await uploaded();
+      expect(controller.attachedBytes()).toBe(9);
+    });
+
+    it("makes room again when a file is removed", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const [first] = controller.addFiles([bytes(8)]);
+      expect(controller.addFiles([bytes(5)])[0]).toMatchObject({ error: "overTotal" });
+      controller.removeAttachment(first!.key);
+      expect(controller.addFiles([bytes(5)])[0]).toMatchObject({ status: "uploading" });
+      await uploaded();
+    });
+
+    it("counts the files already there when parts come back from the server, and lets go of the bytes of a refused one", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.addFiles([bytes(6)]);
+      // Its download fails: with nobody waiting for it, that must not be an unhandled rejection.
+      controller.addPending([{ name: "carried.pdf", type: "application/pdf", size: 5, bytes: Promise.reject(new TypeError("network")) }]);
+      expect(controller.getState().attachments[1]).toMatchObject({ name: "carried.pdf", status: "error", error: "overTotal" });
+      await uploaded();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(controller.getState().attachments[1]).toMatchObject({ status: "error", error: "overTotal" });
+    });
+
+    it("holds the message back, and says why, when an image brought back into the body takes the parts over", async () => {
+      const { controller, client, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      controller.update({ to: [recipient({ name: null, email: "a@example.org" })], subject: "x" });
+      const [image] = controller.addFiles([{ blob: new Blob([new Uint8Array(6)], { type: "image/png" }), name: "shot.png", type: "image/png" }], true);
+      const withImage = `<p>x<img src="${image!.previewUrl}" data-cid="${image!.cid}"></p>`;
+      controller.update({ html: withImage });
+      await uploaded();
+      // Taken out of the body, the image no longer counts, so a file fits.
+      controller.update({ html: "<p>x</p>" });
+      expect(controller.addFiles([bytes(6)])[0]).toMatchObject({ status: "uploading" });
+      await uploaded();
+      // Undo brings the image back.
+      controller.update({ html: withImage });
+      expect(controller.attachedBytes()).toBe(12);
+      expect(controller.unfinished()).toBe("tooLarge");
+      const call = vi.spyOn(client, "call");
+      expect(await controller.send()).toEqual({ ok: false, problem: "tooLarge" });
+      expect(call.mock.calls.some(([name, args]) => name === "Email/set" && "create" in (args as object))).toBe(false);
+      expect(await controller.close()).toMatchObject({ ok: false, problem: "tooLarge" });
+    });
   });
 
   it("turns inline images into cid parts", async () => {

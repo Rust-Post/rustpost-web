@@ -285,6 +285,10 @@ msgstr "{count, plural, one {Send an invitation to # attendee?} other {Send invi
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{count} attachments, {total} of {totalLimit}"
+msgstr "{count} attachments, {total} of {totalLimit}"
+
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "{count} recipients have no encryption key: {list}"
 msgstr "{count} recipients have no encryption key: {list}"
@@ -4215,6 +4219,10 @@ msgstr "Out of office"
 msgid "Outlook and Apple Mail then show only “[...]” as the subject."
 msgstr "Outlook and Apple Mail then show only “[...]” as the subject."
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Over the {totalLimit} limit per message"
+msgstr "Over the {totalLimit} limit per message"
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Pager"
@@ -5645,6 +5653,10 @@ msgstr "The approval was for <0>{0}</0>, but you are signed in as <1>{1}</1>. Th
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The attachments add up to more than {limit}. Remove some of them."
+msgstr "The attachments add up to more than {limit}. Remove some of them."
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
@@ -5723,6 +5735,10 @@ msgstr "The draft could not be saved: an attachment is no longer available."
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
 msgstr "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: the attachments are over the size limit. Remove some of them."
+msgstr "The draft could not be saved: the attachments are over the size limit. Remove some of them."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: the From address is not yours."

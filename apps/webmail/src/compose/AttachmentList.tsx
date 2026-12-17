@@ -20,78 +20,111 @@ function iconFor(type: string) {
   return InsertDriveFileOutlinedIcon;
 }
 
+/** About two rows of files: more scroll inside the list, so the fields and the body stay in view. */
+export const LIST_MAX_HEIGHT = 128;
+
 /**
  * Files attached to the message being written, with upload progress. Inline
  * images are listed until they are ready: they hold back sending and closing,
- * so they must be there to be removed.
+ * so they must be there to be removed. With more than one file, a line says how
+ * much of the message's limit they take.
  */
-export function AttachmentList({ attachments, maxBytes, onRemove }: { attachments: DraftAttachment[]; maxBytes: number; onRemove: (key: string) => void }) {
+export function AttachmentList({
+  attachments,
+  maxBytes,
+  totalBytes,
+  maxTotalBytes,
+  onRemove,
+}: {
+  attachments: DraftAttachment[];
+  /** The limit of one file. */
+  maxBytes: number;
+  /** What the parts of the message add up to, and their limit. */
+  totalBytes: number;
+  maxTotalBytes: number;
+  onRemove: (key: string) => void;
+}) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const c = useTheme().m3;
   const listed = attachments.filter((attachment) => !attachment.inline || attachment.status !== "ready");
   if (listed.length === 0) return null;
   const limit = fileSize(maxBytes, intlLocale(locale));
+  const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
+  const total = fileSize(totalBytes, intlLocale(locale));
+  const count = listed.length;
+  const over = totalBytes > maxTotalBytes || listed.some((attachment) => attachment.error === "overTotal");
   return (
-    <Box component="ul" aria-label={t`Attachments`} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", gap: 1 }}>
-      {listed.map((attachment) => {
-        const Icon = attachment.status === "error" ? ErrorOutlineIcon : iconFor(attachment.type);
-        const size = fileSize(attachment.size, intlLocale(locale));
-        const progress = attachment.size > 0 ? Math.round((attachment.loaded / attachment.size) * 100) : 0;
-        const name = attachment.name;
-        const statusText =
-          attachment.status === "uploading"
-            ? t`Uploading, ${progress}%`
-            : attachment.error === "tooLarge"
-              ? t`Larger than the ${limit} limit`
-              : attachment.status === "error"
-                ? t`Upload failed`
-                : size;
-        return (
-          <Box
-            component="li"
-            key={attachment.key}
-            aria-label={`${name}, ${statusText}`}
-            sx={{
-              position: "relative",
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              width: 240,
-              maxWidth: "100%",
-              p: 0.75,
-              paddingInlineStart: 1,
-              borderRadius: 2,
-              overflow: "hidden",
-              border: `1px solid ${attachment.status === "error" ? c.error : c.outlineVariant}`,
-              backgroundColor: c.surfaceContainerLow,
-            }}
-          >
-            <Icon fontSize="small" sx={{ color: attachment.status === "error" ? c.error : c.onSurfaceVariant, flexShrink: 0 }} />
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="body2" noWrap sx={{ fontWeight: 600 }} dir="auto">
-                {name}
-              </Typography>
-              <Typography variant="caption" component="div" noWrap sx={{ color: attachment.status === "error" ? c.error : "text.secondary" }}>
-                {statusText}
-              </Typography>
+    <Box sx={{ flexShrink: 0 }}>
+      {count > 1 && (
+        <Typography variant="caption" component="div" sx={{ px: 2, pt: 0.75, color: over ? c.error : "text.secondary" }}>
+          {t`${count} attachments, ${total} of ${totalLimit}`}
+        </Typography>
+      )}
+      <Box component="ul" aria-label={t`Attachments`} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", gap: 1, maxHeight: LIST_MAX_HEIGHT, overflowY: "auto" }}>
+        {listed.map((attachment) => {
+          const Icon = attachment.status === "error" ? ErrorOutlineIcon : iconFor(attachment.type);
+          const size = fileSize(attachment.size, intlLocale(locale));
+          const progress = attachment.size > 0 ? Math.round((attachment.loaded / attachment.size) * 100) : 0;
+          const name = attachment.name;
+          const statusText =
+            attachment.status === "uploading"
+              ? t`Uploading, ${progress}%`
+              : attachment.error === "tooLarge"
+                ? t`Larger than the ${limit} limit`
+                : attachment.error === "overTotal"
+                  ? t`Over the ${totalLimit} limit per message`
+                  : attachment.status === "error"
+                    ? t`Upload failed`
+                    : size;
+          return (
+            <Box
+              component="li"
+              key={attachment.key}
+              aria-label={`${name}, ${statusText}`}
+              sx={{
+                position: "relative",
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                width: 240,
+                maxWidth: "100%",
+                p: 0.75,
+                paddingInlineStart: 1,
+                borderRadius: 2,
+                overflow: "hidden",
+                border: `1px solid ${attachment.status === "error" ? c.error : c.outlineVariant}`,
+                backgroundColor: c.surfaceContainerLow,
+              }}
+            >
+              <Icon fontSize="small" sx={{ color: attachment.status === "error" ? c.error : c.onSurfaceVariant, flexShrink: 0 }} />
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 600 }} dir="auto">
+                  {name}
+                </Typography>
+                <Tooltip title={attachment.status === "error" ? statusText : ""}>
+                  <Typography variant="caption" component="div" noWrap sx={{ color: attachment.status === "error" ? c.error : "text.secondary" }}>
+                    {statusText}
+                  </Typography>
+                </Tooltip>
+              </Box>
+              <Tooltip title={t`Remove ${name}`}>
+                <IconButton size="small" aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              {attachment.status === "uploading" && (
+                <LinearProgress
+                  variant={attachment.loaded > 0 ? "determinate" : "indeterminate"}
+                  value={progress}
+                  aria-hidden
+                  sx={{ position: "absolute", insetInline: 0, bottom: 0, height: 3 }}
+                />
+              )}
             </Box>
-            <Tooltip title={t`Remove ${name}`}>
-              <IconButton size="small" aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            {attachment.status === "uploading" && (
-              <LinearProgress
-                variant={attachment.loaded > 0 ? "determinate" : "indeterminate"}
-                value={progress}
-                aria-hidden
-                sx={{ position: "absolute", insetInline: 0, bottom: 0, height: 3 }}
-              />
-            )}
-          </Box>
-        );
-      })}
+          );
+        })}
+      </Box>
     </Box>
   );
 }
