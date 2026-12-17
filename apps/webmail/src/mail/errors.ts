@@ -1,4 +1,4 @@
-import type { MessageDescriptor } from "@lingui/core";
+import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { NetworkError, ProblemError, type SetError } from "@rustpost/jmap-client";
 import { requestErrorMessage } from "../auth/problems.ts";
@@ -26,95 +26,90 @@ export function folderErrorMessage(error: SetError): MessageDescriptor {
 
 export type RefusalReason = "type" | "encrypted" | "unchecked";
 
-/** Why the server refused a message for one of its files (server docs/attachments.md section 3). */
+/**
+ * Why the server refused a message for one of its files: the data of
+ * `forbiddenToSend` (server docs/attachments.md section 3). `path` names the
+ * file, outermost first (the attachment, then entries of archives in it);
+ * `""` is a part or entry without a name; `[]` is the message itself.
+ */
 export interface AttachmentRefusal {
   reason: RefusalReason;
-  /** The attachment as sent, or null for one without a name (the server says "unnamed attachment"). */
-  attachment: string | null;
-  /** The file inside it (the innermost one, for archives in archives) when the refusal is about an entry. */
-  entry: string | null;
-  /** The message itself could not be read through (the server says "the message"). */
-  message: boolean;
+  path: string[];
 }
 
-// The server's texts (docs/attachments.md section 3): read, never shown.
-const TYPE_TEXT = "attachment type not allowed: ";
-const ENCRYPTED_TEXT = "password-protected archive not allowed: ";
-const UNCHECKED_TEXT = "attachment could not be checked: ";
-const UNNAMED = "unnamed attachment";
-const WHOLE_MESSAGE = "the message";
-const REASONS: readonly [string, RefusalReason][] = [
-  [TYPE_TEXT, "type"],
-  [ENCRYPTED_TEXT, "encrypted"],
-  [UNCHECKED_TEXT, "unchecked"],
-];
-const CONTAINS = " (contains ";
+const REASONS: readonly RefusalReason[] = ["type", "encrypted", "unchecked"];
 
-/** "a.zip (contains b.zip (contains run.js))" as ["a.zip", "b.zip", "run.js"]. */
-function chainOf(name: string): string[] {
-  const at = name.indexOf(CONTAINS);
-  if (at <= 0 || !name.endsWith(")")) return [name];
-  return [name.slice(0, at), ...chainOf(name.slice(at + CONTAINS.length, -1))];
-}
-
-/**
- * Reads the server's reason for refusing a message for one of its files:
- * `forbiddenToSend` whose description is one of the three texts of
- * docs/attachments.md section 3 (an SMTP code may come first), with the
- * `(contains …)` chain of an entry inside archives and the names the server
- * uses for an attachment without a name and for the message itself.
- */
+/** The refusal's data, when the error carries it in the expected shape. */
 export function attachmentRefusal(error: SetError): AttachmentRefusal | null {
-  if (error.type !== "forbiddenToSend" || typeof error.description !== "string") return null;
-  const text = error.description.trim().replace(/^5\.7\.1\s+/, "");
-  const known = REASONS.find(([prefix]) => text.startsWith(prefix));
-  if (!known) return null;
-  const [prefix, reason] = known;
-  const name = text.slice(prefix.length).trim();
-  if (!name) return null;
-  if (name === WHOLE_MESSAGE) return { reason, attachment: null, entry: null, message: true };
-  const chain = chainOf(name);
-  const outer = chain[0]!;
-  return { reason, attachment: outer === UNNAMED ? null : outer, entry: chain.length > 1 ? chain.at(-1)! : null, message: false };
+  if (error.type !== "forbiddenToSend") return null;
+  const data = (error as SetError & { attachmentRefusal?: unknown }).attachmentRefusal;
+  if (!data || typeof data !== "object") return null;
+  const { reason, path } = data as { reason?: unknown; path?: unknown };
+  if (typeof reason !== "string" || !REASONS.includes(reason as RefusalReason)) return null;
+  if (!Array.isArray(path) || !path.every((name) => typeof name === "string")) return null;
+  return { reason: reason as RefusalReason, path: [...path] };
 }
+
+// The server's texts (docs/attachments.md section 3): only recognised, never parsed for names.
+const REFUSAL_TEXT = /^(?:5\.7\.1\s+)?(?:attachment type not allowed|password-protected archive not allowed|attachment could not be checked):/;
+
+/** A refusal for an attachment without the data that names it (an older server). */
+const GENERIC_REFUSAL = msg`The message was not sent because of one of its attachments: a type of file that isn't allowed, a password-protected archive, or a file that couldn't be checked. Remove the attachment and send again.`;
 
 /** What the composer says for a refusal: which file, and why, in the user's language. */
-export function refusalMessage(refusal: AttachmentRefusal): MessageDescriptor {
-  const { attachment, entry } = refusal;
+export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
+  const { path } = refusal;
+  if (path.length === 0) {
+    return refusal.reason === "unchecked"
+      ? i18n._(msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`)
+      : i18n._(GENERIC_REFUSAL);
+  }
+  const quoted = (name: string) => i18n._(msg`"${name}"`);
+  const archive = path[0] === "" ? i18n._(msg`an attachment without a name`) : quoted(path[0]!);
+  if (path.length === 1) {
+    const file = archive;
+    switch (refusal.reason) {
+      case "type":
+        return i18n._(msg`The message was not sent: ${file} is a type of file that isn't allowed, such as a program or a script. Remove it and send again.`);
+      case "encrypted":
+        return i18n._(
+          msg`The message was not sent: ${file} is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again.`,
+        );
+      case "unchecked":
+        return i18n._(
+          msg`The message was not sent: ${file} couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it, or attach the files another way, and send again.`,
+        );
+    }
+  }
+  const last = path.at(-1)!;
+  const entry = last === "" ? i18n._(msg`a file without a name`) : quoted(last);
   switch (refusal.reason) {
     case "type":
-      if (entry !== null && attachment !== null)
-        return msg`The message was not sent: "${entry}", inside "${attachment}", is a type of file that isn't allowed, such as a program or a script. Remove "${attachment}" and send again.`;
-      if (entry !== null)
-        return msg`The message was not sent: "${entry}", inside an attachment without a name, is a type of file that isn't allowed, such as a program or a script. Remove that attachment and send again.`;
-      if (attachment !== null)
-        return msg`The message was not sent: "${attachment}" is a type of file that isn't allowed, such as a program or a script. Remove it and send again.`;
-      return msg`The message was not sent: an attachment without a name is a type of file that isn't allowed, such as a program or a script. Remove it and send again.`;
+      return i18n._(
+        msg`The message was not sent: ${entry}, inside ${archive}, is a type of file that isn't allowed, such as a program or a script. Remove ${archive} and send again.`,
+      );
     case "encrypted":
-      if (entry !== null && attachment !== null)
-        return msg`The message was not sent: "${entry}", inside "${attachment}", is a password-protected archive, which isn't allowed because its contents can't be checked. Remove "${attachment}", or attach the files without a password, and send again.`;
-      if (entry !== null)
-        return msg`The message was not sent: "${entry}", inside an attachment without a name, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove that attachment, or attach the files without a password, and send again.`;
-      if (attachment !== null)
-        return msg`The message was not sent: "${attachment}" is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again.`;
-      return msg`The message was not sent: an attachment without a name is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again.`;
+      return i18n._(
+        msg`The message was not sent: ${entry}, inside ${archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove ${archive}, or attach the files without a password, and send again.`,
+      );
     case "unchecked":
-      if (refusal.message)
-        return msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`;
-      if (entry !== null && attachment !== null)
-        return msg`The message was not sent: "${entry}", inside "${attachment}", couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove "${attachment}", or attach the files another way, and send again.`;
-      if (entry !== null)
-        return msg`The message was not sent: "${entry}", inside an attachment without a name, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove that attachment and send again.`;
-      if (attachment !== null)
-        return msg`The message was not sent: "${attachment}" couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it, or attach the files another way, and send again.`;
-      return msg`The message was not sent: an attachment without a name couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it and send again.`;
+      return i18n._(
+        msg`The message was not sent: ${entry}, inside ${archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove ${archive}, or attach the files another way, and send again.`,
+      );
   }
+}
+
+/** Translated text for a refused submission: the file and the reason when the server names them. */
+export function sendErrorText(error: SetError, i18n: I18n): string {
+  const refusal = attachmentRefusal(error);
+  if (refusal) return refusalText(refusal, i18n);
+  return i18n._(sendErrorMessage(error));
 }
 
 /** Translated text for a refused submission (`EmailSubmission/set`) or draft (`Email/set`). */
 export function sendErrorMessage(error: SetError): MessageDescriptor {
-  const refusal = attachmentRefusal(error);
-  if (refusal) return refusalMessage(refusal);
+  // Without the data, a description the server writes for attachments still gets the right words.
+  if (error.type === "forbiddenToSend" && typeof error.description === "string" && REFUSAL_TEXT.test(error.description.trim())) return GENERIC_REFUSAL;
   switch (error.type) {
     case "forbiddenFrom":
       return msg`You are not allowed to send from this address. Choose another one in From.`;

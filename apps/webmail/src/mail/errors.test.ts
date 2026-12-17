@@ -1,77 +1,100 @@
 import { i18n } from "@lingui/core";
+import type { SetError } from "@rustpost/jmap-client";
 import { afterEach, describe, expect, it } from "vitest";
 import { activateLocale } from "../i18n/i18n.tsx";
-import { attachmentRefusal, refusalMessage, sendErrorMessage, type AttachmentRefusal } from "./errors.ts";
+import { attachmentRefusal, sendErrorText, type RefusalReason } from "./errors.ts";
 
-const refused = (description: string) => attachmentRefusal({ type: "forbiddenToSend", description });
+/** A `forbiddenToSend` with the refusal's data (docs/attachments.md section 3); the description is only for people. */
+const refused = (reason: RefusalReason, path: string[], description = "attachment type not allowed: misleading.txt"): SetError =>
+  ({ type: "forbiddenToSend", description, attachmentRefusal: { reason, path } }) as SetError;
+const text = (error: SetError) => sendErrorText(error, i18n);
 
 afterEach(async () => {
   await activateLocale("en");
 });
 
 describe("attachmentRefusal", () => {
-  it("reads the three texts of docs/attachments.md section 3, with or without the SMTP code", () => {
-    expect(refused("attachment type not allowed: factura.pdf.exe")).toEqual({ reason: "type", attachment: "factura.pdf.exe", entry: null, message: false });
-    expect(refused("5.7.1 password-protected archive not allowed: payslip.7z")).toEqual({
-      reason: "encrypted",
-      attachment: "payslip.7z",
-      entry: null,
-      message: false,
-    });
-    expect(refused("attachment could not be checked: broken.zip")).toEqual({ reason: "unchecked", attachment: "broken.zip", entry: null, message: false });
+  it("reads the data, never the description", () => {
+    expect(attachmentRefusal(refused("unchecked", ["broken.zip"]))).toEqual({ reason: "unchecked", path: ["broken.zip"] });
+    expect(attachmentRefusal(refused("encrypted", []))).toEqual({ reason: "encrypted", path: [] });
   });
 
-  it("reads the chain of archives down to the entry", () => {
-    expect(refused("attachment type not allowed: photos.zip (contains run.js)")).toMatchObject({ attachment: "photos.zip", entry: "run.js" });
-    expect(refused("attachment type not allowed: a.zip (contains b.zip (contains run.js))")).toMatchObject({ attachment: "a.zip", entry: "run.js" });
-    // A name with parentheses of its own is still one name.
-    expect(refused("attachment type not allowed: setup (1).exe")).toMatchObject({ attachment: "setup (1).exe", entry: null });
-  });
-
-  it("knows the names the server uses for an attachment without a name and for the message", () => {
-    expect(refused("attachment could not be checked: unnamed attachment")).toEqual({ reason: "unchecked", attachment: null, entry: null, message: false });
-    expect(refused("attachment type not allowed: unnamed attachment (contains run.js)")).toEqual({ reason: "type", attachment: null, entry: "run.js", message: false });
-    expect(refused("attachment could not be checked: the message")).toEqual({ reason: "unchecked", attachment: null, entry: null, message: true });
-  });
-
-  it("leaves other refusals alone", () => {
-    expect(refused("This account may not send")).toBeNull();
-    expect(refused("attachment type not allowed: ")).toBeNull();
-    expect(attachmentRefusal({ type: "forbiddenToSend" })).toBeNull();
-    expect(attachmentRefusal({ type: "forbiddenFrom", description: "attachment type not allowed: a.exe" })).toBeNull();
+  it("ignores data in another shape, and other errors", () => {
+    const odd = (data: unknown) => attachmentRefusal({ type: "forbiddenToSend", attachmentRefusal: data } as SetError);
+    expect(odd({ reason: "virus", path: ["a"] })).toBeNull();
+    expect(odd({ reason: "type", path: "a.exe" })).toBeNull();
+    expect(odd({ reason: "type", path: [1] })).toBeNull();
+    expect(odd(null)).toBeNull();
+    expect(attachmentRefusal({ type: "forbiddenFrom", attachmentRefusal: { reason: "type", path: ["a.exe"] } } as SetError)).toBeNull();
   });
 });
 
-describe("refusalMessage", () => {
-  const text = (refusal: AttachmentRefusal | null) => i18n._(refusalMessage(refusal!));
+describe("sendErrorText", () => {
+  it("names the file for each reason", () => {
+    expect(text(refused("type", ["factura.pdf.exe"]))).toBe(
+      'The message was not sent: "factura.pdf.exe" is a type of file that isn\'t allowed, such as a program or a script. Remove it and send again.',
+    );
+    expect(text(refused("encrypted", ["payslip.7z"]))).toContain('"payslip.7z" is a password-protected archive');
+    const unchecked = text(refused("unchecked", ["broken.zip"]));
+    expect(unchecked).toContain('"broken.zip" couldn\'t be checked for dangerous files, for example because it is a damaged or unusual archive');
+    expect(unchecked).not.toContain("not allowed to send");
+  });
 
-  it("names the entry and the archive it is in, and never says the account may not send", () => {
-    expect(text(refused("attachment type not allowed: photos.zip (contains run.js)"))).toBe(
+  it("names the innermost entry and the attachment to remove, whatever the names hold", () => {
+    expect(text(refused("type", ["photos.zip", "run.js"]))).toBe(
       'The message was not sent: "run.js", inside "photos.zip", is a type of file that isn\'t allowed, such as a program or a script. Remove "photos.zip" and send again.',
     );
-    const unchecked = i18n._(sendErrorMessage({ type: "forbiddenToSend", description: "attachment could not be checked: broken.zip" }));
-    expect(unchecked).toContain('"broken.zip" couldn\'t be checked for dangerous files');
-    expect(unchecked).not.toContain("not allowed to send");
-    expect(text(refused("attachment could not be checked: the message"))).toContain("it couldn't be checked for dangerous files");
-    expect(text(refused("password-protected archive not allowed: unnamed attachment"))).toContain("an attachment without a name is a password-protected archive");
+    // Names with " (contains " and parentheses of their own are taken as they are.
+    expect(text(refused("type", ["a (contains b).zip", "inner.zip", "setup (1).exe"]))).toBe(
+      'The message was not sent: "setup (1).exe", inside "a (contains b).zip", is a type of file that isn\'t allowed, such as a program or a script. Remove "a (contains b).zip" and send again.',
+    );
+  });
+
+  it("says when a file or an attachment has no name", () => {
+    expect(text(refused("unchecked", [""]))).toContain("an attachment without a name couldn't be checked");
+    expect(text(refused("type", ["", "run.js"]))).toContain('"run.js", inside an attachment without a name, is a type of file');
+    expect(text(refused("encrypted", ["photos.zip", ""]))).toContain('a file without a name, inside "photos.zip", is a password-protected archive');
+  });
+
+  it("speaks of the message itself for an empty path", () => {
+    expect(text(refused("unchecked", []))).toBe(
+      "The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.",
+    );
+    expect(text(refused("type", []))).toMatch(/^The message was not sent because of one of its attachments/);
+  });
+
+  it("shows a long name whole: the data is not cut, unlike the description", () => {
+    const long = `${"quarterly-report-".repeat(14)}final.exe`;
+    expect(long.length).toBeGreaterThan(64);
+    expect(text(refused("type", [long], `attachment type not allowed: ${long.slice(0, 61)}...`))).toContain(`"${long}"`);
+  });
+
+  it("without the data, says an attachment was refused when the description is the server's, and otherwise what it said before", () => {
+    const plain = (description?: string) => text({ type: "forbiddenToSend", ...(description === undefined ? {} : { description }) });
+    for (const description of ["attachment type not allowed: run.exe", "5.7.1 password-protected archive not allowed: a.zip", "attachment could not be checked: the message"]) {
+      expect(plain(description)).toMatch(/^The message was not sent because of one of its attachments/);
+    }
+    expect(plain("This account may not send")).toBe("Your account is not allowed to send mail. Contact your administrator.");
+    expect(plain()).toBe("Your account is not allowed to send mail. Contact your administrator.");
   });
 
   it("is all Spanish in Spanish, without the server's English words", async () => {
     await activateLocale("es");
     const texts = [
-      "attachment type not allowed: photos.zip (contains run.js)",
-      "attachment type not allowed: unnamed attachment (contains run.js)",
-      "password-protected archive not allowed: a.zip (contains b.zip (contains secret.7z))",
-      "attachment could not be checked: broken.zip",
-      "attachment could not be checked: the message",
-      "attachment could not be checked: unnamed attachment",
-    ].map((description) => text(refused(description)));
+      refused("type", ["photos.zip", "run.js"]),
+      refused("type", ["", "run.js"]),
+      refused("encrypted", ["a.zip", "b.zip", ""]),
+      refused("unchecked", ["broken.zip"]),
+      refused("unchecked", []),
+      refused("unchecked", [""]),
+      { type: "forbiddenToSend", description: "attachment type not allowed: run.exe" } as SetError,
+    ].map(text);
     expect(texts[0]).toBe(
       "El mensaje no se envió: «run.js», dentro de «photos.zip», es un tipo de archivo que no está permitido, como un programa o un script. Quita «photos.zip» y vuelve a enviarlo.",
     );
     for (const spanish of texts) {
       expect(spanish).toMatch(/^El mensaje no se envió/);
-      expect(spanish).not.toMatch(/contains|unnamed attachment|the message|not allowed/);
+      expect(spanish).not.toMatch(/contains|unnamed attachment|the message|not allowed|without a name/);
     }
   });
 });
