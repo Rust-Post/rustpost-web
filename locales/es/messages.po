@@ -4315,8 +4315,12 @@ msgid "Prefix"
 msgstr "Tratamiento"
 
 #: apps/webmail/src/people/ContactEditor.tsx
-msgid "Press Enter after each label."
-msgstr "Pulsa Intro después de cada etiqueta."
+#~ msgid "Press Enter after each label."
+#~ msgstr "Pulsa Intro después de cada etiqueta."
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Press Enter or type a comma after each label."
+msgstr "Pulsa Intro o escribe una coma después de cada etiqueta."
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Previous"

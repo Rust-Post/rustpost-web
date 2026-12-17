@@ -65,6 +65,45 @@ describe("People", () => {
     expect(contacts).toHaveAttribute("aria-checked", "false");
   });
 
+  it("takes several labels with Enter, commas, a paste, or by leaving the field as Android's Next key does, and loses none on Save", async () => {
+    const { user, server } = setup();
+    await openPeople(user);
+    await user.click(screen.getByRole("button", { name: "New contact" }));
+    const editor = await screen.findByRole("dialog", { name: "New contact" });
+    await user.type(within(editor).getByLabelText("First name"), "Zoe");
+    const labels = within(editor).getByRole("combobox", { name: "Labels" });
+    // Phone keyboards show an Enter key here, not Next.
+    expect(labels).toHaveAttribute("enterkeyhint", "enter");
+    const chips = () => within(editor).getAllByRole("button").map((chip) => chip.textContent).filter((text) => ["Family", "Work", "Friends", "Clients", "Gym", "Club", "Team"].includes(text ?? ""));
+    await user.type(labels, "Family{Enter}");
+    await user.type(labels, "Work, Friends;");
+    expect(chips()).toEqual(["Family", "Work", "Friends"]);
+    await user.click(labels);
+    await user.paste("Clients, Gym");
+    // The last one is still being typed.
+    expect(chips()).toEqual(["Family", "Work", "Friends", "Clients"]);
+    expect(labels).toHaveValue("Gym");
+    // Next on Android only moves the focus.
+    await user.tab();
+    expect(chips()).toEqual(["Family", "Work", "Friends", "Clients", "Gym"]);
+    expect(labels).toHaveValue("");
+    // Typed and saved straight away, with Enter in another field.
+    await user.type(labels, "Club");
+    await user.type(within(editor).getByLabelText("First name"), "{Enter}");
+    await screen.findByRole("article", { name: "Zoe" });
+    expect(sets(server, "ContactCard/set").at(-1)!.create).toMatchObject({ c1: { keywords: { Family: true, Work: true, Friends: true, Clients: true, Gym: true, Club: true } } });
+
+    // Adding one to a contact that has some.
+    await user.click(within(screen.getByRole("article", { name: "Zoe" })).getByRole("button", { name: "Edit" }));
+    const edit = await screen.findByRole("dialog", { name: "Edit contact" });
+    await user.type(within(edit).getByRole("combobox", { name: "Labels" }), "Team");
+    await user.click(within(edit).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit contact" })).not.toBeInTheDocument());
+    const update = sets(server, "ContactCard/set").at(-1)!.update as Record<string, Record<string, unknown>>;
+    const patch = Object.values(update)[0]!;
+    expect(Object.keys((patch.keywords ?? {}) as object).sort()).toEqual(["Clients", "Club", "Family", "Friends", "Gym", "Team", "Work"]);
+  });
+
   it("creates, edits and deletes a contact with the requests of section 5.5", async () => {
     const { user, server } = setup();
     await openPeople(user);
