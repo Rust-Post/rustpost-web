@@ -110,6 +110,22 @@ class SetFailure extends Error {
   }
 }
 
+/** The built-in list of blocked attachment types (server docs/attachments.md section 2). */
+const BLOCKED_EXTENSIONS = new Set(
+  (
+    "ade adp apk appref-ms application appx appxbundle bat cab chm cmd com cpl diagcab diagcfg diagpack dll dmg ex_ exe " +
+    "gadget hta img inf ins iso isp jar jnlp js jse lib lnk mde mjs msc msi msix msixbundle msp mst nsh pif ps1 psm1 reg " +
+    "scf scr sct settingcontent-ms shb sys url vb vbe vbs vhd vhdx vxd wsc wsf wsh xll"
+  ).split(" "),
+);
+
+/** What follows the last dot, lower case, without trailing dots and spaces (rule 1). */
+const extensionOf = (name: string) => {
+  const trimmed = name.replace(/[.\s]+$/, "");
+  const dot = trimmed.lastIndexOf(".");
+  return dot < 0 ? "" : trimmed.slice(dot + 1).toLowerCase();
+};
+
 const fail = (type: string, properties?: string[], description?: string): never => {
   throw new SetFailure({ type, ...(properties ? { properties } : {}), ...(description ? { description } : {}) });
 };
@@ -1400,6 +1416,11 @@ class MailAccount {
         const email = this.emails.find((candidate) => candidate.id === emailId) ?? fail("invalidProperties", ["emailId"]);
         const identity = this.identities.find((candidate) => candidate.id === object.identityId) ?? fail("invalidProperties", ["identityId"]);
         if (this.#host.canSend === false) fail("forbiddenToSend", undefined, "This account may not send");
+        // The sender's domain blocks dangerous attachment types (server docs/attachments.md rule 6).
+        const blocked = email.attachments.find((part) => part.name && BLOCKED_EXTENSIONS.has(extensionOf(part.name)));
+        if (blocked) fail("forbiddenToSend", undefined, `attachment type not allowed: ${blocked.name}`);
+        const locked = email.attachments.find((part) => part.name && /^locked[^/]*\.(zip|rar|7z)$/i.test(part.name));
+        if (locked) fail("forbiddenToSend", undefined, `password-protected archive not allowed: ${locked.name}`);
         if (email.from?.[0]?.email.toLowerCase() !== identity.email.toLowerCase()) fail("forbiddenFrom");
         const envelope = object.envelope as { rcptTo?: { email: string }[] } | null | undefined;
         const recipients = envelope?.rcptTo

@@ -5869,6 +5869,14 @@ msgstr ""
 msgid "The message is too long."
 msgstr ""
 
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: \"{name}\" is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: \"{name}\" is a type of file that isn't allowed, such as a program or a script. Remove it and send again."
+msgstr ""
+
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "The message was sent, but it is still in Drafts."
 msgstr ""

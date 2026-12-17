@@ -24,8 +24,30 @@ export function folderErrorMessage(error: SetError): MessageDescriptor {
   }
 }
 
+/**
+ * The file a send was refused for by the domain's blocked attachment types
+ * (server docs/attachments.md section 3): `forbiddenToSend` with
+ * "attachment type not allowed: <name>" or "password-protected archive not
+ * allowed: <name>" as its description. For a file inside an archive the name
+ * is "<archive> (contains <entry>)".
+ */
+export function blockedAttachment(error: SetError): { reason: "type" | "encrypted"; name: string } | null {
+  if (error.type !== "forbiddenToSend" || typeof error.description !== "string") return null;
+  // The SMTP enhanced code may come first, as in the submission's reply.
+  const match = /^(?:5\.7\.1\s+)?(attachment type|password-protected archive) not allowed:\s*(.+)$/s.exec(error.description.trim());
+  if (!match) return null;
+  return { reason: match[1] === "attachment type" ? "type" : "encrypted", name: match[2]!.trim() };
+}
+
 /** Translated text for a refused submission (`EmailSubmission/set`) or draft (`Email/set`). */
 export function sendErrorMessage(error: SetError): MessageDescriptor {
+  const blocked = blockedAttachment(error);
+  if (blocked) {
+    const { name } = blocked;
+    return blocked.reason === "type"
+      ? msg`The message was not sent: "${name}" is a type of file that isn't allowed, such as a program or a script. Remove it and send again.`
+      : msg`The message was not sent: "${name}" is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again.`;
+  }
   switch (error.type) {
     case "forbiddenFrom":
       return msg`You are not allowed to send from this address. Choose another one in From.`;
