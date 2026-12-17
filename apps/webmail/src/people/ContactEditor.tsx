@@ -455,7 +455,8 @@ export function ContactEditor({
             freeSolo
             options={labelSuggestions.filter((label) => !draft.labels.includes(label))}
             value={draft.labels}
-            onChange={(_event, labels) => set({ labels: addLabels([], labels) })}
+            // Only a new label is split at commas: one that holds a comma (from another client) stays whole.
+            onChange={(_event, labels) => set({ labels: labels.reduce((kept, label) => (draft.labels.includes(label) ? [...new Set([...kept, label])] : addLabels(kept, label)), [] as string[]) })}
             inputValue={labelText}
             onInputChange={(_event, text) => {
               // A comma or a semicolon ends a label, as Enter does: typed or pasted.
