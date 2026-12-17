@@ -1,0 +1,278 @@
+import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
+import { describe, expect, it } from "vitest";
+import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
+import { AttachmentsController, isDirty, REQUEST_MS, type Clock } from "./controller.ts";
+
+/** One case per rule and per defect found, next to the model test. */
+
+const DEFAULTS = ["bat", "exe", "js"];
+
+function policy(domain: string, revision: number, patch: Partial<AttachmentPolicy> = {}): AttachmentPolicy {
+  const useDefaults = patch.useDefaults ?? true;
+  return {
+    domain,
+    enabled: true,
+    useDefaults,
+    extensions: useDefaults ? [...DEFAULTS] : [],
+    blockEncrypted: false,
+    defaults: [...DEFAULTS],
+    revision,
+    updatedAt: revision === 0 ? null : 1_700_000_000 + revision,
+    ...patch,
+  };
+}
+
+interface Call {
+  kind: "get" | "put";
+  domain: string;
+  body?: UpdateAttachmentPolicy;
+  signal: AbortSignal;
+  resolve: (value: AttachmentPolicy) => void;
+  reject: (error: unknown) => void;
+}
+
+async function flush() {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+}
+
+function setup() {
+  const calls: Call[] = [];
+  let timers: { id: number; callback: () => void }[] = [];
+  let seq = 0;
+  const clock: Clock = {
+    setTimeout: (callback) => {
+      timers.push({ id: ++seq, callback });
+      return seq;
+    },
+    clearTimeout: (handle) => {
+      timers = timers.filter((timer) => timer.id !== handle);
+    },
+  };
+  const request = (kind: "get" | "put", domain: string, signal: AbortSignal, body?: UpdateAttachmentPolicy) =>
+    new Promise<AttachmentPolicy>((resolve, reject) => calls.push({ kind, domain, body, signal, resolve, reject }));
+  const controller = new AttachmentsController(
+    { get: (domain, signal) => request("get", domain, signal), update: (domain, body, signal) => request("put", domain, signal, body) },
+    clock,
+  );
+  /** Fires every time limit set so far. */
+  const expire = () => {
+    const due = timers;
+    timers = [];
+    for (const timer of due) timer.callback();
+  };
+  return { calls, controller, expire, state: () => controller.getState() };
+}
+
+async function opened(domain = "example.org", first = policy("example.org", 3)) {
+  const world = setup();
+  world.controller.open(domain);
+  world.calls[0]!.resolve(first);
+  await flush();
+  return world;
+}
+
+describe("attachments controller", () => {
+  it("loads the domain's policy and saves the edits against its revision", async () => {
+    const { calls, controller, state } = await opened();
+    expect(state().draft).toEqual({ enabled: true, useDefaults: true, custom: DEFAULTS, blockEncrypted: false });
+    controller.setUseDefaults(false);
+    controller.add(["iso"]);
+    controller.remove("bat");
+    controller.setBlockEncrypted(true);
+    const outcome = controller.save();
+    expect(calls[1]!.body).toEqual({ enabled: true, useDefaults: false, extensions: ["exe", "iso", "js"], blockEncrypted: true, expectedRevision: 3 });
+    calls[1]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["exe", "iso", "js"], blockEncrypted: true }));
+    expect(await outcome).toBe("saved");
+    expect(isDirty(state())).toBe(false);
+    expect(state().base?.revision).toBe(4);
+  });
+
+  it("refuses a second save while one waits, and edits meanwhile (rule 2)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const first = controller.save();
+    expect(await controller.save()).toBe("refused");
+    controller.setEnabled(true);
+    expect(state().draft?.enabled).toBe(false);
+    expect(calls.filter((call) => call.kind === "put")).toHaveLength(1);
+    calls[1]!.resolve(policy("example.org", 4, { enabled: false }));
+    expect(await first).toBe("saved");
+  });
+
+  it("keeps the revision the edits were made from when a newer policy is read (rule 3)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    controller.refresh();
+    calls[1]!.resolve(policy("example.org", 5, { blockEncrypted: true }));
+    await flush();
+    expect(state().draft?.enabled).toBe(false);
+    expect(state().saved?.revision).toBe(5);
+    void controller.save();
+    expect(calls[2]!.body?.expectedRevision).toBe(3);
+  });
+
+  it("on 409 shows the policy saved now and offers the edits to reapply as changes (rule 4)", async () => {
+    const { calls, controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe", "js"] }));
+    controller.add(["lnk"]);
+    controller.setBlockEncrypted(true);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    expect(await outcome).toBe("conflict");
+    expect(state().draft).toBeNull();
+    expect(calls[2]!.kind).toBe("get");
+    // Another administrator added iso and turned blocking off.
+    calls[2]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["exe", "iso", "js"], enabled: false }));
+    await flush();
+    expect(state().draft).toEqual({ enabled: false, useDefaults: false, custom: ["exe", "iso", "js"], blockEncrypted: false });
+    expect(state().conflict?.mine.custom).toEqual(["exe", "js", "lnk"]);
+    controller.reapply();
+    // Theirs (iso, blocking off) and mine (lnk, password-protected archives) together.
+    expect(state().draft).toEqual({ enabled: false, useDefaults: false, custom: ["exe", "iso", "js", "lnk"], blockEncrypted: true });
+    expect(state().conflict).toBeNull();
+    void controller.save();
+    expect(calls[3]!.body?.expectedRevision).toBe(4);
+  });
+
+  it("drops the offered edits only when asked (rule 4)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    await flush();
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 5, { blockEncrypted: true }));
+    await flush();
+    expect(state().conflict).not.toBeNull();
+    controller.discard();
+    expect(state().conflict).toBeNull();
+    expect(state().draft?.enabled).toBe(true);
+  });
+
+  it("drops a read sent before a save started, and sends it again after a refused save (rule 5)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    controller.refresh();
+    const outcome = controller.save();
+    expect(calls[1]!.signal.aborted).toBe(true);
+    calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
+    expect(await outcome).toBe("saved");
+    // The old read answers late, from before the save.
+    calls[1]!.resolve(policy("example.org", 3));
+    await flush();
+    expect(state().saved?.revision).toBe(4);
+
+    controller.setEnabled(true);
+    controller.refresh();
+    const refused = controller.save();
+    calls[4]!.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "enabled", code: "value.invalid" }] } as ProblemDocument));
+    expect(await refused).toBe("invalid");
+    expect(calls[5]?.kind).toBe("get");
+  });
+
+  it("adopts a lost save that went through, and a 409 that holds exactly the edits is no conflict (rule 6)", async () => {
+    const { calls, controller, state, expire } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    expire();
+    expect(await outcome).toBe("failed");
+    expect(state().saveFailure?.form).toBe(true);
+    expect(calls[2]!.kind).toBe("get");
+    calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
+    await flush();
+    expect(isDirty(state())).toBe(false);
+
+    controller.setBlockEncrypted(true);
+    const second = controller.save();
+    calls[3]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await second;
+    // The read is lost; the user saves again, and the first one had gone through.
+    calls[4]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    const third = controller.save();
+    calls[5]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    expect(await third).toBe("conflict");
+    calls[6]!.resolve(policy("example.org", 5, { enabled: false, blockEncrypted: true }));
+    await flush();
+    expect(state().conflict).toBeNull();
+    expect(isDirty(state())).toBe(false);
+  });
+
+  it("does not read again after a definite refusal", async () => {
+    const { calls, controller } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(403, { code: "admin.forbidden" }));
+    expect(await outcome).toBe("failed");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("forgets a domain's save and draft when another domain opens (rules 1 and 7)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    controller.open("acme.example");
+    expect(calls[1]!.signal.aborted).toBe(true);
+    expect(await outcome).toBe("stale");
+    expect(state()).toMatchObject({ domain: "acme.example", draft: null, saving: false });
+    calls[1]!.resolve(policy("example.org", 4, { enabled: false }));
+    await flush();
+    expect(state().saved).toBeNull();
+    expect(calls[2]).toMatchObject({ kind: "get", domain: "acme.example" });
+    calls[2]!.resolve(policy("acme.example", 0));
+    await flush();
+    expect(state().draft?.enabled).toBe(true);
+    expect(await controller.save()).toBe("refused");
+  });
+
+  it("keeps the draft through React's double mount and reads again", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    controller.stop();
+    controller.refresh();
+    expect(calls).toHaveLength(1);
+    controller.open("example.org");
+    expect(state().draft?.enabled).toBe(false);
+    calls[1]!.resolve(policy("example.org", 3));
+    await flush();
+    expect(state().draft?.enabled).toBe(false);
+  });
+
+  it("ends a request whose I/O ignores the abort when its time limit passes (rule 7)", async () => {
+    const { calls, controller, state, expire } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    expect(calls[1]!.signal.aborted).toBe(false);
+    expire();
+    expect(await outcome).toBe("failed");
+    expect(state().saving).toBe(false);
+    expect(REQUEST_MS).toBe(30_000);
+  });
+
+  it("puts a 422 about an extension under the list, naming it (rule 8)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setUseDefaults(false);
+    controller.add(["iso"]);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "extensions[2]", code: "extension.invalid" }] } as ProblemDocument));
+    expect(await outcome).toBe("invalid");
+    expect(state().saveFailure).toMatchObject({ list: { code: "extension.invalid", extension: "iso" }, form: false });
+  });
+
+  it("refuses more than 500 extensions without a request", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setUseDefaults(false);
+    controller.add(Array.from({ length: 500 }, (_, index) => `x${index}`));
+    expect(await controller.save()).toBe("invalid");
+    expect(state().saveFailure?.list?.code).toBe("value.range");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("copies the built-in list into the custom one", async () => {
+    const { controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe"] }));
+    controller.resetToDefaults();
+    expect(state().draft?.custom).toEqual(DEFAULTS);
+    expect(state().draft?.useDefaults).toBe(false);
+  });
+});

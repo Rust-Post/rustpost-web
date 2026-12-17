@@ -1,0 +1,355 @@
+import { ProblemError } from "@rustpost/jmap-client";
+import { fieldErrors } from "../api/http.ts";
+import { ATTACHMENT_LIMITS, type AttachmentPolicy, type UpdateAttachmentPolicy } from "../api/attachments.ts";
+import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
+
+/**
+ * The state and decisions of a domain's "Blocked attachments" form, without
+ * UI or real I/O (rustmail/CLAUDE.md, "Code that can go wrong by timing").
+ * The form renders `getState()` and calls the actions; requests go through
+ * `AttachmentsIo`, time through `Clock`.
+ *
+ * Rules:
+ *
+ * 1. One domain at a time. What is shown, and every request sent, is about
+ *    the domain last opened. An answer to a request sent for another domain,
+ *    or before `stop()`, is dropped; a draft is never sent to another domain.
+ * 2. One request at a time. While a save waits, no read and no other save is
+ *    sent, and the draft does not change; a save asked for meanwhile is
+ *    refused without a request. A read is not sent while another waits. Only
+ *    a draft with unsaved edits is saved.
+ * 3. A save is a compare-and-set on what the administrator edited: it sends
+ *    as `expectedRevision` the revision of the policy the draft was made
+ *    from (`base`). A newer policy read while the draft has unsaved edits
+ *    does not move `base`, so the save is refused (409) instead of
+ *    overwriting a change the administrator has not seen.
+ * 4. Unsaved edits are never dropped behind the administrator's back. A read
+ *    replaces the draft only while it has no unsaved edits. On 409
+ *    `attachments.changed` the edits are kept in `conflict` and the policy is
+ *    read again; the form then shows the policy saved now, and the edits stay
+ *    offered until the administrator reapplies or discards them. They are
+ *    reapplied as changes (what was turned on or off, added, removed), on top
+ *    of what the form shows.
+ * 5. What is shown never goes back in time: a read on its way when a save
+ *    starts is cancelled, and its answer dropped, because it predates the
+ *    save. Once the save ends without a policy of its own, it is sent again.
+ * 6. A failure is not a fact about the policy: it never changes the saved
+ *    policy or the draft. After a failed save whose outcome is unknown (no
+ *    answer, time limit, server error), and after a 409, the policy is read
+ *    again. A read that shows exactly the draft adopts it (the lost save went
+ *    through), and a 409 whose policy is exactly the administrator's edits is
+ *    no conflict.
+ * 7. Every request ends: each has a time limit, and `stop()` or opening
+ *    another domain cancels every pending request and timer. After `stop()`
+ *    nothing changes and nothing is sent until `open()`.
+ * 8. A 422 names the field: an invalid extension or too many go under the
+ *    list; anything else is said for the whole form.
+ */
+
+export interface AttachmentsIo {
+  get: (domain: string, signal: AbortSignal) => Promise<AttachmentPolicy>;
+  update: (domain: string, body: UpdateAttachmentPolicy, signal: AbortSignal) => Promise<AttachmentPolicy>;
+}
+
+export interface Clock {
+  setTimeout: (callback: () => void, ms: number) => unknown;
+  clearTimeout: (handle: unknown) => void;
+}
+
+export const realClock: Clock = {
+  setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+/** The time limit of every request, in ms. */
+export const REQUEST_MS = 30_000;
+
+/** A request that hit its time limit. */
+export class RequestTimeout extends Error {
+  constructor() {
+    super("The request took too long");
+    this.name = "RequestTimeout";
+  }
+}
+
+/** Why a save failed. */
+export interface SaveFailure {
+  error: unknown;
+  /** A problem with the list (rule 8): the code, and the extension it names, if any. */
+  list: { code: string; extension: string | null } | null;
+  /** Something to say for the whole form. */
+  form: boolean;
+}
+
+export interface Conflict {
+  /** The policy the administrator's edits were made from. */
+  from: AttachmentPolicy;
+  /** The draft that got the 409. */
+  mine: Draft;
+}
+
+export interface AttachmentsState {
+  domain: string | null;
+  /** The policy as the server last told it. */
+  saved: AttachmentPolicy | null;
+  /** The policy the draft was made from (rule 3). */
+  base: AttachmentPolicy | null;
+  /** What the form shows; null until a policy is read (and again after a 409, until it is). */
+  draft: Draft | null;
+  loading: boolean;
+  /** The last read failed. */
+  loadError: unknown;
+  saving: boolean;
+  saveFailure: SaveFailure | null;
+  /** Edits a save of another administrator made stale (rule 4). */
+  conflict: Conflict | null;
+}
+
+export type SaveOutcome = "saved" | "conflict" | "invalid" | "failed" | "refused" | "stale";
+
+/** The draft has edits that are not saved. */
+export function isDirty(state: AttachmentsState): boolean {
+  return Boolean(state.draft && state.base && !sameDraft(state.draft, toDraft(state.base)));
+}
+
+/** A failed save may have been carried out: no answer, or a server error. */
+export function outcomeUnknown(failure: unknown): boolean {
+  return !(failure instanceof ProblemError) || failure.status >= 500;
+}
+
+function empty(domain: string | null): AttachmentsState {
+  return { domain, saved: null, base: null, draft: null, loading: false, loadError: null, saving: false, saveFailure: null, conflict: null };
+}
+
+interface Pending {
+  controller: AbortController;
+  timer: unknown;
+  /** Rejects when the time limit passes or the request is cancelled, whether or not the I/O honours the abort. */
+  expired: Promise<never>;
+  cancel: () => void;
+}
+
+export class AttachmentsController {
+  #io: AttachmentsIo;
+  #clock: Clock;
+  #state: AttachmentsState = empty(null);
+  #listeners = new Set<() => void>();
+  #stopped = true;
+  #read: Pending | null = null;
+  #save: Pending | null = null;
+
+  constructor(io: AttachmentsIo, clock: Clock = realClock) {
+    this.#io = io;
+    this.#clock = clock;
+  }
+
+  getState = (): AttachmentsState => this.#state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  /**
+   * Shows this domain's policy; returns `stop`. Opening the same domain
+   * again (React's development double mount) keeps the draft and reads
+   * afresh; another domain starts empty (rule 1).
+   */
+  open = (domain: string): (() => void) => {
+    this.#cancelAll();
+    this.#stopped = false;
+    this.#state = domain === this.#state.domain ? { ...this.#state, loading: false, saving: false } : empty(domain);
+    this.#notify();
+    this.refresh();
+    return this.stop;
+  };
+
+  stop = (): void => {
+    this.#set({ loading: false, saving: false });
+    this.#stopped = true;
+    this.#cancelAll();
+  };
+
+  /** Reads the policy, unless a read or a save is on its way. */
+  refresh = (): void => {
+    const domain = this.#state.domain;
+    if (this.#stopped || this.#read || this.#save || domain === null) return;
+    const pending = this.#begin();
+    this.#read = pending;
+    this.#set({ loading: true });
+    this.#limit(pending, this.#io.get(domain, pending.controller.signal)).then(
+      (policy) => {
+        // Another domain, a stop or a save forgot this read (rules 1 and 5).
+        if (this.#read !== pending) return;
+        this.#read = null;
+        this.#end(pending);
+        this.#adopt(policy);
+        this.#set({ loading: false, loadError: null });
+      },
+      (failure: unknown) => {
+        if (this.#read !== pending) return;
+        this.#read = null;
+        this.#end(pending);
+        this.#set({ loading: false, loadError: failure });
+      },
+    );
+  };
+
+  /** Saves the draft (rules 2 and 3). */
+  save = async (): Promise<SaveOutcome> => {
+    const state = this.#state;
+    const { domain, draft, base } = state;
+    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state)) return "refused";
+    if (!draft.useDefaults && draft.custom.length > ATTACHMENT_LIMITS.maxExtensions) {
+      this.#set({ saveFailure: { error: null, list: { code: "value.range", extension: null }, form: false } });
+      return "invalid";
+    }
+    // Its answer would predate the save (rule 5).
+    const cancelledRead = this.#read !== null;
+    if (this.#read) this.#end(this.#read, true);
+    this.#read = null;
+    const pending = this.#begin();
+    this.#save = pending;
+    const body = toUpdate(draft, base.revision);
+    this.#set({ saving: true, loading: false, saveFailure: null });
+    let policy: AttachmentPolicy;
+    try {
+      policy = await this.#limit(pending, this.#io.update(domain, body, pending.controller.signal));
+    } catch (failure) {
+      if (this.#save !== pending) return "stale";
+      this.#save = null;
+      this.#end(pending);
+      return this.#failed(failure, { from: base, mine: draft }, body, cancelledRead);
+    }
+    if (this.#save !== pending) return "stale";
+    this.#save = null;
+    this.#end(pending);
+    const conflict = this.#state.conflict && !sameDraft(toDraft(policy), this.#state.conflict.mine) ? this.#state.conflict : null;
+    this.#set({ saved: policy, base: policy, draft: toDraft(policy), saving: false, loadError: null, conflict });
+    return "saved";
+  };
+
+  setEnabled = (enabled: boolean) => this.#edit((draft) => ({ ...draft, enabled }));
+  setUseDefaults = (useDefaults: boolean) => this.#edit((draft) => ({ ...draft, useDefaults }));
+  setBlockEncrypted = (blockEncrypted: boolean) => this.#edit((draft) => ({ ...draft, blockEncrypted }));
+  /** Adds extensions to the custom list (already checked by `parseExtensions`). */
+  add = (extensions: string[]) =>
+    this.#edit((draft) => ({ ...draft, custom: [...new Set([...draft.custom, ...extensions])].sort() }));
+  remove = (extension: string) => this.#edit((draft) => ({ ...draft, custom: draft.custom.filter((candidate) => candidate !== extension) }));
+  /** Copies the built-in list into the custom list. */
+  resetToDefaults = () => {
+    const defaults = this.#state.saved?.defaults;
+    if (defaults) this.#edit((draft) => ({ ...draft, custom: [...defaults].sort() }));
+  };
+
+  /** Applies the edits that got a 409 on top of the form (rule 4). */
+  reapply = (): void => {
+    const { conflict, draft, saved } = this.#state;
+    if (this.#stopped || this.#save || !conflict || !draft || !saved) return;
+    this.#set({ draft: applyChanges(draft, changesOf(conflict.from, conflict.mine), saved.defaults), conflict: null, saveFailure: null });
+  };
+
+  /** Drops the edits that got a 409 (rule 4). */
+  discard = (): void => {
+    this.#set({ conflict: null });
+  };
+
+  #edit(change: (draft: Draft) => Draft): void {
+    const { draft } = this.#state;
+    // Rule 2: the draft being saved stays as it was sent.
+    if (this.#stopped || this.#save || !draft) return;
+    this.#set({ draft: change(draft), saveFailure: null });
+  }
+
+  /** A policy read from the server for the current domain (rules 3, 4 and 6). */
+  #adopt(policy: AttachmentPolicy): void {
+    const state = this.#state;
+    const fresh = toDraft(policy);
+    const conflict = state.conflict && !sameDraft(fresh, state.conflict.mine) ? state.conflict : null;
+    if (!isDirty(state)) {
+      this.#set({ saved: policy, base: policy, draft: fresh, conflict });
+      // A dirty draft is there.
+    } else if (sameDraft(state.draft!, fresh)) {
+      // The draft is what is saved now: nothing is left to save.
+      this.#set({ saved: policy, base: policy, conflict });
+    } else {
+      this.#set({ saved: policy, conflict });
+    }
+  }
+
+  #failed(failure: unknown, edits: Conflict, body: UpdateAttachmentPolicy, cancelledRead: boolean): SaveOutcome {
+    if (failure instanceof ProblemError && failure.status === 409 && failure.code === "attachments.changed") {
+      // The form waits for the policy saved now (rule 4).
+      this.#set({ saving: false, draft: null, conflict: edits });
+      this.refresh();
+      return "conflict";
+    }
+    if (failure instanceof ProblemError && failure.status === 422) {
+      this.#set({ saving: false, saveFailure: invalidFailure(failure, body) });
+      if (cancelledRead) this.refresh();
+      return "invalid";
+    }
+    this.#set({ saving: false, saveFailure: { error: failure, list: null, form: true } });
+    if (outcomeUnknown(failure) || cancelledRead) this.refresh();
+    return "failed";
+  }
+
+  #begin(): Pending {
+    const controller = new AbortController();
+    let expire: (error: Error) => void = () => {};
+    const expired = new Promise<never>((_resolve, reject) => {
+      expire = reject;
+    });
+    // Nobody may wait on it (a request that answers first): no unhandled rejection.
+    expired.catch(() => {});
+    const timer = this.#clock.setTimeout(() => {
+      expire(new RequestTimeout());
+      controller.abort();
+    }, REQUEST_MS);
+    const cancel = () => expire(new DOMException("The request was cancelled", "AbortError"));
+    return { controller, timer, expired, cancel };
+  }
+
+  /** The request's answer, or its time limit or cancellation (rule 7). */
+  #limit<T>(pending: Pending, request: Promise<T>): Promise<T> {
+    return Promise.race([request, pending.expired]);
+  }
+
+  #end(pending: Pending, abort = false): void {
+    this.#clock.clearTimeout(pending.timer);
+    if (!abort) return;
+    pending.cancel();
+    pending.controller.abort();
+  }
+
+  #cancelAll(): void {
+    for (const pending of [this.#read, this.#save]) if (pending) this.#end(pending, true);
+    this.#read = this.#save = null;
+  }
+
+  #set(patch: Partial<AttachmentsState>): void {
+    if (this.#stopped) return;
+    this.#state = { ...this.#state, ...patch };
+    this.#notify();
+  }
+
+  #notify(): void {
+    for (const listener of this.#listeners) listener();
+  }
+}
+
+/** Rule 8: `extensions` or `extensions[3]` go under the list; the rest is for the form. */
+function invalidFailure(failure: ProblemError, body: UpdateAttachmentPolicy): SaveFailure {
+  let list: SaveFailure["list"] = null;
+  let form = false;
+  for (const entry of fieldErrors(failure)) {
+    const match = /^extensions(?:\[(\d+)\])?$/.exec(entry.field);
+    if (!match) {
+      form = true;
+      continue;
+    }
+    const index = match[1] === undefined ? null : Number(match[1]);
+    list ??= { code: entry.code, extension: index === null ? null : (body.extensions[index] ?? null) };
+  }
+  return { error: failure, list, form: form || list === null };
+}
