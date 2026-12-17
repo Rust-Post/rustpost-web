@@ -441,14 +441,18 @@ describe("composer", () => {
     fireEvent.change(input, { target: { files: [file("T31.zip", 40_000_000)] } });
     fireEvent.change(input, { target: { files: [file("Dual colour.3mf", 37_000_000)] } });
     const list = within(root).getByRole("list", { name: "Attachments" });
-    expect(within(list).getByRole("listitem", { name: /^Dual colour\.3mf, Over the .+ limit per message$/ })).toBeInTheDocument();
-    expect(within(root).getByText(/^2 attachments, .+ of .+$/)).toBeInTheDocument();
+    expect(within(list).getByRole("listitem", { name: "Dual colour.3mf, Waiting: the message would pass 50 MB" })).toBeInTheDocument();
+    // Told, not only drawn in red.
+    expect(list).toHaveAccessibleDescription("2 attachments, 40 MB of 50 MB · 1 file waits for room: remove another one");
     // Many files scroll inside the list instead of growing over the fields and the body.
     expect(getComputedStyle(list).maxHeight).toBe("128px");
     expect(getComputedStyle(list).overflowY).toBe("auto");
     await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
     await user.click(within(root).getByRole("button", { name: "Send" }));
-    expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+    expect(await within(root).findByText("The attachments and images add up to more than 50 MB. Remove some of them.")).toBeInTheDocument();
+    // Removing the first file makes room: the one that waited comes in.
+    await user.click(within(list).getByRole("button", { name: "Remove T31.zip" }));
+    await waitFor(() => expect(within(list).getByRole("listitem", { name: /^Dual colour\.3mf, / })).not.toHaveAccessibleName(/Waiting/));
   });
 
   it("sends once when Ctrl+Enter is pressed twice", async () => {

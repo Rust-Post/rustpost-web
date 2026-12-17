@@ -221,6 +221,10 @@ msgstr ""
 msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{count, plural, one {# attachment} other {# attachments}}"
+msgstr ""
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
 msgstr ""
@@ -286,8 +290,8 @@ msgid "{count, plural, one {Send an update to # attendee?} other {Send an update
 msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx
-msgid "{count} attachments, {total} of {totalLimit}"
-msgstr ""
+#~ msgid "{count} attachments, {total} of {totalLimit}"
+#~ msgstr ""
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "{count} recipients have no encryption key: {list}"
@@ -526,6 +530,10 @@ msgstr ""
 msgid "{title} moved to {day}, {time}"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{total} of {totalLimit}"
+msgstr ""
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{unknown, plural, one {# has no information} other {# have no information}}"
 msgstr ""
@@ -536,6 +544,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "{viewName}: {rangeLabel}"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{waiting, plural, one {# file waits for room: remove another one} other {# files wait for room: remove others}}"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -4220,8 +4232,8 @@ msgid "Outlook and Apple Mail then show only “[...]” as the subject."
 msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx
-msgid "Over the {totalLimit} limit per message"
-msgstr ""
+#~ msgid "Over the {totalLimit} limit per message"
+#~ msgstr ""
 
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
@@ -5654,7 +5666,11 @@ msgid "The approval was for another account than <0>{0}</0>, which you are signe
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
-msgid "The attachments add up to more than {limit}. Remove some of them."
+#~ msgid "The attachments add up to more than {limit}. Remove some of them."
+#~ msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+msgid "The attachments and images add up to more than {limit}. Remove some of them."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
@@ -6793,6 +6809,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Waiting to start…"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting: the message would pass {totalLimit}"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx

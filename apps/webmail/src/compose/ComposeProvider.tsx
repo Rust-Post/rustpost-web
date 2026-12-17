@@ -130,10 +130,11 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   const carryParts = useCallback(
     async (email: Email, includeAttachments: boolean) => {
       const inline = new Map<string, CarriedImage>();
-      const pending: Parameters<DraftController["addPending"]>[0] = [];
       const referenced = inlineParts(email);
+      // In the order of the message, whichever arrives first: which part fits under the limit must not depend on the network.
+      const images: Parameters<DraftController["addPending"]>[0] = [];
       await Promise.all(
-        referenced.map(async (part) => {
+        referenced.map(async (part, index) => {
           try {
             // The composer opens only with these in it.
             const blob = await fetchPart(store, part, AbortSignal.timeout(IMAGE_TIMEOUT_MS));
@@ -141,15 +142,16 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
             const previewUrl = URL.createObjectURL(blob);
             const cid = newContentId();
             inline.set(received.toLowerCase(), { url: previewUrl, cid });
-            pending.push({ name: part.name ?? received, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
+            images[index] = { name: part.name ?? received, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) };
           } catch (error) {
             // It cannot be shown in the body, so it is listed as a file that failed: the message waits until the person has seen it.
             const bytes = Promise.reject(error);
             bytes.catch(() => {}); // Read only when all parts are in.
-            pending.push({ name: part.name ?? stripCid(part.cid ?? ""), type: part.type, size: part.size, bytes });
+            images[index] = { name: part.name ?? stripCid(part.cid ?? ""), type: part.type, size: part.size, bytes, failed: true };
           }
         }),
       );
+      const pending = [...images];
       if (includeAttachments) {
         for (const part of email.attachments) {
           if (referenced.includes(part)) continue;

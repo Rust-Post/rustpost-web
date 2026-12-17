@@ -193,7 +193,10 @@ function fakeClient(world: World, encrypting: () => boolean) {
     const tooLarge = args.create ? sizeOf(args.create.d1) > LIMIT : false;
     const shown = world.expected();
     return () => {
-      if (tooLarge) return { destroyed: world.destroy(args.destroy ?? []), notCreated: { d1: { type: "tooLarge" } } };
+      if (tooLarge) {
+        world.failures.push(`the server was asked to store ${sizeOf(args.create!.d1)} bytes of parts`);
+        return { destroyed: world.destroy(args.destroy ?? []), notCreated: { d1: { type: "tooLarge" } } };
+      }
       const created = content && !world.refuses() ? { d1: { id: world.store(content) } } : undefined;
       if (created) world.shown.set(created.d1.id, shown);
       // As the real server: a refused create does not keep it from destroying.
@@ -339,7 +342,9 @@ async function run(seed: number, stats: Record<string, number>) {
   /** Where a version is: in Drafts, or in Sent when the answer to sending it was lost. */
   const versionOf = (id: string | null) => world.drafts.get(id ?? "") ?? world.sent.find((message) => message.id === id)?.content;
   const list = () => controller.getState().attachments;
-  const refusedKeys = new Set<string>();
+  /** The parts waiting for room, as of the last check, and those that came in since by a removal. */
+  let waiting = new Set<string>();
+  const admitted = new Set<string>();
   /** Rule 10, worked out here: the parts that are not refused and that go out or are listed. */
   const counted = () =>
     list()
@@ -388,7 +393,21 @@ async function run(seed: number, stats: Record<string, number>) {
     if (attachment.inline && fromBody) deleteImage(attachment.cid!);
     files = files.filter((name) => attachment.inline || name !== attachment.name);
     world.takeOut(attachment.inline ? attachment.cid! : attachment.name);
+    const before = counted();
+    const waited = list().filter((part) => part.error === "overTotal").map((part) => part.key);
     controller.removeAttachment(attachment.key);
+    for (const key of waited) if (list().some((part) => part.key === key && part.error !== "overTotal")) admitted.add(key);
+    // Rule 10: what fits now came in, in order, and nothing that does not.
+    if (counted() > LIMIT && before <= LIMIT) failures.push(`removing ${attachment.name} let in more than there is room for: ${counted()}`);
+    let held = counted();
+    for (const part of list()) {
+      if (part.error !== "overTotal") continue;
+      if (part.size <= controller.maxUploadBytes && held + part.size <= LIMIT) {
+        failures.push(`${part.name} waits, although it fits after ${held} bytes`);
+        held += part.size;
+      }
+    }
+    if (admitted.size > 0) stats.admitted = (stats.admitted ?? 0) + admitted.size;
   };
   const checkClosed = (outcome: CloseOutcome) => {
     if (!outcome.ok) {
@@ -453,11 +472,12 @@ async function run(seed: number, stats: Record<string, number>) {
       if (!same(went, expected)) failures.push(`sent ${JSON.stringify(went)}, shown ${JSON.stringify(expected)}`);
     }
     // Rule 10: what is over the limit is not sent or closed, and says why.
-    // A refused part is never uploaded: it stays refused until it is removed.
+    // A part waiting for room comes in only when the person removes another one.
     for (const part of list()) {
-      if (part.error === "overTotal") refusedKeys.add(part.key);
-      else if (refusedKeys.has(part.key)) failures.push(`${part.name} was refused, and is ${part.status} now`);
+      if (waiting.has(part.key) && part.error !== "overTotal" && !admitted.has(part.key)) failures.push(`${part.name} was waiting for room, and is ${part.status} now`);
     }
+    waiting = new Set(list().filter((part) => part.error === "overTotal").map((part) => part.key));
+    admitted.clear();
     if (counted() > LIMIT) stats.heldBack = (stats.heldBack ?? 0) + 1;
     if (counted() > LIMIT && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
     failures.push(...world.failures);
@@ -593,10 +613,11 @@ async function run(seed: number, stats: Record<string, number>) {
     if (late(attachment) && (!attachment.inline || images.some(({ cid }) => cid === attachment.cid))) remove(attachment, true);
   }
   for (const { cid } of [...images]) if (!list().some((attachment) => attachment.cid === cid)) deleteImage(cid);
-  // Rule 3 for rule 10: parts over the limit are taken out until the rest fit.
-  for (const attachment of [...list()].reverse()) {
-    if (counted() <= LIMIT) break;
-    if (attachment.status !== "error" && attachment.size > 1) remove(attachment, true);
+  // Rule 3 for rule 10: parts over the limit, and those waiting for room, are taken out until the rest fit.
+  for (let round = 0; round < 20 && list().some((part) => part.error === "overTotal" || counted() > LIMIT); round++) {
+    const part = list().find((candidate) => candidate.error === "overTotal") ?? [...list()].reverse().find((candidate) => candidate.status !== "error" && candidate.size > 1);
+    if (!part) break;
+    remove(part, true);
   }
   close();
   for (let round = 0; round < 50 && !closed && !gone; round++) {
@@ -618,6 +639,6 @@ describe("DraftController (model)", () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "admitted"]) expect(stats[ending], ending).toBeGreaterThan(10);
   }, 120_000);
 });

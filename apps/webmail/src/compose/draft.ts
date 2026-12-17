@@ -153,6 +153,17 @@ const SEND_TIMEOUT_MS = 120_000;
 /** A protected message carries its attachments: it is built and uploaded first. */
 const PROTECTED_TIMEOUT_MS = 600_000;
 
+/** What `attachments` add up to when the body shows the images `shown` (rule 10 of DraftController). */
+export function attachedBytes(attachments: DraftAttachment[], shown: Set<string>): number {
+  let total = 0;
+  for (const attachment of attachments) {
+    if (attachment.status === "error") continue;
+    if (attachment.inline && attachment.status === "ready" && !shown.has(attachment.cid ?? "")) continue;
+    total += attachment.size;
+  }
+  return total;
+}
+
 /** Fails when `ask` takes longer than `ms`, whatever it waits for; its request is given up then. */
 async function within<T>(ms: number, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
@@ -222,9 +233,11 @@ export function newContentId(): string {
  *    file that would take them over the limit is refused when it is added,
  *    before it is uploaded, and says so; the files before it stay. What counts
  *    is what goes out: the files, the images in the body and what is still
- *    uploading or listed. Should the parts get over the limit all the same (an
- *    image brought back into the body), the message is not sent or closed, and
- *    says why.
+ *    uploading or listed. A refused file waits, listed: when the person removes
+ *    a part, the waiting files that now fit come in, in the order they were
+ *    added. While one waits, or should the parts get over the limit all the
+ *    same (an image brought back into the body), the message is not sent,
+ *    saved or closed, and says why.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -250,6 +263,8 @@ export class DraftController {
   /** The versions in Drafts, each with the keys of the attachments it holds (rule 5). */
   readonly #stored = new Map<Id, Set<string>>();
   #uploads = new Map<string, AbortController>();
+  /** The bytes of the parts refused for the limit of the message, until they come in (rule 10). */
+  readonly #waiting = new Map<string, Promise<Blob>>();
 
   constructor(env: DraftEnvironment, initial: Partial<DraftFields> & { draftId?: Id | null; attachments?: DraftAttachment[] } = {}) {
     this.#env = env;
@@ -593,6 +608,11 @@ export class DraftController {
   async #save(): Promise<boolean> {
     const lacking = this.#lacking() && (await this.#prepare());
     if (this.#disposed) return true; // over meanwhile
+    // The server would refuse it: the version stored before stays (rule 10).
+    if (this.#overLimit()) {
+      this.#set({ saveStatus: "error", saveError: { type: "tooLarge" } });
+      return false;
+    }
     // Never a plain draft of an encrypted message (section 7.2).
     if (lacking || (this.#state.encrypt && !this.#env.protected)) {
       this.#set({ saveStatus: "error", saveError: { type: "serverFail" } });
@@ -667,10 +687,12 @@ export class DraftController {
     const shown = shownCids(this.#state.html);
     const parts = this.#parts(shown);
     if (parts.some((attachment) => attachment.status === "uploading")) return "uploading";
-    if (parts.some((attachment) => attachment.status === "error")) return "attachmentFailed";
+    if (parts.some((attachment) => attachment.status === "error" && attachment.error !== "overTotal")) return "attachmentFailed";
+    // Waiting for room: nothing to add again, something to remove.
+    if (parts.some((attachment) => attachment.error === "overTotal")) return "tooLarge";
     const cids = new Set(inlineCids(parts));
     if (![...shown].every((cid) => cids.has(cid))) return "attachmentFailed";
-    return this.attachedBytes(shown) > this.maxAttachmentsBytes ? "tooLarge" : null;
+    return this.#overLimit(shown) ? "tooLarge" : null;
   }
 
   /**
@@ -678,14 +700,12 @@ export class DraftController {
    * the body, and whatever is still uploading or listed. An image taken out of
    * the body is not counted: it is not listed, so it could not be removed.
    */
+  #overLimit(shown?: Set<string>): boolean {
+    return this.attachedBytes(shown) > this.maxAttachmentsBytes;
+  }
+
   attachedBytes(shown = shownCids(this.#state.html)): number {
-    let total = 0;
-    for (const attachment of this.#state.attachments) {
-      if (attachment.status === "error") continue;
-      if (attachment.inline && attachment.status === "ready" && !shown.has(attachment.cid ?? "")) continue;
-      total += attachment.size;
-    }
-    return total;
+    return attachedBytes(this.#state.attachments, shown);
   }
 
   /**
@@ -992,6 +1012,7 @@ export class DraftController {
     this.#set({ attachments: [...this.#state.attachments, ...added] });
     added.forEach((attachment, index) => {
       if (attachment.status === "uploading") void this.#upload(attachment.key, files[index]!.blob);
+      if (attachment.error === "overTotal") this.#waiting.set(attachment.key, Promise.resolve(files[index]!.blob));
     });
     if (added.length > 0) this.update({});
     return added;
@@ -1001,11 +1022,11 @@ export class DraftController {
    * Adds attachments whose bytes are still being fetched (forwarding, or
    * reopening a draft): listed at once, uploaded when `bytes` resolves.
    */
-  addPending(entries: { name: string; type: string; size: number; inline?: boolean; cid?: string; previewUrl?: string; bytes: Promise<Blob> }[]): void {
+  addPending(entries: { name: string; type: string; size: number; inline?: boolean; cid?: string; previewUrl?: string; bytes: Promise<Blob>; /** Its bytes could not be had: listed as failed, it does not count. */ failed?: boolean }[]): void {
     const held = { bytes: this.attachedBytes() };
     const added = entries.map((entry): DraftAttachment => {
       // A refused image stays in the body: removing its part takes it out (rule 3).
-      const refused = this.#refusal(entry.size, held);
+      const refused = entry.failed ? "failed" : this.#refusal(entry.size, held);
       return {
         key: nextKey(),
         name: entry.name,
@@ -1023,14 +1044,38 @@ export class DraftController {
     const stored = this.#stored.get(this.#state.draftId ?? "");
     for (const attachment of added) stored?.add(attachment.key);
     added.forEach((attachment, index) => {
-      // Refused: its bytes, on their way already, are not wanted, whatever comes of them.
-      if (attachment.status === "error") return void entries[index]!.bytes.catch(() => {});
-      entries[index]!.bytes.then(
-        // Encrypt may have changed since: where the bytes go is decided now.
-        (blob) => (this.#keepsLocal() ? this.#arrived(attachment.key, { local: blob, loaded: blob.size }) : this.#upload(attachment.key, blob)),
-        () => this.#patchAttachment(attachment.key, { status: "error", error: "failed" }),
-      );
+      const bytes = entries[index]!.bytes;
+      // Its bytes are read only if it comes in: until then, whatever comes of them is nobody's concern.
+      bytes.catch(() => {});
+      if (attachment.error === "overTotal") this.#waiting.set(attachment.key, bytes);
+      if (attachment.status === "uploading") this.#carry(attachment.key, bytes);
     });
+  }
+
+  /** Uploads a part once its bytes are here, or keeps them here for an encrypted message. */
+  #carry(key: string, bytes: Promise<Blob>) {
+    bytes.then(
+      (blob) => {
+        if (this.#disposed || !this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
+        // Encrypt may have changed since: where the bytes go is decided now.
+        if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size });
+        else void this.#upload(key, blob);
+      },
+      () => this.#patchAttachment(key, { status: "error", error: "failed" }),
+    );
+  }
+
+  /** The waiting parts that fit now come in, in the order they were added (rule 10). */
+  #admit() {
+    if (this.#waiting.size === 0) return;
+    const held = { bytes: this.attachedBytes() };
+    for (const attachment of this.#state.attachments) {
+      const bytes = this.#waiting.get(attachment.key);
+      if (!bytes || this.#refusal(attachment.size, held)) continue;
+      this.#waiting.delete(attachment.key);
+      this.#patchAttachment(attachment.key, { status: "uploading", error: undefined });
+      this.#carry(attachment.key, bytes);
+    }
   }
 
   /** Encrypted messages carry their attachments inside, so the bytes stay here. */
@@ -1079,12 +1124,15 @@ export class DraftController {
     const attachment = this.#state.attachments.find((candidate) => candidate.key === key);
     if (attachment?.previewUrl && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(attachment.previewUrl);
     this.#set({ attachments: this.#state.attachments.filter((candidate) => candidate.key !== key) });
+    this.#waiting.delete(key);
+    this.#admit();
     this.update({});
   }
 
   dispose(): void {
     this.#cancelTimer();
     for (const upload of this.#uploads.values()) upload.abort();
+    this.#waiting.clear();
     this.#disposed = true;
   }
 

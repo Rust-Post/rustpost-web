@@ -18,7 +18,7 @@ import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
-import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
@@ -27,7 +27,8 @@ import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
 import { AttachmentList } from "./AttachmentList.tsx";
-import type { DraftController, SendProblem } from "./draft.ts";
+import { attachedBytes, type DraftController, type SendProblem } from "./draft.ts";
+import { shownCids } from "./html.ts";
 import { RichEditor } from "./Editor.tsx";
 import { removeImage } from "./extensions.ts";
 import { RecipientField } from "./RecipientField.tsx";
@@ -56,6 +57,9 @@ export interface ComposerProps {
   repliesToEncrypted?: boolean;
 }
 
+/** What the body keeps, toolbar included, however many files are listed under it. */
+const EDITOR_MIN_HEIGHT = 112;
+
 /** One message being written: header fields, the editor, attachments and send. */
 export function Composer({ titleId, controller, initialHtml, identities, book, mode, minimized, focus, onToggleMinimized, onToggleMaximized, onClosed, onSent, repliesToEncrypted = false }: ComposerProps) {
   const { t, i18n } = useLingui();
@@ -72,6 +76,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     };
   }, [minimized]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
+  // Reads the body: not again for every step of an upload.
+  const attached = useMemo(() => attachedBytes(state.attachments, shownCids(state.html)), [state.attachments, state.html]);
   const editorRef = useRef<Editor | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [showCc, setShowCc] = useState(state.cc.length > 0);
@@ -96,7 +102,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "tooLarge": {
         const limit = fileSize(controller.maxAttachmentsBytes, intlLocale(locale));
-        return t`The attachments add up to more than ${limit}. Remove some of them.`;
+        return t`The attachments and images add up to more than ${limit}. Remove some of them.`;
       }
       case "alreadySent":
         return t`This message was already sent, without your last changes. To send it again with them, press Send.`;
@@ -324,6 +330,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         flexDirection: "column",
         height: "100%",
         minHeight: 0,
+        // Too short for the fields, the body and the files (a phone on its side): it scrolls, nothing is drawn over anything.
+        overflowY: "auto",
         backgroundColor: c.surfaceContainerLowest,
         color: c.onSurface,
       }}
@@ -375,7 +383,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
               sx={{ fontSize: 14, fontWeight: 600 }}
             />
           </Box>
-          <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          {/* The body keeps its toolbar and a few lines; the list of files gives way first. */}
+          <Box sx={{ flex: 1, minHeight: EDITOR_MIN_HEIGHT, display: "flex", flexDirection: "column" }}>
             <RichEditor
               initialHtml={initialHtml}
               label={t`Message body`}
@@ -399,7 +408,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           <AttachmentList
             attachments={state.attachments}
             maxBytes={controller.maxUploadBytes}
-            totalBytes={controller.attachedBytes()}
+            totalBytes={attached}
             maxTotalBytes={controller.maxAttachmentsBytes}
             onRemove={removeAttachment}
           />
@@ -432,12 +441,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
                 event.target.value = "";
               }}
             />
-            {/* Cut short in a narrow composer: the whole of an error is in its tooltip. */}
-            <Tooltip title={state.saveStatus === "error" ? savedText : ""}>
-              <Typography role="status" aria-live="polite" variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
-                {savedText}
-              </Typography>
-            </Tooltip>
+            {/* An error is read whole: it wraps instead of being cut short. */}
+            <Typography role="status" aria-live="polite" variant="caption" noWrap={state.saveStatus !== "error"} sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
+              {savedText}
+            </Typography>
             <Tooltip title={busy ? "" : t`Discard draft`}>
               <IconButton aria-label={t`Discard draft`} disabled={busy} onClick={() => ((!state.dirty || controller.isEmpty()) && !state.draftId ? discard() : setConfirm("discard"))}>
                 <DeleteOutlineIcon />

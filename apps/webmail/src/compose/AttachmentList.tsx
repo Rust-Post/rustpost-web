@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import CloseIcon from "@mui/icons-material/Close";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
@@ -10,6 +11,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
+import { useId } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
 import type { DraftAttachment } from "./draft.ts";
@@ -22,6 +24,8 @@ function iconFor(type: string) {
 
 /** About two rows of files: more scroll inside the list, so the fields and the body stay in view. */
 export const LIST_MAX_HEIGHT = 128;
+/** One row: in a short composer the list shrinks to it, and no further. */
+const LIST_MIN_HEIGHT = 56;
 
 /**
  * Files attached to the message being written, with upload progress. Inline
@@ -47,21 +51,23 @@ export function AttachmentList({
   const { t } = useLingui();
   const { locale } = useLocale();
   const c = useTheme().m3;
+  const summaryId = useId();
   const listed = attachments.filter((attachment) => !attachment.inline || attachment.status !== "ready");
   if (listed.length === 0) return null;
   const limit = fileSize(maxBytes, intlLocale(locale));
   const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
   const total = fileSize(totalBytes, intlLocale(locale));
   const count = listed.length;
-  const over = totalBytes > maxTotalBytes || listed.some((attachment) => attachment.error === "overTotal");
+  const waiting = listed.filter((attachment) => attachment.error === "overTotal").length;
+  const over = totalBytes > maxTotalBytes || waiting > 0;
   return (
-    <Box sx={{ flexShrink: 0 }}>
-      {count > 1 && (
-        <Typography variant="caption" component="div" sx={{ px: 2, pt: 0.75, color: over ? c.error : "text.secondary" }}>
-          {t`${count} attachments, ${total} of ${totalLimit}`}
-        </Typography>
-      )}
-      <Box component="ul" aria-label={t`Attachments`} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", gap: 1, maxHeight: LIST_MAX_HEIGHT, overflowY: "auto" }}>
+    <Box sx={{ flex: "0 1 auto", display: "flex", flexDirection: "column" }}>
+      {/* Read out when it changes: a file that does not fit is told, not only drawn in red. */}
+      <Typography id={summaryId} role="status" aria-live="polite" variant="caption" component="div" sx={{ px: 2, pt: 0.75, color: over ? c.error : "text.secondary", display: count > 1 || waiting > 0 ? undefined : "none" }}>
+        {plural(count, { one: "# attachment", other: "# attachments" })}, {t`${total} of ${totalLimit}`}
+        {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
+      </Typography>
+      <Box component="ul" aria-label={t`Attachments`} aria-describedby={summaryId} sx={{ listStyle: "none", m: 0, px: 2, py: 1, display: "flex", flexWrap: "wrap", alignContent: "flex-start", gap: 1, minHeight: LIST_MIN_HEIGHT, maxHeight: LIST_MAX_HEIGHT, overflowY: "auto" }}>
         {listed.map((attachment) => {
           const Icon = attachment.status === "error" ? ErrorOutlineIcon : iconFor(attachment.type);
           const size = fileSize(attachment.size, intlLocale(locale));
@@ -73,7 +79,7 @@ export function AttachmentList({
               : attachment.error === "tooLarge"
                 ? t`Larger than the ${limit} limit`
                 : attachment.error === "overTotal"
-                  ? t`Over the ${totalLimit} limit per message`
+                  ? t`Waiting: the message would pass ${totalLimit}`
                   : attachment.status === "error"
                     ? t`Upload failed`
                     : size;
@@ -102,11 +108,10 @@ export function AttachmentList({
                 <Typography variant="body2" noWrap sx={{ fontWeight: 600 }} dir="auto">
                   {name}
                 </Typography>
-                <Tooltip title={attachment.status === "error" ? statusText : ""}>
-                  <Typography variant="caption" component="div" noWrap sx={{ color: attachment.status === "error" ? c.error : "text.secondary" }}>
-                    {statusText}
-                  </Typography>
-                </Tooltip>
+                {/* An error is read whole: it wraps instead of being cut short. */}
+                <Typography variant="caption" component="div" noWrap={attachment.status !== "error"} sx={{ color: attachment.status === "error" ? c.error : "text.secondary" }}>
+                  {statusText}
+                </Typography>
               </Box>
               <Tooltip title={t`Remove ${name}`}>
                 <IconButton size="small" aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>

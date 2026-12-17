@@ -44,8 +44,9 @@ export function fileSize(bytes: number, locale: string): string {
   const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
   let value = bytes;
   let unit = 0;
+  // The units of Intl are SI ones: a megabyte is a million bytes, as in the server's limits.
   while (value >= 1000 && unit < units.length - 1) {
-    value /= 1024;
+    value /= 1000;
     unit++;
   }
   return new Intl.NumberFormat(locale, {
