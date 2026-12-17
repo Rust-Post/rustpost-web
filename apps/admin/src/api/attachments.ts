@@ -19,8 +19,8 @@ export interface AttachmentPolicy {
   defaults: string[];
   /** 0 until the first save. */
   revision: number;
-  /** Unix seconds of the last save, or null. */
-  updatedAt: number | null;
+  /** When it was last saved (RFC 3339), or null. */
+  updatedAt: string | null;
 }
 
 export interface UpdateAttachmentPolicy {

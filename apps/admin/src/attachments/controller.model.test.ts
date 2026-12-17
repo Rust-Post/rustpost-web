@@ -118,7 +118,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
   };
 
   // The server: each domain's policy, and every revision it had.
-  const server = new Map<string, { revision: number; stored: Stored; updatedAt: number | null; history: Map<number, Stored> }>();
+  const server = new Map<string, { revision: number; stored: Stored; updatedAt: string | null; history: Map<number, Stored> }>();
   for (const domain of DOMAINS) {
     const stored = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false };
     server.set(domain, { revision: 0, stored, updatedAt: null, history: new Map([[0, stored]]) });
@@ -141,7 +141,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     const entry = server.get(domain)!;
     entry.revision += 1;
     entry.stored = { ...next, extensions: next.useDefaults ? [] : sorted(next.extensions) };
-    entry.updatedAt = now;
+    entry.updatedAt = new Date(now).toISOString().replace(/\.\d{3}Z$/, "Z");
     entry.history.set(entry.revision, entry.stored);
   };
   /** The policy of this revision, as the server answered it. */
@@ -176,6 +176,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (kind === "put") {
       // Rule 2: only unsaved edits are saved.
       if (!isDirty(state)) fail("rule 2", "a save without unsaved edits");
+      // Rule 4: not while the edits of a conflict wait to be reapplied or discarded.
+      if (state.conflict) fail("rule 4", "a save while a conflict is open");
       // Rule 3: the revision the draft was made from, and the draft shown.
       if (!state.base || body!.expectedRevision !== state.base.revision) {
         fail("rule 3", `expectedRevision ${body!.expectedRevision}, base ${state.base?.revision}`);
@@ -277,6 +279,16 @@ async function runModel(seed: number, steps: number): Promise<void> {
         fail("rule 3", `${name} r${policy.revision} is not what the server had`);
       }
     }
+    // Rule 9: without unsaved edits, the form shows the latest policy read.
+    if (state.draft && state.saved && !isDirty(state)) {
+      if (!sameDraft(state.draft, toDraft(state.saved)) || state.base?.revision !== state.saved.revision) {
+        fail("rule 9", `a clean draft on r${state.base?.revision} while r${state.saved.revision} was read`);
+      }
+    }
+    // A save on its way shows no failure of an earlier one.
+    if (state.saving && state.saveFailure) fail("rule 6", "an earlier failure is shown while saving");
+    // Rule 6: a failure is shown only while the edits it was about are unsaved.
+    if (state.saveFailure && state.draft && !isDirty(state)) fail("rule 6", "a save failure shown without unsaved edits");
     // Rule 7: nothing waits for ever.
     const liveGets = flights.filter((flight) => flight.kind === "get" && live(flight)).length;
     const livePuts = flights.filter((flight) => flight.kind === "put" && live(flight)).length;
@@ -308,8 +320,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       const mine = before.conflict.mine;
       const kept =
         (after.conflict !== null && sameDraft(after.conflict.mine, mine)) ||
-        (after.saved !== null && sameDraft(toDraft(after.saved), mine)) ||
-        (after.conflict !== null && before.draft !== null && sameDraft(after.conflict.mine, before.draft));
+        (after.saved !== null && sameDraft(toDraft(after.saved), mine));
       if (!kept) fail("rule 4", "the edits of a conflict were dropped");
     }
     if (!delivered) return;
@@ -317,7 +328,6 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (delivered.kind === "get") reached.add(outcome.ok ? "read" : "read failed");
     if (delivered.kind === "put" && outcome.ok) {
       reached.add("saved");
-      if (before.conflict) reached.add("saved over a conflict");
     }
     if (delivered.kind === "get" && isDirty(before) && !isDirty(after) && after.draft) reached.add("adopted");
     if (before.conflict && !after.conflict) reached.add("conflict cleared by the server");
@@ -344,6 +354,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
       }
     }
     if (delivered.kind === "get" && outcome.ok && after.saved === null) fail("rule 6", "a read's answer was not shown");
+    // Rule 6: a successful read or save clears a read's failure.
+    if (outcome.ok && after.loadError !== null) fail("rule 6", "a failed read is still shown after a successful answer");
     if (delivered.kind === "get" && outcome.ok && after.saved?.revision === outcome.value.revision) {
       // Rule 6: a read showing the draft adopts it; a 409 with exactly my edits is no conflict.
       if (after.draft && sameDraft(after.draft, toDraft(after.saved)) && isDirty(after)) fail("rule 6", "a read showing the draft did not adopt it");
@@ -419,6 +431,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         (error: unknown) => fail("rule 7", `save threw ${String(error)}`),
       );
       if (savingBefore) reached.add("second save while saving");
+      if (before.conflict && before.draft) reached.add("save while a conflict is open");
       if (savingBefore && flights.length !== sentBefore) fail("rule 2", "a save while one waits sent a request");
     } else if (roll < 45) {
       kind = "user";
@@ -427,6 +440,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
       const draft = before.draft;
       if (name === "reapply" && before.conflict && before.draft) reached.add("reapplied");
       void action();
+      // A failure was about the edits it was sent with: a new edit clears it.
+      const edited = controller.getState();
+      if (!stopped && draft && edited.draft && !exactDraft(draft, edited.draft) && edited.saveFailure) fail("rule 6", `${name} kept the failure of other edits`);
       if (before.saving && !exactDraft(controller.getState().draft, draft)) fail("rule 2", `${name} changed the draft while saving`);
     } else if (roll < 55) {
       const entry = random.pick(DOMAINS);
@@ -545,7 +561,7 @@ describe("attachments controller: model", () => {
       "read",
       "read failed",
       "saved",
-      "saved over a conflict",
+      "save while a conflict is open",
       "save failed 0",
       "save failed 409",
       "save failed 422",

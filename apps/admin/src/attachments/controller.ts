@@ -27,7 +27,8 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    replaces the draft only while it has no unsaved edits. On 409
  *    `attachments.changed` the edits are kept in `conflict` and the policy is
  *    read again; the form then shows the policy saved now, and the edits stay
- *    offered until the administrator reapplies or discards them. They are
+ *    offered until the administrator reapplies or discards them: until then
+ *    no save is sent, so a second 409 cannot replace them. They are
  *    reapplied as changes (what was turned on or off, added, removed), on top
  *    of what the form shows.
  * 5. What is shown never goes back in time: a read on its way when a save
@@ -38,7 +39,12 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    answer, time limit, server error), and after a 409, the policy is read
  *    again. A read that shows exactly the draft adopts it (the lost save went
  *    through), and a 409 whose policy is exactly the administrator's edits is
- *    no conflict.
+ *    no conflict. A save's failure is about the edits it was sent with: it
+ *    is not shown while another save waits, after an edit, or once those
+ *    edits are saved. A successful read or save clears a read's failure.
+ * 9. A draft without unsaved edits shows the latest saved policy: when edits
+ *    are undone, or a read adopts them, the draft and `base` move to the
+ *    policy read last.
  * 7. Every request ends: each has a time limit, and `stop()` or opening
  *    another domain cancels every pending request and timer. After `stop()`
  *    nothing changes and nothing is sent until `open()`.
@@ -164,8 +170,8 @@ export class AttachmentsController {
     return this.stop;
   };
 
+  /** Nothing is sent or shown any more; `open` resets what was on its way. */
   stop = (): void => {
-    this.#set({ loading: false, saving: false });
     this.#stopped = true;
     this.#cancelAll();
   };
@@ -199,7 +205,7 @@ export class AttachmentsController {
   save = async (): Promise<SaveOutcome> => {
     const state = this.#state;
     const { domain, draft, base } = state;
-    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state)) return "refused";
+    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state) || state.conflict) return "refused";
     if (!draft.useDefaults && draft.custom.length > ATTACHMENT_LIMITS.maxExtensions) {
       this.#set({ saveFailure: { error: null, list: { code: "value.range", extension: null }, form: false } });
       return "invalid";
@@ -224,8 +230,8 @@ export class AttachmentsController {
     if (this.#save !== pending) return "stale";
     this.#save = null;
     this.#end(pending);
-    const conflict = this.#state.conflict && !sameDraft(toDraft(policy), this.#state.conflict.mine) ? this.#state.conflict : null;
-    this.#set({ saved: policy, base: policy, draft: toDraft(policy), saving: false, loadError: null, conflict });
+    // No conflict is open: a save is refused meanwhile (rule 4).
+    this.#set({ saved: policy, base: policy, draft: toDraft(policy), saving: false, loadError: null });
     return "saved";
   };
 
@@ -245,8 +251,9 @@ export class AttachmentsController {
   /** Applies the edits that got a 409 on top of the form (rule 4). */
   reapply = (): void => {
     const { conflict, draft, saved } = this.#state;
-    if (this.#stopped || this.#save || !conflict || !draft || !saved) return;
-    this.#set({ draft: applyChanges(draft, changesOf(conflict.from, conflict.mine), saved.defaults), conflict: null, saveFailure: null });
+    // No conflict is open while a save waits (rule 4); after stop `#set` changes nothing.
+    if (!conflict || !draft || !saved) return;
+    this.#set({ draft: applyChanges(draft, changesOf(conflict.from, conflict.mine), saved.defaults), conflict: null });
   };
 
   /** Drops the edits that got a 409 (rule 4). */
@@ -257,23 +264,24 @@ export class AttachmentsController {
   #edit(change: (draft: Draft) => Draft): void {
     const { draft } = this.#state;
     // Rule 2: the draft being saved stays as it was sent.
-    if (this.#stopped || this.#save || !draft) return;
+    if (this.#save || !draft) return;
     this.#set({ draft: change(draft), saveFailure: null });
   }
 
-  /** A policy read from the server for the current domain (rules 3, 4 and 6). */
+  /** A policy read from the server for the current domain (rules 3, 4, 6 and 9). */
   #adopt(policy: AttachmentPolicy): void {
-    const state = this.#state;
+    const { draft, conflict } = this.#state;
     const fresh = toDraft(policy);
-    const conflict = state.conflict && !sameDraft(fresh, state.conflict.mine) ? state.conflict : null;
-    if (!isDirty(state)) {
-      this.#set({ saved: policy, base: policy, draft: fresh, conflict });
-      // A dirty draft is there.
-    } else if (sameDraft(state.draft!, fresh)) {
-      // The draft is what is saved now: nothing is left to save.
-      this.#set({ saved: policy, base: policy, conflict });
+    // The edits of a conflict are in the policy now: nothing is left to reapply (rule 6).
+    const open = conflict && !sameDraft(fresh, conflict.mine) ? conflict : null;
+    if (!draft) {
+      this.#set({ saved: policy, base: policy, draft: fresh, conflict: open });
+    } else if (sameDraft(draft, fresh)) {
+      // The draft is what is saved now: nothing is left to save (rule 6).
+      this.#set({ saved: policy, base: policy, conflict: open });
     } else {
-      this.#set({ saved: policy, conflict });
+      // Edits keep their base (rule 3); a draft without edits follows the read (rule 9, in `settle`).
+      this.#set({ saved: policy, conflict: open });
     }
   }
 
@@ -329,13 +337,24 @@ export class AttachmentsController {
 
   #set(patch: Partial<AttachmentsState>): void {
     if (this.#stopped) return;
-    this.#state = { ...this.#state, ...patch };
+    this.#state = settle({ ...this.#state, ...patch });
     this.#notify();
   }
 
   #notify(): void {
     for (const listener of this.#listeners) listener();
   }
+}
+
+/**
+ * Rule 9: a draft without unsaved edits follows the latest policy read, and
+ * a failure about edits no longer unsaved is not shown (rule 6).
+ */
+function settle(state: AttachmentsState): AttachmentsState {
+  const { draft, base, saved } = state;
+  if (!draft || !base || !saved || isDirty(state)) return state;
+  const next = base === saved ? state : { ...state, base: saved, draft: toDraft(saved) };
+  return next.saveFailure ? { ...next, saveFailure: null } : next;
 }
 
 /** Rule 8: `extensions` or `extensions[3]` go under the list; the rest is for the form. */

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import CancelIcon from "@mui/icons-material/Cancel";
+import CloseIcon from "@mui/icons-material/Close";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
@@ -10,13 +10,14 @@ import CircularProgress from "@mui/material/CircularProgress";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormLabel from "@mui/material/FormLabel";
+import IconButton from "@mui/material/IconButton";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Skeleton from "@mui/material/Skeleton";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
@@ -25,7 +26,15 @@ import { Surface } from "../components/Surface.tsx";
 import { formatDateTime } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { useToast } from "../shell/toasts.tsx";
-import { AttachmentsController, isDirty, type AttachmentsIo, type AttachmentsState, type Conflict, type SaveFailure } from "./controller.ts";
+import {
+  AttachmentsController,
+  isDirty,
+  RequestTimeout,
+  type AttachmentsIo,
+  type AttachmentsState,
+  type Conflict,
+  type SaveFailure,
+} from "./controller.ts";
 import { changesOf, type Changes } from "./draft.ts";
 
 const io: AttachmentsIo = { get: attachmentsApi.get, update: attachmentsApi.update };
@@ -50,8 +59,24 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
 }
 
 /** What the administrator changed before another administrator's save got in (rule 4 of the controller). */
-function ConflictAlert({ conflict, ready, onReapply, onDiscard }: { conflict: Conflict; ready: boolean; onReapply: () => void; onDiscard: () => void }) {
+function ConflictAlert({
+  conflict,
+  loaded,
+  ready,
+  onReapply,
+  onDiscard,
+}: {
+  conflict: Conflict;
+  /** The policy saved now is shown. */
+  loaded: boolean;
+  ready: boolean;
+  onReapply: () => void;
+  onDiscard: () => void;
+}) {
   const { t } = useLingui();
+  const ref = useRef<HTMLDivElement>(null);
+  // The form goes away while the saved policy is read: keyboard users land here, not on the page.
+  useEffect(() => ref.current?.focus(), []);
   const changes: Changes = changesOf(conflict.from, conflict.mine);
   const lines: string[] = [];
   if (changes.enabled !== undefined) lines.push(changes.enabled ? t`Turn blocking on` : t`Turn blocking off`);
@@ -65,6 +90,8 @@ function ConflictAlert({ conflict, ready, onReapply, onDiscard }: { conflict: Co
   }
   return (
     <Alert
+      ref={ref}
+      tabIndex={-1}
       severity="warning"
       sx={{ mb: 2 }}
       action={
@@ -81,10 +108,14 @@ function ConflictAlert({ conflict, ready, onReapply, onDiscard }: { conflict: Co
       <AlertTitle>
         <Trans>Another administrator changed these settings</Trans>
       </AlertTitle>
-      <Trans>
-        They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your
-        changes were:
-      </Trans>
+      {loaded ? (
+        <Trans>
+          They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply
+          or discard your changes before saving again. Your changes were:
+        </Trans>
+      ) : (
+        <Trans>They saved while you were editing, so your changes were not saved. Your changes were:</Trans>
+      )}
       <Box component="ul" sx={{ my: 0.5, pl: 2.5 }}>
         {lines.map((line) => (
           <li key={line} dir="auto">
@@ -104,7 +135,7 @@ function listError(failure: SaveFailure | null, i18nText: { invalid: (extension:
   return i18nText.other;
 }
 
-/** The form of one domain; keyed by domain, so what is typed in the field stays with it. */
+/** The form of one domain. It unmounts when the domain changes, so what is typed stays with its domain. */
 function AttachmentsForm({ name, state, controller }: { name: string; state: AttachmentsState; controller: AttachmentsController }) {
   const { t, i18n } = useLingui();
   const { intl } = useLocale();
@@ -112,18 +143,32 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
   const labelId = useId();
   const [text, setText] = useState("");
   const [typedError, setTypedError] = useState<string | null>(null);
-  const { draft, saved, saving, saveFailure } = state;
+  const listRef = useRef<HTMLUListElement>(null);
+  /** After a removal, focus goes to the remove button that took its place. */
+  const focusAfter = useRef<number | null>(null);
+  const { draft, saved, saving, saveFailure, conflict } = state;
+  const custom = draft?.custom;
+  useEffect(() => {
+    const index = focusAfter.current;
+    if (index === null) return;
+    focusAfter.current = null;
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [];
+    const target = buttons[Math.min(index, buttons.length - 1)] ?? document.getElementById(`attachments-add-${name}`);
+    target?.focus();
+  }, [custom, name]);
   if (!draft || !saved) return null;
   const busy = saving;
-  // Typed but not added yet counts: saving adds it first.
-  const dirty = isDirty(state) || (!draft.useDefaults && text.trim() !== "");
+  // Typed but not added yet counts when it changes the list: saving adds it first.
+  const typed = draft.useDefaults ? null : parseExtensions(text);
+  const typedChanges = typed !== null && (typed.invalid !== null || typed.extensions.some((extension) => !draft.custom.includes(extension)));
+  const dirty = isDirty(state) || typedChanges;
   const invalidText = (extension: string | null) =>
     extension === null
       ? t`One of the types isn't valid. Use 1 to 32 letters, digits, - or _.`
       : t`"${extension}" isn't a valid type. Use 1 to 32 letters, digits, - or _.`;
   const maxTypes = ATTACHMENT_LIMITS.maxExtensions;
   const count = saved.defaults.length;
-  const changedAt = saved.updatedAt === null ? null : formatDateTime(new Date(saved.updatedAt * 1000).toISOString(), intl);
+  const changedAt = saved.updatedAt === null ? null : formatDateTime(saved.updatedAt, intl);
   const fieldError =
     typedError ??
     listError(saveFailure, {
@@ -147,14 +192,13 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     // Typed but not added yet: add it first, as the administrator meant to.
-    if (text.trim() && !draft.useDefaults) {
-      const { extensions, invalid } = parseExtensions(text);
-      if (invalid !== null) {
-        setTypedError(invalidText(invalid));
+    if (typed && text.trim()) {
+      if (typed.invalid !== null) {
+        setTypedError(invalidText(typed.invalid));
         document.getElementById(`attachments-add-${name}`)?.focus();
         return;
       }
-      controller.add(extensions);
+      controller.add(typed.extensions);
       setText("");
     }
     const outcome = await controller.save();
@@ -204,16 +248,36 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
             <Trans>A custom list doesn't change when RustPost is upgraded.</Trans>
           </Typography>
           {draft.custom.length > 0 ? (
-            <Box component="ul" aria-label={t`Blocked types`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, listStyle: "none", p: 0, m: 0 }}>
-              {draft.custom.map((extension) => (
+            <Box
+              component="ul"
+              ref={listRef}
+              aria-label={t`Blocked types`}
+              sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, listStyle: "none", p: 0, m: 0 }}
+            >
+              {draft.custom.map((extension, index) => (
                 <li key={extension}>
+                  {/* A plain chip with a real button in it: one focusable control per type. */}
                   <Chip
                     size="small"
-                    label={`.${extension}`}
                     dir="ltr"
-                    onDelete={busy ? undefined : () => controller.remove(extension)}
-                    // A named button for screen readers; Delete on the focused chip works too.
-                    deleteIcon={<CancelIcon role="button" aria-label={t`Remove .${extension}`} aria-hidden={false} />}
+                    sx={{ pr: 0 }}
+                    label={
+                      <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
+                        .{extension}
+                        <IconButton
+                          size="small"
+                          aria-label={t`Remove .${extension}`}
+                          disabled={busy}
+                          onClick={() => {
+                            focusAfter.current = index;
+                            controller.remove(extension);
+                          }}
+                          sx={{ p: 0.25, marginInlineStart: 0.25 }}
+                        >
+                          <CloseIcon sx={{ fontSize: 14 }} />
+                        </IconButton>
+                      </Box>
+                    }
                   />
                 </li>
               ))}
@@ -243,7 +307,8 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
               helperText={fieldError ?? t`Such as exe or .js. Separate several with commas or spaces.`}
               size="small"
               sx={{ flex: "1 1 260px", maxWidth: 420 }}
-              slotProps={{ htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false } }}
+              // An error under the field is announced, whether it comes from typing or from the server.
+              slotProps={{ htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false }, formHelperText: { role: fieldError ? "alert" : undefined } }}
             />
             <Button variant="outlined" onClick={addTyped} disabled={busy || !text.trim()} sx={{ mt: 0.25 }}>
               <Trans>Add</Trans>
@@ -270,7 +335,9 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
 
       {saveFailure?.form && (
         <Alert severity="error" role="alert" sx={{ mt: 2 }}>
-          {i18n._(problemMessage(saveFailure.error))}
+          {saveFailure.error instanceof RequestTimeout
+            ? t`The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved.`
+            : i18n._(problemMessage(saveFailure.error))}
         </Alert>
       )}
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 2, mt: 2 }}>
@@ -279,7 +346,7 @@ function AttachmentsForm({ name, state, controller }: { name: string; state: Att
             <Trans>Last changed {changedAt}</Trans>
           </Typography>
         )}
-        <Button type="submit" variant="contained" disabled={busy || !dirty} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}>
+        <Button type="submit" variant="contained" disabled={busy || !dirty || conflict !== null} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}>
           <Trans>Save blocked types</Trans>
         </Button>
       </Box>
@@ -296,14 +363,18 @@ export function BlockedAttachments({ name }: { name: string }) {
   const { t } = useLingui();
   const authLost = useAuthLost();
   const [controller] = useState(() => new AttachmentsController(io));
-  useEffect(() => controller.open(name), [controller, name]);
+  // Before paint: the policy of the domain left is never shown under the new name.
+  useLayoutEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  // A signed-out session ends here rather than as an error in the card.
-  const failure = state.saveFailure?.error ?? state.loadError;
+  // A signed-out session ends here rather than as an error in the card; each failure is looked at.
+  const saveError = state.saveFailure?.error;
+  const { loadError } = state;
   useEffect(() => {
-    if (failure) authLost(failure);
-  }, [failure, authLost]);
-  const current = state.domain === name;
+    if (saveError) authLost(saveError);
+  }, [saveError, authLost]);
+  useEffect(() => {
+    if (loadError) authLost(loadError);
+  }, [loadError, authLost]);
 
   return (
     <Surface
@@ -316,19 +387,25 @@ export function BlockedAttachments({ name }: { name: string }) {
       }
       padded
     >
-      {current && state.conflict && (
-        <ConflictAlert conflict={state.conflict} ready={state.draft !== null && !state.saving} onReapply={controller.reapply} onDiscard={controller.discard} />
+      {state.conflict && (
+        <ConflictAlert
+          conflict={state.conflict}
+          loaded={state.draft !== null}
+          ready={state.draft !== null && !state.saving}
+          onReapply={controller.reapply}
+          onDiscard={controller.discard}
+        />
       )}
-      {current && state.loadError && !state.draft ? (
+      {state.loadError && !state.draft ? (
         <LoadError error={state.loadError} onRetry={controller.refresh} />
-      ) : !current || !state.draft ? (
+      ) : !state.draft ? (
         <Box role="status" aria-label={t`Loading blocked attachment types…`}>
           <Skeleton height={40} />
           <Skeleton height={40} />
           <Skeleton height={40} />
         </Box>
       ) : (
-        <AttachmentsForm key={name} name={name} state={state} controller={controller} />
+        <AttachmentsForm name={name} state={state} controller={controller} />
       )}
     </Surface>
   );

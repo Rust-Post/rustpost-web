@@ -6,7 +6,8 @@ export interface Draft {
   useDefaults: boolean;
   /**
    * The custom list. Kept while the default list is chosen, so switching back
-   * and forth loses nothing; it starts as the list in force.
+   * and forth before saving loses nothing; it starts as the list in force.
+   * The server stores no custom list with the defaults, so saving them drops it.
    */
   custom: string[];
   blockEncrypted: boolean;
@@ -57,16 +58,6 @@ export function changesOf(from: AttachmentPolicy, mine: Draft): Changes {
   return changes;
 }
 
-export function hasChanges(changes: Changes): boolean {
-  return (
-    changes.enabled !== undefined ||
-    changes.useDefaults !== undefined ||
-    changes.blockEncrypted !== undefined ||
-    changes.added.length > 0 ||
-    changes.removed.length > 0
-  );
-}
-
 /** Applies what an administrator changed on top of another draft. */
 export function applyChanges(onto: Draft, changes: Changes, defaults: readonly string[]): Draft {
   const next: Draft = { ...onto, custom: [...onto.custom] };
@@ -87,7 +78,7 @@ export function toUpdate(draft: Draft, expectedRevision: number): UpdateAttachme
   return {
     enabled: draft.enabled,
     useDefaults: draft.useDefaults,
-    // The server ignores the list with the defaults, but would still check it.
+    // The server ignores the list with the defaults: send none.
     extensions: draft.useDefaults ? [] : sorted(draft.custom),
     blockEncrypted: draft.blockEncrypted,
     expectedRevision,

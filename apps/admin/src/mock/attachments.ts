@@ -10,6 +10,9 @@ import type { Answer } from "./antispam.ts";
 
 type Json = Record<string, unknown>;
 
+/** RFC 3339 without fractions, as the server writes it. */
+const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
 /** `rp_mime::attachments::DEFAULT_BLOCKED` (docs/attachments.md section 2). */
 export const DEFAULT_BLOCKED = [
   "ade", "adp", "apk", "appref-ms", "application", "appx", "appxbundle", "bat", "cab", "chm", "cmd", "com", "cpl",
@@ -25,7 +28,7 @@ interface Stored {
   extensions: string[] | null;
   blockEncrypted: boolean;
   revision: number;
-  updatedAt: number;
+  updatedAt: string;
 }
 
 export class MockAttachments {
@@ -39,7 +42,7 @@ export class MockAttachments {
       extensions: ["bat", "cmd", "exe", "js", "lnk", "msi", "ps1", "scr", "vbs"],
       blockEncrypted: true,
       revision: 2,
-      updatedAt: Math.floor(now() / 1000) - 12 * 86_400,
+      updatedAt: iso(now() - 12 * 86_400_000),
     });
   }
 
@@ -65,7 +68,7 @@ export class MockAttachments {
       extensions: change.extensions === undefined ? (current.useDefaults ? null : current.extensions) : change.extensions && [...new Set(change.extensions)].sort(),
       blockEncrypted: change.blockEncrypted ?? current.blockEncrypted,
       revision: current.revision + 1,
-      updatedAt: Math.floor(this.#now() / 1000),
+      updatedAt: iso(this.#now()),
     });
     return this.policy(domain);
   }
@@ -103,7 +106,7 @@ export class MockAttachments {
       extensions: body.useDefaults ? null : extensions,
       blockEncrypted: body.blockEncrypted as boolean,
       revision: current.revision + 1,
-      updatedAt: Math.floor(this.#now() / 1000),
+      updatedAt: iso(this.#now()),
     });
     return { status: 200, body: this.policy(domain) };
   }

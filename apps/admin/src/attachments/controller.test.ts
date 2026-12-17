@@ -17,7 +17,7 @@ function policy(domain: string, revision: number, patch: Partial<AttachmentPolic
     blockEncrypted: false,
     defaults: [...DEFAULTS],
     revision,
-    updatedAt: revision === 0 ? null : 1_700_000_000 + revision,
+    updatedAt: revision === 0 ? null : `2026-12-${String(revision).padStart(2, "0")}T09:00:00Z`,
     ...patch,
   };
 }
@@ -267,6 +267,75 @@ describe("attachments controller", () => {
     expect(await controller.save()).toBe("invalid");
     expect(state().saveFailure?.list?.code).toBe("value.range");
     expect(calls).toHaveLength(1);
+  });
+
+  it("refuses to save while the edits of a conflict wait, so a second 409 cannot replace them (review R1)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    await flush();
+    controller.setBlockEncrypted(false);
+    expect(await controller.save()).toBe("refused");
+    expect(calls).toHaveLength(3);
+    expect(state().conflict?.mine.enabled).toBe(false);
+  });
+
+  it("shows the latest policy read when the edits are undone (review R2, rule 9)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(500, { code: "server.error" }));
+    await outcome;
+    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    await flush();
+    controller.setEnabled(true);
+    expect(state().draft?.blockEncrypted).toBe(true);
+    expect(state().base?.revision).toBe(4);
+  });
+
+  it("clears the failure of a lost save that went through (review R3)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(500, { code: "server.error" }));
+    await outcome;
+    expect(state().saveFailure).not.toBeNull();
+    calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
+    await flush();
+    expect(state().saveFailure).toBeNull();
+  });
+
+  it("clears a failed read once a save answers", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    controller.refresh();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    expect(state().loadError).not.toBeNull();
+    const outcome = controller.save();
+    calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
+    expect(await outcome).toBe("saved");
+    expect(state().loadError).toBeNull();
+  });
+
+  it("says a 422 without field errors for the whole form (rule 8)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(422, { code: "request.invalid" }));
+    expect(await outcome).toBe("invalid");
+    expect(state().saveFailure).toMatchObject({ list: null, form: true });
+  });
+
+  it("sends exactly 500 extensions", async () => {
+    const { calls, controller } = await opened();
+    controller.setUseDefaults(false);
+    controller.add(Array.from({ length: 500 - DEFAULTS.length }, (_, index) => `x${index}`));
+    void controller.save();
+    expect(calls[1]!.body?.extensions).toHaveLength(500);
   });
 
   it("copies the built-in list into the custom one", async () => {

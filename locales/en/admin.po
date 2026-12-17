@@ -4692,6 +4692,10 @@ msgstr "The server can't write its configuration file <0>{configPath}</0>. Make 
 msgid "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 msgstr "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved."
+msgstr "The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
 msgstr "The server doesn't know this blocklist."
@@ -4982,8 +4986,16 @@ msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open w
 msgstr "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
-msgstr "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
+msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply or discard your changes before saving again. Your changes were:"
+msgstr "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply or discard your changes before saving again. Your changes were:"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
+#~ msgstr "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved while you were editing, so your changes were not saved. Your changes were:"
+msgstr "They saved while you were editing, so your changes were not saved. Your changes were:"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."

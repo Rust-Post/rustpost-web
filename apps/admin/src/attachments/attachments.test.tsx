@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MockAdminServer } from "../mock/server.ts";
 import { DEFAULT_BLOCKED } from "../mock/attachments.ts";
+import { navigate } from "../router.tsx";
 import { problem, renderApp } from "../test/renderApp.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -116,6 +117,8 @@ describe("blocked attachments", () => {
 
     const alert = await section.findByText("Another administrator changed these settings");
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
+    // The form goes away while the saved policy is read: focus lands on the alert, not the page.
+    expect(alert.closest(".MuiAlert-root")).toHaveFocus();
     expect(box.getByText("Add .iso")).toBeInTheDocument();
     expect(box.getByText("Remove .vbs")).toBeInTheDocument();
     // The form shows what is saved now: their .hta and .vbs, not the edits.
@@ -148,9 +151,13 @@ describe("blocked attachments", () => {
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
     expect(box.getByText("Block password-protected archives")).toBeInTheDocument();
     await waitFor(() => expect(section.getByRole("switch", { name: "Block dangerous attachment types" })).not.toBeChecked());
+    // New edits wait too, until the earlier ones are reapplied or discarded.
+    await user.click(section.getByRole("switch", { name: "Block dangerous attachment types" }));
+    expect(section.getByRole("button", { name: "Save blocked types" })).toBeDisabled();
     await user.click(box.getByRole("button", { name: "Discard them" }));
     expect(section.queryByText("Another administrator changed these settings")).not.toBeInTheDocument();
     expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).not.toBeChecked();
+    expect(section.getByRole("button", { name: "Save blocked types" })).toBeEnabled();
   });
 
   it("puts the server's refusal of an extension under the field, and other errors above the button", async () => {
@@ -164,7 +171,9 @@ describe("blocked attachments", () => {
     await user.click(section.getByRole("button", { name: "Remove .vbs" }));
     await user.click(section.getByRole("button", { name: "Save blocked types" }));
     expect(await section.findByText('"bat" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.')).toBeInTheDocument();
-    expect(section.queryByRole("alert")).not.toBeInTheDocument();
+    // Announced under the field, not above the button.
+    expect(section.getAllByRole("alert")).toHaveLength(1);
+    expect(section.getByRole("alert")).toHaveTextContent('"bat" isn\'t a valid type.');
 
     answer = problem(422, "request.invalid", { errors: [{ field: "extensions", code: "value.range" }] });
     await user.click(section.getByRole("button", { name: "Save blocked types" }));
@@ -173,8 +182,144 @@ describe("blocked attachments", () => {
     answer = problem(403, "admin.forbidden");
     await user.click(section.getByRole("button", { name: "Save blocked types" }));
     expect(await section.findByRole("alert")).toHaveTextContent("Your admin role doesn't allow this.");
-    // Nothing the admin did is lost.
+    // Nothing the admin did is lost, and nothing claims it was saved.
     expect(chips(section.getByRole("list", { name: "Blocked types" }))).not.toContain(".vbs");
+    expect(screen.queryByText("Blocked attachment types of acme.example saved.")).not.toBeInTheDocument();
+  });
+
+  it("keeps focus in the list when a type is removed, and saves nothing for a type already listed", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    await user.click(section.getByRole("button", { name: "Remove .cmd" }));
+    expect(section.getByRole("button", { name: "Remove .exe" })).toHaveFocus();
+    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await screen.findByText("Blocked attachment types of acme.example saved.");
+
+    await user.type(section.getByLabelText("Add types"), ".EXE");
+    expect(section.getByRole("button", { name: "Save blocked types" })).toBeDisabled();
+    // What can't be a type, typed and saved: said under the field, nothing sent.
+    await user.clear(section.getByLabelText("Add types"));
+    await user.type(section.getByLabelText("Add types"), "a/b");
+    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    expect(section.getByRole("alert")).toHaveTextContent('"a/b" isn\'t a valid type.');
+    expect(section.getByLabelText("Add types")).toHaveFocus();
+    expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toHaveLength(1);
+  });
+
+  it("drops the failure of a lost save that went through once the policy is read again (review U1)", async () => {
+    let server: MockAdminServer | null = null;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (init.method !== "PUT" || !url.endsWith("/attachments")) return null;
+        // Stored, but the answer is lost in a server error.
+        server!.attachments.handle("PUT", "example.org", JSON.parse(String(init.body)) as Record<string, unknown>);
+        return problem(500, "server.error");
+      },
+    });
+    server = rendered.server;
+    const section = await card();
+    await rendered.user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await rendered.user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await waitFor(() => expect(section.getByRole("button", { name: "Save blocked types" })).toBeDisabled());
+    await waitFor(() => expect(section.queryByRole("alert")).not.toBeInTheDocument());
+    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).toBeChecked();
+  });
+
+  it("signs out when the read after a failed save finds the session gone (review U6)", async () => {
+    let saved = false;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return saved ? problem(401, "auth.required") : null;
+        if (init.method === "PUT") {
+          saved = true;
+          return problem(500, "server.error");
+        }
+        return saved ? problem(401, "auth.required") : null;
+      },
+    });
+    const section = await card();
+    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+  });
+
+  it("signs out when a save finds the session gone", async () => {
+    let gone = false;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      // The session ends: the save and every request after it get 401.
+      intercept: (url, init) => {
+        if (init.method === "PUT" && url.endsWith("/attachments")) gone = true;
+        return gone ? problem(401, "auth.required") : null;
+      },
+    });
+    const section = await card();
+    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
+  });
+
+  it("keeps the form when the read after a failed save fails too", async () => {
+    let failed = false;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          failed = true;
+          return problem(500, "server.error");
+        }
+        return failed ? problem(503, "server.error") : null;
+      },
+    });
+    const section = await card();
+    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    expect(await section.findByText("The server had a problem. Try again later.")).toBeInTheDocument();
+    await waitFor(() => expect(section.getByRole("button", { name: "Save blocked types" })).toBeEnabled());
+    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).toBeChecked();
+    expect(section.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("forgets a save on its way when the admin leaves the page", async () => {
+    let answer: (response: Response) => void = () => {};
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) =>
+        init.method === "PUT" && url.endsWith("/attachments")
+          ? (new Promise<Response>((resolve) => {
+              answer = resolve;
+            }) as unknown as Response)
+          : null,
+    });
+    const section = await card();
+    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    // The card unmounts: its save is cancelled, and a late answer is no "saved".
+    act(() => navigate({ page: "domains" }));
+    await screen.findByRole("heading", { name: "Domains", level: 1 });
+    answer(new Response(JSON.stringify({ domain: "example.org" }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText("Blocked attachment types of example.org saved.")).not.toBeInTheDocument();
+  });
+
+  it("does not carry typed text to another domain", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    await user.type(section.getByLabelText("Add types"), "iso");
+    act(() => navigate({ page: "domain", name: "example.org" }));
+    await screen.findByRole("heading", { name: "example.org", level: 1 });
+    const next = await card();
+    await waitFor(() => expect(next.getByRole("radio", { name: "The default list" })).toBeChecked());
+    await user.click(next.getByRole("radio", { name: "A custom list" }));
+    expect(next.getByLabelText("Add types")).toHaveValue("");
   });
 
   it("lets a domain admin change their own domain", async () => {
