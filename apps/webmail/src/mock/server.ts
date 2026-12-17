@@ -126,6 +126,25 @@ const extensionOf = (name: string) => {
   return dot < 0 ? "" : trimmed.slice(dot + 1).toLowerCase();
 };
 
+/**
+ * The server's reason for refusing a file (docs/attachments.md section 3), by
+ * name, since the mock opens no archive: "locked…" archives have a password,
+ * "damaged…" archives can't be read, and "photos-with-run.js.zip" holds
+ * "run.js".
+ */
+function attachmentRefusalOf(name: string): string | null {
+  const own = (file: string) => {
+    if (/^locked.*\.(zip|rar|7z)$/i.test(file)) return "password-protected archive not allowed";
+    if (/^damaged.*\.(zip|rar|7z)$/i.test(file)) return "attachment could not be checked";
+    return BLOCKED_EXTENSIONS.has(extensionOf(file)) ? "attachment type not allowed" : null;
+  };
+  const inside = /^.+-with-(.+)\.zip$/i.exec(name);
+  const entryReason = inside ? own(inside[1]!) : null;
+  if (inside && entryReason) return `${entryReason}: ${name} (contains ${inside[1]})`;
+  const reason = own(name);
+  return reason ? `${reason}: ${name}` : null;
+}
+
 const fail = (type: string, properties?: string[], description?: string): never => {
   throw new SetFailure({ type, ...(properties ? { properties } : {}), ...(description ? { description } : {}) });
 };
@@ -1417,10 +1436,10 @@ class MailAccount {
         const identity = this.identities.find((candidate) => candidate.id === object.identityId) ?? fail("invalidProperties", ["identityId"]);
         if (this.#host.canSend === false) fail("forbiddenToSend", undefined, "This account may not send");
         // The sender's domain blocks dangerous attachment types (server docs/attachments.md rule 6).
-        const blocked = email.attachments.find((part) => part.name && BLOCKED_EXTENSIONS.has(extensionOf(part.name)));
-        if (blocked) fail("forbiddenToSend", undefined, `attachment type not allowed: ${blocked.name}`);
-        const locked = email.attachments.find((part) => part.name && /^locked[^/]*\.(zip|rar|7z)$/i.test(part.name));
-        if (locked) fail("forbiddenToSend", undefined, `password-protected archive not allowed: ${locked.name}`);
+        for (const part of email.attachments) {
+          const refusal = part.name ? attachmentRefusalOf(part.name) : null;
+          if (refusal) fail("forbiddenToSend", undefined, refusal);
+        }
         if (email.from?.[0]?.email.toLowerCase() !== identity.email.toLowerCase()) fail("forbiddenFrom");
         const envelope = object.envelope as { rcptTo?: { email: string }[] } | null | undefined;
         const recipients = envelope?.rcptTo

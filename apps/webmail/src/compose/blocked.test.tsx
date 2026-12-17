@@ -7,11 +7,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 const composer = () => document.querySelector<HTMLElement>("[data-composer]")!;
 
+/** Sends a message with this file; every query looks inside the smallest container (CI runners are slow). */
 async function sendWith(fileName: string) {
   const user = userEvent.setup();
   renderApp({ signedIn: true });
-  await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "New message" }));
+  const folders = await screen.findByRole("navigation", { name: "Folders" });
+  await user.click(within(folders).getByRole("button", { name: "New message" }));
   await waitFor(() => expect(composer()).toBeTruthy());
   const root = composer();
   await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
@@ -35,5 +36,16 @@ describe("composer: blocked attachments", () => {
   it("names the password-protected archive the server refuses", async () => {
     const root = await sendWith("locked-payslip.zip");
     expect(await within(root).findByText(/"locked-payslip.zip" is a password-protected archive/)).toBeInTheDocument();
+  });
+
+  it("names the file inside an archive, and the archive to remove", async () => {
+    const root = await sendWith("photos-with-run.js.zip");
+    expect(await within(root).findByText(/"run.js", inside "photos-with-run.js.zip", is a type of file that isn't allowed/)).toBeInTheDocument();
+  });
+
+  it("says an archive could not be checked, not that the account may not send", async () => {
+    const root = await sendWith("damaged-scan.zip");
+    const text = await within(root).findByText(/"damaged-scan.zip" couldn't be checked for dangerous files/);
+    expect(text.textContent).not.toMatch(/not allowed to send/);
   });
 });
