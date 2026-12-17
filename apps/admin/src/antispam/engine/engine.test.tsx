@@ -118,7 +118,7 @@ describe("content filter: general settings", () => {
     await user.click(screen.getByRole("tab", { name: "Rspamd" }));
     const url = await screen.findByRole("textbox", { name: "Worker address" });
     await user.clear(url);
-    await user.type(url, "http://localhost:11333");
+    await user.paste("http://localhost:11333");
     await user.click(screen.getByRole("tab", { name: "Content filter" }));
     expect(await screen.findByRole("switch", { name: "Run Bayesian classifier" })).not.toBeChecked();
     expect(within(await saveBar()).getByText("4 unsaved changes in the content filter")).toBeInTheDocument();
@@ -201,22 +201,30 @@ describe("content filter: phishing and links", () => {
   it("edits brands, lists and link blocklists, and shows a bad domain at its list", async () => {
     const { user, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/links" });
     const protectedDomains = await screen.findByRole("textbox", { name: "Other protected domains" });
-    await user.type(protectedDomains, "bank.example{enter}not a domain");
+    await user.click(protectedDomains);
+    await user.paste("bank.example");
+    await user.keyboard("{Enter}");
+    await user.paste("not a domain");
     const brands = screen.getByRole("list", { name: "Brands" });
     const count = within(brands).getAllByRole("listitem").length;
     await user.click(screen.getByRole("button", { name: "Add a brand" }));
     const added = within(brands).getAllByRole("listitem")[count]!;
-    await user.type(within(added).getByRole("textbox", { name: "Brand" }), "Acme Bank");
-    await user.type(within(added).getByRole("textbox", { name: "Its domains" }), "acmebank.example, acme-bank.example");
+    // Pasting, not typing: each keystroke renders the whole settings form,
+    // which takes seconds per field on a CI runner.
+    await user.click(within(added).getByRole("textbox", { name: "Brand" }));
+    await user.paste("Acme Bank");
+    await user.click(within(added).getByRole("textbox", { name: "Its domains" }));
+    await user.paste("acmebank.example, acme-bank.example");
     await user.click(screen.getByRole("button", { name: "Add a link blocklist" }));
     const lists = screen.getByRole("list", { name: "Link blocklists" });
-    await user.type(within(lists).getByRole("textbox", { name: "DNS zone" }), "dbl.spamhaus.org");
+    await user.click(within(lists).getByRole("textbox", { name: "DNS zone" }));
+    await user.paste("dbl.spamhaus.org");
 
     await user.click(within(await saveBar()).getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Enter domain names such as example.org.")).toBeInTheDocument();
     expect(protectedDomains).toBeInvalid();
     await user.clear(protectedDomains);
-    await user.type(protectedDomains, "bank.example");
+    await user.paste("bank.example");
     await user.click(within(await saveBar()).getByRole("button", { name: "Save changes" }));
     await screen.findByText(/Content filter settings saved/);
     expect(server.engine.document.phishing.protectedDomains).toEqual(["bank.example"]);

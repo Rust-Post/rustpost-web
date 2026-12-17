@@ -335,15 +335,16 @@ describe("test a message", () => {
     const raw = screen.getByRole("textbox", { name: "Raw message" });
     await user.click(screen.getByRole("button", { name: "Analyze" }));
     expect(screen.getByText("Paste a message or choose a file.")).toBeInTheDocument();
-    await user.type(
-      raw,
-      'Subject: Verify{enter}Content-Type: text/html{enter}{enter}<a href="https://paypa1-secure.example/x">https://www.paypal.com</a> your password',
-    );
-    await user.type(screen.getByRole("textbox", { name: "Recipients on this server" }), "ghost@example.org");
+    // Pasting, not typing: each keystroke renders the page again, which
+    // takes seconds on a CI runner.
+    await user.click(raw);
+    await user.paste('Subject: Verify\nContent-Type: text/html\n\n<a href="https://paypa1-secure.example/x">https://www.paypal.com</a> your password');
+    await user.click(screen.getByRole("textbox", { name: "Recipients on this server" }));
+    await user.paste("ghost@example.org");
     await user.click(screen.getByRole("button", { name: "Analyze" }));
     expect(await screen.findByText("This server has no mailbox with this address.")).toBeInTheDocument();
     await user.clear(screen.getByRole("textbox", { name: "Recipients on this server" }));
-    await user.type(screen.getByRole("textbox", { name: "Recipients on this server" }), "lucia@example.org");
+    await user.paste("lucia@example.org");
     await user.click(screen.getByRole("switch", { name: "Compare with Rspamd" }));
     await user.click(screen.getByRole("button", { name: "Analyze" }));
     const analysis = await screen.findByRole("region", { name: "Analysis" });
