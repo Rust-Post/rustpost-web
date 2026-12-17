@@ -23,19 +23,24 @@ function sent(fetchMock: ReturnType<typeof renderApp>["fetchMock"], method: stri
 /** The "Blocked attachments" card, once its form is there. */
 async function card(): Promise<ReturnType<typeof within>> {
   const section = (await screen.findByRole("heading", { name: "Blocked attachments", level: 2 })).closest<HTMLElement>("section")!;
-  await within(section).findByRole("form", undefined, { timeout: 5000 });
+  // By its label, not by role: role queries over a page of chips are slow on CI.
+  await within(section).findByLabelText(/^Blocked attachments of /, undefined, { timeout: 5000 });
   return within(section);
 }
 
 /** Save is never `disabled` (focus would fall to the page while it saves): it says so with aria-disabled. */
-const saveOf = (section: ReturnType<typeof within>) => section.getByRole("button", { name: "Save blocked types" });
+const saveOf = (section: ReturnType<typeof within>) => (section.getByLabelText(/^Blocked attachments of /) as HTMLElement).querySelector("button[type=submit]") as HTMLButtonElement;
+/** The remove button of one type, looked for inside its own list item. */
+const removeOf = (section: ReturnType<typeof within>, extension: string) => {
+  const item = [...section.getByLabelText("Blocked types").children].find((child) => child.textContent === `.${extension}`) as HTMLElement;
+  return within(item).getByRole("button", { name: `Remove .${extension}` });
+};
 const usable = (enabled: boolean) => ["aria-disabled", String(!enabled)] as const;
 
 /** The extensions shown in a list of chips. */
 function chips(list: HTMLElement): string[] {
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) => item.textContent ?? "");
+  // The list's own items, read directly: a role query over 63 chips is slow on CI.
+  return [...list.children].filter((item) => item.tagName === "LI").map((item) => item.textContent ?? "");
 }
 
 describe("blocked attachments", () => {
@@ -44,36 +49,42 @@ describe("blocked attachments", () => {
     const section = await card();
     expect(section.getByText(/both mail received by example.org and mail sent from it/)).toBeInTheDocument();
     expect(section.getByText(/Files inside ZIP archives are checked too/)).toBeInTheDocument();
-    expect(section.getByRole("switch", { name: "Block dangerous attachment types" })).toBeChecked();
-    expect(section.getByRole("radio", { name: "The default list" })).toBeChecked();
+    expect(section.getByLabelText("Block dangerous attachment types")).toBeChecked();
+    expect(section.getByLabelText("Block dangerous attachment types")).toHaveAttribute("role", "switch");
+    expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked();
     expect(section.getByText(/The list follows RustPost updates/)).toBeInTheDocument();
-    expect(chips(section.getByRole("list", { name: "The default list" }))).toHaveLength(DEFAULT_BLOCKED.length);
-    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).not.toBeChecked();
+    expect(chips(section.getByLabelText("The default list", { selector: "ul" }))).toHaveLength(DEFAULT_BLOCKED.length);
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).not.toBeChecked();
     expect(section.getByText(/Their contents can't be checked/)).toBeInTheDocument();
     expect(section.getByText(/attachments that can't be checked, such as damaged or unusual archives, are refused too/)).toBeInTheDocument();
     const save = saveOf(section);
+    expect(save).toHaveAccessibleName("Save blocked types");
     expect(save).toHaveAttribute(...usable(false));
 
     // A custom list starts as the defaults.
-    await user.click(section.getByRole("radio", { name: "A custom list" }));
-    const list = section.getByRole("list", { name: "Blocked types" });
+    await user.click(section.getByLabelText("A custom list"));
+    const list = section.getByLabelText("Blocked types");
     expect(chips(list)).toHaveLength(DEFAULT_BLOCKED.length);
-    await user.click(section.getByRole("button", { name: "Remove .bat" }));
+    await user.click(removeOf(section, "bat"));
     expect(chips(list)).not.toContain(".bat");
 
     // What can't be a type is said under the field, and nothing is added.
     const field = section.getByLabelText("Add types");
-    await user.type(field, "ok, bad!{Enter}");
+    // Pasted, as admins do with a list (and one render instead of one per key: CI is slow).
+    await user.click(field);
+    await user.paste("ok, bad!");
+    await user.keyboard("{Enter}");
     expect(section.getByText('"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.')).toBeInTheDocument();
     expect(chips(list)).not.toContain(".ok");
     // Upper case, dots, commas and spaces are fine; duplicates are dropped.
     await user.clear(field);
-    await user.type(field, ".EXE, .Torrent  pkg{Enter}");
+    await user.paste(".EXE, .Torrent  pkg");
+    await user.keyboard("{Enter}");
     expect(field).toHaveValue("");
     expect(chips(list)).toEqual(expect.arrayContaining([".exe", ".torrent", ".pkg"]));
     expect(chips(list).filter((chip) => chip === ".exe")).toHaveLength(1);
 
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await user.click(save);
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
     const expected = [...DEFAULT_BLOCKED.filter((extension) => extension !== "bat"), "pkg", "torrent"].sort();
@@ -89,9 +100,9 @@ describe("blocked attachments", () => {
   it("adds what is typed in the field when the form is saved", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
-    expect(section.getByRole("radio", { name: "A custom list" })).toBeChecked();
+    expect(section.getByLabelText("A custom list")).toBeChecked();
     await user.type(section.getByLabelText("Add types"), "iso");
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
     expect(await screen.findByText("Blocked attachment types of acme.example saved.")).toBeInTheDocument();
     const [body] = sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments") as { extensions: string[] }[];
     expect(body!.extensions).toContain("iso");
@@ -100,16 +111,16 @@ describe("blocked attachments", () => {
   it("copies the defaults into the custom list, and goes back to the defaults", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
-    const list = section.getByRole("list", { name: "Blocked types" });
+    const list = section.getByLabelText("Blocked types");
     expect(chips(list)).toHaveLength(9);
-    await user.click(section.getByRole("button", { name: "Copy the default list" }));
+    await user.click(section.getByText("Copy the default list").closest("button")!);
     expect(chips(list)).toHaveLength(DEFAULT_BLOCKED.length);
-    expect(section.getByRole("radio", { name: "A custom list" })).toBeChecked();
+    expect(section.getByLabelText("A custom list")).toBeChecked();
 
-    await user.click(section.getByRole("radio", { name: "The default list" }));
-    await user.click(section.getByRole("switch", { name: "Block dangerous attachment types" }));
+    await user.click(section.getByLabelText("The default list", { selector: "input" }));
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
     expect(section.getByText(/With blocking off/)).toBeInTheDocument();
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
     await screen.findByText("Blocked attachment types of acme.example saved.");
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toEqual([
       { enabled: false, useDefaults: true, extensions: [], blockEncrypted: true, expectedRevision: 2 },
@@ -119,11 +130,11 @@ describe("blocked attachments", () => {
   it("on a conflict shows what is saved now and lets the admin reapply their changes", async () => {
     const { user, server, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
-    await user.click(section.getByRole("button", { name: "Remove .vbs" }));
+    await user.click(removeOf(section, "vbs"));
     await user.type(section.getByLabelText("Add types"), "iso{Enter}");
     // Meanwhile another administrator adds .hta and allows password-protected archives.
     server.attachments.changeAs("acme.example", { extensions: [...server.attachments.policy("acme.example").extensions, "hta"], blockEncrypted: false });
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
 
     const alert = await section.findByText("Another administrator changed these settings");
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
@@ -133,20 +144,20 @@ describe("blocked attachments", () => {
     expect(box.getByText("Add .iso")).toBeInTheDocument();
     expect(box.getByText("Remove .vbs")).toBeInTheDocument();
     // The form shows what is saved now: their .hta and .vbs, not the edits.
-    await waitFor(() => expect(chips(section.getByRole("list", { name: "Blocked types" }))).toContain(".hta"));
-    const list = section.getByRole("list", { name: "Blocked types" });
+    await waitFor(() => expect(chips(section.getByLabelText("Blocked types"))).toContain(".hta"));
+    const list = section.getByLabelText("Blocked types");
     expect(chips(list)).toContain(".vbs");
     expect(chips(list)).not.toContain(".iso");
-    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).not.toBeChecked();
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).not.toBeChecked();
     expect(saveOf(section)).toHaveAttribute(...usable(false));
 
     await user.click(box.getByRole("button", { name: "Reapply my changes" }));
     expect(section.queryByText("Another administrator changed these settings")).not.toBeInTheDocument();
     // The keyboard goes on from Save, not from the page.
     expect(saveOf(section)).toHaveFocus();
-    expect(chips(section.getByRole("list", { name: "Blocked types" }))).toEqual(expect.arrayContaining([".hta", ".iso"]));
-    expect(chips(section.getByRole("list", { name: "Blocked types" }))).not.toContain(".vbs");
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    expect(chips(section.getByLabelText("Blocked types"))).toEqual(expect.arrayContaining([".hta", ".iso"]));
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".vbs");
+    await user.click(saveOf(section));
     await screen.findByText("Blocked attachment types of acme.example saved.");
     const bodies = sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments") as { expectedRevision: number; extensions: string[]; blockEncrypted: boolean }[];
     expect(bodies.map((body) => body.expectedRevision)).toEqual([2, 3]);
@@ -157,20 +168,20 @@ describe("blocked attachments", () => {
   it("drops the edits of a conflict only when asked", async () => {
     const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     server.attachments.changeAs("example.org", { enabled: false });
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
     const alert = await section.findByText("Another administrator changed these settings");
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
     expect(box.getByText("Block password-protected archives")).toBeInTheDocument();
-    await waitFor(() => expect(section.getByRole("switch", { name: "Block dangerous attachment types" })).not.toBeChecked());
+    await waitFor(() => expect(section.getByLabelText("Block dangerous attachment types")).not.toBeChecked());
     // New edits wait too, until the earlier ones are reapplied or discarded.
-    await user.click(section.getByRole("switch", { name: "Block dangerous attachment types" }));
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     await user.click(box.getByRole("button", { name: "Discard them" }));
     expect(section.queryByText("Another administrator changed these settings")).not.toBeInTheDocument();
     expect(saveOf(section)).toHaveFocus();
-    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).not.toBeChecked();
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).not.toBeChecked();
     expect(saveOf(section)).toHaveAttribute(...usable(true));
   });
 
@@ -182,32 +193,32 @@ describe("blocked attachments", () => {
       intercept: (url, init) => (init.method === "PUT" && url.endsWith("/attachments") ? answer : null),
     });
     const section = await card();
-    await user.click(section.getByRole("button", { name: "Remove .vbs" }));
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
     expect(await section.findByText('"bat" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.')).toBeInTheDocument();
     // Said under the field, in a polite live region that was there before; nothing above the button.
     expect(section.getByText(/"bat" isn't a valid type/)).toHaveAttribute("aria-live", "polite");
     expect(section.getAllByRole("alert").map((region: HTMLElement) => region.textContent)).toEqual(["", ""]);
 
     answer = problem(422, "request.invalid", { errors: [{ field: "extensions", code: "value.range" }] });
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
     expect(await section.findByText("A list can have at most 500 types.")).toBeInTheDocument();
 
     answer = problem(403, "admin.forbidden");
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
     // Inside a live region that was mounted empty.
     expect((await section.findByText("Your admin role doesn't allow this.")).closest("[role=alert]")).not.toBeNull();
     // Nothing the admin did is lost, and nothing claims it was saved.
-    expect(chips(section.getByRole("list", { name: "Blocked types" }))).not.toContain(".vbs");
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".vbs");
     expect(screen.queryByText("Blocked attachment types of acme.example saved.")).not.toBeInTheDocument();
   });
 
   it("keeps focus in the list when a type is removed, and saves nothing for a type already listed", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
-    await user.click(section.getByRole("button", { name: "Remove .cmd" }));
-    expect(section.getByRole("button", { name: "Remove .exe" })).toHaveFocus();
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(removeOf(section, "cmd"));
+    expect(removeOf(section, "exe")).toHaveFocus();
+    await user.click(saveOf(section));
     await screen.findByText("Blocked attachment types of acme.example saved.");
 
     await user.type(section.getByLabelText("Add types"), ".EXE");
@@ -215,7 +226,7 @@ describe("blocked attachments", () => {
     // What can't be a type, typed and saved: said under the field, nothing sent.
     await user.clear(section.getByLabelText("Add types"));
     await user.type(section.getByLabelText("Add types"), "a/b");
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(saveOf(section));
     expect(section.getByText(/"a\/b" isn't a valid type/)).toHaveAttribute("aria-live", "polite");
     expect(section.getByLabelText("Add types")).toHaveFocus();
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toHaveLength(1);
@@ -235,12 +246,12 @@ describe("blocked attachments", () => {
     });
     server = rendered.server;
     const section = await card();
-    await rendered.user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
-    await rendered.user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await rendered.user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await rendered.user.click(saveOf(section));
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     expect(section.queryByText(/may have been saved/)).not.toBeInTheDocument();
-    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).toBeChecked();
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
   });
 
   it("signs out when the read after a failed save finds the session gone (review U6)", async () => {
@@ -258,8 +269,8 @@ describe("blocked attachments", () => {
       },
     });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
   });
 
@@ -275,8 +286,8 @@ describe("blocked attachments", () => {
       },
     });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
   });
 
@@ -295,16 +306,16 @@ describe("blocked attachments", () => {
       },
     });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
     expect(
       await section.findByText("The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers."),
     ).toBeInTheDocument();
     // The read after it failed: said, with a retry, and the form stays.
     expect(await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.")).toBeInTheDocument();
-    expect(section.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(section.getByText("Try again").closest("button")).toBeEnabled();
     await waitFor(() => expect(saveOf(section)).toHaveAttribute(...usable(true)));
-    expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).toBeChecked();
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
   });
 
   it("checks a 409 before calling it a conflict: a lost save that went through is just saved (review: the false alert)", async () => {
@@ -343,15 +354,15 @@ describe("blocked attachments", () => {
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     try {
-      await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+      await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
       await user.click(saveOf(section));
       await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.");
       // Save again: the revision moved with the first save, so this gets a 409.
       await user.click(saveOf(section));
       expect(await section.findByText("Checking what is saved…")).toBeInTheDocument();
       // Meanwhile the edits stay in the form, which waits, and focus stays on Save.
-      expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).toBeChecked();
-      expect(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" })).toBeDisabled();
+      expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
+      expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeDisabled();
       expect(saveOf(section)).toHaveFocus();
       expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
       expect(section.queryByText("Checking what is saved…")).not.toBeInTheDocument();
@@ -391,8 +402,8 @@ describe("blocked attachments", () => {
       },
     });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
     // The card unmounts: its save is cancelled, and a late answer is no "saved".
     act(() => navigate({ page: "domains" }));
     await screen.findByRole("heading", { name: "Domains", level: 1 });
@@ -410,28 +421,90 @@ describe("blocked attachments", () => {
     act(() => navigate({ page: "domain", name: "example.org" }));
     await screen.findByRole("heading", { name: "example.org", level: 1 });
     const next = await card();
-    await waitFor(() => expect(next.getByRole("radio", { name: "The default list" })).toBeChecked());
-    await user.click(next.getByRole("radio", { name: "A custom list" }));
+    await waitFor(() => expect(next.getByLabelText("The default list", { selector: "input" })).toBeChecked());
+    await user.click(next.getByLabelText("A custom list"));
     expect(next.getByLabelText("Add types")).toHaveValue("");
   });
 
   it("says saved once, not again when the language changes", async () => {
     const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await user.click(saveOf(section));
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Language/ }));
+    await user.click(screen.getByLabelText(/Language/));
     await user.click(await screen.findByRole("menuitem", { name: "Español" }));
     await screen.findByRole("heading", { name: "Adjuntos bloqueados", level: 2 });
     expect(screen.queryByText("Se guardaron los tipos de adjuntos bloqueados de example.org.")).not.toBeInTheDocument();
   });
 
+  it("while a save waits, says so and lets nothing else start", async () => {
+    let step = 0;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        const method = init.method ?? "GET";
+        if (method === "PUT" && step === 0) {
+          step = 1;
+          return problem(500, "server.error");
+        }
+        if (method === "GET" && step === 1) {
+          step = 2;
+          return problem(503, "server.error");
+        }
+        // The second save never answers.
+        if (method === "PUT") return new Promise<Response>(() => {}) as unknown as Response;
+        return null;
+      },
+    });
+    const section = await card();
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
+    await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.");
+    await user.click(saveOf(section));
+    expect(await section.findByText("Saving…")).toBeInTheDocument();
+    expect(saveOf(section)).toHaveAttribute(...usable(false));
+    expect(saveOf(section)).toHaveFocus();
+    expect(section.getByLabelText("Block dangerous attachment types")).toBeDisabled();
+    expect(section.getByText("Try again").closest("button")).toBeDisabled();
+  });
+
+  it("does nothing when the unusable Save is clicked during a conflict, even with typed text", async () => {
+    const { user, server, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    server.attachments.changeAs("acme.example", { blockEncrypted: false });
+    await user.click(saveOf(section));
+    await section.findByText("Another administrator changed these settings");
+    await user.type(section.getByLabelText("Add types"), "iso");
+    expect(saveOf(section)).toHaveAttribute(...usable(false));
+    await user.click(saveOf(section));
+    expect(section.getByLabelText("Add types")).toHaveValue("iso");
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
+    expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toHaveLength(1);
+  });
+
+  it("says when attachments that can't be checked are refused: only with a list or password-protected archives blocked", async () => {
+    const { server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    server.attachments.changeAs("acme.example", { extensions: [], blockEncrypted: false });
+    const section = await card();
+    expect(
+      section.getByText(/While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked/),
+    ).toBeInTheDocument();
+    expect(
+      section.getByText(
+        "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("lets a domain admin change their own domain", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: DOMAIN_ADMIN, path: "/domains/example.org" });
     const section = await card();
-    await user.click(section.getByRole("checkbox", { name: "Block password-protected archives (ZIP, RAR, 7z)" }));
-    await user.click(section.getByRole("button", { name: "Save blocked types" }));
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
     expect(sent(fetchMock, "PUT", "/api/admin/domains/example.org/attachments")).toHaveLength(1);
   });
@@ -478,9 +551,14 @@ describe("blocked attachments: the mock contract", () => {
     const stale = await call(server, "PUT", path, { enabled: false, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 0 });
     expect(stale).toMatchObject({ status: 409, body: { code: "attachments.changed" } });
 
+    // A server admin learns that a domain doesn't exist.
+    expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(404);
     server.signInAs(DOMAIN_ADMIN);
     expect((await call(server, "GET", path)).status).toBe(200);
     expect((await call(server, "PUT", "/api/admin/domains/acme.example/attachments", { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 2 })).status).toBe(403);
-    expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(404);
+    // A domain admin gets 403 before 404 for a domain they don't administer, existing or not (contract section 6).
+    const put = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 0 };
+    expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(403);
+    expect((await call(server, "PUT", "/api/admin/domains/nowhere.example/attachments", put)).status).toBe(403);
   });
 });

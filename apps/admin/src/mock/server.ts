@@ -244,10 +244,11 @@ export class MockAdminServer {
       }
       if (key && sub === "attachments") {
         // Server admins and the domain's own admins read and change it (docs/attachments.md rule 10).
+        // The role is checked first: a domain the caller doesn't administer gets 403 even when it doesn't exist.
+        if (segments.length > 3) return problem(404, "not_found", "Not found");
+        if (!actor.manages(key.toLowerCase())) return this.#forbidden();
         const target = this.#domain(key);
         if (!target) return problem(404, "not_found", "Unknown domain");
-        if (segments.length > 3) return problem(404, "not_found", "Not found");
-        if (!actor.manages(target.name)) return this.#forbidden();
         return this.#answer(this.#attachments.handle(method, target.name, body));
       }
       if (key && (sub === "dns" || sub === "dkim")) {

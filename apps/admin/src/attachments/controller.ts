@@ -27,7 +27,9 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    replaces the draft only while it has no unsaved edits. A 409
  *    `attachments.changed` is not yet a conflict: the edits stay in the form,
  *    frozen (`checking`), while the policy is read again. If the read shows
- *    exactly the edits, the save went through (rule 10). Otherwise they move
+ *    exactly the edits, there is nothing to resolve; if it shows a save of
+ *    this page whose answer was lost (rule 10), that change was ours and the
+ *    edits stay on top of it. Otherwise they move
  *    to `conflict`, the form shows the policy saved now, and the edits stay
  *    offered until the administrator reapplies or discards them: until then
  *    no save is sent, so a second 409 cannot replace them. They are
@@ -39,9 +41,9 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  * 6. A failure is not a fact about the policy: it never changes the saved
  *    policy or the draft. After a failed save whose outcome is unknown (no
  *    answer, time limit, server error), and after a 409, the policy is read
- *    again. A read that shows exactly the draft adopts it (the lost save went
- *    through). Until such a read lands, the failure says the outcome is
- *    unknown; a read without the edits makes it known (not saved). A save's
+ *    again. A read that shows exactly the draft makes it the base. Until a
+ *    read confirms the save (rule 10), the failure says the outcome is
+ *    unknown; a read that confirms nothing makes it known (not saved). A save's
  *    failure is about the edits it was sent with: it is not shown while
  *    another save waits, after an edit, or once those edits are saved. A
  *    successful read or save clears a read's failure.
@@ -53,8 +55,13 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  * 9. A draft without unsaved edits shows the latest saved policy: when edits
  *    are undone, or a read adopts them, the draft and `base` move to the
  *    policy read last.
- * 10. Each save the server holds is confirmed once (`confirmed` counts up):
- *    by its own answer, or by the read that adopts its edits (rules 4 and 6).
+ * 10. Each save the server holds is confirmed once (`confirmed` counts up),
+ *    and only a save: by its own answer, or by a read equal to a body this
+ *    page sent and got no definite answer for (an answer lost, a server
+ *    error, a time limit, a cancel). Such a read moves `base` to that policy
+ *    and keeps the edits made since on top of it. A read equal to edits that
+ *    were never sent confirms nothing. Bodies are forgotten once a save
+ *    succeeds or is confirmed, and when another domain opens.
  */
 
 export interface AttachmentsIo {
@@ -166,6 +173,8 @@ export class AttachmentsController {
   #stopped = true;
   #read: Pending | null = null;
   #save: Pending | null = null;
+  /** Saves sent without a definite answer yet, one entry per send (rule 10): a read equal to one confirms it. */
+  #unknown: { draft: Draft }[] = [];
 
   constructor(io: AttachmentsIo, clock: Clock = realClock) {
     this.#io = io;
@@ -187,7 +196,9 @@ export class AttachmentsController {
   open = (domain: string): (() => void) => {
     this.#cancelAll();
     this.#stopped = false;
-    this.#state = domain === this.#state.domain ? { ...this.#state, loading: false, saving: false } : empty(domain);
+    const same = domain === this.#state.domain;
+    if (!same) this.#unknown = [];
+    this.#state = same ? { ...this.#state, loading: false, saving: false } : empty(domain);
     this.#notify();
     this.refresh();
     return this.stop;
@@ -240,6 +251,9 @@ export class AttachmentsController {
     const pending = this.#begin();
     this.#save = pending;
     const body = toUpdate(draft, base.revision);
+    // Sent: until a definite answer, a read may confirm it (rule 10).
+    const sent = { draft };
+    this.#unknown = [...this.#unknown, sent];
     this.#set({ saving: true, loading: false, saveFailure: null });
     let policy: AttachmentPolicy;
     try {
@@ -248,11 +262,13 @@ export class AttachmentsController {
       if (this.#save !== pending) return "stale";
       this.#save = null;
       this.#end(pending);
-      return this.#failed(failure, { from: base, mine: draft }, body, cancelledRead);
+      return this.#failed(failure, { from: base, mine: draft }, body, cancelledRead, sent);
     }
     if (this.#save !== pending) return "stale";
     this.#save = null;
     this.#end(pending);
+    // Stored: no earlier body can be stored after it (compare-and-set), so none is left to confirm.
+    this.#unknown = [];
     // No conflict is open: a save is refused meanwhile (rule 4).
     this.#set({ saved: policy, base: policy, draft: toDraft(policy), saving: false, loadError: null, confirmed: this.#state.confirmed + 1 });
     return "saved";
@@ -296,29 +312,37 @@ export class AttachmentsController {
     const state = this.#state;
     const { draft, conflict, checking, saveFailure } = state;
     const fresh = toDraft(policy);
-    const confirmed = state.confirmed + 1;
+    // Rule 10: only a body sent without a definite answer is confirmed by a read.
+    const confirms = this.#unknown.some((sent) => sameDraft(sent.draft, fresh));
+    if (confirms) this.#unknown = [];
+    const confirmed = state.confirmed + (confirms ? 1 : 0);
+    // Rule 6: a read makes an unknown outcome known. If it shows the failed edits they are saved, and
+    // the failure goes with them in `settle`; otherwise they are not, and can't be any more (rule 3).
+    const failure = saveFailure?.unknown ? { ...saveFailure, unknown: false } : saveFailure;
+    const known = { saved: policy, confirmed, saveFailure: failure };
     if (checking) {
-      // The read that decides a 409 (rule 4): the edits are in, or they are a conflict.
-      if (sameDraft(fresh, checking.mine)) this.#set({ saved: policy, base: policy, draft: fresh, checking: null, confirmed });
-      else this.#set({ saved: policy, base: policy, draft: fresh, checking: null, conflict: checking });
+      // The read that decides a 409 (rule 4).
+      if (sameDraft(fresh, checking.mine)) this.#set({ ...known, base: policy, draft: fresh, checking: null });
+      // The change since the edits' base was this page's own lost save: the edits stay on top.
+      else if (confirms) this.#set({ ...known, base: policy, draft: checking.mine, checking: null });
+      else this.#set({ ...known, base: policy, draft: fresh, checking: null, conflict: checking });
       return;
     }
     // The edits of a conflict are in the policy now: nothing is left to reapply (rule 6).
     const open = conflict && !sameDraft(fresh, conflict.mine) ? conflict : null;
-    if (!draft) {
-      this.#set({ saved: policy, base: policy, draft: fresh, conflict: open });
-    } else if (sameDraft(draft, fresh)) {
-      // The draft is what is saved now: a lost save went through (rules 6 and 10).
-      this.#set({ saved: policy, base: policy, conflict: open, confirmed: isDirty(state) ? confirmed : state.confirmed });
+    if (!draft || confirms || sameDraft(draft, fresh)) {
+      // Nothing to keep yet; or this page's save is in, with later edits on top; or the draft is what is saved.
+      this.#set({ ...known, base: policy, draft: draft ?? fresh, conflict: open });
     } else {
       // Edits keep their base (rule 3); a draft without edits follows the read (rule 9, in `settle`).
-      // A save whose outcome was unknown did not go through (rule 6).
-      const known = saveFailure?.unknown ? { ...saveFailure, unknown: false } : saveFailure;
-      this.#set({ saved: policy, conflict: open, saveFailure: known });
+      this.#set({ ...known, conflict: open });
     }
   }
 
-  #failed(failure: unknown, edits: Conflict, body: UpdateAttachmentPolicy, cancelledRead: boolean): SaveOutcome {
+  #failed(failure: unknown, edits: Conflict, body: UpdateAttachmentPolicy, cancelledRead: boolean, sent: { draft: Draft }): SaveOutcome {
+    const unknown = outcomeUnknown(failure);
+    // A definite answer: this send was not stored, and no read can confirm it (rule 10).
+    if (!unknown) this.#unknown = this.#unknown.filter((entry) => entry !== sent);
     if (failure instanceof ProblemError && failure.status === 409 && failure.code === "attachments.changed") {
       // Not yet a conflict: the read decides it (rule 4).
       this.#set({ saving: false, checking: edits });
@@ -330,7 +354,6 @@ export class AttachmentsController {
       if (cancelledRead) this.refresh();
       return "invalid";
     }
-    const unknown = outcomeUnknown(failure);
     this.#set({ saving: false, saveFailure: { error: failure, list: null, form: true, unknown } });
     if (unknown || cancelledRead) this.refresh();
     return "failed";

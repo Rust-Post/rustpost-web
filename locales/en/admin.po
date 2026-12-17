@@ -2420,8 +2420,12 @@ msgstr "Mail to any of these addresses arrives in this mailbox."
 #~ msgstr "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. The sender gets the refusal; nothing is delivered."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
-msgstr "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+msgstr "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+#~ msgstr "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
@@ -3512,6 +3516,10 @@ msgstr "Saved. The server applies the new settings now."
 msgid "Saved. The server orders its certificate now; the page follows the order."
 msgstr "Saved. The server orders its certificate now; the page follows the order."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Saving…"
+msgstr "Saving…"
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Script <0>{name}</0>"
 msgstr "Script <0>{name}</0>"
@@ -4317,8 +4325,12 @@ msgstr "The limits allow the next order {allowedIn}; \"Renew now\" comes back th
 #~ msgstr "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
-msgstr "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
+msgid "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is."
+msgstr "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
+#~ msgstr "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list isn't valid."

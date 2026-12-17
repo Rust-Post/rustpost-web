@@ -60,7 +60,7 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
 }
 
 /** What the administrator changed before another administrator's save got in (rule 4 of the controller). */
-function ConflictAlert({ conflict, ready, onReapply, onDiscard }: { conflict: Conflict; ready: boolean; onReapply: () => void; onDiscard: () => void }) {
+function ConflictAlert({ conflict, onReapply, onDiscard }: { conflict: Conflict; onReapply: () => void; onDiscard: () => void }) {
   const { t } = useLingui();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -87,7 +87,8 @@ function ConflictAlert({ conflict, ready, onReapply, onDiscard }: { conflict: Co
       sx={{ mb: 2 }}
       action={
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, alignItems: "flex-end" }}>
-          <Button color="inherit" size="small" onClick={onReapply} disabled={!ready}>
+          {/* A conflict is shown only once the saved policy is read, and no save waits meanwhile (rule 4). */}
+          <Button color="inherit" size="small" onClick={onReapply}>
             <Trans>Reapply my changes</Trans>
           </Button>
           <Button color="inherit" size="small" onClick={onDiscard}>
@@ -307,7 +308,10 @@ function AttachmentsForm({
             </Box>
           ) : (
             <Alert severity="info" variant="outlined">
-              <Trans>The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on.</Trans>
+              <Trans>
+                The list is empty: no type is blocked. If password-protected archives are blocked, those and
+                attachments that can't be checked are still refused; otherwise nothing is.
+              </Trans>
             </Alert>
           )}
           <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1, mt: 2 }}>
@@ -415,7 +419,8 @@ export function BlockedAttachments({ name }: { name: string }) {
   useEffect(() => {
     const before = seen.current;
     seen.current = { domain, confirmed };
-    if (domain !== null && domain === before.domain && confirmed > before.confirmed) toast(t`Blocked attachment types of ${domain} saved.`);
+    // Another domain starts again from 0, so its first save counts up from there.
+    if (domain !== null && confirmed > before.confirmed) toast(t`Blocked attachment types of ${domain} saved.`);
   }, [domain, confirmed, toast, t]);
   const reason = state.loadError ? loadFailureText(state.loadError) : "";
   /** After the edits of a conflict are dealt with, the keyboard goes on from Save. */
@@ -430,20 +435,19 @@ export function BlockedAttachments({ name }: { name: string }) {
       description={
         <Trans>
           Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside
-          ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or
-          unusual archives, are refused too. The sender gets the refusal; nothing is delivered.
+          ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected
+          archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused
+          too. The sender gets the refusal; nothing is delivered.
         </Trans>
       }
       padded
     >
       {/* Live regions, mounted empty and filled later, so what they say is announced. */}
-      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: state.checking ? 2 : 0 }}>
-        {state.checking && (
+      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: state.checking || state.saving ? 2 : 0 }}>
+        {(state.checking || state.saving) && (
           <>
             <CircularProgress size={16} />
-            <Typography variant="body2">
-              <Trans>Checking what is saved…</Trans>
-            </Typography>
+            <Typography variant="body2">{state.checking ? <Trans>Checking what is saved…</Trans> : <Trans>Saving…</Trans>}</Typography>
           </>
         )}
       </Box>
@@ -453,7 +457,7 @@ export function BlockedAttachments({ name }: { name: string }) {
             severity="error"
             role="none"
             action={
-              <Button color="inherit" size="small" onClick={controller.refresh} disabled={state.loading}>
+              <Button color="inherit" size="small" onClick={controller.refresh} disabled={state.loading || state.saving}>
                 <Trans>Try again</Trans>
               </Button>
             }
@@ -465,7 +469,6 @@ export function BlockedAttachments({ name }: { name: string }) {
       {state.conflict && (
         <ConflictAlert
           conflict={state.conflict}
-          ready={state.draft !== null && !state.saving}
           onReapply={back(controller.reapply)}
           onDiscard={back(controller.discard)}
         />

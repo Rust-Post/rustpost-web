@@ -2421,8 +2421,12 @@ msgstr "El correo enviado a cualquiera de estas direcciones llega a este buzón.
 #~ msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. El remitente recibe el rechazo; no se entrega nada."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
-msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Con el bloqueo activado, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
+msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Con el bloqueo activado y la lista no vacía, o con los archivos comprimidos con contraseña bloqueados, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+#~ msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Con el bloqueo activado, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
@@ -3513,6 +3517,10 @@ msgstr "Guardado. El servidor aplica ahora los ajustes nuevos."
 msgid "Saved. The server orders its certificate now; the page follows the order."
 msgstr "Guardado. El servidor pide ahora su certificado; la página sigue el pedido."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Saving…"
+msgstr "Guardando…"
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Script <0>{name}</0>"
 msgstr "Script <0>{name}</0>"
@@ -4318,8 +4326,12 @@ msgstr "Los límites permiten el próximo pedido {allowedIn}; «Renovar ahora» 
 #~ msgstr "Los límites permiten el próximo pedido {allowedIn}; una renovación pedida ahora espera hasta entonces."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
-msgstr "La lista está vacía: no se bloquea ningún tipo. Solo se pueden rechazar los archivos comprimidos con contraseña, si esa opción está activada."
+msgid "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is."
+msgstr "La lista está vacía: no se bloquea ningún tipo. Si los archivos comprimidos con contraseña están bloqueados, se siguen rechazando esos y los adjuntos que no se pueden revisar; si no, no se rechaza nada."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+#~ msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
+#~ msgstr "La lista está vacía: no se bloquea ningún tipo. Solo se pueden rechazar los archivos comprimidos con contraseña, si esa opción está activada."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list isn't valid."

@@ -399,6 +399,74 @@ describe("attachments controller", () => {
     expect(state().confirmed).toBe(0);
   });
 
+  it("confirms a lost save from the body it sent, and keeps later edits on top (review M1)", async () => {
+    const { calls, controller, state } = await opened();
+    // D1: stored as r4, its answer lost.
+    controller.setBlockEncrypted(true);
+    const first = controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    expect(await first).toBe("failed");
+    // D2 is edited before the read lands.
+    controller.setEnabled(false);
+    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    await flush();
+    expect(state()).toMatchObject({ confirmed: 1, conflict: null, checking: null, saveFailure: null });
+    expect(state().base?.revision).toBe(4);
+    expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
+    // Saving D2 goes on from r4: no 409, no "another administrator".
+    const second = controller.save();
+    expect(calls[3]!.body).toMatchObject({ enabled: false, blockEncrypted: true, expectedRevision: 4 });
+    calls[3]!.resolve(policy("example.org", 5, { enabled: false, blockEncrypted: true }));
+    expect(await second).toBe("saved");
+    expect(state().confirmed).toBe(2);
+  });
+
+  it("confirms an earlier lost save and still says the later one was not saved (model seed 95)", async () => {
+    const { calls, controller, state } = await opened();
+    // D1 is lost, and the read after it fails.
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    // D2 is lost too.
+    controller.setEnabled(false);
+    void controller.save();
+    calls[3]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    // The read shows D1 stored as r4: D2, sent against r3, can't be stored any more.
+    calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    await flush();
+    expect(state().confirmed).toBe(1);
+    expect(state().base?.revision).toBe(4);
+    expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
+    expect(state().saveFailure).toMatchObject({ form: true, unknown: false });
+  });
+
+  it("confirms nothing when a read equals edits that were never sent (review L4)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    controller.refresh();
+    calls[1]!.resolve(policy("example.org", 4, { enabled: false }));
+    await flush();
+    expect(state().confirmed).toBe(0);
+    expect(isDirty(state())).toBe(false);
+    expect(state().base?.revision).toBe(4);
+  });
+
+  it("does not confirm a save the server refused outright, even when a read shows the same", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new ProblemError(403, { code: "admin.forbidden" }));
+    await outcome;
+    controller.refresh();
+    calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
+    await flush();
+    expect(state().confirmed).toBe(0);
+  });
+
   it("copies the built-in list into the custom one", async () => {
     const { controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe"] }));
     controller.resetToDefaults();
