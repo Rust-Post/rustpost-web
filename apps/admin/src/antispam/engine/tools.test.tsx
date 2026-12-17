@@ -350,6 +350,7 @@ describe("test a message", () => {
     const analysis = await screen.findByRole("region", { name: "Analysis" });
     const signals = within(analysis).getByRole("table", { name: "Signals" });
     expect(within(signals).getByText("URL_LOOKALIKE")).toBeInTheDocument();
+    expect(within(signals).getByText("URL_HREF_MISMATCH")).toBeInTheDocument();
     expect(within(signals).getByText("https://paypa1-secure.example/…")).toBeInTheDocument();
     const decision = within(analysis).getByRole("region", { name: "Decision for lucia@example.org" });
     expect(within(decision).getByText(/Rspamd, for comparison only/)).toBeInTheDocument();
