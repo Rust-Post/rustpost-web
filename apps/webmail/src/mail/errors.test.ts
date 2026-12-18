@@ -8,6 +8,8 @@ import { attachmentRefusal, sendErrorText, type RefusalReason } from "./errors.t
 const refused = (reason: RefusalReason, path: string[], description = "attachment type not allowed: misleading.txt"): SetError =>
   ({ type: "forbiddenToSend", description, attachmentRefusal: { reason, path } }) as SetError;
 const text = (error: SetError) => sendErrorText(error, i18n);
+/** A name as the text quotes it: isolated in its own direction (U+2068 … U+2069). */
+const q = (name: string) => `"\u2068${name}\u2069"`;
 
 afterEach(async () => {
   await activateLocale("en");
@@ -32,28 +34,36 @@ describe("attachmentRefusal", () => {
 describe("sendErrorText", () => {
   it("names the file for each reason", () => {
     expect(text(refused("type", ["factura.pdf.exe"]))).toBe(
-      'The message was not sent: "factura.pdf.exe" is a type of file that isn\'t allowed, such as a program or a script. Remove it and send again.',
+      `The message was not sent: ${q("factura.pdf.exe")} is a type of file that isn't allowed, such as a program or a script. Remove it and send again.`,
     );
-    expect(text(refused("encrypted", ["payslip.7z"]))).toContain('"payslip.7z" is a password-protected archive');
+    expect(text(refused("encrypted", ["payslip.7z"]))).toContain(`${q("payslip.7z")} is a password-protected archive`);
     const unchecked = text(refused("unchecked", ["broken.zip"]));
-    expect(unchecked).toContain('"broken.zip" couldn\'t be checked for dangerous files, for example because it is a damaged or unusual archive');
+    expect(unchecked).toContain(`${q("broken.zip")} couldn't be checked for dangerous files, for example because it is a damaged or unusual archive`);
     expect(unchecked).not.toContain("not allowed to send");
   });
 
   it("names the innermost entry and the attachment to remove, whatever the names hold", () => {
     expect(text(refused("type", ["photos.zip", "run.js"]))).toBe(
-      'The message was not sent: "run.js", inside "photos.zip", is a type of file that isn\'t allowed, such as a program or a script. Remove "photos.zip" and send again.',
+      `The message was not sent: ${q("run.js")}, inside ${q("photos.zip")}, is a type of file that isn't allowed, such as a program or a script. Remove ${q("photos.zip")} and send again.`,
     );
     // Names with " (contains " and parentheses of their own are taken as they are.
     expect(text(refused("type", ["a (contains b).zip", "inner.zip", "setup (1).exe"]))).toBe(
-      'The message was not sent: "setup (1).exe", inside "a (contains b).zip", is a type of file that isn\'t allowed, such as a program or a script. Remove "a (contains b).zip" and send again.',
+      `The message was not sent: ${q("setup (1).exe")}, inside ${q("a (contains b).zip")}, is a type of file that isn't allowed, such as a program or a script. Remove ${q("a (contains b).zip")} and send again.`,
     );
+  });
+
+  it("keeps a right-to-left override inside its name, so it can't reorder the sentence (review 4)", () => {
+    const sly = "invoice\u202Etxt.exe";
+    const said = text(refused("type", [sly]));
+    expect(said).toContain(q(sly));
+    // Outside the isolate, nothing overrides the direction.
+    expect(said.replace(/\u2068[^\u2069]*\u2069/g, "")).not.toMatch(/[\u202A-\u202E\u2066-\u2069]/);
   });
 
   it("says when a file or an attachment has no name", () => {
     expect(text(refused("unchecked", [""]))).toContain("an attachment without a name couldn't be checked");
-    expect(text(refused("type", ["", "run.js"]))).toContain('"run.js", inside an attachment without a name, is a type of file');
-    expect(text(refused("encrypted", ["photos.zip", ""]))).toContain('a file without a name, inside "photos.zip", is a password-protected archive');
+    expect(text(refused("type", ["", "run.js"]))).toContain(`${q("run.js")}, inside an attachment without a name, is a type of file`);
+    expect(text(refused("encrypted", ["photos.zip", ""]))).toContain(`a file without a name, inside ${q("photos.zip")}, is a password-protected archive`);
   });
 
   it("speaks of the message itself for an empty path", () => {
@@ -66,7 +76,7 @@ describe("sendErrorText", () => {
   it("shows a long name whole: the data is not cut, unlike the description", () => {
     const long = `${"quarterly-report-".repeat(14)}final.exe`;
     expect(long.length).toBeGreaterThan(64);
-    expect(text(refused("type", [long], `attachment type not allowed: ${long.slice(0, 61)}...`))).toContain(`"${long}"`);
+    expect(text(refused("type", [long], `attachment type not allowed: ${long.slice(0, 61)}...`))).toContain(q(long));
   });
 
   it("without the data, says an attachment was refused when the description is the server's, and otherwise what it said before", () => {
@@ -75,6 +85,9 @@ describe("sendErrorText", () => {
       expect(plain(description)).toMatch(/^The message was not sent because of one of its attachments/);
     }
     expect(plain("This account may not send")).toBe("Your account is not allowed to send mail. Contact your administrator.");
+    // Data with a reason this client doesn't know (review 7): still about an attachment.
+    const later = { type: "forbiddenToSend", description: "something new", attachmentRefusal: { reason: "virus", path: ["a.doc"] } } as SetError;
+    expect(text(later)).toMatch(/^The message was not sent because of one of its attachments/);
     expect(plain()).toBe("Your account is not allowed to send mail. Contact your administrator.");
   });
 
@@ -90,7 +103,7 @@ describe("sendErrorText", () => {
       { type: "forbiddenToSend", description: "attachment type not allowed: run.exe" } as SetError,
     ].map(text);
     expect(texts[0]).toBe(
-      "El mensaje no se envió: «run.js», dentro de «photos.zip», es un tipo de archivo que no está permitido, como un programa o un script. Quita «photos.zip» y vuelve a enviarlo.",
+      "El mensaje no se envió: «\u2068run.js\u2069», dentro de «\u2068photos.zip\u2069», es un tipo de archivo que no está permitido, como un programa o un script. Quita «\u2068photos.zip\u2069» y vuelve a enviarlo.",
     );
     for (const spanish of texts) {
       expect(spanish).toMatch(/^El mensaje no se envió/);

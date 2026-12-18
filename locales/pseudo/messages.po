@@ -23,8 +23,12 @@ msgid "“{0}” is not a valid address"
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "\"{name}\""
+msgid "\"{isolated}\""
 msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+#~ msgid "\"{name}\""
+#~ msgstr ""
 
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactList.tsx

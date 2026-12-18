@@ -64,7 +64,11 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
       ? i18n._(msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`)
       : i18n._(GENERIC_REFUSAL);
   }
-  const quoted = (name: string) => i18n._(msg`"${name}"`);
+  // Each name in its own direction (U+2068 … U+2069): a right-to-left override in it can't reorder the sentence.
+  const quoted = (name: string) => {
+    const isolated = `\u2068${name}\u2069`;
+    return i18n._(msg`"${isolated}"`);
+  };
   const archive = path[0] === "" ? i18n._(msg`an attachment without a name`) : quoted(path[0]!);
   if (path.length === 1) {
     const file = archive;
@@ -103,6 +107,8 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
 export function sendErrorText(error: SetError, i18n: I18n): string {
   const refusal = attachmentRefusal(error);
   if (refusal) return refusalText(refusal, i18n);
+  // Data this client can't read (a reason added later): still about an attachment, never "may not send".
+  if (error.type === "forbiddenToSend" && (error as SetError & { attachmentRefusal?: unknown }).attachmentRefusal != null) return i18n._(GENERIC_REFUSAL);
   return i18n._(sendErrorMessage(error));
 }
 
