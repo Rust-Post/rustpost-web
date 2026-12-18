@@ -222,7 +222,9 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
   if (input.sign && !store.isUnlocked(own.fingerprint)) return { ok: false, problem: { kind: "locked", fingerprints: [own.fingerprint.toUpperCase()] } };
   // Not even built when it would not fit: encrypting it takes long.
   const limit = input.maxUploadBytes ?? DEFAULT_UPLOAD_BYTES;
-  const encoded = input.attachments.reduce((sum, attachment) => sum + encodedPart(attachment.size), 0);
+  // What goes into it: the files, and the images the body still shows (bodyOf).
+  const { cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
+  const encoded = input.attachments.filter((attachment) => !attachment.inline || (attachment.cid && cids.has(attachment.cid))).reduce((sum, attachment) => sum + encodedPart(attachment.size, attachment.name), 0);
   if (protectedSize(encoded, { encrypt: input.encrypt, type: input.type }) > limit) return { ok: false, problem: { kind: "tooLarge", limit } };
 
   const recipients = new Map<string, KeyCandidate>();

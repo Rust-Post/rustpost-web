@@ -651,6 +651,27 @@ describe("DraftController", () => {
       expect(controller.getState().protectedBytes).toBeNull();
     });
 
+    it("closes, signed only, once the plain draft holds everything (review of #27)", async () => {
+      const { controller, settled } = protectedSetup();
+      controller.addFiles([sized(40_000_000)]);
+      await settled();
+      controller.setSecurity({ sign: true });
+      expect(controller.unfinished()).toBe("tooLarge");
+      expect(await controller.save()).toBe(true);
+      expect(await controller.close()).toEqual({ ok: true });
+    });
+
+    it("decides again when OpenPGP turns to S/MIME, whose encrypted message is a little smaller (review of #27)", () => {
+      const { controller } = protectedSetup({ encrypt: true });
+      controller.setSecurity({ cryptoType: "openpgp" });
+      // About 50.01 MB with the OpenPGP armor (lines of 64), 49.77 MB in S/MIME (lines of 76).
+      const [part] = controller.addFiles([sized(26_100_000)]);
+      expect(part).toMatchObject({ error: "overTotal" });
+      controller.setSecurity({ cryptoType: "smime" });
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+      expect(controller.getState().protectedBytes).toBeLessThan(50_000_000);
+    });
+
     it("counts nothing more when Sign and Encrypt are off", () => {
       const { controller } = protectedSetup();
       expect(controller.addFiles([sized(30_000_000), sized(20_000_000)]).map((part) => part.error ?? part.status)).toEqual(["uploading", "uploading"]);

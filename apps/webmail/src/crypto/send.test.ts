@@ -369,6 +369,14 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
       expect(upload).not.toHaveBeenCalled();
     }, 60_000);
 
+    it("does not count an inline image the body no longer shows (review of #27)", async () => {
+      const { store, input } = await setup();
+      await store.unlock(DEMO_KEY_PASSPHRASE);
+      const hidden = { name: "photo.png", type: "image/png", size: 1_000_000, inline: true, cid: "gone@rustpost", bytes: async () => new Uint8Array(1_000_000) };
+      const outcome = await sendProtected(store, input({ html: "<p>No image</p>", attachments: [hidden], maxUploadBytes: 2_000_000 }));
+      expect(outcome).not.toMatchObject({ ok: false, problem: { kind: "tooLarge" } });
+    }, 60_000);
+
     it("refuses to save an encrypted draft larger than one upload", async () => {
       const { store, input } = await setup();
       const upload = vi.spyOn(store.client, "upload");

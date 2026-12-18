@@ -271,7 +271,7 @@ function fakeProtected(world: World): ProtectedHooks {
   const fits = (controller: DraftController, encrypt: boolean) => {
     const input = inputFor(controller, () => "Mdrafts");
     const { cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
-    const encoded = input.attachments.filter((part) => !part.inline || cids.has(part.cid ?? "")).reduce((sum, part) => sum + encodedPart(part.size), 0);
+    const encoded = input.attachments.filter((part) => !part.inline || cids.has(part.cid ?? "")).reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
     const size = protectedSize(encoded, { encrypt, type: input.type });
     if (size > DEFAULT_MAX_UPLOAD) world.failures.push(`the server was asked to take a ${encrypt ? "n encrypted" : " signed"} message of about ${size} bytes`);
   };
@@ -377,11 +377,12 @@ async function run(seed: number, stats: Record<string, number>) {
     const refused = controller.getState().attachments.filter((attachment) => attachment.error === "overTotal").length;
     // In order, each one that fits after the ones before it (rule 10); encrypted, the message is about twice its parts.
     const { encrypt, sign, cryptoType } = controller.getState();
-    const kept: number[] = [];
-    for (const size of sizes) {
-      const encoded = [...kept, size].reduce((sum, part) => sum + encodedPart(part), 0);
-      if ([...kept, size].reduce((sum, part) => sum + part, 0) <= LIMIT && (!(sign || encrypt) || protectedSize(encoded, { encrypt, type: cryptoType }) <= DEFAULT_MAX_UPLOAD)) kept.push(size);
-    }
+    const kept: { size: number; name: string }[] = [];
+    sizes.forEach((size, index) => {
+      const next = [...kept, { size, name: ["carried.pdf", "carried.png"][index]! }];
+      const encoded = next.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
+      if (next.reduce((sum, part) => sum + part.size, 0) <= LIMIT && (!(sign || encrypt) || protectedSize(encoded, { encrypt, type: cryptoType }) <= DEFAULT_MAX_UPLOAD)) kept.push(next.at(-1)!);
+    });
     if (refused !== sizes.length - kept.length) throw new Error(`seed ${seed}: ${refused} carried parts refused, of sizes ${sizes.join(", ")}`);
   }
 
@@ -410,22 +411,23 @@ async function run(seed: number, stats: Record<string, number>) {
     list()
       .filter((part) => part.status !== "error" && goesOut(part))
       .reduce((sum, part) => sum + part.size, 0);
-  /** The sizes of what came in and goes out; with `said`, a part larger than it said at the size it said. */
-  const sizesOut = (said = false) =>
+  /** What came in and goes out; with `said`, a part larger than it said at the size it said. */
+  type Out = { size: number; name: string };
+  const sizesOut = (said = false): Out[] =>
     list()
       .filter((part) => part.status !== "error" && goesOut(part))
-      .map((part) => (said ? Math.min(part.size, announced.get(part.name) ?? part.size) : part.size));
+      .map((part) => ({ name: part.name, size: said ? Math.min(part.size, announced.get(part.name) ?? part.size) : part.size }));
   /** Signed or encrypted, the message is one upload built from the parts. */
   const protection = () => {
     const { sign, encrypt, cryptoType } = controller.getState();
     return sign || encrypt ? { encrypt, type: cryptoType } : null;
   };
-  const sealedOf = (sizes: number[]) => {
+  const sealedOf = (parts: Out[]) => {
     const how = protection();
-    return how ? protectedSize(sizes.reduce((sum, size) => sum + encodedPart(size), 0), how) : null;
+    return how ? protectedSize(parts.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0), how) : null;
   };
-  /** Rule 10: parts of these sizes are more than the server takes, by themselves or in the one upload of a protected message. */
-  const tooMuch = (sizes: number[]) => sizes.reduce((sum, size) => sum + size, 0) > LIMIT || (sealedOf(sizes) ?? 0) > DEFAULT_MAX_UPLOAD;
+  /** Rule 10: these parts are more than the server takes, by themselves or in the one upload of a protected message. */
+  const tooMuch = (parts: Out[]) => parts.reduce((sum, part) => sum + part.size, 0) > LIMIT || (sealedOf(parts) ?? 0) > DEFAULT_MAX_UPLOAD;
 
   const type = () => {
     text = `text ${++texts}`;
@@ -439,7 +441,7 @@ async function run(seed: number, stats: Record<string, number>) {
     const out = sizesOut();
     const [added] = controller.addFiles([{ blob: size === 1 ? new Blob(["x"], { type: "image/png" }) : fakeBlob(size, "image/png"), name, type: "image/png" }], inline);
     // Rule 10: refused when it is added, exactly when it would take the parts over the limit.
-    const over = size <= controller.maxUploadBytes && tooMuch([...out, size]);
+    const over = size <= controller.maxUploadBytes && tooMuch([...out, { size, name }]);
     if (over) stats.overTotal = (stats.overTotal ?? 0) + 1;
     // Once discarded, the controller hears no more of the body: there is nothing to decide against.
     if (!discarded && (added!.error === "overTotal") !== over) failures.push(`${name} of ${size} bytes after ${before}: ${added!.error ?? added!.status}, over the limit: ${over}`);
@@ -554,9 +556,9 @@ async function run(seed: number, stats: Record<string, number>) {
     for (const part of closed || gone || discarded ? [] : list()) {
       // A part whose bytes are here is as large as they are, whatever it said.
       const size = downloaded.get(part.name) ?? part.size;
-      if (part.error !== "overTotal" || !goesOut(part) || tooMuch([...held, size])) continue;
-      failures.push(`${part.name} waits, although its ${size} bytes fit after ${held.join(" + ")}`);
-      held.push(size);
+      if (part.error !== "overTotal" || !goesOut(part) || tooMuch([...held, { size, name: part.name }])) continue;
+      failures.push(`${part.name} waits, although its ${size} bytes fit after ${held.map((out) => out.size).join(" + ")}`);
+      held.push({ size, name: part.name });
     }
     // The total the composer shows is the one worked out here.
     // Once it is over (discarded, sent), the controller's state stays as it was.

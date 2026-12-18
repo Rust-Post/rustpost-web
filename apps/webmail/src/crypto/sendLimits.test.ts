@@ -27,7 +27,7 @@ function noise(n: number): Uint8Array {
 }
 
 /** Builds for real the message that sendProtected would upload, with attachments of these sizes. */
-type Builder = (sizes: number[], html?: string) => Promise<number>;
+type Builder = (sizes: number[], html?: string, names?: (index: number) => string) => Promise<number>;
 
 async function builders(): Promise<Record<string, { protection: Protection; build: Builder }>> {
   const { privateKey } = await openpgp.generateKey({ type: "ecc", curve: "curve25519Legacy", userIDs: [{ email: "ana@example.org" }], format: "object", config: { v6Keys: false } });
@@ -36,31 +36,31 @@ async function builders(): Promise<Record<string, { protection: Protection; buil
   const ana = await ca.user("ana@example.org", { kind: "rsa" });
   const boCert = await ca.user("bo@example.org", { kind: "rsa" });
   const identity = { certificate: ana.der, chain: [ca.intermediate.der], privateKey: ana.privateKey };
-  const payload = (sizes: number[], html = "<p>Hello</p>") =>
-    buildPayload(fields, { text: html.replace(/<[^>]+>/g, ""), html, attachments: sizes.map((size, index) => ({ name: `f${index}.bin`, type: "application/octet-stream", data: noise(size) })) }, { hp: "cipher", outerSubject: "[...]" });
+  const payload = (sizes: number[], html = "<p>Hello</p>", names = (index: number) => `f${index}.bin`) =>
+    buildPayload(fields, { text: html.replace(/<[^>]+>/g, ""), html, attachments: sizes.map((size, index) => ({ name: names(index), type: "application/octet-stream", data: noise(size) })) }, { hp: "cipher", outerSubject: "[...]" });
   return {
     "OpenPGP, signed": {
       protection: { type: "openpgp", encrypt: false },
-      build: async (sizes, html) => {
-        const data = payload(sizes, html);
+      build: async (sizes, html, names) => {
+        const data = payload(sizes, html, names);
         return buildPgpSigned(fields, data, await signDetached(data, privateKey)).length;
       },
     },
     "OpenPGP, signed and encrypted": {
       protection: { type: "openpgp", encrypt: true },
-      build: async (sizes, html) => buildPgpEncrypted(fields, await encrypt(payload(sizes, html), [bo, privateKey.toPublic()], privateKey)).length,
+      build: async (sizes, html, names) => buildPgpEncrypted(fields, await encrypt(payload(sizes, html, names), [bo, privateKey.toPublic()], privateKey)).length,
     },
     "S/MIME, signed": {
       protection: { type: "smime", encrypt: false },
-      build: async (sizes, html) => {
-        const data = payload(sizes, html);
+      build: async (sizes, html, names) => {
+        const data = payload(sizes, html, names);
         return buildSmimeSigned(fields, data, await smimeSign(data, identity)).length;
       },
     },
     "S/MIME, signed and encrypted": {
       protection: { type: "smime", encrypt: true },
-      build: async (sizes, html) => {
-        const data = payload(sizes, html);
+      build: async (sizes, html, names) => {
+        const data = payload(sizes, html, names);
         const signed = buildSmimeSigned(null, data, await smimeSign(data, identity));
         return buildSmimeEnveloped(fields, await encryptEnveloped(signed, [boCert.der, ana.der])).length;
       },
@@ -73,6 +73,8 @@ describe("the size of a signed or encrypted message (sendLimits)", () => {
     const all = await builders();
     const small = [1_000_000, 300_000];
     const large = [3_000_000, 300_000, 1];
+    const estimateNamed = (sizes: number[], names: (index: number) => string, protection: Protection) =>
+      protectedSize(sizes.reduce((sum, size, index) => sum + encodedPart(size, names(index)), 0), protection);
     const estimate = (sizes: number[], protection: Protection) => protectedSize(sizes.reduce((sum, size) => sum + encodedPart(size), 0), protection);
     for (const [name, { protection, build }] of Object.entries(all)) {
       const [real, realLarge] = [await build(small), await build(large)];
@@ -84,9 +86,14 @@ describe("the size of a signed or encrypted message (sendLimits)", () => {
       // Each attachment byte is counted as the message really grows with it: within 0.5 %.
       const grows = realLarge - real;
       expect(Math.abs(guessLarge - guess - grows) / grows, name).toBeLessThan(0.005);
-      // Many small files: the headers of each part weigh more than its bytes.
-      const many = Array.from({ length: 4000 }, () => 10);
-      expect(estimate(many, protection), `${name}, many small files`).toBeGreaterThanOrEqual(await build(many));
+      // Many small files with long names in another script: the headers of each part weigh more than its bytes.
+      const many = Array.from({ length: 300 }, () => 10);
+      const names = (index: number) => `${"ファイル名".repeat(20)}-${index}.bin`;
+      const named = await build(many, undefined, names);
+      expect(estimateNamed(many, names, protection), `${name}, many named files`).toBeGreaterThanOrEqual(named);
+      // Each of them on its own, beyond what the allowance around them hides: what one part adds is never underestimated.
+      const one = (await build([10, 10], undefined, names)) - (await build([10], undefined, names));
+      expect(estimateNamed([10, 10], names, protection) - estimateNamed([10], names, protection), `${name}, one named part`).toBeGreaterThanOrEqual(one);
       // A long body, in text and in HTML, still fits what the estimate leaves around the attachments.
       const body = `<p>${"word ".repeat(50_000)}</p>`;
       expect(estimate(small, protection), `${name}, long body`).toBeGreaterThanOrEqual(await build(small, body));

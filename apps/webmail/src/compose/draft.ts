@@ -195,7 +195,7 @@ interface Load {
   encoded: number;
 }
 
-const withPart = (load: Load, size: number): Load => ({ bytes: load.bytes + size, encoded: load.encoded + encodedPart(size) });
+const withPart = (load: Load, size: number, name: string): Load => ({ bytes: load.bytes + size, encoded: load.encoded + encodedPart(size, name) });
 
 /** The load of what goes out of `attachments`, as `attachedBytes` counts it. */
 function loadOf(attachments: DraftAttachment[], shown: Set<string>): Load {
@@ -203,7 +203,7 @@ function loadOf(attachments: DraftAttachment[], shown: Set<string>): Load {
   for (const attachment of attachments) {
     if (attachment.status === "error") continue;
     if (attachment.inline && !shown.has(attachment.cid ?? "")) continue;
-    load = withPart(load, attachment.size);
+    load = withPart(load, attachment.size, attachment.name);
   }
   return load;
 }
@@ -285,7 +285,7 @@ export function newContentId(): string {
  *    draft is saved without it. Should
  *    the parts get over the limit all the same (an image brought back into the
  *    body, a forwarded part larger than it said), it is not sent, saved or
- *    closed either. A forwarded part counts at the size of its bytes once
+ *    closed either (signed only, the draft is saved as it is, and closes). A forwarded part counts at the size of its bytes once
  *    they are here, whether it waits or came in; if they cannot be had, it
  *    fails. A part the person tries again after it failed comes in like a
  *    waiting one. Signed or encrypted, the message is built here and uploaded
@@ -491,7 +491,7 @@ export class DraftController {
   get unsaved(): boolean {
     if (this.#disposed) return false;
     if (this.#sending) return true;
-    return this.#version > 0 && !this.#worthless() && (this.#state.dirty || this.unfinished() !== null);
+    return this.#version > 0 && !this.#worthless() && (this.#state.dirty || this.unfinished(true) !== null);
   }
 
   /** Nothing in it, and nothing stored that would come back. */
@@ -772,8 +772,12 @@ export class DraftController {
     return this.#state.attachments.filter((attachment) => !attachment.inline || shown.has(attachment.cid ?? ""));
   }
 
-  /** Why the message is not complete yet: something the composer shows would be missing from it (rule 1). */
-  unfinished(): "uploading" | "attachmentFailed" | "tooLarge" | null {
+  /**
+   * Why the message is not complete yet: something the composer shows would be
+   * missing from it (rule 1). `draft`: for closing, when what counts is whether
+   * the draft can be stored; signed only, it is stored as it is (rule 10).
+   */
+  unfinished(draft = false): "uploading" | "attachmentFailed" | "tooLarge" | null {
     const shown = shownCids(this.#state.html);
     const parts = this.#parts(shown);
     if (parts.some((attachment) => attachment.status === "uploading")) return "uploading";
@@ -782,7 +786,7 @@ export class DraftController {
     if (parts.some((attachment) => attachment.error === "overTotal")) return "tooLarge";
     const cids = new Set(inlineCids(parts));
     if (![...shown].every((cid) => cids.has(cid))) return "attachmentFailed";
-    return this.#tooLarge(this.#load(shown)) ? "tooLarge" : null;
+    return this.#tooLarge(this.#load(shown), draft) ? "tooLarge" : null;
   }
 
   /** What goes out takes of the limits now (rule 10). */
@@ -1048,7 +1052,7 @@ export class DraftController {
       }
       if (this.#version === 0 || this.#disposed || this.#worthless()) break;
       // Checked even when nothing is left to save: a draft saved while a part was missing is stored without it.
-      const unfinished = this.unfinished();
+      const unfinished = this.unfinished(true);
       if (unfinished) return { ok: false, problem: unfinished };
       if (!this.#state.dirty) break;
       const lacking = this.#lacking() && (await this.#prepare());
@@ -1081,8 +1085,8 @@ export class DraftController {
     let held = this.#load();
     const added = files.map(({ blob, name, type }): DraftAttachment => {
       const tooLarge = blob.size > this.maxUploadBytes;
-      const fits = !tooLarge && !this.#tooLarge(withPart(held, blob.size));
-      if (fits) held = withPart(held, blob.size);
+      const fits = !tooLarge && !this.#tooLarge(withPart(held, blob.size, name));
+      if (fits) held = withPart(held, blob.size, name);
       const base = { key: nextKey(), name, type: type || "application/octet-stream", size: blob.size, loaded: 0 };
       if (!fits) return { ...base, status: "error", inline: false, error: tooLarge ? "tooLarge" : "overTotal" };
       const image = inline ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {};
@@ -1174,8 +1178,8 @@ export class DraftController {
         if (!bytes) continue;
         // An image out of the body does not go out: it waits until it is back.
         if (attachment.inline && !shown.has(attachment.cid ?? "")) continue;
-        if (this.#tooLarge(withPart(held, attachment.size))) continue;
-        held = withPart(held, attachment.size);
+        if (this.#tooLarge(withPart(held, attachment.size, attachment.name))) continue;
+        held = withPart(held, attachment.size, attachment.name);
         this.#waiting.delete(attachment.key);
         this.#patchAttachment(attachment.key, { status: "uploading", error: undefined });
         this.#carry(attachment.key, bytes);

@@ -19,8 +19,9 @@ export interface Protection {
   type: KeyType;
 }
 
-/** The headers of one part, at most. */
-const PART_BYTES = 1024;
+/** The headers of one part, without its file name. */
+const PART_BYTES = 512;
+const UTF8 = new TextEncoder();
 /**
  * Everything but the attachments: the header fields, the text and the HTML of
  * the body, the signature with its certificates, the keys of the recipients and
@@ -35,9 +36,13 @@ function base64Size(n: number, width: number): number {
   return chars + Math.ceil(chars / width) * 2;
 }
 
-/** What one attachment of `bytes` adds to the signed or encrypted payload: base64 in lines of 76, and its headers. */
-export function encodedPart(bytes: number): number {
-  return base64Size(bytes, 76) + PART_BYTES;
+/**
+ * What one attachment of `bytes` named `name` adds to the signed or encrypted
+ * payload: base64 in lines of 76, and its headers. The name is in them twice
+ * (`name` and `filename`), each byte of it percent-encoded at worst (RFC 2231).
+ */
+export function encodedPart(bytes: number, name = ""): number {
+  return base64Size(bytes, 76) + PART_BYTES + 6 * UTF8.encode(name).length;
 }
 
 /** The size of the whole signed or encrypted message whose attachments add `encoded` (the sum of `encodedPart`) to it. */
