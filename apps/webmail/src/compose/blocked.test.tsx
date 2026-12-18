@@ -26,5 +26,8 @@ describe("composer: blocked attachments", () => {
     expect(
       await within(root).findByText('The message was not sent: "⁨run.js⁩", inside "⁨photos-with-run.js.zip⁩", is a type of file that isn\'t allowed, such as a program or a script. Remove "⁨photos-with-run.js.zip⁩" and send again.'),
     ).toBeInTheDocument();
+    // A long name wraps anywhere, instead of running out of the composer.
+    const message = within(root).getByText(/inside "/).closest(".MuiAlert-message")!;
+    expect(getComputedStyle(message).overflowWrap).toBe("anywhere");
   });
 });

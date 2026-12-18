@@ -77,6 +77,19 @@ describe("sendErrorText", () => {
     for (const said of [text(refused("type", ["\u202E"])), text(refused("type", ["a.zip", "  "]))]) expect(said).not.toContain('"\u2068\u2069"');
   });
 
+  it("says a name made only of invisible format characters or white space has no name (review D2)", () => {
+    for (const invisible of ["\u200B", "\uFEFF", "\u200C\u200D", "\u2060", " \u200B\t", "\u202E\u200B"]) {
+      expect(text(refused("type", [invisible]))).toContain("an attachment without a name is a type of file");
+      expect(text(refused("type", ["a.zip", invisible]))).toContain(`a file without a name, inside ${q("a.zip")}`);
+    }
+    // A joiner inside a real name is kept: only names with nothing visible are unnamed.
+    expect(text(refused("type", ["a\u200Db.exe"]))).toContain(q("a\u200Db.exe"));
+  });
+
+  it("names the attachment to remove with the article it needs when it has no name", () => {
+    expect(text(refused("type", ["", "run.js"]))).toContain("Remove the attachment without a name and send again.");
+  });
+
   it("says when a file or an attachment has no name", () => {
     expect(text(refused("unchecked", [""]))).toContain("an attachment without a name couldn't be checked");
     expect(text(refused("type", ["", "run.js"]))).toContain(`${q("run.js")}, inside an attachment without a name, is a type of file`);
@@ -123,6 +136,7 @@ describe("sendErrorText", () => {
     expect(texts[0]).toBe(
       "El mensaje no se envió: «\u2068run.js\u2069», dentro de «\u2068photos.zip\u2069», es un tipo de archivo que no está permitido, como un programa o un script. Quita «\u2068photos.zip\u2069» y vuelve a enviarlo.",
     );
+    expect(texts[1]).toContain("Quita el adjunto sin nombre y vuelve a enviarlo.");
     // The whole chain, in Spanish too.
     expect(texts[2]).toContain("un archivo sin nombre, dentro de «\u2068b.zip\u2069», dentro de «\u2068a.zip\u2069»");
     for (const spanish of texts) {

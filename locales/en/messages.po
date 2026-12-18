@@ -5669,6 +5669,10 @@ msgstr "The approval was for <0>{0}</0>, but you are signed in as <1>{1}</1>. Th
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 
+#: apps/webmail/src/mail/errors.ts
+msgid "the attachment without a name"
+msgstr "the attachment without a name"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
@@ -5894,16 +5898,16 @@ msgid "The message was not sent because of one of its attachments: a type of fil
 msgstr "The message was not sent because of one of its attachments: a type of file that isn't allowed, a password-protected archive, or a file that couldn't be checked. Remove the attachment and send again."
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {attachment}, or attach the files another way, and send again."
-msgstr "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {attachment}, or attach the files another way, and send again."
+msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {toRemove}, or attach the files another way, and send again."
+msgstr "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {toRemove}, or attach the files another way, and send again."
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {attachment}, or attach the files without a password, and send again."
-msgstr "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {attachment}, or attach the files without a password, and send again."
+msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {toRemove}, or attach the files without a password, and send again."
+msgstr "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {toRemove}, or attach the files without a password, and send again."
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {attachment} and send again."
-msgstr "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {attachment} and send again."
+msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {toRemove} and send again."
+msgstr "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {toRemove} and send again."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The message was not sent: {file} couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it, or attach the files another way, and send again."

@@ -5669,6 +5669,10 @@ msgstr ""
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr ""
 
+#: apps/webmail/src/mail/errors.ts
+msgid "the attachment without a name"
+msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr ""
@@ -5894,15 +5898,15 @@ msgid "The message was not sent because of one of its attachments: a type of fil
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {attachment}, or attach the files another way, and send again."
+msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {toRemove}, or attach the files another way, and send again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {attachment}, or attach the files without a password, and send again."
+msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {toRemove}, or attach the files without a password, and send again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {attachment} and send again."
+msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {toRemove} and send again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts

@@ -394,7 +394,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={removeAttachment} />
           {security.notes}
           {problem && !overtaken && (
-            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1 }}>
+            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1, "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" } }}>
               {problem.text}
             </Alert>
           )}

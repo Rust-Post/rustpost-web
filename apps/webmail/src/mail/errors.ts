@@ -72,7 +72,8 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
   // is said as having no name.
   const named = (name: string, unnamed: string) => {
     const clean = name.replace(BIDI_CONTROLS, "");
-    if (clean.trim() === "") return unnamed;
+    // Nothing visible left (white space, or format characters such as U+200B or U+FEFF): no name.
+    if (clean.replace(/[\p{Cf}\s]/gu, "") === "") return unnamed;
     const isolated = `\u2068${clean}\u2069`;
     return i18n._(msg`"${isolated}"`);
   };
@@ -93,6 +94,8 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
     }
   }
   const entry = named(path.at(-1)!, i18n._(msg`a file without a name`));
+  // The attachment to remove, named with the article a sentence needs there.
+  const toRemove = named(path[0]!, i18n._(msg`the attachment without a name`));
   // Every archive of the chain, innermost first: "b.zip", inside "a.zip".
   let archive = named(path.at(-2)!, path.length === 2 ? i18n._(msg`an attachment without a name`) : i18n._(msg`an archive without a name`));
   for (let index = path.length - 3; index >= 0; index -= 1) {
@@ -103,15 +106,15 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
   switch (refusal.reason) {
     case "type":
       return i18n._(
-        msg`The message was not sent: ${entry}, inside ${archive}, is a type of file that isn't allowed, such as a program or a script. Remove ${attachment} and send again.`,
+        msg`The message was not sent: ${entry}, inside ${archive}, is a type of file that isn't allowed, such as a program or a script. Remove ${toRemove} and send again.`,
       );
     case "encrypted":
       return i18n._(
-        msg`The message was not sent: ${entry}, inside ${archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove ${attachment}, or attach the files without a password, and send again.`,
+        msg`The message was not sent: ${entry}, inside ${archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove ${toRemove}, or attach the files without a password, and send again.`,
       );
     case "unchecked":
       return i18n._(
-        msg`The message was not sent: ${entry}, inside ${archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove ${attachment}, or attach the files another way, and send again.`,
+        msg`The message was not sent: ${entry}, inside ${archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove ${toRemove}, or attach the files another way, and send again.`,
       );
   }
 }
