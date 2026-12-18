@@ -162,6 +162,22 @@ describe("sendErrorText", () => {
     for (const spanish of texts) {
       expect(spanish).toMatch(/^El mensaje no se envió/);
       expect(spanish).not.toMatch(/contains|unnamed attachment|the message|not allowed|without a name/);
+      // One verb for checking, as everywhere in the webmail.
+      expect(spanish).not.toMatch(/revis/);
     }
+    // The generic text asks to remove the attachment, not "that" one (none was named).
+    expect(texts[7]).toContain("Quita el adjunto y vuelve a enviarlo.");
+  });
+
+  it("keeps quotation marks in a name from closing the quote around it (review 9)", async () => {
+    // A name can hold double quotation marks of any style: each becomes the single mark of its style.
+    expect(text(refused("type", ['say "hi".exe']))).toContain(q("say 'hi'.exe"));
+    expect(text(refused("type", ["\u201Cx\u201D \u201Ey\u201F.exe"]))).toContain(q("\u2018x\u2019 \u201Ay\u201B.exe"));
+    expect(text(refused("type", ["\uFF02z\uFF02.exe"]))).toContain(q("\uFF07z\uFF07.exe"));
+    // Spanish quotes names with « »: one in a name can't end the quote either.
+    await activateLocale("es");
+    expect(text(refused("type", ["a.zip", "\u00ABb\u00BB.js"]))).toContain("«\u2068\u2039b\u203A.js\u2069», dentro de «\u2068a.zip\u2069»");
+    // Single marks are no quote of the sentence: they stay.
+    expect(text(refused("type", ["it's.exe"]))).toContain("«\u2068it's.exe\u2069»");
   });
 });

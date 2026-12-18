@@ -69,6 +69,23 @@ const INVISIBLE = /[\p{Cc}\p{Cf}\p{Z}\p{Mn}\p{Me}\u3164\u115F\u1160\uFFA0\u2800]
 /** Embeddings and overrides, isolates, and the directional marks (LRM, RLM, ALM). */
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
 
+/**
+ * Double quotation marks a name may hold, each with the single one of the same style. The sentence
+ * quotes a name with double marks ("…", «…»): one inside the name would read as the end of the quote,
+ * and the rest of the name as part of the sentence.
+ */
+const DOUBLE_QUOTES: Readonly<Record<string, string>> = {
+  '"': "'",
+  "\u201C": "\u2018",
+  "\u201D": "\u2019",
+  "\u201E": "\u201A",
+  "\u201F": "\u201B",
+  "\u00AB": "\u2039",
+  "\u00BB": "\u203A",
+  "\uFF02": "\uFF07",
+};
+const DOUBLE_QUOTE = /["\u201C\u201D\u201E\u201F\u00AB\u00BB\uFF02]/g;
+
 /** What the composer says for a refusal: which file, and why, in the user's language. */
 export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
   const { path } = refusal;
@@ -79,7 +96,7 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
   // or a stray isolate end in a name can't reorder the sentence or leave the isolate. A name left empty or blank
   // is said as having no name.
   const named = (name: string, unnamed: string) => {
-    const clean = name.replace(BIDI_CONTROLS, "");
+    const clean = name.replace(BIDI_CONTROLS, "").replace(DOUBLE_QUOTE, (mark) => DOUBLE_QUOTES[mark]!);
     // Nothing visible left: no name (the name itself, joiners included, is kept as it is).
     if (clean.replace(INVISIBLE, "") === "") return unnamed;
     const isolated = `\u2068${clean}\u2069`;
