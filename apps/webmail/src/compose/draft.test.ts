@@ -393,6 +393,80 @@ describe("DraftController", () => {
       expect(controller.getState().attachedBytes).toBe(8);
     });
 
+    it("counts a forwarded part that came in at the size of its bytes once they are here, before its upload answers (review D1)", async () => {
+      const { client, controller } = setup({ maxAttachmentsBytes: 10 });
+      vi.spyOn(client, "upload").mockImplementation(() => new Promise(() => {}));
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 4, bytes: Promise.resolve(new Blob([new Uint8Array(9)])) }]);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "uploading", size: 9 }));
+      const [later] = controller.addFiles([bytes(5, "later")]);
+      expect(later).toMatchObject({ error: "overTotal" });
+    });
+
+    it("refuses a forwarded part that came in once its bytes are larger than one upload, and does not upload it", async () => {
+      const { client, controller } = setup({ maxAttachmentsBytes: 20, maxUploadBytes: 12 });
+      const upload = vi.spyOn(client, "upload");
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 4, bytes: Promise.resolve(new Blob([new Uint8Array(13)])) }]);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge", size: 13 }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(upload).not.toHaveBeenCalled();
+    });
+
+    it("lets in a forwarded part that said it was larger than one upload once its bytes fit", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 20, maxUploadBytes: 12 });
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 15, bytes: Promise.resolve(new Blob([new Uint8Array(6)])) }]);
+      expect(controller.getState().attachments[0]).toMatchObject({ error: "tooLarge" });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).not.toBe("error"));
+      await uploaded();
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready", size: 6 });
+    });
+
+    it("lets a part refused for the size it said wait for room once its bytes fit one upload but not the message", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 20, maxUploadBytes: 12 });
+      controller.addFiles([bytes(10)]);
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 15, bytes: Promise.resolve(new Blob([new Uint8Array(11)])) }]);
+      await uploaded();
+      await vi.waitFor(() => expect(controller.getState().attachments[1]).toMatchObject({ status: "error", error: "overTotal", size: 11 }));
+      expect(controller.getState().waiting).toBe(1);
+    });
+
+    it("keeps refused a part that said it was larger than one upload when its bytes cannot be had", async () => {
+      const { controller } = setup({ maxUploadBytes: 12 });
+      const lost = deferred<Blob>();
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 15, bytes: lost.promise }]);
+      lost.reject(new TypeError("network"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge" });
+    });
+
+    it("never lets in, when room opens, a waiting part whose bytes turned out larger than one upload (review M3)", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 20, maxUploadBytes: 12 });
+      const [a, b] = controller.addFiles([bytes(8, "a"), bytes(8, "b")]);
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 5, bytes: Promise.resolve(new Blob([new Uint8Array(13)])) }]);
+      await vi.waitFor(() => expect(controller.getState().attachments[2]).toMatchObject({ error: "tooLarge", size: 13 }));
+      await uploaded();
+      controller.removeAttachment(a!.key);
+      controller.removeAttachment(b!.key);
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge" });
+    });
+
+    it("keeps a waiting part whose bytes are exactly one upload, at that size (review M9)", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 20, maxUploadBytes: 12 });
+      controller.addFiles([bytes(10)]);
+      controller.addPending([{ name: "fwd.pdf", type: "application/pdf", size: 11, bytes: Promise.resolve(new Blob([new Uint8Array(12)])) }]);
+      await uploaded();
+      await vi.waitFor(() => expect(controller.getState().attachments[1]).toMatchObject({ error: "overTotal", size: 12 }));
+    });
+
+    it("does not let a waiting part whose bytes could not be had come in when room opens (review M6)", async () => {
+      const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });
+      const [six] = controller.addFiles([bytes(6)]);
+      controller.addPending([{ name: "lost.pdf", type: "application/pdf", size: 5, bytes: Promise.reject(new TypeError("network")) }]);
+      await uploaded();
+      await vi.waitFor(() => expect(controller.getState().attachments[1]).toMatchObject({ error: "failed" }));
+      controller.removeAttachment(six!.key);
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed" });
+    });
+
     it("lets a waiting forwarded part in when its bytes turn out to fit (CodeRabbit on #30)", async () => {
       // Announced as 6 and 5, the downloads hold 6 and 3: 9 bytes, under the limit of 10.
       const { controller, uploaded } = setup({ maxAttachmentsBytes: 10 });

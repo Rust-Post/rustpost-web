@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type R
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { protectedHooks } from "../crypto/compose/protectedHooks.ts";
 import { protectedOriginal } from "../crypto/compose/original.ts";
-import { inlineParts } from "../mail/body.ts";
+import { inlineParts, partKey } from "../mail/body.ts";
 import { displayName, fullDate } from "../mail/format.ts";
 import { useMailState, type MailStore } from "../mail/store.ts";
 import { stripCid } from "../sanitize/css.ts";
@@ -154,6 +154,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       // Files and images together, in the order of the message: which of them fits depends on it.
       const pending = inMessageOrder(email.attachments, referenced, images, (part) =>
         includeAttachments ? { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part) } : null,
+        partKey,
       );
       return { inline, pending };
     },

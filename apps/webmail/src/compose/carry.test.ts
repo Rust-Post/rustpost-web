@@ -19,4 +19,12 @@ describe("inMessageOrder", () => {
   it("leaves out the files that are not carried, and keeps the images", () => {
     expect(inMessageOrder(["a.pdf", "b.png"], ["b.png"], ["image:b"], () => null)).toEqual(["image:b"]);
   });
+
+  it("carries once an inline image listed both as an attachment and in the body, as two objects (review D2)", () => {
+    const asAttachment = { partId: "3", name: "logo.png" };
+    const inBody = { partId: "3", name: "logo.png" };
+    const report = { partId: "2", name: "report.pdf" };
+    const ordered = inMessageOrder([report, asAttachment], [asAttachment, inBody], ["image:first", "image:second"], (part) => `file:${part.name}`, (part) => part.partId);
+    expect(ordered).toEqual(["file:report.pdf", "image:first"]);
+  });
 });

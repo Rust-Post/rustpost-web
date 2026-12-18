@@ -7,17 +7,26 @@
  *
  * `referenced` are the images the body shows, `images` what became of each of
  * them (same index), `file` what a part that is not one of them becomes, or
- * null to leave it out.
+ * null to leave it out. `keyOf` tells the same part apart from another: an
+ * inline image can be listed both as an attachment and in the body, as two
+ * objects. Each part is carried once.
  */
-export function inMessageOrder<P, T>(attachments: readonly P[], referenced: readonly P[], images: readonly T[], file: (part: P) => T | null): T[] {
+export function inMessageOrder<P, T>(attachments: readonly P[], referenced: readonly P[], images: readonly T[], file: (part: P) => T | null, keyOf: (part: P) => unknown = (part) => part): T[] {
   const ordered: T[] = [];
-  for (const part of attachments) {
-    const index = referenced.indexOf(part);
-    const carried = index >= 0 ? images[index] : file(part);
-    if (carried !== undefined && carried !== null) ordered.push(carried);
-  }
+  const carried = new Set<unknown>();
+  const imageOf = new Map<unknown, number>();
   referenced.forEach((part, index) => {
-    if (!attachments.includes(part) && images[index] !== undefined) ordered.push(images[index]!);
+    if (!imageOf.has(keyOf(part))) imageOf.set(keyOf(part), index);
   });
+  const carry = (part: P, what: T | null | undefined) => {
+    if (carried.has(keyOf(part))) return;
+    carried.add(keyOf(part));
+    if (what !== undefined && what !== null) ordered.push(what);
+  };
+  for (const part of attachments) {
+    const index = imageOf.get(keyOf(part));
+    carry(part, index === undefined ? file(part) : images[index]);
+  }
+  referenced.forEach((part, index) => carry(part, images[index]));
   return ordered;
 }

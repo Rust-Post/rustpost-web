@@ -256,8 +256,9 @@ export function newContentId(): string {
  *    not sent or closed, and says why; the draft is saved without it. Should
  *    the parts get over the limit all the same (an image brought back into the
  *    body, a forwarded part larger than it said), it is not sent, saved or
- *    closed either. A forwarded part that waits counts at the size of its
- *    bytes once they are here; if they cannot be had, it fails.
+ *    closed either. A forwarded part counts at the size of its bytes once
+ *    they are here, whether it waits or came in; if they cannot be had, it
+ *    fails.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -1046,22 +1047,14 @@ export class DraftController {
       const bytes = entries[index]!.bytes;
       // Fetched already, whether or not the part comes in.
       bytes.catch(() => {});
-      if (attachment.error !== "overTotal") return;
-      this.#waiting.set(attachment.key, bytes);
-      // While it waits, its bytes tell its real size, and that size decides whether it fits (rule 10).
-      const stillWaiting = () => this.#waiting.get(attachment.key) === bytes;
+      if (attachment.error === "failed") return;
+      if (attachment.error === "overTotal") this.#waiting.set(attachment.key, bytes);
+      // Before anything else hears of them (#carry listens later): the size of the bytes decides from now on.
       bytes.then(
-        (blob) => {
-          if (!stillWaiting()) return;
-          if (blob.size > this.maxUploadBytes) {
-            this.#waiting.delete(attachment.key);
-            return this.#patchAttachment(attachment.key, { size: blob.size, error: "tooLarge" });
-          }
-          this.#waiting.set(attachment.key, blob);
-          this.#patchAttachment(attachment.key, { size: blob.size });
-        },
-        // Failed, whether it waits or came in meanwhile: making room would not bring it.
+        (blob) => this.#sized(attachment.key, bytes, blob),
         () => {
+          // One that came in fails in #carry; one refused for its size stays refused.
+          if (this.#waiting.get(attachment.key) !== bytes) return;
           this.#waiting.delete(attachment.key);
           this.#failed(attachment.key, "failed");
         },
@@ -1071,6 +1064,25 @@ export class DraftController {
     for (const attachment of added) stored?.add(attachment.key);
     // Listed, and let in as far as there is room.
     this.#set({ attachments: [...this.#state.attachments, ...added] });
+  }
+
+  /**
+   * The bytes of a carried part are here. From now on its size is theirs, for
+   * the limit of the message and for the limit of one upload (rule 10),
+   * whether it waits, came in or was refused for the size it said.
+   */
+  #sized(key: string, bytes: Promise<Blob>, blob: Blob) {
+    // Removed meanwhile. It cannot have been uploaded yet: its upload starts after this.
+    const part = this.#state.attachments.find((candidate) => candidate.key === key);
+    if (!part) return;
+    const waits = this.#waiting.get(key) === bytes;
+    const refused = part.status === "error" && part.error === "tooLarge";
+    if (blob.size > this.maxUploadBytes) {
+      this.#waiting.delete(key);
+      return this.#patchAttachment(key, { size: blob.size, status: "error", error: "tooLarge" });
+    }
+    if (waits || refused) this.#waiting.set(key, blob);
+    this.#patchAttachment(key, refused ? { size: blob.size, error: "overTotal" } : { size: blob.size });
   }
 
   /**
@@ -1113,7 +1125,8 @@ export class DraftController {
   /** Uploads a part that came in once its bytes are here, or keeps them here for an encrypted message. */
   #carry(key: string, bytes: Blob | Promise<Blob>) {
     const deliver = (blob: Blob) => {
-      if (this.#disposed || !this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
+      // Removed meanwhile, or refused once its bytes showed its size.
+      if (this.#disposed || this.#state.attachments.find((candidate) => candidate.key === key)?.status !== "uploading") return;
       // Encrypt may have changed since: where the bytes go is decided now.
       if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size });
       else void this.#upload(key, blob);
