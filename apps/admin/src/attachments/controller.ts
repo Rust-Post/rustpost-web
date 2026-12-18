@@ -36,6 +36,9 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    They are reapplied as changes (what was turned on or off, added,
  *    removed), on top of what the form shows. If that read fails, the edits
  *    are unfrozen, still not stored; the next read that succeeds decides.
+ *    A read showing another save past the base of a lost save whose edits
+ *    the form holds opens the conflict the same way: saving them again could
+ *    only get a 409.
  * 5. What is shown never goes back in time: a read on its way when a save
  *    starts is cancelled, and its answer dropped, because it predates the
  *    save. Once the save ends without a policy of its own, it is sent again.
@@ -65,7 +68,9 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    and a failed read changes nothing. Content never decides: another
  *    administrator may have saved the same. A read naming a save of this
  *    page moves `base` to it, with the edits made since on top. The ledger
- *    starts afresh when another domain opens.
+ *    starts afresh when another domain opens. A read naming an attempt makes
+ *    it stored even after it was taken as never landed: "stored" is a fact,
+ *    "never landed" an inference (a domain created again can overturn it).
  * 11. What the form says about saving is a pure function (`outcomeView`) of
  *    the latest attempt's record, whether a read is on its way, who saved
  *    what is stored now, and the draft; it speaks only while the form holds
@@ -219,7 +224,8 @@ export function outcomeView(state: AttachmentsState): OutcomeView {
     case "refused":
       return { kind: "refused", error: held.error, invalid: held.invalid };
     case "neverLanded":
-      return isDirty(state) ? { kind: "notStored", by } : NONE;
+      // Another save past it opens the conflict (rule 4); else one of this page's is what is stored.
+      return state.conflict || !isDirty(state) ? NONE : { kind: "notStored", by };
     case "conflict":
       if (!held.decided) return state.loading ? { kind: "checking" } : { kind: "notStoredUnchecked" };
       // A conflict shows itself; a 409 explained by a save of this page leaves the edits, not stored.
@@ -232,9 +238,9 @@ export function outcomeView(state: AttachmentsState): OutcomeView {
 /** Rule 10: what a policy read (or a save's own answer) tells about each attempt. */
 function settleLedger(attempts: readonly Attempt[], policy: AttachmentPolicy): Attempt[] {
   return attempts.map((attempt) => {
-    if (attempt.outcome !== "unknown") return attempt;
-    if (attempt.saveId === policy.saveId) return { ...attempt, outcome: "stored" };
-    if (policy.revision !== attempt.expectedRevision) return { ...attempt, outcome: "neverLanded" };
+    // Named by a read: stored, a fact, even over "never landed", an inference a domain created again can overturn.
+    if (attempt.saveId === policy.saveId) return attempt.outcome === "stored" ? attempt : { ...attempt, outcome: "stored" };
+    if (attempt.outcome === "unknown" && policy.revision !== attempt.expectedRevision) return { ...attempt, outcome: "neverLanded" };
     return attempt;
   });
 }
@@ -413,7 +419,10 @@ export class AttachmentsController {
     const { draft } = this.#state;
     // Rule 2: the draft being saved stays as it was sent; rule 4: so do the edits a 409 is checked for.
     if (this.#save || isFrozen(this.#state) || !draft) return;
-    this.#set({ draft: change(draft), tooMany: null });
+    const next = change(draft);
+    // An edit that changes nothing is no edit: what the form says about the edits it holds stays.
+    if (JSON.stringify(next) === JSON.stringify(draft)) return;
+    this.#set({ draft: next, tooMany: null });
   }
 
   /** A policy read from the server for the current domain (rules 3, 4, 6, 9, 10 and 11). */
@@ -446,6 +455,12 @@ export class AttachmentsController {
         draft = draft ?? fresh;
       }
       attempts[attempts.length - 1] = decided;
+    } else if (latest && latestBefore?.outcome === "unknown" && latest.outcome === "neverLanded" && !named && draft && sameDraft(draft, latest.edits) && !sameDraft(fresh, latest.edits)) {
+      // Another save is in, past the base of the edits the form holds, and it isn't those edits: saving them
+      // again could only get a 409, so the conflict opens now, as after one (rule 4).
+      conflict = { from: latest.from, mine: latest.edits };
+      draft = fresh;
+      base = policy;
     } else if (!draft || named) {
       // Nothing to keep yet; or this page's save is in, with later edits on top. A draft that is exactly
       // what is saved is adopted by `settle` (rule 9).

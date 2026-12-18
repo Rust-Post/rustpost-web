@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MockAdminServer } from "../mock/server.ts";
 import { DEFAULT_BLOCKED } from "../mock/attachments.ts";
 import { navigate } from "../router.tsx";
-import { problem, renderApp } from "../test/renderApp.tsx";
+import { problem, renderApp, type RenderOptions } from "../test/renderApp.tsx";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -374,7 +374,7 @@ describe("blocked attachments", () => {
       expect(await section.findByText("Checking what is saved…")).toBeInTheDocument();
       // Meanwhile the edits stay in the form, which waits, and focus stays on Save.
       expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
-      expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeDisabled();
+      expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toHaveAttribute("aria-disabled", "true");
       expect(saveOf(section)).toHaveFocus();
       expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
       expect(section.queryByText("Checking what is saved…")).not.toBeInTheDocument();
@@ -445,7 +445,9 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
     await user.click(screen.getByLabelText(/Language/));
-    await user.click(await screen.findByRole("menuitem", { name: "Español" }));
+    // Inside its menu, not over the whole screen.
+    const menu = await waitFor(() => document.querySelector<HTMLElement>("[role=menu]") ?? Promise.reject(new Error("no menu")));
+    await user.click(within(menu).getByRole("menuitem", { name: "Español" }));
     await sectionOf("Adjuntos bloqueados");
     expect(screen.queryByText("Se guardaron los tipos de adjuntos bloqueados de example.org.")).not.toBeInTheDocument();
   });
@@ -481,7 +483,9 @@ describe("blocked attachments", () => {
     expect(await section.findByText("Saving…")).toBeInTheDocument();
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     expect(saveOf(section)).toHaveFocus();
-    expect(section.getByLabelText("Block dangerous attachment types")).toBeDisabled();
+    // Unusable, not disabled: focus would fall to the page.
+    expect(section.getByLabelText("Block dangerous attachment types")).toHaveAttribute("aria-disabled", "true");
+    expect(section.getByLabelText("Block dangerous attachment types")).not.toBeDisabled();
     // aria-disabled, not disabled: it keeps focus, like Save.
     // Nothing else to start meanwhile: no retry is offered while the save waits.
     expect(section.queryByText("Try again")).not.toBeInTheDocument();
@@ -524,10 +528,13 @@ describe("blocked attachments", () => {
     expect(box).toBeChecked();
     expect(section.getByText(/^Applies only while blocking is on\./)).toBeInTheDocument();
     await user.click(section.getByLabelText("Block dangerous attachment types"));
-    expect(box).toBeDisabled();
+    expect(box).toHaveAttribute("aria-disabled", "true");
+    expect(box).toBeChecked();
+    // Clicking it changes nothing.
+    await user.click(box);
     expect(box).toBeChecked();
     await user.click(section.getByLabelText("Block dangerous attachment types"));
-    expect(box).toBeEnabled();
+    expect(box).toHaveAttribute("aria-disabled", "false");
   });
 
   it("says saved for this domain only: going to another domain is no save", async () => {
@@ -542,7 +549,7 @@ describe("blocked attachments", () => {
     expect(screen.queryByText("Blocked attachment types of acme.example saved.")).not.toBeInTheDocument();
   });
 
-  it("says a lost save was not saved once another save is read past it", async () => {
+  it("opens the conflict when a lost save is read past by another administrator's save (review D3)", async () => {
     let server: MockAdminServer | null = null;
     const rendered = renderApp({
       signedInAs: ADMIN,
@@ -558,9 +565,9 @@ describe("blocked attachments", () => {
     const section = await card();
     await rendered.user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await rendered.user.click(saveOf(section));
-    expect(
-      await section.findByText("What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."),
-    ).toBeInTheDocument();
+    // Not "save them again" (that could only get a 409): the conflict, with the edits offered.
+    expect(await section.findByText("Another administrator changed these settings")).toBeInTheDocument();
+    expect(section.queryByText(/Save them again/)).not.toBeInTheDocument();
   });
 
   it("announces the same load failure again: its region is emptied before it is filled", async () => {
@@ -737,6 +744,129 @@ describe("blocked attachments", () => {
     expect(sectionElement.contains(document.activeElement)).toBe(true);
     // The earlier read's failure is not the latest word any more.
     expect(section.queryByText(/Couldn't check what is saved/)).not.toBeInTheDocument();
+  });
+
+  describe("focus never falls to the page or to a disabled control (review class F)", () => {
+    /** Activates every control of the card by mouse, Enter and Space, and says where focus went wrong. */
+    async function sweep(user: ReturnType<typeof renderApp>["user"], sectionElement: HTMLElement): Promise<string[]> {
+      const problems: string[] = [];
+      const controls = [...sectionElement.querySelectorAll<HTMLElement>("button, input")];
+      for (const control of controls) {
+        for (const how of ["mouse", "{Enter}", " "] as const) {
+          if (!control.isConnected) break;
+          if (how === "mouse") await user.click(control);
+          else {
+            control.focus();
+            await user.keyboard(how);
+          }
+          const active = document.activeElement as HTMLElement & { disabled?: boolean };
+          const name = control.getAttribute("aria-label") ?? control.textContent ?? control.tagName;
+          if (active === document.body) problems.push(`${name} by ${how}: focus on the page`);
+          else if (active.disabled) problems.push(`${name} by ${how}: focus on a disabled control`);
+          // Nothing in the card is disabled, ever.
+          const disabled = sectionElement.querySelector(":disabled");
+          if (disabled) problems.push(`${name} by ${how}: ${disabled.outerHTML.slice(0, 80)} is disabled`);
+        }
+      }
+      return problems;
+    }
+
+    /** acme.example with a short custom list, so the sweep stays quick on CI. */
+    function render(intercept?: RenderOptions["intercept"]) {
+      const rendered = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example", intercept });
+      rendered.server.attachments.changeAs("acme.example", { extensions: ["exe", "js"] });
+      return rendered;
+    }
+
+    it("idle", async () => {
+      const { user } = render();
+      await card();
+      expect(await sweep(user, await sectionOf())).toEqual([]);
+    });
+
+    it("saving", async () => {
+      const { user } = render((url, init) => (init.method === "PUT" && url.endsWith("/attachments") ? (new Promise<Response>(() => {}) as unknown as Response) : null));
+      const section = await card();
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Saving…");
+      expect(await sweep(user, await sectionOf())).toEqual([]);
+      // Read-only meanwhile: what was typed into it didn't go in.
+      expect(section.getByLabelText("Add types")).toHaveValue("");
+    });
+
+    it("checking a 409", async () => {
+      let put = false;
+      const { user, server } = render((url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") put = true;
+        else if (put) return new Promise<Response>(() => {}) as unknown as Response;
+        return null;
+      });
+      const section = await card();
+      server.attachments.changeAs("acme.example", { blockEncrypted: false });
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Checking what is saved…");
+      expect(await sweep(user, await sectionOf())).toEqual([]);
+      expect(section.getByLabelText("Add types")).toHaveValue("");
+    });
+
+    it("conflict", async () => {
+      const { user, server } = render();
+      const section = await card();
+      server.attachments.changeAs("acme.example", { blockEncrypted: false });
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Another administrator changed these settings");
+      expect(await sweep(user, await sectionOf())).toEqual([]);
+    });
+  });
+
+  it("saves nothing when the typed text holds an invalid type, and says so under the field (review guard)", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    await user.type(section.getByLabelText("Add types"), "iso, bad!");
+    await user.click(saveOf(section));
+    expect(section.getByText(/"bad!" isn't a valid type/)).toBeInTheDocument();
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
+    expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toEqual([]);
+  });
+
+  it("keeps the text typed for a custom list when a read switches the form to the default list (review suspicion)", async () => {
+    let answerRead: (() => void) | null = null;
+    let server: MockAdminServer | null = null;
+    let put = false;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          put = true;
+          return problem(500, "server.error");
+        }
+        if (!put) return null;
+        // The read after the lost save waits until the admin has typed.
+        return new Promise<Response>((resolve) => {
+          answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+        }) as unknown as Response;
+      },
+    });
+    server = rendered.server;
+    const { user } = rendered;
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    await user.type(section.getByLabelText("Add types"), "iso");
+    // Another administrator switched to the default list; the read shows it.
+    server.attachments.changeAs("acme.example", { extensions: null });
+    act(() => answerRead!());
+    await section.findByText("Another administrator changed these settings");
+    expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked();
+    await user.click(section.getByLabelText("A custom list"));
+    expect(section.getByLabelText("Add types")).toHaveValue("iso");
   });
 
   it("lets a domain admin change their own domain", async () => {

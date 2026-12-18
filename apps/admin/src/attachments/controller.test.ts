@@ -419,7 +419,7 @@ describe("attachments controller", () => {
     expect(outcomeView(state()).kind).toBe("none");
   });
 
-  it("says a lost save was not saved once a read shows another save past its revision", async () => {
+  it("opens the conflict when a read shows another save past a lost save's base (review D3)", async () => {
     const { calls, controller, state } = await opened();
     controller.setEnabled(false);
     const outcome = controller.save();
@@ -427,7 +427,11 @@ describe("attachments controller", () => {
     await outcome;
     calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: "other" }));
     await flush();
-    expect(outcomeView(state())).toEqual({ kind: "notStored", by: "other" });
+    // Not "save them again" (that could only get a 409): the conflict, with the edits offered.
+    expect(state().conflict?.mine).toMatchObject({ enabled: false });
+    expect(state().conflict?.from.revision).toBe(3);
+    expect(state().draft).toMatchObject({ enabled: true, blockEncrypted: true });
+    expect(outcomeView(state()).kind).toBe("none");
     expect(state().confirmed).toBe(0);
   });
 
@@ -608,7 +612,9 @@ describe("attachments controller", () => {
     calls[2]!.resolve(policy("example.org", 0));
     await flush();
     expect(state().attempts.at(-1)?.outcome).toBe("neverLanded");
-    expect(outcomeView(state())).toEqual({ kind: "notStored", by: "other" });
+    // The domain was created again: a conflict with what it holds now.
+    expect(state().conflict?.mine).toMatchObject({ enabled: false });
+    expect(state().saved?.revision).toBe(0);
   });
 
   it("lists only the admin's own changes in a conflict, from the policy the edits were made from (review T1)", async () => {
@@ -690,6 +696,25 @@ describe("attachments controller", () => {
     expect(isDirty(state())).toBe(false);
     expect(state().base?.revision).toBe(4);
     expect(await controller.save()).toBe("refused");
+  });
+
+  it("stores a save a read names after it was taken as never landed, as after a domain created again (review D4)", async () => {
+    const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 0));
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    const put = calls[1]!;
+    expire();
+    await flush();
+    // Another administrator saved r7 meanwhile: taken as never landed, and the conflict opens.
+    calls[2]!.resolve(policy("example.org", 7, { enabled: false, saveId: "other-1" }));
+    await flush();
+    expect(state().attempts[0]!.outcome).toBe("neverLanded");
+    // The domain is created again (r0), and the late save lands on it.
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 8, { blockEncrypted: true, saveId: put.body!.saveId }));
+    await flush();
+    expect(state().attempts[0]!.outcome).toBe("stored");
+    expect(state().saved?.saveId).toBe(put.body!.saveId);
   });
 
   it("confirms nothing when a read equals edits that were never sent (review L4)", async () => {

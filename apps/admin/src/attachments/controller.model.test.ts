@@ -15,7 +15,12 @@ import { changesOf, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts"
  */
 
 function rng(seed: number) {
-  let state = seed >>> 0 || 1;
+  // Consecutive small seeds start xorshift32 on nearly the same bits, so their runs make nearly the same
+  // first choices: the seed is mixed first (murmur3's finalizer) so that each seed starts somewhere else.
+  let state = seed >>> 0;
+  state = Math.imul(state ^ (state >>> 16), 0x85eb_ca6b) >>> 0;
+  state = Math.imul(state ^ (state >>> 13), 0xc2b2_ae35) >>> 0;
+  state = (state ^ (state >>> 16)) >>> 0 || 1;
   const next = () => {
     // xorshift32
     state ^= state << 13;
@@ -63,7 +68,7 @@ interface Flight {
   /** Like fetch, an abort rejects the promise; a hung I/O may not (rule 7: the time limit still ends it). */
   honoursAbort: boolean;
   /** What the server will answer to this PUT besides a 409, decided when it is sent. */
-  fault: "none" | "invalid" | "forbidden" | "server" | "serverActed";
+  fault: "none" | "invalid" | "forbidden" | "unauthorized" | "notFound" | "server" | "serverActed";
   resolve: (value: AttachmentPolicy) => void;
   reject: (error: unknown) => void;
 }
@@ -177,12 +182,22 @@ async function runModel(seed: number, steps: number): Promise<void> {
     outcome: AttemptOutcome;
     /** A 409 a read decided; with "mine", an earlier save of this page explained it. */
     decided: boolean;
+    /** The answer the controller saw: ok, a 409, a definite refusal, or none (unknown). */
+    answer: "ok" | "conflict" | "refused" | "unknown" | null;
+    /** The policies the controller read after that answer, in order. */
+    readsAfter: AttachmentPolicy[];
+    /** The form held its edits when the read deciding a 409 arrived. */
+    heldAtDecision: boolean;
   }
+  /** The draft of the last save refused here with too many extensions, while it is the form's draft. */
+  let tooManyDue = false;
   let ledger: Truth[] = [];
   /** A read this step showed a revision stored by one of this page's saves (ground truth). */
   let oursDue = 0;
   /** The read of this step decided the latest 409, while the form held its edits: how. */
   let decision: "mine" | "conflict" | null = null;
+  /** The read of this step opened a conflict for a lost save another save passed (review D3). */
+  let passedConflict = false;
   /** The last policy the controller was given (a read or a save's answer), for the open domain. */
   let lastRead: AttachmentPolicy | null = null;
   /** The conflict the administrator must be offering, from the model's own record (rule 4). */
@@ -195,14 +210,21 @@ async function runModel(seed: number, steps: number): Promise<void> {
     const id = storedBy.get(`${target}:${revision}`);
     return id !== undefined && ourIds().has(id) ? id : null;
   };
-  /** What a policy read (or a save's own answer) tells of each unknown attempt (rule 10). */
+  /** What a policy read (or a save's own answer) tells of each attempt (rule 10): stored is ground truth. */
   const settleTruth = (value: AttachmentPolicy) => {
     for (const truth of ledger) {
-      if (truth.outcome !== "unknown") continue;
       if (storedBy.get(`${truth.flight.domain}:${value.revision}`) === truth.flight.id) truth.outcome = "stored";
-      else if (value.revision !== truth.flight.body!.expectedRevision) truth.outcome = "neverLanded";
+      else if (truth.outcome === "unknown" && value.revision !== truth.flight.body!.expectedRevision) truth.outcome = "neverLanded";
     }
   };
+  /** Ground truth at the time of the check: a policy the page saw was produced by this attempt. */
+  const storedSeen = (truth: Truth) =>
+    truth.answer === "ok" || truth.readsAfter.some((read) => storedBy.get(`${truth.flight.domain}:${read.revision}`) === truth.flight.id);
+  /** The page saw a policy past this unanswered attempt's base that it didn't produce: it can't land there. */
+  const passed = (truth: Truth) =>
+    truth.answer === "unknown" &&
+    !storedSeen(truth) &&
+    truth.readsAfter.some((read) => read.revision !== truth.flight.body!.expectedRevision);
   /** What a delivery the controller saw means for the ledger. */
   const note = (flight: Flight, outcome: Outcome) => {
     if (flight.kind === "put") {
@@ -210,11 +232,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (!truth) return;
       if (outcome.ok) {
         truth.outcome = "stored";
+        truth.answer = "ok";
         settleTruth(outcome.value);
         lastRead = outcome.value;
       } else {
         const status = statusOf(outcome.error);
         truth.outcome = status === 409 ? "conflict" : status !== 0 && status < 500 ? "refused" : "unknown";
+        truth.answer = truth.outcome as Truth["answer"];
       }
       return;
     }
@@ -222,6 +246,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
     const value = outcome.value;
     lastRead = value;
     const held = controller.getState().draft;
+    const latestTruth = ledger.at(-1);
+    const passedBefore = latestTruth ? passed(latestTruth) : false;
+    if (latestTruth?.answer) latestTruth.readsAfter.push(value);
     settleTruth(value);
     const ours = storedByUs(flight.domain, value.revision) !== null;
     if (ours) {
@@ -232,8 +259,16 @@ async function runModel(seed: number, steps: number): Promise<void> {
       reached.add("another save with a lost save's content");
     }
     const latest = ledger.at(-1);
+    // Rule 4 (review D3): a read showing another save past the base of a lost save whose edits the form
+    // holds opens the conflict, unless what is stored is those edits.
+    if (latest && latest.answer === "unknown" && !passedBefore && passed(latest) && !ours && held && sameDraft(held, draftOf(latest.flight.body!)) && !sameDraft(toDraft(value), draftOf(latest.flight.body!))) {
+      modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!) };
+      passedConflict = true;
+      reached.add("lost save passed by another save: conflict");
+    }
     if (latest && latest.outcome === "conflict" && !latest.decided) {
       latest.decided = true;
+      latest.heldAtDecision = Boolean(held && sameDraft(held, draftOf(latest.flight.body!)));
       if (held && sameDraft(held, draftOf(latest.flight.body!))) {
         decision = ours ? "mine" : "conflict";
         if (!ours) modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!) };
@@ -246,27 +281,61 @@ async function runModel(seed: number, steps: number): Promise<void> {
   const savingNow = () => flights.some((flight) => flight.kind === "put" && live(flight));
   /** Unsaved edits: the form holds something else than the last policy the controller was given. */
   const dirtyNow = (state: AttachmentsState) => Boolean(state.draft && lastRead && !sameDraft(state.draft, toDraft(lastRead)));
-  /** What the form must say, from the model's own records: nothing taken from the controller but the form's draft. */
-  const expectedView = (state: AttachmentsState): string => {
-    if (savingNow()) return "saving";
+  /**
+   * The spec of what the form says about saving (rule 11), as a table: the first row whose facts hold
+   * gives the message. The facts come from the model's own records and ground truth at the time of the
+   * check (the network, `storedBy`, the conflict the model expects); nothing but the form's draft is
+   * taken from the controller.
+   */
+  interface Facts {
+    saving: boolean;
+    tooMany: boolean;
+    /** The form holds the latest attempt's edits. */
+    holds: boolean;
+    answer: Truth["answer"];
+    stored: boolean;
+    passed: boolean;
+    /** A read was seen since a 409. */
+    decided: boolean;
+    conflictOpen: boolean;
+    reading: boolean;
+    dirty: boolean;
+    by: "mine" | "other";
+  }
+  const SPEC: [string, (facts: Facts) => boolean, (facts: Facts) => string][] = [
+    ["a save on its way", (f) => f.saving, () => "saving"],
+    ["too many extensions to send", (f) => f.tooMany, () => "tooMany"],
+    ["the form holds other edits, or none were sent", (f) => !f.holds, () => "none"],
+    ["the latest save is stored", (f) => f.stored, () => "none"],
+    ["refused outright", (f) => f.answer === "refused", () => "refused"],
+    ["a 409 no read has decided yet", (f) => f.answer === "conflict" && !f.decided, (f) => (f.reading ? "checking" : "notStoredUnchecked")],
+    ["a 409 decided, or a lost save passed: the conflict shows itself", (f) => (f.answer === "conflict" || f.passed) && f.conflictOpen, () => "none"],
+    ["a 409 decided, or a lost save passed, with nothing unsaved", (f) => (f.answer === "conflict" || f.passed) && !f.dirty, () => "none"],
+    ["a 409 decided, or a lost save passed: not stored, saying who", (f) => f.answer === "conflict" || f.passed, (f) => `notStored:${f.by}`],
+    ["no answer, nothing seen past it", (f) => f.answer === "unknown", (f) => (f.reading ? "checking" : "unconfirmed")],
+    ["anything else", () => true, () => "none"],
+  ];
+  const factsOf = (state: AttachmentsState): Facts => {
     const latest = ledger.at(-1);
-    if (!latest || !state.draft || !sameDraft(state.draft, draftOf(latest.flight.body!))) return "none";
-    const reading = flights.some((flight) => flight.kind === "get" && live(flight));
-    const dirty = dirtyNow(state);
-    const by = state.saved && storedByUs(domain, state.saved.revision) !== null ? "mine" : "other";
-    switch (latest.outcome) {
-      case "unknown":
-        return reading ? "checking" : "unconfirmed";
-      case "refused":
-        return "refused";
-      case "neverLanded":
-        return dirty ? `notStored:${by}` : "none";
-      case "conflict":
-        if (!latest.decided) return reading ? "checking" : "notStoredUnchecked";
-        return modelConflict || !dirty ? "none" : `notStored:${by}`;
-      default:
-        return "none";
-    }
+    return {
+      saving: savingNow(),
+      tooMany: tooManyDue,
+      holds: Boolean(latest && state.draft && sameDraft(state.draft, draftOf(latest.flight.body!))),
+      answer: latest?.answer ?? null,
+      stored: latest ? storedSeen(latest) : false,
+      passed: latest ? passed(latest) : false,
+      decided: Boolean(latest && latest.readsAfter.length > 0),
+      conflictOpen: modelConflict !== null,
+      reading: flights.some((flight) => flight.kind === "get" && live(flight)),
+      dirty: dirtyNow(state),
+      by: lastRead && storedByUs(domain, lastRead.revision) !== null ? "mine" : "other",
+    };
+  };
+  const expectedView = (state: AttachmentsState): string => {
+    const facts = factsOf(state);
+    const row = SPEC.find(([, when]) => when(facts))!;
+    reached.add(`spec: ${row[0]}`);
+    return row[2](facts);
   };
   const viewOf = (view: OutcomeView) => (view.kind === "notStored" ? `notStored:${view.by}` : view.kind);
   /** Every save asked for, and its request: it must answer once the request ends (rule 7). */
@@ -314,7 +383,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
         outcome: null,
         settled: false,
         lost: false,
-        fault: kind === "put" ? random.pick(["none", "none", "none", "none", "invalid", "forbidden", "server", "serverActed"] as const) : "none",
+        fault:
+          kind === "put"
+            ? random.pick(["none", "none", "none", "none", "invalid", "forbidden", "unauthorized", "notFound", "server", "serverActed"] as const)
+            : random.pick(["none", "none", "none", "none", "none", "none", "forbidden", "server"] as const),
         // Rule 5: the read this save cancelled (on its way when the step began, aborted now).
         cancelledRead: kind === "put" && liveAtStart.some((other) => other.kind === "get" && other.signal.aborted),
         honoursAbort: random.chance(0.8),
@@ -322,7 +394,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
         reject,
       };
       flights.push(flight);
-      if (kind === "put") ledger.push({ flight, outcome: "pending", decided: false });
+      if (kind === "put") ledger.push({ flight, outcome: "pending", decided: false, answer: null, readsAfter: [], heldAtDecision: false });
+      // More than 500 extensions are never sent.
+      if (kind === "put" && body!.extensions.length > 500) fail("rule 8", `${body!.extensions.length} extensions sent`);
       trace.push(`  -> #${flight.id} ${kind} ${target}${body ? ` ${JSON.stringify(body)}` : ""} fault=${flight.fault}`);
       // Like fetch: an abort rejects at once, but the request may still reach the server.
       signal.addEventListener("abort", () => {
@@ -337,7 +411,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (flight.acted) return;
     flight.acted = true;
     if (flight.kind === "get") {
-      flight.outcome = { ok: true, value: policyOf(flight.domain) };
+      // Reads fail too: a role taken away (403), a server error (503).
+      flight.outcome =
+        flight.fault === "forbidden"
+          ? { ok: false, error: new ProblemError(403, { code: "admin.forbidden" }) }
+          : flight.fault === "server"
+            ? { ok: false, error: new ProblemError(503, { code: "server.error" }) }
+            : { ok: true, value: policyOf(flight.domain) };
       return;
     }
     const body = flight.body!;
@@ -350,11 +430,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
         [{ field: "extensions", code: "value.range" }],
         [{ field: "enabled", code: "value.invalid" }],
         [{ field: "extensions[0]", code: "extension.invalid" }, { field: "useDefaults", code: "value.invalid" }],
+        [],
       ]);
       flight.outcome = { ok: false, error: new ProblemError(422, { code: "request.invalid", errors } as ProblemDocument) };
-    } else if (flight.fault === "forbidden") {
-      // A definite refusal (a role taken away meanwhile): nothing stored.
-      flight.outcome = { ok: false, error: new ProblemError(403, { code: "admin.forbidden" }) };
+    } else if (flight.fault === "forbidden" || flight.fault === "unauthorized" || flight.fault === "notFound") {
+      // A definite refusal (a role taken away, the session gone, the domain deleted): nothing stored.
+      const [status, code] = flight.fault === "forbidden" ? [403, "admin.forbidden"] : flight.fault === "unauthorized" ? [401, "auth.required"] : [404, "not_found"];
+      flight.outcome = { ok: false, error: new ProblemError(status as number, { code: code as string }) };
     } else {
       if (flight.fault !== "server") store(flight.domain, { ...body }, flight);
       flight.outcome =
@@ -450,12 +532,18 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (!kept) fail("rule 4", "unsaved edits were dropped");
       // Rule 3: base moves under unsaved edits only when the server has them: they are saved, a read
       // confirmed this page's own save (rule 10), or the read deciding a 409 moved them to the conflict.
-      if (decision !== "conflict" && oursDue === 0 && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
+      if (decision !== "conflict" && !passedConflict && oursDue === 0 && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
         fail("rule 3", `base moved from r${before.base.revision} to r${after.base.revision} under unsaved edits`);
       }
     }
     // Rule 4: a conflict ends only by reapply or discard (user steps), whatever is read.
     if (before.conflict && after.conflict !== before.conflict) fail("rule 4", "a conflict changed or ended without the administrator");
+    // Rule 10: a read naming one of this page's saves moves base to it.
+    if (delivered?.kind === "get" && delivered.outcome.ok && after.draft && storedByUs(domain, delivered.outcome.value.revision) !== null) {
+      if (after.base?.revision !== delivered.outcome.value.revision) fail("rule 10", `a read named a save of this page (r${delivered.outcome.value.revision}), base stayed r${after.base?.revision}`);
+    }
+    // Rule 4: a failed read unfreezes the edits a 409 froze.
+    if (delivered?.kind === "get" && !delivered.outcome.ok && isFrozen(after)) fail("rule 4", "the edits stay frozen after the read failed");
     // Rule 4: a failed read leaves the edits and their base as they were.
     if (delivered?.kind === "get" && !delivered.outcome.ok) {
       if (!exactDraft(after.draft, before.draft) || after.base !== before.base) fail("rule 4", "a failed read changed the edits or their base");
@@ -487,8 +575,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
         const other = fields.some((field) => !field.field.startsWith("extensions"));
         const view = outcomeView(after);
         const invalid = view.kind === "refused" ? view.invalid : null;
+        // The index names the extension as sent.
+        const indexed = fields.find((field) => /^extensions\[\d+\]$/.test(field.field));
+        const sentBody = ledger.at(-1)?.flight.body;
+        if (indexed && sentBody && invalid?.list?.extension !== (sentBody.extensions[Number(/\d+/.exec(indexed.field)![0])] ?? null)) fail("rule 8", "a 422 names another extension than the one sent at its index");
         if (listed !== Boolean(invalid?.list)) fail("rule 8", "a list error is not under the list");
-        if (other !== Boolean(invalid?.form)) fail("rule 8", "a form error is not said, or one is said that wasn't");
+        // Said for the whole form: a field the list doesn't hold, or nothing named for the list.
+        if ((other || !listed) !== Boolean(invalid?.form)) fail("rule 8", "a form error is not said, or one is said that wasn't");
       }
     }
     if (delivered.kind === "get" && outcome.ok && after.saved === null) fail("rule 6", "a read's answer was not shown");
@@ -514,6 +607,23 @@ async function runModel(seed: number, steps: number): Promise<void> {
     }
   };
 
+  /** A save asked for with too many extensions is refused here, when nothing else stops it (rule 8). */
+  const expectTooMany = (state: AttachmentsState) => {
+    const latestTruth = ledger.at(-1);
+    const frozenModel = Boolean(
+      latestTruth &&
+        latestTruth.answer === "conflict" &&
+        latestTruth.readsAfter.length === 0 &&
+        state.draft &&
+        sameDraft(state.draft, draftOf(latestTruth.flight.body!)) &&
+        flights.some((flight) => flight.kind === "get" && live(flight)),
+    );
+    const tooMany = Boolean(state.draft && !state.draft.useDefaults && state.draft.custom.length > 500);
+    if (tooMany && !stopped && !savingNow() && !modelConflict && !frozenModel && dirtyNow(state)) {
+      tooManyDue = true;
+      reached.add("too many extensions");
+    }
+  };
   const ext = () => random.pick(POOL);
   const userActions: [string, () => void | Promise<unknown>][] = [
     ["setEnabled", () => controller.setEnabled(random.chance(0.5))],
@@ -522,6 +632,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
     ["add", () => controller.add([ext()])],
     ["remove", () => controller.remove(ext())],
     ["resetToDefaults", () => controller.resetToDefaults()],
+    // More than the 500 a list may hold (rule 8): refused here, never sent.
+    ["addMany", () => controller.add(Array.from({ length: 501 }, (_, index) => `x${index}`))],
     [
       "reapply",
       () => {
@@ -549,6 +661,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     getSentThisStep = false;
     oursDue = 0;
     decision = null;
+    passedConflict = false;
     const latestAtStart = ledger.at(-1) ?? null;
     const latestOutcomeAtStart = latestAtStart?.outcome;
     liveAtStart = flights.filter(live);
@@ -577,6 +690,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
           ledger = [];
           lastRead = null;
           modelConflict = null;
+          tooManyDue = false;
         }
         if (next !== domain && before.saving) reached.add("domain changed while saving");
         domain = next;
@@ -592,6 +706,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       savingBefore = before.saving;
       trace.push(`${step}: save (dirty=${isDirty(before)}, saving=${before.saving})`);
       const sentBefore = flights.length;
+      expectTooMany(before);
       saveOutcome = controller.save();
       const watched = { flight: flights.length > sentBefore ? flights.at(-1)! : null, answered: false };
       saves.push(watched);
@@ -617,6 +732,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (name === "reapply" && before.conflict && before.draft) reached.add("reapplied");
       void action();
       const acted = controller.getState();
+      if (!exactDraft(acted.draft, draft)) tooManyDue = false;
       if (!stopped) {
         // Rule 4, for user steps too: only discard and reapply end a conflict; nothing the user does ends a 409 being checked.
         if (before.conflict && name !== "discard" && name !== "reapply" && !(acted.conflict && sameDraft(acted.conflict.mine, before.conflict.mine))) {
@@ -671,6 +787,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         } else if (sameTick < 3) {
           kind = "user";
           trace.push(`${step}: and save in the same tick`);
+          expectTooMany(controller.getState());
           const frozen = isFrozen(controller.getState());
           const sentBefore = flights.length;
           controller.save().catch((error: unknown) => fail("rule 7", `save threw ${String(error)}`));
@@ -679,7 +796,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
           kind = "user";
           const [name, action] = random.pick(userActions);
           trace.push(`${step}: and ${name} in the same tick`);
+          const draftBefore = controller.getState().draft;
           void action();
+          if (!exactDraft(controller.getState().draft, draftBefore)) tooManyDue = false;
         }
         // A request the same-tick action cancelled (a stop, an open, a save cancelling a read): its answer is never seen.
         if (waited && !flight.signal.aborted) note(flight, flight.outcome!);
@@ -723,7 +842,12 @@ async function runModel(seed: number, steps: number): Promise<void> {
       continue;
     }
     // A save the page cancelled (a stop, or the same domain opened again) may still land: unknown (rule 10).
-    for (const truth of ledger) if (truth.outcome === "pending" && truth.flight.signal.aborted && !live(truth.flight)) truth.outcome = "unknown";
+    for (const truth of ledger) {
+      if (truth.outcome === "pending" && truth.flight.signal.aborted && !live(truth.flight)) {
+        truth.outcome = "unknown";
+        truth.answer = "unknown";
+      }
+    }
     await flush();
     const after = controller.getState();
     // Rule 11: "saved" once, when the latest attempt became stored while the form holds its edits; nothing else counts.
@@ -802,6 +926,9 @@ describe("attachments controller: model", () => {
       "domain changed while saving",
       "second save while saving",
       "says checking",
+      "too many extensions",
+      "says tooMany",
+      "lost save passed by another save: conflict",
       "save while a 409 is checked",
       "says unconfirmed",
       "says notStored:mine",

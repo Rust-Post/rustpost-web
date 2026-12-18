@@ -200,8 +200,11 @@ function AttachmentsForm({
     target?.focus();
   }, [custom, name]);
   if (!draft || !saved) return null;
-  // Saving, or checking what a 409 means: the edits stay as they are (rules 2 and 4).
+  // Saving, or checking what a 409 means: the edits stay as they are (rules 2 and 4). No control is
+  // `disabled` (focus would fall to the page): it is aria-disabled, and the controller refuses the edit.
   const busy = saving || isFrozen(state);
+  const off = (unusable: boolean) => ({ "aria-disabled": unusable });
+  const dimmed = (unusable: boolean) => (unusable ? { opacity: 0.6 } : undefined);
   // Typed but not added yet counts when it changes the list: saving adds it first.
   const typed = draft.useDefaults ? null : parseExtensions(text);
   const typedChanges = typed !== null && (typed.invalid !== null || typed.extensions.some((extension) => !draft.custom.includes(extension)));
@@ -254,7 +257,8 @@ function AttachmentsForm({
   return (
     <Box component="form" onSubmit={submit} noValidate aria-label={t`Blocked attachments of ${name}`}>
       <FormControlLabel
-        control={<Switch checked={draft.enabled} onChange={(_event, checked) => controller.setEnabled(checked)} disabled={busy} />}
+        control={<Switch checked={draft.enabled} onChange={(_event, checked) => controller.setEnabled(checked)} slotProps={{ input: off(busy) as object }} />}
+        sx={dimmed(busy)}
         label={t`Block dangerous attachment types`}
       />
       {!draft.enabled && (
@@ -263,17 +267,19 @@ function AttachmentsForm({
         </Alert>
       )}
 
-      <FormControl component="fieldset" sx={{ display: "block", mt: 2 }} disabled={busy}>
+      <FormControl component="fieldset" sx={{ display: "block", mt: 2 }}>
         <FormLabel id={labelId}>
           <Trans>Which types are blocked</Trans>
         </FormLabel>
         <RadioGroup
           aria-labelledby={labelId}
+          {...off(busy)}
+          sx={dimmed(busy)}
           value={draft.useDefaults ? DEFAULTS : CUSTOM}
           onChange={(_event, value) => controller.setUseDefaults(value === DEFAULTS)}
         >
-          <FormControlLabel value={DEFAULTS} control={<Radio />} label={t`The default list`} />
-          <FormControlLabel value={CUSTOM} control={<Radio />} label={t`A custom list`} />
+          <FormControlLabel value={DEFAULTS} control={<Radio slotProps={{ input: off(busy) as object }} />} label={t`The default list`} />
+          <FormControlLabel value={CUSTOM} control={<Radio slotProps={{ input: off(busy) as object }} />} label={t`A custom list`} />
         </RadioGroup>
       </FormControl>
 
@@ -313,7 +319,7 @@ function AttachmentsForm({
                         <IconButton
                           size="small"
                           aria-label={t`Remove .${extension}`}
-                          disabled={busy}
+                          {...off(busy)}
                           onClick={() => {
                             focusAfter.current = index;
                             controller.remove(extension);
@@ -351,18 +357,20 @@ function AttachmentsForm({
                 event.preventDefault();
                 addTyped();
               }}
-              disabled={busy}
               error={fieldError !== null}
               helperText={fieldError ?? t`Such as exe or .js. Separate several with commas or spaces.`}
               size="small"
               sx={{ flex: "1 1 260px", maxWidth: 420 }}
               // A polite live region that is there before its text changes: an error under the field is announced.
-              slotProps={{ htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false }, formHelperText: { "aria-live": "polite" } as object }}
+              slotProps={{
+                htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false, readOnly: busy, ...off(busy) },
+                formHelperText: { "aria-live": "polite" } as object,
+              }}
             />
-            <Button variant="outlined" onClick={addTyped} disabled={busy || !text.trim()} sx={{ mt: 0.25 }}>
+            <Button variant="outlined" onClick={addTyped} {...off(busy || !text.trim())} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
               <Trans>Add</Trans>
             </Button>
-            <Button onClick={() => controller.resetToDefaults()} disabled={busy} sx={{ mt: 0.25 }}>
+            <Button onClick={() => controller.resetToDefaults()} {...off(busy)} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
               <Trans>Copy the default list</Trans>
             </Button>
           </Box>
@@ -372,7 +380,17 @@ function AttachmentsForm({
       <Box sx={{ mt: 3 }}>
         <FormControlLabel
           // With blocking off the server refuses nothing, these archives included: the value is kept, not used.
-          control={<Checkbox checked={draft.blockEncrypted} onChange={(_event, checked) => controller.setBlockEncrypted(checked)} disabled={busy || !draft.enabled} />}
+          control={
+            <Checkbox
+              checked={draft.blockEncrypted}
+              // With blocking off the value is kept, not changed (the controller allows it, the card doesn't).
+              onChange={(_event, checked) => {
+                if (draft.enabled) controller.setBlockEncrypted(checked);
+              }}
+              slotProps={{ input: off(busy || !draft.enabled) as object }}
+            />
+          }
+          sx={dimmed(busy || !draft.enabled)}
           label={t`Block password-protected archives (ZIP, RAR, 7z)`}
         />
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 760, ml: 4 }}>
@@ -494,7 +512,14 @@ export function BlockedAttachments({ name }: { name: string }) {
         role="status"
         ref={statusRef}
         tabIndex={-1}
-        sx={{ display: "flex", alignItems: "center", gap: 1, mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0, outline: "none" }}
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0,
+          borderRadius: 1,
+          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+        }}
       >
         {(view.kind === "checking" || view.kind === "saving") && (
           <>
