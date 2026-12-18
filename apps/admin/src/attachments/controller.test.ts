@@ -1,6 +1,7 @@
 import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
+import { changesOf } from "./draft.ts";
 import { AttachmentsController, isDirty, isFrozen, outcomeView, randomSaveId, REQUEST_MS, type Clock } from "./controller.ts";
 
 /** One case per rule and per defect found, next to the model test. */
@@ -608,6 +609,87 @@ describe("attachments controller", () => {
     await flush();
     expect(state().attempts.at(-1)?.outcome).toBe("neverLanded");
     expect(outcomeView(state())).toEqual({ kind: "notStored", by: "other" });
+  });
+
+  it("lists only the admin's own changes in a conflict, from the policy the edits were made from (review T1)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setUseDefaults(false);
+    controller.add(["iso"]);
+    // A read while the edits are unsaved: another administrator removed exe (r4); base stays r3 (rule 3).
+    controller.refresh();
+    calls[1]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["bat", "js"], saveId: "other" }));
+    await flush();
+    void controller.save();
+    calls[2]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[3]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["bat", "js"], saveId: "other" }));
+    await flush();
+    const conflict = state().conflict!;
+    expect(conflict.from.revision).toBe(3);
+    expect(changesOf(conflict.from, conflict.mine)).toEqual({ useDefaults: false, added: ["iso"], removed: [] });
+  });
+
+  it("moves base to an earlier save of this page a read names, after an undecided 409 and later edits (review T2)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 3));
+    await flush();
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    calls[3]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[4]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    controller.setUseDefaults(false);
+    controller.remove("bat");
+    controller.refresh();
+    calls[5]!.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
+    await flush();
+    expect(state().base?.revision).toBe(4);
+  });
+
+  it("adopts a read showing exactly the draft after an undecided 409 and later edits (review T3)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    controller.setEnabled(true);
+    controller.setBlockEncrypted(true);
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: "other" }));
+    await flush();
+    expect(isDirty(state())).toBe(false);
+  });
+
+  it("clears a read's failure when the next read starts (review D1)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.refresh();
+    calls[1]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    expect(state().loadError).not.toBeNull();
+    controller.refresh();
+    expect(state()).toMatchObject({ loading: true, loadError: null });
+  });
+
+  it("has no unsaved edits once an edit makes the draft exactly the policy read last (model seed 46)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    // Read meanwhile: another administrator turned blocking off and archives on (r4); base stays r3.
+    controller.refresh();
+    calls[1]!.resolve(policy("example.org", 4, { enabled: false, blockEncrypted: true, saveId: "other" }));
+    await flush();
+    expect(state().base?.revision).toBe(3);
+    // One more edit makes the form exactly what is stored, without passing through r3.
+    controller.setBlockEncrypted(true);
+    expect(isDirty(state())).toBe(false);
+    expect(state().base?.revision).toBe(4);
+    expect(await controller.save()).toBe("refused");
   });
 
   it("confirms nothing when a read equals edits that were never sent (review L4)", async () => {

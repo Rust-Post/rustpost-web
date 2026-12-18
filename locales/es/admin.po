@@ -5001,7 +5001,7 @@ msgstr "Ya no podrá iniciar sesión en el correo web, IMAP ni SMTP, y sus sesio
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
-msgstr "Esa persona guardó sus cambios mientras editabas, así que lo guardado ahora no incluye los tuyos. El formulario muestra ahora lo que está guardado. Vuelve a aplicar o descarta tus cambios antes de guardar de nuevo. Tus cambios eran:"
+msgstr "Guardó sus cambios mientras editabas, así que lo guardado ahora no incluye los tuyos. El formulario muestra ahora lo que está guardado. Vuelve a aplicar o descarta tus cambios antes de guardar de nuevo. Tus cambios eran:"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."

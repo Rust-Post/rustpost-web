@@ -2,7 +2,7 @@ import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
 import { AttachmentsController, isDirty, isFrozen, outcomeView, REQUEST_MS, type AttachmentsState, type AttemptOutcome, type Clock, type OutcomeView, type SaveOutcome } from "./controller.ts";
-import { sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
+import { changesOf, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
 
 /**
  * Model test of the controller's rules (see controller.ts). A fake server
@@ -183,6 +183,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
   let oursDue = 0;
   /** The read of this step decided the latest 409, while the form held its edits: how. */
   let decision: "mine" | "conflict" | null = null;
+  /** The last policy the controller was given (a read or a save's answer), for the open domain. */
+  let lastRead: AttachmentPolicy | null = null;
+  /** The conflict the administrator must be offering, from the model's own record (rule 4). */
+  let modelConflict: { fromRevision: number; mine: Draft } | null = null;
   /** The domains deleted and created again (their revision went back to 0). */
   const recreated = new Set<string>();
   const ourIds = () => new Set(ledger.map((truth) => truth.flight.id));
@@ -207,6 +211,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (outcome.ok) {
         truth.outcome = "stored";
         settleTruth(outcome.value);
+        lastRead = outcome.value;
       } else {
         const status = statusOf(outcome.error);
         truth.outcome = status === 409 ? "conflict" : status !== 0 && status < 500 ? "refused" : "unknown";
@@ -215,6 +220,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     }
     if (!outcome.ok) return;
     const value = outcome.value;
+    lastRead = value;
     const held = controller.getState().draft;
     settleTruth(value);
     const ours = storedByUs(flight.domain, value.revision) !== null;
@@ -230,17 +236,23 @@ async function runModel(seed: number, steps: number): Promise<void> {
       latest.decided = true;
       if (held && sameDraft(held, draftOf(latest.flight.body!))) {
         decision = ours ? "mine" : "conflict";
+        if (!ours) modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!) };
         if (ours && sameDraft(toDraft(value), draftOf(latest.flight.body!))) latest.outcome = "stored";
       }
     }
   };
   /** What the form must say (rule 11), computed from the ledger, the network and ground truth. */
+  /** A save on its way, from the network. */
+  const savingNow = () => flights.some((flight) => flight.kind === "put" && live(flight));
+  /** Unsaved edits: the form holds something else than the last policy the controller was given. */
+  const dirtyNow = (state: AttachmentsState) => Boolean(state.draft && lastRead && !sameDraft(state.draft, toDraft(lastRead)));
+  /** What the form must say, from the model's own records: nothing taken from the controller but the form's draft. */
   const expectedView = (state: AttachmentsState): string => {
-    if (state.saving) return "saving";
+    if (savingNow()) return "saving";
     const latest = ledger.at(-1);
     if (!latest || !state.draft || !sameDraft(state.draft, draftOf(latest.flight.body!))) return "none";
     const reading = flights.some((flight) => flight.kind === "get" && live(flight));
-    const dirty = isDirty(state);
+    const dirty = dirtyNow(state);
     const by = state.saved && storedByUs(domain, state.saved.revision) !== null ? "mine" : "other";
     switch (latest.outcome) {
       case "unknown":
@@ -251,7 +263,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         return dirty ? `notStored:${by}` : "none";
       case "conflict":
         if (!latest.decided) return reading ? "checking" : "notStoredUnchecked";
-        return state.conflict || !dirty ? "none" : `notStored:${by}`;
+        return modelConflict || !dirty ? "none" : `notStored:${by}`;
       default:
         return "none";
     }
@@ -389,6 +401,18 @@ async function runModel(seed: number, steps: number): Promise<void> {
     }
     // Rule 4: a 409 being checked is no conflict yet.
     if (isFrozen(state) && state.conflict) fail("rule 4", "a conflict and a 409 being checked at once");
+    // The controller's own views agree with the model's records: saving, unsaved edits, and the conflict offered.
+    if (state.saving !== savingNow()) fail("rule 2", `saving is ${state.saving}, the network says ${savingNow()}`);
+    if (state.draft && lastRead && isDirty(state) !== dirtyNow(state)) fail("rule 9", `unsaved edits disagree with the last policy read: dirty ${isDirty(state)}, base r${state.base?.revision}, saved r${state.saved?.revision}, last read r${lastRead.revision}, draft ${JSON.stringify(state.draft)}, last ${JSON.stringify(toDraft(lastRead))}`);
+    if (Boolean(state.conflict) !== Boolean(modelConflict)) fail("rule 4", `a conflict is ${state.conflict ? "" : "not "}offered, the record says otherwise`);
+    if (state.conflict && modelConflict) {
+      if (state.conflict.from.revision !== modelConflict.fromRevision) fail("rule 4", `the conflict is from r${state.conflict.from.revision}, its edits from r${modelConflict.fromRevision}`);
+      if (!sameDraft(state.conflict.mine, modelConflict.mine)) fail("rule 4", "the conflict offers other edits than the save that got the 409");
+      // The changes listed are the administrator's own: from the policy their edits were made from, as the server had it.
+      const was = historical(domain, modelConflict.fromRevision)!;
+      const from = { ...state.conflict.from, enabled: was.enabled, useDefaults: was.useDefaults, blockEncrypted: was.blockEncrypted, extensions: was.useDefaults ? [...DEFAULTS] : [...was.extensions] };
+      if (JSON.stringify(changesOf(state.conflict.from, state.conflict.mine)) !== JSON.stringify(changesOf(from, modelConflict.mine))) fail("rule 4", "the conflict lists other changes than the administrator made");
+    }
     // Rule 11: what the form says, from ground truth.
     const said = viewOf(outcomeView(state));
     const due = expectedView(state);
@@ -498,8 +522,20 @@ async function runModel(seed: number, steps: number): Promise<void> {
     ["add", () => controller.add([ext()])],
     ["remove", () => controller.remove(ext())],
     ["resetToDefaults", () => controller.resetToDefaults()],
-    ["reapply", () => controller.reapply()],
-    ["discard", () => controller.discard()],
+    [
+      "reapply",
+      () => {
+        if (!stopped) modelConflict = null;
+        controller.reapply();
+      },
+    ],
+    [
+      "discard",
+      () => {
+        if (!stopped) modelConflict = null;
+        controller.discard();
+      },
+    ],
     ["refresh", () => controller.refresh()],
   ];
 
@@ -536,8 +572,12 @@ async function runModel(seed: number, steps: number): Promise<void> {
       } else {
         const next = random.chance(0.6) ? domain : random.pick(DOMAINS);
         sameDomain = sameDomain && next === domain;
-        // Another domain starts a new ledger (rule 10).
-        if (next !== domain) ledger = [];
+        // Another domain starts a new ledger, and nothing read or offered yet (rule 10).
+        if (next !== domain) {
+          ledger = [];
+          lastRead = null;
+          modelConflict = null;
+        }
         if (next !== domain && before.saving) reached.add("domain changed while saving");
         domain = next;
         stopped = false;

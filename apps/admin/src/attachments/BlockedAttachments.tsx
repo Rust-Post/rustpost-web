@@ -169,11 +169,14 @@ function AttachmentsForm({
   state,
   controller,
   saveRef,
+  onCheck,
 }: {
   name: string;
   state: AttachmentsState;
   controller: AttachmentsController;
   saveRef: RefObject<HTMLButtonElement | null>;
+  /** Check again: reads, with focus moved first to a place that stays. */
+  onCheck: () => void;
 }) {
   const { t } = useLingui();
   const { intl } = useLocale();
@@ -388,15 +391,8 @@ function AttachmentsForm({
             role="none"
             action={
               said.check ? (
-                // aria-disabled, not disabled: focus stays on it while the read waits.
-                <Button
-                  color="inherit"
-                  size="small"
-                  aria-disabled={state.loading || saving}
-                  // The controller sends no read while one or a save waits.
-                  onClick={controller.refresh}
-                  sx={{ "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}
-                >
+                // Shown only with no read or save on its way; it goes away as its read starts.
+                <Button color="inherit" size="small" onClick={onCheck}>
                   <Trans>Check again</Trans>
                 </Button>
               ) : undefined
@@ -439,6 +435,8 @@ export function BlockedAttachments({ name }: { name: string }) {
   const toast = useToast();
   const loadFailureText = useLoadFailureText();
   const saveRef = useRef<HTMLButtonElement>(null);
+  /** The status region: it stays, so focus can wait there while a button that hides itself is at work. */
+  const statusRef = useRef<HTMLDivElement>(null);
   const [controller] = useState(() => new AttachmentsController(io));
   // The page is keyed by route, so another domain mounts a new card (and a new controller).
   useEffect(() => controller.open(name), [controller, name]);
@@ -447,19 +445,13 @@ export function BlockedAttachments({ name }: { name: string }) {
   const saveError = state.attempts.at(-1)?.error;
   const { loadError, confirmed } = state;
   const seen = useRef(confirmed);
-  // A failed read is shown a moment after its region was emptied: the same failure again is announced again.
-  const [announced, setAnnounced] = useState<unknown>(null);
-  useEffect(() => {
-    if (!loadError) return;
-    const timer = setTimeout(() => setAnnounced(loadError), 100);
-    return () => clearTimeout(timer);
-  }, [loadError]);
   const view = outcomeView(state);
   // The form says it itself, with Check again, when the latest save waits for a read that failed.
   const ownCheck = view.kind === "unconfirmed" || view.kind === "notStoredUnchecked";
-  // While a save waits, its answer will tell what is stored: an earlier failed read is not shown.
-  const shownLoadError = loadError && announced === loadError && !ownCheck && !state.saving ? loadError : null;
-  const retryBusy = state.loading || state.saving;
+  // While a save waits, its answer will tell what is stored: an earlier failed read is not shown. A read
+  // that starts clears it, so its region is empty before the next failure fills it: the same failure is
+  // announced again.
+  const shownLoadError = loadError && !ownCheck && !state.saving ? loadError : null;
   useEffect(() => {
     if (saveError) authLost(saveError);
   }, [saveError, authLost]);
@@ -473,6 +465,11 @@ export function BlockedAttachments({ name }: { name: string }) {
     if (confirmed > before) toast(t`Blocked attachment types of ${name} saved.`);
   }, [name, confirmed, toast, t]);
   const reason = shownLoadError ? loadFailureText(shownLoadError) : "";
+  /** A read asked for by a button that goes away when it starts: focus waits in the status region. */
+  const check = () => {
+    statusRef.current?.focus();
+    controller.refresh();
+  };
   /** After the edits of a conflict are dealt with, the keyboard goes on from Save. */
   const back = (action: () => void) => () => {
     action();
@@ -493,7 +490,12 @@ export function BlockedAttachments({ name }: { name: string }) {
       padded
     >
       {/* Live regions, mounted empty and filled later, so what they say is announced. */}
-      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0 }}>
+      <Box
+        role="status"
+        ref={statusRef}
+        tabIndex={-1}
+        sx={{ display: "flex", alignItems: "center", gap: 1, mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0, outline: "none" }}
+      >
         {(view.kind === "checking" || view.kind === "saving") && (
           <>
             <CircularProgress size={16} />
@@ -507,15 +509,8 @@ export function BlockedAttachments({ name }: { name: string }) {
             severity="error"
             role="none"
             action={
-              // aria-disabled, not disabled: focus stays on it while the read waits, like Save.
-              <Button
-                color="inherit"
-                size="small"
-                aria-disabled={retryBusy}
-                // The controller sends no read while one or a save waits.
-                onClick={controller.refresh}
-                sx={{ "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}
-              >
+              // Shown only with no read or save on its way; it goes away as its read starts.
+              <Button color="inherit" size="small" onClick={check}>
                 <Trans>Try again</Trans>
               </Button>
             }
@@ -540,7 +535,7 @@ export function BlockedAttachments({ name }: { name: string }) {
           </Box>
         )
       ) : (
-        <AttachmentsForm name={name} state={state} controller={controller} saveRef={saveRef} />
+        <AttachmentsForm name={name} state={state} controller={controller} saveRef={saveRef} onCheck={check} />
       )}
     </Surface>
   );

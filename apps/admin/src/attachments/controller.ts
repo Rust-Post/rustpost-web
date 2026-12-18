@@ -53,7 +53,8 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    list; anything else is said for the whole form.
  * 9. A draft without unsaved edits shows the latest saved policy: when edits
  *    are undone, or a read adopts them, the draft and `base` move to the
- *    policy read last.
+ *    policy read last. A draft that is exactly the policy read last has no
+ *    unsaved edits, whether a read or an edit made it so: `base` moves to it.
  * 10. Each save attempt has a record in a ledger (`attempts`, the latest
  *    last) whose outcome moves only on definite facts: its own answer (200:
  *    stored; 409: conflict; 422 or another 4xx: refused; none, a server
@@ -206,7 +207,8 @@ const NONE: OutcomeView = { kind: "none" };
 /** What the form says about saving (rule 11): a pure function of the state. */
 export function outcomeView(state: AttachmentsState): OutcomeView {
   if (state.saving) return { kind: "saving" };
-  if (state.tooMany && state.draft && sameDraft(state.draft, state.tooMany)) return { kind: "tooMany" };
+  // An edit clears it, so it is about the edits the form holds.
+  if (state.tooMany) return { kind: "tooMany" };
   const held = heldAttempt(state);
   if (!held) return NONE;
   // What is stored now came from a save of this page.
@@ -312,15 +314,17 @@ export class AttachmentsController {
     if (this.#stopped || this.#read || this.#save || domain === null) return;
     const pending = this.#begin();
     this.#read = pending;
-    this.#set({ loading: true });
+    // A read on its way is the latest word: the failure of the one before is not shown any more.
+    this.#set({ loading: true, loadError: null });
     this.#limit(pending, this.#io.get(domain, pending.controller.signal)).then(
       (policy) => {
         // Another domain, a stop or a save forgot this read (rules 1 and 5).
         if (this.#read !== pending) return;
         this.#read = null;
         this.#end(pending);
+        // Its failure, if any, went when it started.
         this.#adopt(policy);
-        this.#set({ loading: false, loadError: null });
+        this.#set({ loading: false });
       },
       (failure: unknown) => {
         if (this.#read !== pending) return;
@@ -436,13 +440,15 @@ export class AttachmentsController {
           draft = fresh;
           base = policy;
         }
-      } else if (!draft || named || sameDraft(draft, fresh)) {
+      } else if (!draft || named) {
+        // A draft that is exactly the policy read is adopted by `settle` (rule 9).
         base = policy;
         draft = draft ?? fresh;
       }
       attempts[attempts.length - 1] = decided;
-    } else if (!draft || named || sameDraft(draft, fresh)) {
-      // Nothing to keep yet; or this page's save is in, with later edits on top; or the draft is what is saved.
+    } else if (!draft || named) {
+      // Nothing to keep yet; or this page's save is in, with later edits on top. A draft that is exactly
+      // what is saved is adopted by `settle` (rule 9).
       base = policy;
       draft = draft ?? fresh;
     }
@@ -524,11 +530,15 @@ export class AttachmentsController {
   }
 }
 
-/** Rule 9: a draft without unsaved edits follows the latest policy read. */
+/**
+ * Rule 9: a draft without unsaved edits follows the latest policy read; a draft that is exactly the
+ * latest policy read has no unsaved edits, however it got there (an edit, or a read).
+ */
 function settle(state: AttachmentsState): AttachmentsState {
   const { draft, base, saved } = state;
-  if (!draft || !base || !saved || isDirty(state) || base === saved) return state;
-  return { ...state, base: saved, draft: toDraft(saved) };
+  if (!draft || !base || !saved || base === saved) return state;
+  if (sameDraft(draft, toDraft(saved))) return { ...state, base: saved };
+  return isDirty(state) ? state : { ...state, base: saved, draft: toDraft(saved) };
 }
 
 /** Rule 8: `extensions` or `extensions[3]` go under the list; the rest is for the form. */

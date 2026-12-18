@@ -324,7 +324,7 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     // No read on its way any more: "may have been saved, couldn't confirm", with Check again; the form stays.
     expect(await section.findByText("Your changes may have been saved, but we couldn't confirm it.")).toBeInTheDocument();
-    expect(section.getByText("Check again").closest("button")).toHaveAttribute("aria-disabled", "false");
+    expect(section.getByText("Check again").closest("button")).toBeEnabled();
     expect(section.queryByText(/press Try again|checking what is stored/)).not.toBeInTheDocument();
     await waitFor(() => expect(saveOf(section)).toHaveAttribute(...usable(true)));
     expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
@@ -686,7 +686,7 @@ describe("blocked attachments", () => {
     expect(await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.")).toBeInTheDocument();
   });
 
-  it("keeps Try again focusable but unusable while its read waits", async () => {
+  it("keeps focus in the card when Try again starts its read, and shows no stale failure meanwhile (review D1)", async () => {
     let reads = 0;
     const { user } = renderApp({
       signedInAs: ADMIN,
@@ -697,12 +697,46 @@ describe("blocked attachments", () => {
         return reads === 1 ? problem(503, "server.error") : (new Promise<Response>(() => {}) as unknown as Response);
       },
     });
-    const section = within(await sectionOf());
-    const retry = (await section.findByText("Try again")).closest("button")!;
-    expect(retry).toHaveAttribute("aria-disabled", "false");
-    await user.click(retry);
-    expect(retry).toHaveAttribute("aria-disabled", "true");
-    expect(retry).toHaveFocus();
+    const sectionElement = await sectionOf();
+    const section = within(sectionElement);
+    await user.click((await section.findByText("Try again")).closest("button")!);
+    // The button went away with the failure it was about; focus waits in the status region, not on the page.
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveAttribute("role", "status");
+    expect(sectionElement.contains(document.activeElement)).toBe(true);
+    expect(section.queryByText("The server had a problem. Try again later.")).not.toBeInTheDocument();
+  });
+
+  it("keeps focus in the card when Check again starts its read, and shows no stale failure meanwhile (review D1)", async () => {
+    let failed = false;
+    let hang = false;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          failed = true;
+          return problem(500, "server.error");
+        }
+        if (hang) return new Promise<Response>(() => {}) as unknown as Response;
+        return failed ? problem(503, "server.error") : null;
+      },
+    });
+    const sectionElement = await sectionOf();
+    const section = await card();
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
+    await section.findByText("Your changes may have been saved, but we couldn't confirm it.");
+    hang = true;
+    await user.click(section.getByText("Check again").closest("button")!);
+    await section.findByText("Checking what is saved…");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveAttribute("role", "status");
+    expect(sectionElement.contains(document.activeElement)).toBe(true);
+    // The earlier read's failure is not the latest word any more.
+    expect(section.queryByText(/Couldn't check what is saved/)).not.toBeInTheDocument();
   });
 
   it("lets a domain admin change their own domain", async () => {
