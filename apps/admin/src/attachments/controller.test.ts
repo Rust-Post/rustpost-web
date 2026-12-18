@@ -806,6 +806,20 @@ describe("attachments controller", () => {
     expect(state().draft).toMatchObject({ useDefaults: true, blockEncrypted: false });
   });
 
+  it("lists the custom list Reapply makes when its edits land on a stored default list (review 12)", async () => {
+    const { calls, controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["bat", "exe"] }));
+    controller.remove("bat");
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    // Another administrator switched to the default list.
+    calls[2]!.resolve(policy("example.org", 4, { useDefaults: true, saveId: "other-1" }));
+    await flush();
+    expect(conflictChanges(state())).toEqual({ useDefaults: false, added: [], removed: ["bat"] });
+    controller.reapply();
+    expect(state().draft).toMatchObject({ useDefaults: false, custom: ["exe", "js"] });
+  });
+
   it("says nothing is saved while a conflict offers the edits, even when their lost save lands late (review 10)", async () => {
     const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 0));
     controller.setBlockEncrypted(true);

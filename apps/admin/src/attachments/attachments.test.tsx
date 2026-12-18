@@ -635,6 +635,23 @@ describe("blocked attachments", () => {
     expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).not.toBeChecked();
   });
 
+  it("lists the custom list Reapply makes from a stored default list (review 12)", async () => {
+    const { user, server, answer } = waitingReads();
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    // Another administrator switched to the default list, which blocks .vbs.
+    server.attachments.changeAs("acme.example", { extensions: null });
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    answer();
+    const title = await section.findByText("Another administrator changed these settings");
+    const box = within(title.closest(".MuiAlert-root") as HTMLElement);
+    expect(box.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Use a custom list", "Remove .vbs"]);
+    await user.click(box.getByRole("button", { name: "Reapply my changes" }));
+    expect(section.getByLabelText("A custom list")).toBeChecked();
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".vbs");
+  });
+
   it("closes a conflict with nothing to reapply without dropping what is typed, and says so when unseen (review 11 L1, L2)", async () => {
     // The save is stored, its answer lost; another administrator saves on top and keeps it.
     const { user, answer } = waitingReads(async (url, init, server) => {

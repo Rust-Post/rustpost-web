@@ -59,9 +59,11 @@ export function changesOf(from: AttachmentPolicy, mine: Draft): Changes {
 }
 
 /**
- * Of what an administrator changed, what a policy does not have yet: the changes that applying them
- * would still make. Turned on or off, and the list chosen, compared with the policy's; a type added
- * that the policy already blocks, or removed that it doesn't, is in it already.
+ * Of what an administrator changed, what a policy does not have yet: every change that applying them
+ * (`applyChanges`) would still make to it, and nothing else. Turned on or off, and the list chosen,
+ * compared with the policy's; a type added that the policy already blocks, or removed that it doesn't,
+ * is in it already. A type still to add or remove on a policy that uses the default list makes it a
+ * custom list: that is a change too.
  */
 export function missingChanges(changes: Changes, policy: AttachmentPolicy): Changes {
   const blocked = new Set(policy.extensions);
@@ -72,6 +74,7 @@ export function missingChanges(changes: Changes, policy: AttachmentPolicy): Chan
   if (changes.enabled !== undefined && changes.enabled !== policy.enabled) missing.enabled = changes.enabled;
   if (changes.useDefaults !== undefined && changes.useDefaults !== policy.useDefaults) missing.useDefaults = changes.useDefaults;
   if (changes.blockEncrypted !== undefined && changes.blockEncrypted !== policy.blockEncrypted) missing.blockEncrypted = changes.blockEncrypted;
+  if (policy.useDefaults && (missing.added.length > 0 || missing.removed.length > 0)) missing.useDefaults = false;
   return missing;
 }
 

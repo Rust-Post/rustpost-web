@@ -77,5 +77,10 @@ describe("draft helpers", () => {
     // The list chosen counts as a change of its own.
     expect(missingChanges(changesOf(from, draft({ useDefaults: true })), policy({ useDefaults: true, extensions: DEFAULTS }))).toEqual({ added: [], removed: [] });
     expect(missingChanges(changesOf(from, draft({ useDefaults: true })), policy())).toEqual({ useDefaults: true, added: [], removed: [] });
+    // A type to remove from a stored default list makes it a custom one: listed as a change (review 12).
+    const removal = changesOf(policy({ extensions: ["exe", "vbs"] }), draft({ custom: ["exe"] }));
+    const defaults = policy({ useDefaults: true, extensions: ["exe", "js", "vbs"] });
+    expect(missingChanges(removal, defaults)).toEqual({ useDefaults: false, added: [], removed: ["vbs"] });
+    expect(applyChanges(toDraft(defaults), missingChanges(removal, defaults), defaults.extensions)).toMatchObject({ useDefaults: false, custom: ["exe", "js"] });
   });
 });

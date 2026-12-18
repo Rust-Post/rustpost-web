@@ -779,6 +779,26 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
     }
     return next;
   };
+  /** What tells a draft from the policy stored: each setting that differs, and the types blocked or not. */
+  const difference = (stored: AttachmentPolicy, result: Draft): Changes => {
+    const changes: Changes = { added: [], removed: [] };
+    if (result.enabled !== stored.enabled) changes.enabled = result.enabled;
+    if (result.useDefaults !== stored.useDefaults) changes.useDefaults = result.useDefaults;
+    if (result.blockEncrypted !== stored.blockEncrypted) changes.blockEncrypted = result.blockEncrypted;
+    if (!result.useDefaults) {
+      changes.added = result.custom.filter((extension) => !stored.extensions.includes(extension));
+      changes.removed = stored.extensions.filter((extension) => !result.custom.includes(extension));
+    }
+    return changes;
+  };
+  /** Changes in one shape, to compare them. */
+  const normalized = (changes: Changes) => ({
+    enabled: changes.enabled ?? null,
+    useDefaults: changes.useDefaults ?? null,
+    blockEncrypted: changes.blockEncrypted ?? null,
+    added: sorted(changes.added),
+    removed: sorted(changes.removed),
+  });
   /** The stored policy with exactly these changes on it, as the model reads a list of changes. */
   const withChanges = (stored: Draft, changes: Changes): Draft => {
     const next: Draft = { ...stored, custom: [...stored.custom] };
@@ -913,6 +933,12 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
           if (!now || !sameDraft(now, due)) fail("rule 4", `reapply made ${JSON.stringify(now)}, the edits on the form call for ${JSON.stringify(due)}`);
           // And exactly the changes listed, on the policy stored now: nothing listed is left out, nothing else is done.
           if (!listed || !now || !sameDraft(now, withChanges(toDraft(stored), listed))) fail("rule 4", `reapply made ${JSON.stringify(now)}, not the changes listed ${JSON.stringify(listed)}`);
+          // And every change it made, read off the result here (not from draft.ts): exactly the changes listed,
+          // a custom list replacing the default one included (review 12).
+          if (listed && now && JSON.stringify(normalized(difference(stored, now))) !== JSON.stringify(normalized(listed))) {
+            fail("rule 4", `reapply changed ${JSON.stringify(difference(stored, now))}, the conflict listed ${JSON.stringify(listed)}`);
+          }
+          if (listed?.useDefaults === false && stored.useDefaults && (listed.added.length > 0 || listed.removed.length > 0)) reached.add("reapply lists the custom list it makes");
           reached.add("reapply checked");
           // Custom-list edits whose types the default list stored now already has: it stays the default list (review M1).
           if (!offered.mine.useDefaults && stored.useDefaults && now?.useDefaults) reached.add("reapply keeps the default list");
@@ -1234,6 +1260,7 @@ describe("attachments controller: model", () => {
       "409 decided by a read naming an earlier save, after an edit",
       "reapply checked",
       "reapply keeps the default list",
+      "reapply lists the custom list it makes",
       "passed, and never landed",
       "late save stored while a conflict is open",
       "passed, still in the network",
