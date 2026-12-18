@@ -31,3 +31,13 @@ export function inMessageOrder<P, T>(attachments: readonly P[], referenced: read
   referenced.forEach((part, index) => carry(part, images[index]));
   return ordered;
 }
+
+/**
+ * How long the bytes of a carried part may take to arrive: a minute, and a
+ * second more for each 100 kB, so that a slow line is not cut short (rule 11
+ * of the draft). Without it, a download that stalls would hold the message
+ * back for good.
+ */
+export function downloadTimeLimit(size: number): number {
+  return 60_000 + Math.ceil(Math.max(0, size) / 100_000) * 1000;
+}

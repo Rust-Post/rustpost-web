@@ -99,6 +99,8 @@ export class Http {
 
   #uploadXhr<T>(path: string, body: Blob, contentType: string, options: UploadOptions): Promise<T> {
     return new Promise<T>((resolve, reject) => {
+      // As fetch does: an aborted signal sends nothing.
+      if (options.signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
       const xhr = new XMLHttpRequest();
       xhr.open("POST", this.url(path));
       xhr.withCredentials = false; // same origin: cookies go along anyway
@@ -109,17 +111,25 @@ export class Http {
       xhr.onerror = () => reject(new NetworkError(new Error("upload failed")));
       xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
       xhr.onload = () => {
-        const headers = new Headers();
-        const type = xhr.getResponseHeader("Content-Type");
-        if (type) headers.set("Content-Type", type);
-        const retry = xhr.getResponseHeader("Retry-After");
-        if (retry) headers.set("Retry-After", retry);
-        const response = new Response(xhr.responseText, { status: xhr.status, headers });
-        if (!response.ok) {
-          void problemFrom(response).then(reject, reject);
-          return;
+        // Whatever the answer, the promise settles: a throw here would leave it waiting for good.
+        try {
+          const headers = new Headers();
+          const type = xhr.getResponseHeader("Content-Type");
+          if (type) headers.set("Content-Type", type);
+          const retry = xhr.getResponseHeader("Retry-After");
+          if (retry) headers.set("Retry-After", retry);
+          // A Response cannot have a body with these statuses, nor any status outside 200–599.
+          const status = xhr.status >= 200 && xhr.status <= 599 ? xhr.status : 502;
+          const body = [204, 205, 304].includes(status) ? null : xhr.responseText;
+          const response = new Response(body, { status, headers });
+          if (!response.ok) {
+            void problemFrom(response).then(reject, reject);
+            return;
+          }
+          response.json().then((value) => resolve(value as T), reject);
+        } catch (error) {
+          reject(new NetworkError(error));
         }
-        response.json().then((value) => resolve(value as T), reject);
       };
       options.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
       xhr.send(body);

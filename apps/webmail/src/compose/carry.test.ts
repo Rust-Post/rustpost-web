@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inMessageOrder } from "./carry.ts";
+import { downloadTimeLimit, inMessageOrder } from "./carry.ts";
 
 describe("inMessageOrder", () => {
   const file = (name: string) => `file:${name}`;
@@ -26,5 +26,13 @@ describe("inMessageOrder", () => {
     const report = { partId: "2", name: "report.pdf" };
     const ordered = inMessageOrder([report, asAttachment], [asAttachment, inBody], ["image:first", "image:second"], (part) => `file:${part.name}`, (part) => part.partId);
     expect(ordered).toEqual(["file:report.pdf", "image:first"]);
+  });
+});
+
+describe("downloadTimeLimit", () => {
+  it("gives a carried part a minute, and a second more for each 100 kB", () => {
+    expect(downloadTimeLimit(0)).toBe(60_000);
+    expect(downloadTimeLimit(100_001)).toBe(62_000);
+    expect(downloadTimeLimit(45_000_000)).toBe(510_000);
   });
 });

@@ -34,11 +34,14 @@ class FakeXhr {
   send(body: unknown) {
     this.body = body;
   }
+  done = false;
   abort() {
     this.aborted = true;
-    this.onabort?.();
+    // As a real one: once it is done, aborting it fires nothing.
+    if (!this.done) this.onabort?.();
   }
   answer(status: number, body: string, headers: Record<string, string> = { "Content-Type": "application/json" }) {
+    this.done = true;
     this.status = status;
     this.responseText = body;
     this.responseHeaders = headers;
@@ -80,6 +83,22 @@ describe("upload by XMLHttpRequest", () => {
     abort.abort();
     expect(FakeXhr.last!.aborted).toBe(true);
     await expect(answer).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("sends nothing for a signal that is aborted already", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const answer = http().upload("/up", new Blob(["x"]), "", { signal: abort.signal });
+    await expect(answer).rejects.toMatchObject({ name: "AbortError" });
+    expect(FakeXhr.last).toBeNull();
+  });
+
+  it("settles for an answer that a Response cannot hold, and for one without a body (review of #26)", async () => {
+    for (const status of [204, 304, 0]) {
+      const answer = http().upload("/up", new Blob(["x"]), "");
+      FakeXhr.last!.answer(status, "");
+      await expect(answer, String(status)).rejects.toBeTruthy();
+    }
   });
 
   it("fails with a network error when the connection fails", async () => {

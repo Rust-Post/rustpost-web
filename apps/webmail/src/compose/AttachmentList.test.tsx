@@ -65,4 +65,6 @@ it("offers to try again a failed upload whose bytes are kept, and only that one"
   expect(within(list!).queryByRole("button", { name: "Try gone.pdf again" })).toBeNull();
   await userEvent.setup().click(within(list!).getByRole("button", { name: "Try kept.pdf again" }));
   expect(onRetry).toHaveBeenCalledWith("kept.pdf");
+  // The button goes once the part is tried again: the focus stays on the file.
+  expect(within(list!).getByRole("button", { name: "Remove kept.pdf" })).toHaveFocus();
 });

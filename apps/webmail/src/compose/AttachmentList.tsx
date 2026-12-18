@@ -128,13 +128,22 @@ export function AttachmentList({
                 </Box>
                 {attachment.retry && (
                   <Tooltip title={t`Try ${name} again`}>
-                    <IconButton size="small" aria-label={t`Try ${name} again`} onClick={() => onRetry(attachment.key)}>
+                    <IconButton
+                      size="small"
+                      aria-label={t`Try ${name} again`}
+                      onClick={(event) => {
+                        // The button goes once it is pressed: the focus stays on the file, on its Remove button.
+                        const remove = event.currentTarget.closest("li")?.querySelector<HTMLButtonElement>("button[data-remove]");
+                        onRetry(attachment.key);
+                        remove?.focus();
+                      }}
+                    >
                       <ReplayIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
                 )}
                 <Tooltip title={t`Remove ${name}`}>
-                  <IconButton size="small" aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>
+                  <IconButton size="small" data-remove aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>

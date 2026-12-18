@@ -19,7 +19,7 @@ import { AddressBook, ContactsSource, SeenAddressSource, recipient, type Address
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
 import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, MAX_PARALLEL_UPLOADS, newContentId, serverLimit, type DraftAttachment, type DraftFields } from "./draft.ts";
-import { inMessageOrder } from "./carry.ts";
+import { downloadTimeLimit, inMessageOrder } from "./carry.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { shownCids } from "./html.ts";
 import { ComposeSessions, type Session } from "./sessions.ts";
@@ -154,7 +154,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
       );
       // Files and images together, in the order of the message: which of them fits depends on it.
       const pending = inMessageOrder(email.attachments, referenced, images, (part) =>
-        includeAttachments ? { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part) } : null,
+        includeAttachments ? { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part, AbortSignal.timeout(downloadTimeLimit(part.size))) } : null,
         partKey,
       );
       return { inline, pending };

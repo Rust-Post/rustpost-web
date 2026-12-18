@@ -264,8 +264,9 @@ export function newContentId(): string {
  *    uploading. A refused file waits, listed. Whenever room opens (a part
  *    removed or failed, an image taken out of the body), the waiting parts
  *    that go out and now fit come in, in the order they were added; a part
- *    that came in never goes back to waiting. While one waits, the message is
- *    not sent or closed, and says why; the draft is saved without it. Should
+ *    that came in never goes back to waiting, unless it failed meanwhile.
+ *    While one waits, the message is not sent or closed, and says why; the
+ *    draft is saved without it. Should
  *    the parts get over the limit all the same (an image brought back into the
  *    body, a forwarded part larger than it said), it is not sent, saved or
  *    closed either. A forwarded part counts at the size of its bytes once
@@ -274,7 +275,8 @@ export function newContentId(): string {
  *    waiting one.
  * 11. No upload hangs the message, and few run at once. At most
  *    `maxConcurrentUploads` uploads are on their way; the others wait their
- *    turn in the order they came in, listed as uploading. An upload that sends
+ *    turn in the order they came in, listed as waiting to
+ *    upload; for sending they are uploading. An upload that sends
  *    nothing and gets no answer for `UPLOAD_IDLE_MS` is aborted, and its part
  *    fails. A part that failed while its bytes are here can be tried again.
  *    How far uploads got is shown at most every `PROGRESS_MS`, and changes
@@ -420,7 +422,9 @@ export class DraftController {
       // Their upload failed, but nothing has to be uploaded any more: they come in again like waiting files,
       // if there is room (rule 10). Counted again as they were, they could take the parts over the limit.
       for (const attachment of this.#state.attachments) {
-        if (attachment.local && attachment.status === "error") this.#wait(attachment.key, attachment.local);
+        if (attachment.status !== "error") continue;
+        const bytes = attachment.local ?? this.#retryBytes.get(attachment.key);
+        if (bytes) this.#wait(attachment.key, bytes);
       }
     }
     if (wasEncrypted && patch.encrypt === false) {
@@ -1244,54 +1248,72 @@ export class DraftController {
     }
   }
 
-  /** One upload, given up when it sends nothing and gets no answer for UPLOAD_IDLE_MS (rule 11). */
+  /**
+   * One upload, given up when it sends nothing and gets no answer for
+   * UPLOAD_IDLE_MS (rule 11). It ends once, by its answer or by its time
+   * limit, whichever comes first: the time limit does not wait for the
+   * transport to give up, which may never happen.
+   */
   async #transfer(key: string, blob: Blob): Promise<void> {
     const controller = new AbortController();
     this.#uploads.set(key, controller);
     const attachment = this.#state.attachments.find((candidate) => candidate.key === key);
-    let stalled = false;
-    let done = false;
+    let ended = false;
     let idle: unknown = null;
-    const wait = () => {
-      if (done) return;
-      if (idle !== null) this.#timers.clearTimeout(idle);
-      idle = this.#timers.setTimeout(() => {
-        stalled = true;
-        controller.abort();
-      }, UPLOAD_IDLE_MS);
-    };
-    wait();
-    try {
-      const answer = await this.#env.client.upload(blob, attachment?.type ?? blob.type, {
-        signal: controller.signal,
-        onProgress: (loaded) => {
-          wait();
-          this.#progress(key, loaded);
-        },
-      });
-      if (!this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
-      this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
-    } catch (error) {
-      if (controller.signal.aborted && !stalled) return;
-      // Encrypt was turned on again meanwhile: the bytes kept here are enough.
-      if (this.#keepsLocal() && this.#state.attachments.some((candidate) => candidate.key === key && candidate.local)) {
-        this.#arrived(key, { loaded: blob.size });
-        return;
-      }
-      const tooLarge = !stalled && error instanceof ProblemError && error.status === 413;
-      this.#failed(key, tooLarge ? "tooLarge" : "failed", blob);
-    } finally {
-      done = true;
+    /** Its time limit, its progress and its slot go; false if it had ended already. */
+    const end = (): boolean => {
+      if (ended) return false;
+      ended = true;
       this.#timers.clearTimeout(idle);
-      // Its progress is over too; with no other to show, nothing is left to wait for.
       this.#loaded.delete(key);
+      // With no other progress to show, nothing is left to wait for.
       if (this.#loaded.size === 0 && this.#progressTimer !== null) {
         this.#timers.clearTimeout(this.#progressTimer);
         this.#progressTimer = null;
       }
       this.#uploads.delete(key);
-      this.#pump();
+      return true;
+    };
+    const wait = () => {
+      if (idle !== null) this.#timers.clearTimeout(idle);
+      idle = this.#timers.setTimeout(() => {
+        controller.abort();
+        if (!end()) return;
+        this.#failed(key, "failed", blob);
+        this.#pump();
+      }, UPLOAD_IDLE_MS);
+    };
+    wait();
+    let outcome: () => void;
+    try {
+      const answer = await this.#env.client.upload(blob, attachment?.type ?? blob.type, {
+        signal: controller.signal,
+        onProgress: (loaded) => {
+          if (ended) return;
+          wait();
+          this.#progress(key, loaded);
+        },
+      });
+      outcome = () => {
+        if (!this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
+        this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
+      };
+    } catch (error) {
+      outcome = () => {
+        // Removed meanwhile, or the composer is gone: then this changes nothing.
+        // Encrypt was turned on again meanwhile: the bytes kept here are enough.
+        if (this.#keepsLocal() && this.#state.attachments.some((candidate) => candidate.key === key && candidate.local)) {
+          this.#arrived(key, { loaded: blob.size });
+          return;
+        }
+        const tooLarge = error instanceof ProblemError && error.status === 413;
+        this.#failed(key, tooLarge ? "tooLarge" : "failed", blob);
+      };
     }
+    // Its time limit ended it already: the part failed then, and what comes now is too late.
+    if (!end()) return;
+    outcome();
+    this.#pump();
   }
 
   removeAttachment(key: string): void {

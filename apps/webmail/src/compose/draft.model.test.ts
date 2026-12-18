@@ -507,6 +507,8 @@ async function run(seed: number, stats: Record<string, number>) {
       if (part.error !== "overTotal" && waiting.has(part.key)) stats.admitted = (stats.admitted ?? 0) + 1;
       if (part.error !== "overTotal" && waiting.has(part.key) && (downloaded.get(part.name) ?? Infinity) < announced.get(part.name)!) stats.shrunkIn = (stats.shrunkIn ?? 0) + 1;
       if (part.status !== "error") cameIn.add(part.key);
+      // One that failed is out: tried again, or kept here by Encrypt, it waits like any other.
+      if (part.status === "error" && part.error !== "overTotal") cameIn.delete(part.key);
     }
     waiting = new Set(list().filter((part) => part.error === "overTotal").map((part) => part.key));
     // Whatever goes out and fits came in, in order: nothing waits that there is room for. Once the composer
