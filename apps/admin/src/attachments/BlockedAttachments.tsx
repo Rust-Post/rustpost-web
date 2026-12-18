@@ -349,13 +349,14 @@ function AttachmentsForm({
 
       <Box sx={{ mt: 3 }}>
         <FormControlLabel
-          control={<Checkbox checked={draft.blockEncrypted} onChange={(_event, checked) => controller.setBlockEncrypted(checked)} disabled={busy} />}
+          // With blocking off the server refuses nothing, these archives included: the value is kept, not used.
+          control={<Checkbox checked={draft.blockEncrypted} onChange={(_event, checked) => controller.setBlockEncrypted(checked)} disabled={busy || !draft.enabled} />}
           label={t`Block password-protected archives (ZIP, RAR, 7z)`}
         />
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 760, ml: 4 }}>
           <Trans>
-            Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use
-            them too, for example for invoices or payslips.
+            Applies only while blocking is on. Their contents can't be checked, so they are a common way to hide
+            malware. Some legitimate senders use them too, for example for invoices or payslips.
           </Trans>
         </Typography>
       </Box>
@@ -408,6 +409,7 @@ export function BlockedAttachments({ name }: { name: string }) {
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
   const saveError = state.saveFailure?.error;
   const { loadError, domain, confirmed } = state;
+  const seen = useRef(confirmed);
   useEffect(() => {
     if (saveError) authLost(saveError);
   }, [saveError, authLost]);
@@ -415,12 +417,11 @@ export function BlockedAttachments({ name }: { name: string }) {
     if (loadError) authLost(loadError);
   }, [loadError, authLost]);
   // "Saved" once per save the controller confirms: by its answer, or by the read that found it stored (rule 10).
-  const seen = useRef({ domain, confirmed });
   useEffect(() => {
     const before = seen.current;
-    seen.current = { domain, confirmed };
-    // Another domain starts again from 0, so its first save counts up from there.
-    if (domain !== null && confirmed > before.confirmed) toast(t`Blocked attachment types of ${domain} saved.`);
+    seen.current = confirmed;
+    // Another domain starts again from 0: going there is no save, and its first save counts up from there.
+    if (domain !== null && confirmed > before) toast(t`Blocked attachment types of ${domain} saved.`);
   }, [domain, confirmed, toast, t]);
   const reason = state.loadError ? loadFailureText(state.loadError) : "";
   /** After the edits of a conflict are dealt with, the keyboard goes on from Save. */

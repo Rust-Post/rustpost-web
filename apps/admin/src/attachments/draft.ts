@@ -74,7 +74,7 @@ export function applyChanges(onto: Draft, changes: Changes, defaults: readonly s
   return next;
 }
 
-export function toUpdate(draft: Draft, expectedRevision: number): UpdateAttachmentPolicy {
+export function toUpdate(draft: Draft, expectedRevision: number, saveId: string): UpdateAttachmentPolicy {
   return {
     enabled: draft.enabled,
     useDefaults: draft.useDefaults,
@@ -82,5 +82,6 @@ export function toUpdate(draft: Draft, expectedRevision: number): UpdateAttachme
     extensions: draft.useDefaults ? [] : sorted(draft.custom),
     blockEncrypted: draft.blockEncrypted,
     expectedRevision,
+    saveId,
   };
 }

@@ -1,4 +1,4 @@
-import { ATTACHMENT_LIMITS, normalizeExtension, validExtension, type AttachmentPolicy } from "../api/attachments.ts";
+import { ATTACHMENT_LIMITS, cleanExtension, type AttachmentPolicy } from "../api/attachments.ts";
 import type { FieldError } from "../api/types.ts";
 import type { Answer } from "./antispam.ts";
 
@@ -29,11 +29,19 @@ interface Stored {
   blockEncrypted: boolean;
   revision: number;
   updatedAt: string;
+  /** The id of the save that produced this revision. */
+  saveId: string | null;
 }
+
+/** A save id as the contract allows it. */
+const SAVE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export class MockAttachments {
   #now: () => number;
   #policies = new Map<string, Stored>();
+  /** One sequence for all domains: a revision is never given twice (docs/attachments.md section 6). */
+  #sequence = 2;
+  #others = 0;
 
   constructor(now: () => number) {
     this.#now = now;
@@ -43,6 +51,7 @@ export class MockAttachments {
       blockEncrypted: true,
       revision: 2,
       updatedAt: iso(now() - 12 * 86_400_000),
+      saveId: null,
     });
   }
 
@@ -57,6 +66,7 @@ export class MockAttachments {
       defaults: [...DEFAULT_BLOCKED],
       revision: stored?.revision ?? 0,
       updatedAt: stored?.updatedAt ?? null,
+      saveId: stored?.saveId ?? null,
     };
   }
 
@@ -67,8 +77,9 @@ export class MockAttachments {
       enabled: change.enabled ?? current.enabled,
       extensions: change.extensions === undefined ? (current.useDefaults ? null : current.extensions) : change.extensions && [...new Set(change.extensions)].sort(),
       blockEncrypted: change.blockEncrypted ?? current.blockEncrypted,
-      revision: current.revision + 1,
+      revision: ++this.#sequence,
       updatedAt: iso(this.#now()),
+      saveId: `other-${++this.#others}`,
     });
     return this.policy(domain);
   }
@@ -88,13 +99,21 @@ export class MockAttachments {
     }
     const revision = body.expectedRevision;
     if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) errors.push({ field: "expectedRevision", code: "value.invalid" });
+    const saveId = body.saveId;
+    if (typeof saveId !== "string" || !SAVE_ID.test(saveId)) errors.push({ field: "saveId", code: "value.invalid" });
     const raw = body.extensions;
     let extensions: string[] = [];
-    if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string")) {
+    if (body.useDefaults === true) {
+      // Ignored, not even checked.
+    } else if (raw === undefined) {
+      errors.push({ field: "extensions", code: "value.required" });
+    } else if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string")) {
       errors.push({ field: "extensions", code: "value.invalid" });
-    } else if (body.useDefaults !== true) {
-      const bad = (raw as string[]).findIndex((entry) => !validExtension(normalizeExtension(entry)));
-      extensions = [...new Set((raw as string[]).map(normalizeExtension))].sort();
+    } else {
+      // Checked before lower-casing, as the server does: the Kelvin sign isn't "k".
+      const cleaned = (raw as string[]).map(cleanExtension);
+      const bad = cleaned.findIndex((entry) => entry === null);
+      extensions = [...new Set(cleaned.filter((entry): entry is string => entry !== null))].sort();
       if (bad >= 0) errors.push({ field: `extensions[${bad}]`, code: "extension.invalid" });
       else if (extensions.length > ATTACHMENT_LIMITS.maxExtensions) errors.push({ field: "extensions", code: "value.range" });
     }
@@ -105,8 +124,9 @@ export class MockAttachments {
       enabled: body.enabled as boolean,
       extensions: body.useDefaults ? null : extensions,
       blockEncrypted: body.blockEncrypted as boolean,
-      revision: current.revision + 1,
+      revision: ++this.#sequence,
       updatedAt: iso(this.#now()),
+      saveId: saveId as string,
     });
     return { status: 200, body: this.policy(domain) };
   }

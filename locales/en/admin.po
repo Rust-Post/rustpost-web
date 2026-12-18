@@ -675,6 +675,10 @@ msgstr "Any address"
 msgid "Any outcome"
 msgstr "Any outcome"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Applies only while blocking is on. Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
+msgstr "Applies only while blocking is on. Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Arrived through"
 msgstr "Arrived through"
@@ -4971,8 +4975,8 @@ msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a p
 msgstr "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
-msgstr "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
+#~ msgid "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
+#~ msgstr "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Their mail is delivered to the inbox without blocklists or a score. SPF, DKIM and DMARC are still checked and recorded in the message's headers."

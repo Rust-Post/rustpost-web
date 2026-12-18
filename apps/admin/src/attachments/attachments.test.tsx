@@ -89,7 +89,7 @@ describe("blocked attachments", () => {
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
     const expected = [...DEFAULT_BLOCKED.filter((extension) => extension !== "bat"), "pkg", "torrent"].sort();
     expect(sent(fetchMock, "PUT", "/api/admin/domains/example.org/attachments")).toEqual([
-      { enabled: true, useDefaults: false, extensions: expected, blockEncrypted: true, expectedRevision: 0 },
+      { enabled: true, useDefaults: false, extensions: expected, blockEncrypted: true, expectedRevision: 0, saveId: expect.stringMatching(/^[0-9a-f]{32}$/) },
     ]);
     await waitFor(() => expect(saveOf(section)).toHaveAttribute(...usable(false)));
     // Focus stayed on Save through the save, instead of falling to the page.
@@ -123,7 +123,7 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     await screen.findByText("Blocked attachment types of acme.example saved.");
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toEqual([
-      { enabled: false, useDefaults: true, extensions: [], blockEncrypted: true, expectedRevision: 2 },
+      { enabled: false, useDefaults: true, extensions: [], blockEncrypted: true, expectedRevision: 2, saveId: expect.stringMatching(/^[0-9a-f]{32}$/) },
     ]);
   });
 
@@ -500,6 +500,50 @@ describe("blocked attachments", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the password-protected archives box, unusable, while blocking is off", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const box = section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)");
+    expect(box).toBeChecked();
+    expect(section.getByText(/^Applies only while blocking is on\./)).toBeInTheDocument();
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    expect(box).toBeDisabled();
+    expect(box).toBeChecked();
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    expect(box).toBeEnabled();
+  });
+
+  it("says saved for this domain only: going to another domain is no save", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
+    const section = await card();
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
+    await screen.findByText("Blocked attachment types of example.org saved.");
+    act(() => navigate({ page: "domain", name: "acme.example" }));
+    await screen.findByRole("heading", { name: "acme.example", level: 1 });
+    await card();
+    expect(screen.queryByText("Blocked attachment types of acme.example saved.")).not.toBeInTheDocument();
+  });
+
+  it("says a lost save was not saved once another save is read past it", async () => {
+    let server: MockAdminServer | null = null;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (init.method !== "PUT" || !url.endsWith("/attachments")) return null;
+        // Lost; meanwhile another administrator saves.
+        server!.attachments.changeAs("example.org", { enabled: false });
+        return problem(500, "server.error");
+      },
+    });
+    server = rendered.server;
+    const section = await card();
+    await rendered.user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await rendered.user.click(saveOf(section));
+    expect(await section.findByText("Your changes were not saved: what is stored now doesn't have them. Save them again.")).toBeInTheDocument();
+  });
+
   it("lets a domain admin change their own domain", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: DOMAIN_ADMIN, path: "/domains/example.org" });
     const section = await card();
@@ -540,25 +584,29 @@ describe("blocked attachments: the mock contract", () => {
     const path = "/api/admin/domains/example.org/attachments";
     const first = await call(server, "GET", path);
     expect(first.body).toMatchObject({ domain: "example.org", enabled: true, useDefaults: true, blockEncrypted: false, revision: 0, updatedAt: null });
-    const bad = await call(server, "PUT", path, { enabled: true, useDefaults: false, extensions: ["exe", "a.b"], blockEncrypted: false, expectedRevision: 0 });
-    expect(bad).toMatchObject({ status: 422, body: { code: "request.invalid", errors: [{ field: "extensions[1]", code: "extension.invalid" }] } });
+    const put = (body: Record<string, unknown>) => call(server, "PUT", path, { enabled: true, useDefaults: false, blockEncrypted: false, expectedRevision: 0, saveId: "s1", ...body });
+    expect(await put({ extensions: ["exe", "a.b"] })).toMatchObject({ status: 422, body: { code: "request.invalid", errors: [{ field: "extensions[1]", code: "extension.invalid" }] } });
+    // Checked before lower-casing, as the server does: the Kelvin sign is not "k".
+    expect((await put({ extensions: ["exe", "\u212A"] })).body?.errors).toEqual([{ field: "extensions[1]", code: "extension.invalid" }]);
     const many = Array.from({ length: 501 }, (_, index) => `x${index}`);
-    expect((await call(server, "PUT", path, { enabled: true, useDefaults: false, extensions: many, blockEncrypted: false, expectedRevision: 0 })).body?.errors).toEqual([
-      { field: "extensions", code: "value.range" },
-    ]);
-    const saved = await call(server, "PUT", path, { enabled: true, useDefaults: false, extensions: [" .EXE", "js", "exe"], blockEncrypted: true, expectedRevision: 0 });
-    expect(saved.body).toMatchObject({ useDefaults: false, extensions: ["exe", "js"], blockEncrypted: true, revision: 1 });
-    const stale = await call(server, "PUT", path, { enabled: false, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 0 });
-    expect(stale).toMatchObject({ status: 409, body: { code: "attachments.changed" } });
+    expect((await put({ extensions: many })).body?.errors).toEqual([{ field: "extensions", code: "value.range" }]);
+    // A custom list must be sent; the save id must be one the contract allows.
+    expect((await put({})).body?.errors).toEqual([{ field: "extensions", code: "value.required" }]);
+    expect((await put({ extensions: ["exe"], saveId: "not ok" })).body?.errors).toEqual([{ field: "saveId", code: "value.invalid" }]);
+    const saved = await put({ extensions: [" .EXE", "js", "exe"], blockEncrypted: true });
+    // One revision sequence for all domains: acme.example already has 2.
+    expect(saved.body).toMatchObject({ useDefaults: false, extensions: ["exe", "js"], blockEncrypted: true, revision: 3, saveId: "s1" });
+    expect((await call(server, "GET", path)).body).toMatchObject({ revision: 3, saveId: "s1" });
+    expect(await put({ useDefaults: true, extensions: [], saveId: "s2" })).toMatchObject({ status: 409, body: { code: "attachments.changed" } });
 
     // A server admin learns that a domain doesn't exist.
     expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(404);
     server.signInAs(DOMAIN_ADMIN);
     expect((await call(server, "GET", path)).status).toBe(200);
-    expect((await call(server, "PUT", "/api/admin/domains/acme.example/attachments", { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 2 })).status).toBe(403);
+    const other = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 2, saveId: "s3" };
+    expect((await call(server, "PUT", "/api/admin/domains/acme.example/attachments", other)).status).toBe(403);
     // A domain admin gets 403 before 404 for a domain they don't administer, existing or not (contract section 6).
-    const put = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false, expectedRevision: 0 };
     expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(403);
-    expect((await call(server, "PUT", "/api/admin/domains/nowhere.example/attachments", put)).status).toBe(403);
+    expect((await call(server, "PUT", "/api/admin/domains/nowhere.example/attachments", other)).status).toBe(403);
   });
 });

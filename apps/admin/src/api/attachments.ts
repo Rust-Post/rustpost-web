@@ -21,6 +21,8 @@ export interface AttachmentPolicy {
   revision: number;
   /** When it was last saved (RFC 3339), or null. */
   updatedAt: string | null;
+  /** The `saveId` of the save that produced this revision, or null. */
+  saveId: string | null;
 }
 
 export interface UpdateAttachmentPolicy {
@@ -31,20 +33,20 @@ export interface UpdateAttachmentPolicy {
   blockEncrypted: boolean;
   /** The revision the change was made from: an older one gets 409 `attachments.changed`. */
   expectedRevision: number;
+  /** Chosen by the client, unique per save attempt: a read naming it proves the save landed. */
+  saveId: string;
 }
 
 /** What the server accepts (docs/attachments.md section 6). */
 export const ATTACHMENT_LIMITS = { maxExtensions: 500, maxLength: 32 } as const;
 
-const EXTENSION = /^[a-z0-9_-]{1,32}$/;
+/** Checked before lower-casing, as the server does: the Kelvin sign would otherwise become "k". */
+const EXTENSION = /^[A-Za-z0-9_-]{1,32}$/;
 
-/** An extension as the server stores it: trimmed, lower case, without a leading dot. */
-export function normalizeExtension(raw: string): string {
-  return raw.trim().toLowerCase().replace(/^\./, "");
-}
-
-export function validExtension(extension: string): boolean {
-  return EXTENSION.test(extension);
+/** An extension as the server stores it (trimmed, without a leading dot, lower case), or null when it isn't one. */
+export function cleanExtension(raw: string): string | null {
+  const bare = raw.trim().replace(/^\./, "");
+  return EXTENSION.test(bare) ? bare.toLowerCase() : null;
 }
 
 /**
@@ -56,8 +58,8 @@ export function parseExtensions(text: string): { extensions: string[]; invalid: 
   let invalid: string | null = null;
   for (const part of text.split(/[\s,;]+/)) {
     if (!part) continue;
-    const extension = normalizeExtension(part);
-    if (!validExtension(extension)) {
+    const extension = cleanExtension(part);
+    if (extension === null) {
       invalid ??= part;
       continue;
     }

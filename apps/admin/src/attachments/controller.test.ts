@@ -1,7 +1,7 @@
 import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
-import { AttachmentsController, isDirty, REQUEST_MS, type Clock } from "./controller.ts";
+import { AttachmentsController, isDirty, randomSaveId, REQUEST_MS, type Clock } from "./controller.ts";
 
 /** One case per rule and per defect found, next to the model test. */
 
@@ -18,6 +18,7 @@ function policy(domain: string, revision: number, patch: Partial<AttachmentPolic
     defaults: [...DEFAULTS],
     revision,
     updatedAt: revision === 0 ? null : `2026-12-${String(revision).padStart(2, "0")}T09:00:00Z`,
+    saveId: null,
     ...patch,
   };
 }
@@ -53,9 +54,11 @@ function setup() {
   };
   const request = (kind: "get" | "put", domain: string, signal: AbortSignal, body?: UpdateAttachmentPolicy) =>
     new Promise<AttachmentPolicy>((resolve, reject) => calls.push({ kind, domain, body, signal, resolve, reject }));
+  let ids = 0;
   const controller = new AttachmentsController(
     { get: (domain, signal) => request("get", domain, signal), update: (domain, body, signal) => request("put", domain, signal, body) },
     clock,
+    () => `save${++ids}`,
   );
   /** Fires every time limit set so far. */
   const expire = () => {
@@ -83,7 +86,7 @@ describe("attachments controller", () => {
     controller.remove("bat");
     controller.setBlockEncrypted(true);
     const outcome = controller.save();
-    expect(calls[1]!.body).toEqual({ enabled: true, useDefaults: false, extensions: ["exe", "iso", "js"], blockEncrypted: true, expectedRevision: 3 });
+    expect(calls[1]!.body).toEqual({ enabled: true, useDefaults: false, extensions: ["exe", "iso", "js"], blockEncrypted: true, expectedRevision: 3, saveId: "save1" });
     calls[1]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["exe", "iso", "js"], blockEncrypted: true }));
     expect(await outcome).toBe("saved");
     expect(isDirty(state())).toBe(false);
@@ -179,7 +182,7 @@ describe("attachments controller", () => {
     expect(calls[5]?.kind).toBe("get");
   });
 
-  it("adopts a lost save that went through, and a 409 that holds exactly the edits is no conflict (rule 6)", async () => {
+  it("confirms a lost save only by its id: a read with its content and another id confirms nothing (rule 10)", async () => {
     const { calls, controller, state, expire } = await opened();
     controller.setEnabled(false);
     const outcome = controller.save();
@@ -187,9 +190,11 @@ describe("attachments controller", () => {
     expect(await outcome).toBe("failed");
     expect(state().saveFailure?.form).toBe(true);
     expect(calls[2]!.kind).toBe("get");
-    calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
+    // Another administrator saved the same: the draft is what is saved, but this save is not confirmed.
+    calls[2]!.resolve(policy("example.org", 4, { enabled: false, saveId: "other" }));
     await flush();
     expect(isDirty(state())).toBe(false);
+    expect(state().confirmed).toBe(0);
 
     controller.setBlockEncrypted(true);
     const second = controller.save();
@@ -201,9 +206,11 @@ describe("attachments controller", () => {
     const third = controller.save();
     calls[5]!.reject(new ProblemError(409, { code: "attachments.changed" }));
     expect(await third).toBe("conflict");
-    calls[6]!.resolve(policy("example.org", 5, { enabled: false, blockEncrypted: true }));
+    // The read names the second save: it was this page's own change, not a conflict.
+    calls[6]!.resolve(policy("example.org", 5, { enabled: false, blockEncrypted: true, saveId: calls[3]!.body!.saveId }));
     await flush();
     expect(state().conflict).toBeNull();
+    expect(state().confirmed).toBe(1);
     expect(isDirty(state())).toBe(false);
   });
 
@@ -363,7 +370,7 @@ describe("attachments controller", () => {
     expect(await second).toBe("conflict");
     expect(state().conflict).toBeNull();
     const before = state().confirmed;
-    calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: calls[1]!.body!.saveId }));
     await flush();
     expect(state()).toMatchObject({ conflict: null, checking: null, saveFailure: null, loadError: null, confirmed: before + 1 });
     expect(isDirty(state())).toBe(false);
@@ -386,7 +393,7 @@ describe("attachments controller", () => {
     expect(limits).toEqual([30_000, 30_000]);
   });
 
-  it("says a lost save was not saved once a read shows the policy without it", async () => {
+  it("keeps a lost save's outcome unknown while a read is still at its revision: it may still land (review defect 2)", async () => {
     const { calls, controller, state } = await opened();
     controller.setEnabled(false);
     const outcome = controller.save();
@@ -395,8 +402,65 @@ describe("attachments controller", () => {
     expect(state().saveFailure?.unknown).toBe(true);
     calls[2]!.resolve(policy("example.org", 3));
     await flush();
+    expect(state().saveFailure).toMatchObject({ unknown: true, form: true });
+    // It lands after all: a later read names it.
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
+    await flush();
+    expect(state()).toMatchObject({ confirmed: 1, saveFailure: null });
+  });
+
+  it("says a lost save was not saved once a read shows another save past its revision", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    const outcome = controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await outcome;
+    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: "other" }));
+    await flush();
     expect(state().saveFailure).toMatchObject({ unknown: false, form: true });
     expect(state().confirmed).toBe(0);
+  });
+
+  it("calls a 409 a conflict when the read names no save of this page, even with its content (review: ABA)", async () => {
+    const { calls, controller, state } = await opened();
+    // A: blocking off, lost.
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 3));
+    await flush();
+    // C on top, saved: 409.
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    calls[3]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    // Another administrator saved A's content as r5: not this page's save.
+    calls[4]!.resolve(policy("example.org", 5, { enabled: false, saveId: "other" }));
+    await flush();
+    expect(state().confirmed).toBe(0);
+    expect(state().conflict?.mine).toMatchObject({ enabled: false, blockEncrypted: true });
+    controller.reapply();
+    expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
+  });
+
+  it("unfreezes the edits when the read after a 409 fails (review defect 3)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    expect(state().checking).not.toBeNull();
+    calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    expect(state()).toMatchObject({ checking: null, conflict: null });
+    expect(state().loadError).not.toBeNull();
+    // The edits are there, editable, on their old base; the next save is checked again.
+    controller.setBlockEncrypted(true);
+    expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
+    void controller.save();
+    expect(calls[3]!.body?.expectedRevision).toBe(3);
   });
 
   it("confirms a lost save from the body it sent, and keeps later edits on top (review M1)", async () => {
@@ -408,7 +472,7 @@ describe("attachments controller", () => {
     expect(await first).toBe("failed");
     // D2 is edited before the read lands.
     controller.setEnabled(false);
-    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: calls[1]!.body!.saveId }));
     await flush();
     expect(state()).toMatchObject({ confirmed: 1, conflict: null, checking: null, saveFailure: null });
     expect(state().base?.revision).toBe(4);
@@ -436,7 +500,7 @@ describe("attachments controller", () => {
     calls[3]!.reject(new NetworkError(new TypeError("Failed to fetch")));
     await flush();
     // The read shows D1 stored as r4: D2, sent against r3, can't be stored any more.
-    calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true }));
+    calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: calls[1]!.body!.saveId }));
     await flush();
     expect(state().confirmed).toBe(1);
     expect(state().base?.revision).toBe(4);
@@ -465,6 +529,22 @@ describe("attachments controller", () => {
     calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
     await flush();
     expect(state().confirmed).toBe(0);
+  });
+
+  it("makes save ids the contract allows, a new one each time", () => {
+    const ids = new Set(Array.from({ length: 50 }, () => randomSaveId()));
+    expect(ids.size).toBe(50);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("sends a new save id with each attempt", async () => {
+    const { calls, controller } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(403, { code: "admin.forbidden" }));
+    await flush();
+    void controller.save();
+    expect([calls[1]!.body!.saveId, calls[2]!.body!.saveId]).toEqual(["save1", "save2"]);
   });
 
   it("copies the built-in list into the custom one", async () => {

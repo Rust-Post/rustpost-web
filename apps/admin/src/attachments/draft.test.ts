@@ -13,6 +13,7 @@ const policy = (patch: Partial<AttachmentPolicy> = {}): AttachmentPolicy => ({
   defaults: DEFAULTS,
   revision: 1,
   updatedAt: null,
+  saveId: null,
   ...patch,
 });
 
@@ -54,8 +55,8 @@ describe("draft helpers", () => {
     expect(sameDraft(draft({ custom: ["js", "exe"] }), draft())).toBe(true);
     expect(sameDraft(draft({ useDefaults: true, custom: ["a"] }), draft({ useDefaults: true }))).toBe(true);
     expect(sameDraft(draft({ custom: ["exe"] }), draft())).toBe(false);
-    expect(toUpdate(draft({ custom: ["js", "exe"] }), 4).extensions).toEqual(["exe", "js"]);
-    expect(toUpdate(draft({ useDefaults: true }), 4).extensions).toEqual([]);
+    expect(toUpdate(draft({ custom: ["js", "exe"] }), 4, "s1").extensions).toEqual(["exe", "js"]);
+    expect(toUpdate(draft({ useDefaults: true }), 4, "s1").extensions).toEqual([]);
     expect(toDraft(policy({ extensions: ["js", "exe"] })).custom).toEqual(["exe", "js"]);
   });
 });
