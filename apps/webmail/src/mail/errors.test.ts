@@ -86,6 +86,20 @@ describe("sendErrorText", () => {
     expect(text(refused("type", ["a\u200Db.exe"]))).toContain(q("a\u200Db.exe"));
   });
 
+  it("says a name with nothing visible has no name, whatever is invisible in it (review D5)", () => {
+    for (const blank of ["\u0001", "\u3164", "\u115F", "\u1160", "\uFFA0", "\u2800", "\u034F", "\u20DD", "\u3000", "\u2028"]) {
+      expect(text(refused("type", [blank]))).toContain("an attachment without a name is a type of file");
+    }
+    // A real name with joiners and combining marks stays as it is.
+    expect(text(refused("type", ["\u0915\u094D\u200D\u0937.exe"]))).toContain(q("\u0915\u094D\u200D\u0937.exe"));
+  });
+
+  it("names the outermost attachment without a name with its article, three levels down (review guard)", () => {
+    const said = text(refused("type", ["", "b.zip", "run.js"]));
+    expect(said).toContain(`${q("run.js")}, inside ${q("b.zip")}, inside an attachment without a name`);
+    expect(said).toContain("Remove the attachment without a name and send again.");
+  });
+
   it("names the attachment to remove with the article it needs when it has no name", () => {
     expect(text(refused("type", ["", "run.js"]))).toContain("Remove the attachment without a name and send again.");
   });
@@ -111,8 +125,14 @@ describe("sendErrorText", () => {
 
   it("without the data, says an attachment was refused when the description is the server's, and otherwise what it said before", () => {
     const plain = (description?: string) => text({ type: "forbiddenToSend", ...(description === undefined ? {} : { description }) });
-    for (const description of ["attachment type not allowed: run.exe", "5.7.1 password-protected archive not allowed: a.zip", "attachment could not be checked: the message"]) {
+    for (const description of ["attachment type not allowed: run.exe", "5.7.1 password-protected archive not allowed: a.zip", "attachment could not be checked: a.zip"]) {
       expect(plain(description)).toMatch(/^The message was not sent because of one of its attachments/);
+    }
+    // The message itself could not be checked: not told to remove an attachment (review suspicion).
+    for (const description of ["attachment could not be checked: the message", "5.7.1 attachment could not be checked: the message"]) {
+      expect(plain(description)).toBe(
+        "The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.",
+      );
     }
     expect(plain("This account may not send")).toBe("Your account is not allowed to send mail. Contact your administrator.");
     // Data with a reason this client doesn't know (review 7): still about an attachment.

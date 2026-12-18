@@ -54,7 +54,17 @@ export function attachmentRefusal(error: SetError): AttachmentRefusal | null {
 const REFUSAL_TEXT = /^(?:5\.7\.1\s+)?(?:attachment type not allowed|password-protected archive not allowed|attachment could not be checked):/;
 
 /** A refusal for an attachment without the data that names it (an older server). */
+/** The message itself could not be read through: no one attachment to remove. */
+const MESSAGE_UNCHECKED = msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`;
+// The server's whole text for that case (docs/attachments.md section 3), compared as it is, never parsed.
+const MESSAGE_UNCHECKED_TEXT = /^(?:5\.7\.1\s+)?attachment could not be checked: the message$/;
 const GENERIC_REFUSAL = msg`The message was not sent because of one of its attachments: a type of file that isn't allowed, a password-protected archive, or a file that couldn't be checked. Remove the attachment and send again.`;
+
+/**
+ * What can't be seen in a name: controls, format characters (U+200B, U+FEFF…), separators, combining
+ * marks, and the fillers that render blank (Hangul U+3164, U+115F, U+1160, U+FFA0, Braille U+2800).
+ */
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Z}\p{Mn}\p{Me}\u3164\u115F\u1160\uFFA0\u2800]/gu;
 
 /** Embeddings and overrides, isolates, and the directional marks (LRM, RLM, ALM). */
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
@@ -63,17 +73,15 @@ const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
 export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
   const { path } = refusal;
   if (path.length === 0) {
-    return refusal.reason === "unchecked"
-      ? i18n._(msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`)
-      : i18n._(GENERIC_REFUSAL);
+    return refusal.reason === "unchecked" ? i18n._(MESSAGE_UNCHECKED) : i18n._(GENERIC_REFUSAL);
   }
   // Each name in its own direction (U+2068 … U+2069), without the direction controls it may carry: an override
   // or a stray isolate end in a name can't reorder the sentence or leave the isolate. A name left empty or blank
   // is said as having no name.
   const named = (name: string, unnamed: string) => {
     const clean = name.replace(BIDI_CONTROLS, "");
-    // Nothing visible left (white space, or format characters such as U+200B or U+FEFF): no name.
-    if (clean.replace(/[\p{Cf}\s]/gu, "") === "") return unnamed;
+    // Nothing visible left: no name (the name itself, joiners included, is kept as it is).
+    if (clean.replace(INVISIBLE, "") === "") return unnamed;
     const isolated = `\u2068${clean}\u2069`;
     return i18n._(msg`"${isolated}"`);
   };
@@ -130,8 +138,13 @@ export function sendErrorText(error: SetError, i18n: I18n): string {
 
 /** Translated text for a refused submission (`EmailSubmission/set`) or draft (`Email/set`). */
 export function sendErrorMessage(error: SetError): MessageDescriptor {
-  // Without the data, a description the server writes for attachments still gets the right words.
-  if (error.type === "forbiddenToSend" && typeof error.description === "string" && REFUSAL_TEXT.test(error.description.trim())) return GENERIC_REFUSAL;
+  // Without the data, a description the server writes for attachments still gets the right words; the
+  // message itself unchecked is told not to remove an attachment.
+  if (error.type === "forbiddenToSend" && typeof error.description === "string") {
+    const description = error.description.trim();
+    if (MESSAGE_UNCHECKED_TEXT.test(description)) return MESSAGE_UNCHECKED;
+    if (REFUSAL_TEXT.test(description)) return GENERIC_REFUSAL;
+  }
   switch (error.type) {
     case "forbiddenFrom":
       return msg`You are not allowed to send from this address. Choose another one in From.`;
