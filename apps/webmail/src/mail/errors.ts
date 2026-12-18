@@ -53,11 +53,11 @@ export function attachmentRefusal(error: SetError): AttachmentRefusal | null {
 // The server's texts (docs/attachments.md section 3): only recognised, never parsed for names.
 const REFUSAL_TEXT = /^(?:5\.7\.1\s+)?(?:attachment type not allowed|password-protected archive not allowed|attachment could not be checked):/;
 
-/** A refusal for an attachment without the data that names it (an older server). */
 /** The message itself could not be read through: no one attachment to remove. */
 const MESSAGE_UNCHECKED = msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`;
 // The server's whole text for that case (docs/attachments.md section 3), compared as it is, never parsed.
 const MESSAGE_UNCHECKED_TEXT = /^(?:5\.7\.1\s+)?attachment could not be checked: the message$/;
+/** A refusal for an attachment without the data that names it (an older server). */
 const GENERIC_REFUSAL = msg`The message was not sent because of one of its attachments: a type of file that isn't allowed, a password-protected archive, or a file that couldn't be checked. Remove the attachment and send again.`;
 
 /**
