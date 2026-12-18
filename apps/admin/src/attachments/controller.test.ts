@@ -1,7 +1,7 @@
 import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
-import { AttachmentsController, isDirty, randomSaveId, REQUEST_MS, type Clock } from "./controller.ts";
+import { AttachmentsController, isDirty, isFrozen, outcomeView, randomSaveId, REQUEST_MS, type Clock } from "./controller.ts";
 
 /** One case per rule and per defect found, next to the model test. */
 
@@ -126,7 +126,8 @@ describe("attachments controller", () => {
     expect(await outcome).toBe("conflict");
     // Not a conflict yet: the edits stay in the form, frozen, until the read decides.
     expect(state().conflict).toBeNull();
-    expect(state().checking?.mine.custom).toEqual(["exe", "js", "lnk"]);
+    expect(isFrozen(state())).toBe(true);
+    expect(state().attempts.at(-1)).toMatchObject({ outcome: "conflict", decided: false });
     expect(state().draft?.custom).toEqual(["exe", "js", "lnk"]);
     controller.setEnabled(false);
     expect(state().draft?.enabled).toBe(true);
@@ -188,7 +189,7 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     expire();
     expect(await outcome).toBe("failed");
-    expect(state().saveFailure?.form).toBe(true);
+    expect(outcomeView(state()).kind).toBe("checking");
     expect(calls[2]!.kind).toBe("get");
     // Another administrator saved the same: the draft is what is saved, but this save is not confirmed.
     calls[2]!.resolve(policy("example.org", 4, { enabled: false, saveId: "other" }));
@@ -272,7 +273,7 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     calls[1]!.reject(new ProblemError(422, { code: "request.invalid", errors: [{ field: "extensions[2]", code: "extension.invalid" }] } as ProblemDocument));
     expect(await outcome).toBe("invalid");
-    expect(state().saveFailure).toMatchObject({ list: { code: "extension.invalid", extension: "iso" }, form: false });
+    expect(outcomeView(state())).toMatchObject({ kind: "refused", invalid: { list: { code: "extension.invalid", extension: "iso" }, form: false } });
   });
 
   it("refuses more than 500 extensions without a request", async () => {
@@ -282,7 +283,7 @@ describe("attachments controller", () => {
     controller.add(Array.from({ length: 501 - DEFAULTS.length }, (_, index) => `x${index}`));
     expect(state().draft?.custom).toHaveLength(501);
     expect(await controller.save()).toBe("invalid");
-    expect(state().saveFailure?.list?.code).toBe("value.range");
+    expect(outcomeView(state()).kind).toBe("tooMany");
     expect(calls).toHaveLength(1);
   });
 
@@ -319,10 +320,10 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     calls[1]!.reject(new ProblemError(500, { code: "server.error" }));
     await outcome;
-    expect(state().saveFailure).not.toBeNull();
+    expect(outcomeView(state()).kind).toBe("checking");
     calls[2]!.resolve(policy("example.org", 4, { enabled: false }));
     await flush();
-    expect(state().saveFailure).toBeNull();
+    expect(outcomeView(state()).kind).toBe("none");
   });
 
   it("clears a failed read once a save answers", async () => {
@@ -344,7 +345,7 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     calls[1]!.reject(new ProblemError(422, { code: "request.invalid" }));
     expect(await outcome).toBe("invalid");
-    expect(state().saveFailure).toMatchObject({ list: null, form: true });
+    expect(outcomeView(state())).toMatchObject({ kind: "refused", invalid: { list: null, form: true } });
   });
 
   it("sends exactly 500 extensions", async () => {
@@ -362,7 +363,7 @@ describe("attachments controller", () => {
     const first = controller.save();
     calls[1]!.reject(new ProblemError(500, { code: "server.error" }));
     expect(await first).toBe("failed");
-    expect(state().saveFailure?.unknown).toBe(true);
+    expect(state().attempts.at(-1)?.outcome).toBe("unknown");
     calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
     await flush();
     expect(state().loadError).not.toBeNull();
@@ -374,7 +375,8 @@ describe("attachments controller", () => {
     const before = state().confirmed;
     calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: calls[1]!.body!.saveId }));
     await flush();
-    expect(state()).toMatchObject({ conflict: null, checking: null, saveFailure: null, loadError: null, confirmed: before + 1 });
+    expect(state()).toMatchObject({ conflict: null, loadError: null, confirmed: before + 1 });
+    expect(outcomeView(state()).kind).toBe("none");
     expect(isDirty(state())).toBe(false);
   });
 
@@ -384,7 +386,8 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     calls[1]!.reject(new ProblemError(409, { code: "domain.not_empty" }));
     expect(await outcome).toBe("failed");
-    expect(state()).toMatchObject({ checking: null, conflict: null, saveFailure: { form: true, unknown: false } });
+    expect(state().conflict).toBeNull();
+    expect(outcomeView(state())).toMatchObject({ kind: "refused" });
     expect(calls).toHaveLength(2);
   });
 
@@ -401,15 +404,18 @@ describe("attachments controller", () => {
     const outcome = controller.save();
     calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
     await outcome;
-    expect(state().saveFailure?.unknown).toBe(true);
+    expect(state().attempts.at(-1)?.outcome).toBe("unknown");
     calls[2]!.resolve(policy("example.org", 3));
     await flush();
-    expect(state().saveFailure).toMatchObject({ unknown: true, form: true });
+    // Still unknown, and no read on its way: "may have been saved, couldn't confirm", with Check again.
+    expect(state().attempts.at(-1)?.outcome).toBe("unknown");
+    expect(outcomeView(state()).kind).toBe("unconfirmed");
     // It lands after all: a later read names it.
     controller.refresh();
     calls[3]!.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
     await flush();
-    expect(state()).toMatchObject({ confirmed: 1, saveFailure: null });
+    expect(state().confirmed).toBe(1);
+    expect(outcomeView(state()).kind).toBe("none");
   });
 
   it("says a lost save was not saved once a read shows another save past its revision", async () => {
@@ -420,7 +426,7 @@ describe("attachments controller", () => {
     await outcome;
     calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: "other" }));
     await flush();
-    expect(state().saveFailure).toMatchObject({ unknown: false, form: true });
+    expect(outcomeView(state())).toEqual({ kind: "notStored", by: "other" });
     expect(state().confirmed).toBe(0);
   });
 
@@ -453,10 +459,13 @@ describe("attachments controller", () => {
     void controller.save();
     calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
     await flush();
-    expect(state().checking).not.toBeNull();
+    expect(isFrozen(state())).toBe(true);
     calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
     await flush();
-    expect(state()).toMatchObject({ checking: null, conflict: null });
+    expect(isFrozen(state())).toBe(false);
+    expect(state().conflict).toBeNull();
+    // Not stored, and nothing to tell what is stored now (review A).
+    expect(outcomeView(state()).kind).toBe("notStoredUnchecked");
     expect(state().loadError).not.toBeNull();
     // The edits are there, editable, on their old base; the next save is checked again.
     controller.setBlockEncrypted(true);
@@ -476,7 +485,8 @@ describe("attachments controller", () => {
     controller.setEnabled(false);
     calls[2]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: calls[1]!.body!.saveId }));
     await flush();
-    expect(state()).toMatchObject({ confirmed: 1, conflict: null, checking: null, saveFailure: null });
+    // D1 is in, but the form holds D2: no "saved" yet (rule 11).
+    expect(state()).toMatchObject({ confirmed: 0, conflict: null });
     expect(state().base?.revision).toBe(4);
     expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
     // Saving D2 goes on from r4: no 409, no "another administrator".
@@ -484,7 +494,7 @@ describe("attachments controller", () => {
     expect(calls[3]!.body).toMatchObject({ enabled: false, blockEncrypted: true, expectedRevision: 4 });
     calls[3]!.resolve(policy("example.org", 5, { enabled: false, blockEncrypted: true }));
     expect(await second).toBe("saved");
-    expect(state().confirmed).toBe(2);
+    expect(state().confirmed).toBe(1);
   });
 
   it("confirms an earlier lost save and still says the later one was not saved (model seed 95)", async () => {
@@ -508,7 +518,7 @@ describe("attachments controller", () => {
     expect(state().confirmed).toBe(0);
     expect(state().base?.revision).toBe(4);
     expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
-    expect(state().saveFailure).toMatchObject({ form: true, unknown: false });
+    expect(outcomeView(state())).toEqual({ kind: "notStored", by: "mine" });
   });
 
   it("says the latest save was not stored when the read after its 409 shows an earlier lost save (review class E)", async () => {
@@ -532,7 +542,9 @@ describe("attachments controller", () => {
     expect(state().conflict).toBeNull();
     expect(state().base?.revision).toBe(4);
     expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
-    expect(state().saveFailure).toMatchObject({ form: true, unknown: false, notStored: true, saveId: calls[3]!.body!.saveId });
+    expect(state().attempts.at(-1)).toMatchObject({ saveId: calls[3]!.body!.saveId, outcome: "conflict", decided: true });
+    // Said as an earlier save of this admin, not another administrator (review E).
+    expect(outcomeView(state())).toEqual({ kind: "notStored", by: "mine" });
     void controller.save();
     expect(calls[5]!.body?.expectedRevision).toBe(4);
   });
@@ -551,6 +563,51 @@ describe("attachments controller", () => {
     read.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
     await flush();
     expect(state().confirmed).toBe(0);
+  });
+
+  it("still says the 409 save is not stored after its deciding read fails, and decides on the next read (review A)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[2]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    expect(outcomeView(state()).kind).toBe("notStoredUnchecked");
+    // Check again: another administrator saved r4. A conflict, with the edits offered.
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: "other" }));
+    await flush();
+    expect(state().conflict?.mine).toMatchObject({ enabled: false });
+    expect(state().draft).toMatchObject({ enabled: true, blockEncrypted: true });
+  });
+
+  it("says a lost save may have been saved, with Check again, once no read is on its way (review B)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    expect(outcomeView(state()).kind).toBe("checking");
+    calls[2]!.reject(new ProblemError(503, { code: "server.error" }));
+    await flush();
+    // The failed read changes no outcome: still unknown, said as such.
+    expect(state().attempts.at(-1)?.outcome).toBe("unknown");
+    expect(outcomeView(state()).kind).toBe("unconfirmed");
+    controller.refresh();
+    expect(outcomeView(state()).kind).toBe("checking");
+  });
+
+  it("settles a lost save when a read shows the domain created again, at revision 0 (review D)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 0));
+    await flush();
+    expect(state().attempts.at(-1)?.outcome).toBe("neverLanded");
+    expect(outcomeView(state())).toEqual({ kind: "notStored", by: "other" });
   });
 
   it("confirms nothing when a read equals edits that were never sent (review L4)", async () => {

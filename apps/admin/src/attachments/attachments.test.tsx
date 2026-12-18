@@ -20,9 +20,20 @@ function sent(fetchMock: ReturnType<typeof renderApp>["fetchMock"], method: stri
     .map(([, init]) => (init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined));
 }
 
+/** The page's main region: queries look inside it, not over the whole screen (CI runners are slow). */
+async function main(): Promise<ReturnType<typeof within>> {
+  return within(await waitFor(() => document.querySelector<HTMLElement>("main") ?? Promise.reject(new Error("no main region"))));
+}
+
+/** The "Blocked attachments" section, without waiting for its form. */
+async function sectionOf(name = "Blocked attachments"): Promise<HTMLElement> {
+  const heading = (await (await main()).findByRole("heading", { name, level: 2 })) as HTMLElement;
+  return heading.closest("section") as HTMLElement;
+}
+
 /** The "Blocked attachments" card, once its form is there. */
 async function card(): Promise<ReturnType<typeof within>> {
-  const section = (await screen.findByRole("heading", { name: "Blocked attachments", level: 2 })).closest<HTMLElement>("section")!;
+  const section = await sectionOf();
   // By its label, not by role: role queries over a page of chips are slow on CI.
   await within(section).findByLabelText(/^Blocked attachments of /, undefined, { timeout: 5000 });
   return within(section);
@@ -294,7 +305,7 @@ describe("blocked attachments", () => {
     expect(await screen.findByRole("heading", { name: "Sign in to the admin console" })).toBeInTheDocument();
   });
 
-  it("says a failed save may have been saved, and shows a failed read after it with a retry", async () => {
+  it("says a failed save may have been saved and, once the read fails too, offers Check again (review B)", async () => {
     let failed = false;
     const { user } = renderApp({
       signedInAs: ADMIN,
@@ -311,14 +322,10 @@ describe("blocked attachments", () => {
     const section = await card();
     await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await user.click(saveOf(section));
-    expect(
-      await section.findByText(
-        "The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again.",
-      ),
-    ).toBeInTheDocument();
-    // The read after it failed: said, with a retry, and the form stays.
-    expect(await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.")).toBeInTheDocument();
-    expect(section.getByText("Try again").closest("button")).toBeEnabled();
+    // No read on its way any more: "may have been saved, couldn't confirm", with Check again; the form stays.
+    expect(await section.findByText("Your changes may have been saved, but we couldn't confirm it.")).toBeInTheDocument();
+    expect(section.getByText("Check again").closest("button")).toHaveAttribute("aria-disabled", "false");
+    expect(section.queryByText(/press Try again|checking what is stored/)).not.toBeInTheDocument();
     await waitFor(() => expect(saveOf(section)).toHaveAttribute(...usable(true)));
     expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
   });
@@ -361,7 +368,7 @@ describe("blocked attachments", () => {
     try {
       await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
       await user.click(saveOf(section));
-      await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.");
+      await section.findByText("Your changes may have been saved, but we couldn't confirm it.");
       // Save again: the revision moved with the first save, so this gets a 409.
       await user.click(saveOf(section));
       expect(await section.findByText("Checking what is saved…")).toBeInTheDocument();
@@ -385,7 +392,7 @@ describe("blocked attachments", () => {
       path: "/domains/example.org",
       intercept: (url, init) => ((init.method ?? "GET") === "GET" && url.endsWith("/attachments") ? (new Promise<Response>(() => {}) as unknown as Response) : null),
     });
-    const section = within((await screen.findByRole("heading", { name: "Blocked attachments", level: 2 })).closest<HTMLElement>("section")!);
+    const section = within(await sectionOf());
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
@@ -411,7 +418,7 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     // The card unmounts: its save is cancelled, and a late answer is no "saved".
     act(() => navigate({ page: "domains" }));
-    await screen.findByRole("heading", { name: "Domains", level: 1 });
+    await (await main()).findByRole("heading", { name: "Domains", level: 1 });
     // The request is cancelled, not left to run.
     expect(signal!.aborted).toBe(true);
     answer(new Response(JSON.stringify({ domain: "example.org" }), { status: 200, headers: { "Content-Type": "application/json" } }));
@@ -424,7 +431,7 @@ describe("blocked attachments", () => {
     const section = await card();
     await user.type(section.getByLabelText("Add types"), "iso");
     act(() => navigate({ page: "domain", name: "example.org" }));
-    await screen.findByRole("heading", { name: "example.org", level: 1 });
+    await (await main()).findByRole("heading", { name: "example.org", level: 1 });
     const next = await card();
     await waitFor(() => expect(next.getByLabelText("The default list", { selector: "input" })).toBeChecked());
     await user.click(next.getByLabelText("A custom list"));
@@ -439,7 +446,7 @@ describe("blocked attachments", () => {
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
     await user.click(screen.getByLabelText(/Language/));
     await user.click(await screen.findByRole("menuitem", { name: "Español" }));
-    await screen.findByRole("heading", { name: "Adjuntos bloqueados", level: 2 });
+    await sectionOf("Adjuntos bloqueados");
     expect(screen.queryByText("Se guardaron los tipos de adjuntos bloqueados de example.org.")).not.toBeInTheDocument();
   });
 
@@ -467,14 +474,18 @@ describe("blocked attachments", () => {
     const section = await card();
     await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await user.click(saveOf(section));
-    await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.");
+    await section.findByText("Your changes may have been saved, but we couldn't confirm it.");
+    // Past the moment the failed read would be announced, so its alert would show if it were allowed to.
+    await new Promise((resolve) => setTimeout(resolve, 150));
     await user.click(saveOf(section));
     expect(await section.findByText("Saving…")).toBeInTheDocument();
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     expect(saveOf(section)).toHaveFocus();
     expect(section.getByLabelText("Block dangerous attachment types")).toBeDisabled();
     // aria-disabled, not disabled: it keeps focus, like Save.
-    expect(section.getByText("Try again").closest("button")).toHaveAttribute("aria-disabled", "true");
+    // Nothing else to start meanwhile: no retry is offered while the save waits.
+    expect(section.queryByText("Try again")).not.toBeInTheDocument();
+    expect(section.queryByText("Check again")).not.toBeInTheDocument();
   });
 
   it("does nothing when the unusable Save is clicked during a conflict, even with typed text", async () => {
@@ -526,7 +537,7 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     await screen.findByText("Blocked attachment types of example.org saved.");
     act(() => navigate({ page: "domain", name: "acme.example" }));
-    await screen.findByRole("heading", { name: "acme.example", level: 1 });
+    await (await main()).findByRole("heading", { name: "acme.example", level: 1 });
     await card();
     expect(screen.queryByText("Blocked attachment types of acme.example saved.")).not.toBeInTheDocument();
   });
@@ -558,7 +569,7 @@ describe("blocked attachments", () => {
       path: "/domains/example.org",
       intercept: (url, init) => ((init.method ?? "GET") === "GET" && url.endsWith("/attachments") ? problem(503, "server.error") : null),
     });
-    const section = within((await screen.findByRole("heading", { name: "Blocked attachments", level: 2 })).closest<HTMLElement>("section")!);
+    const section = within(await sectionOf());
     const message = "The server had a problem. Try again later.";
     await section.findByText(message);
     const region = section.getByText(message).closest("[role=alert]") as HTMLElement;
@@ -578,6 +589,122 @@ describe("blocked attachments", () => {
     }
   });
 
+  it("says a 409 explained by this admin's own earlier save was not stored, without blaming another administrator (review E)", async () => {
+    let server: MockAdminServer | null = null;
+    let first = true;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        const method = init.method ?? "GET";
+        if (method === "PUT" && first) {
+          // Stored, but answered 500; the read after it fails.
+          first = false;
+          server!.attachments.handle("PUT", "example.org", JSON.parse(String(init.body)) as Record<string, unknown>);
+          return problem(500, "server.error");
+        }
+        if (method === "GET" && !first && fails > 0) {
+          fails -= 1;
+          return problem(503, "server.error");
+        }
+        return null;
+      },
+    });
+    let fails = 1;
+    server = rendered.server;
+    const { user } = rendered;
+    const section = await card();
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
+    await section.findByText("Your changes may have been saved, but we couldn't confirm it.");
+    // More edits, saved against the old revision: 409, and the read shows the first save.
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    await user.click(saveOf(section));
+    const said = await section.findByText("What is stored now is an earlier save of yours, without these changes. Save them again.");
+    expect(said.textContent).not.toMatch(/another administrator/);
+    expect(section.queryByText("Another administrator changed these settings")).not.toBeInTheDocument();
+    expect(section.getByLabelText("Block dangerous attachment types")).not.toBeChecked();
+    expect(saveOf(section)).toHaveAttribute(...usable(true));
+  });
+
+  it("says a 409 whose deciding read failed is not stored, with Check again (review A)", async () => {
+    let step = 0;
+    const { user, server } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        const method = init.method ?? "GET";
+        // After the 409, the first read fails.
+        if (method === "GET" && step === 1) {
+          step = 2;
+          return problem(503, "server.error");
+        }
+        if (method === "PUT") step = 1;
+        return null;
+      },
+    });
+    const section = await card();
+    server.attachments.changeAs("example.org", { blockEncrypted: true });
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    await user.click(saveOf(section));
+    expect(
+      await section.findByText("Your changes were not saved: the settings changed while you were editing, and we couldn't check what is stored now."),
+    ).toBeInTheDocument();
+    // The form's own Check again, not the read failure's Try again beside it.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(section.queryByText("Try again")).not.toBeInTheDocument();
+    await user.click(section.getByText("Check again").closest("button")!);
+    // The next read decides: another administrator saved, so a conflict.
+    expect(await section.findByText("Another administrator changed these settings")).toBeInTheDocument();
+  });
+
+  it("shows a failed read with Try again once the form holds other edits than the unconfirmed save", async () => {
+    let failed = false;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          failed = true;
+          return problem(500, "server.error");
+        }
+        return failed ? problem(503, "server.error") : null;
+      },
+    });
+    const section = await card();
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
+    await section.findByText("Your changes may have been saved, but we couldn't confirm it.");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(section.queryByText("Try again")).not.toBeInTheDocument();
+    // Other edits: the save's text is about edits the form no longer holds; the failed read is said instead.
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    expect(section.queryByText("Your changes may have been saved, but we couldn't confirm it.")).not.toBeInTheDocument();
+    expect(await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.")).toBeInTheDocument();
+  });
+
+  it("keeps Try again focusable but unusable while its read waits", async () => {
+    let reads = 0;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if ((init.method ?? "GET") !== "GET" || !url.endsWith("/attachments")) return null;
+        reads += 1;
+        return reads === 1 ? problem(503, "server.error") : (new Promise<Response>(() => {}) as unknown as Response);
+      },
+    });
+    const section = within(await sectionOf());
+    const retry = (await section.findByText("Try again")).closest("button")!;
+    expect(retry).toHaveAttribute("aria-disabled", "false");
+    await user.click(retry);
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    expect(retry).toHaveFocus();
+  });
+
   it("lets a domain admin change their own domain", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: DOMAIN_ADMIN, path: "/domains/example.org" });
     const section = await card();
@@ -594,7 +721,7 @@ describe("blocked attachments", () => {
       path: "/domains/example.org",
       intercept: (url, init) => ((init.method ?? "GET") === "GET" && url.endsWith("/attachments") && fail ? problem(500, "server.error") : null),
     });
-    const section = (await screen.findByRole("heading", { name: "Blocked attachments", level: 2 })).closest<HTMLElement>("section")!;
+    const section = await sectionOf();
     const retry = await within(section).findByRole("button", { name: "Try again" });
     fail = false;
     await user.click(retry);

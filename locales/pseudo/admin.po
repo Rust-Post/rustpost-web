@@ -880,6 +880,7 @@ msgstr ""
 msgid "Changing the key is part of automatic certificates. An uploaded certificate brings its own key: upload one with the new key instead."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Check again"
 msgstr ""
@@ -4713,10 +4714,6 @@ msgstr ""
 msgid "The server didn't answer in time."
 msgstr ""
 
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server didn't answer, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
-msgstr ""
-
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
 msgstr ""
@@ -4731,10 +4728,6 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The server gets its certificate from the authority below and renews it by itself, well before it expires."
-msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -5582,6 +5575,10 @@ msgstr ""
 msgid "What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "What is stored now is an earlier save of yours, without these changes. Save them again."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr ""
@@ -5725,6 +5722,14 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Your changes are kept over the settings saved now. Review them, then save again."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes may have been saved, but we couldn't confirm it."
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes were not saved: the settings changed while you were editing, and we couldn't check what is stored now."
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx

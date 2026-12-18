@@ -880,6 +880,7 @@ msgstr "Certificados"
 msgid "Changing the key is part of automatic certificates. An uploaded certificate brings its own key: upload one with the new key instead."
 msgstr "Cambiar la clave forma parte de los certificados automáticos. Un certificado subido trae su propia clave: en su lugar, sube uno con la clave nueva."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Check again"
 msgstr "Comprobar de nuevo"
@@ -4713,10 +4714,6 @@ msgstr "El servidor no pudo leer el directorio de la autoridad. Comprueba la dir
 msgid "The server didn't answer in time."
 msgstr "El servidor no respondió a tiempo."
 
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server didn't answer, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
-msgstr "El servidor no respondió, así que puede que tus cambios se hayan guardado. El formulario está comprobando lo que está guardado; si falla, pulsa Reintentar."
-
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
 msgstr "El servidor no conoce esta lista de bloqueo."
@@ -4732,10 +4729,6 @@ msgstr "Al arrancar, el servidor obtiene un certificado gratuito para {hostname}
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The server gets its certificate from the authority below and renews it by itself, well before it expires."
 msgstr "El servidor obtiene su certificado de la autoridad de abajo y lo renueva por sí mismo, mucho antes de que caduque."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
-msgstr "El servidor tuvo un problema, así que puede que tus cambios se hayan guardado. El formulario está comprobando lo que está guardado; si falla, pulsa Reintentar."
 
 #: apps/admin/src/api/problems.ts
 msgid "The server had a problem. Try again later."
@@ -5582,6 +5575,10 @@ msgstr "Qué pasa con el correo entrante de este usuario. Solo el usuario puede 
 msgid "What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."
 msgstr "Lo guardado ahora no incluye tus cambios (puede que otro administrador haya guardado después que tú). Vuelve a guardarlos."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "What is stored now is an earlier save of yours, without these changes. Save them again."
+msgstr "Lo guardado ahora es una versión que guardaste antes, sin estos cambios. Vuelve a guardarlos."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr "Qué lista"
@@ -5726,6 +5723,14 @@ msgstr "Tus remitentes bloqueados incluyen {value}: su correo se rechaza."
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Your changes are kept over the settings saved now. Review them, then save again."
 msgstr "Tus cambios se conservan sobre los ajustes guardados ahora. Revísalos y vuelve a guardar."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes may have been saved, but we couldn't confirm it."
+msgstr "Puede que tus cambios se hayan guardado, pero no pudimos confirmarlo."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes were not saved: the settings changed while you were editing, and we couldn't check what is stored now."
+msgstr "Tus cambios no se guardaron: la configuración cambió mientras editabas y no pudimos comprobar lo que está guardado ahora."
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Your domains"

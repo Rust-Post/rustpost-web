@@ -1,7 +1,7 @@
 import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
-import { AttachmentsController, isDirty, REQUEST_MS, type AttachmentsState, type Clock, type SaveOutcome } from "./controller.ts";
+import { AttachmentsController, isDirty, isFrozen, outcomeView, REQUEST_MS, type AttachmentsState, type AttemptOutcome, type Clock, type OutcomeView, type SaveOutcome } from "./controller.ts";
 import { sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
 
 /**
@@ -168,45 +168,95 @@ async function runModel(seed: number, steps: number): Promise<void> {
   /** The step's kind, and whether a GET was sent during it. */
   let getSentThisStep = false;
   /**
-   * Rule 10, from the model's side: the saves sent for the open domain that got no
-   * definite answer the controller saw (lost, network, 5xx, time limit, cancel).
+   * Rules 10 and 11, from the model's side: the save attempts of the open domain, with what the
+   * controller could know of each, from ground truth (which save stored each revision) and the
+   * answers it saw.
    */
-  let unanswered: Flight[] = [];
-  /** The confirmation the step's delivery calls for, and why (rule 10). */
-  let confirmDue = 0;
-  /** A read this step showed a revision stored by one of this admin's unanswered saves (ground truth). */
+  interface Truth {
+    flight: Flight;
+    outcome: AttemptOutcome;
+    /** A 409 a read decided; with "mine", an earlier save of this page explained it. */
+    decided: boolean;
+  }
+  let ledger: Truth[] = [];
+  /** A read this step showed a revision stored by one of this page's saves (ground truth). */
   let oursDue = 0;
-  /** The latest save sent for the open domain: rule 11 is about what became of it. */
-  let latest: Flight | null = null;
-  let confirmWhy = "";
-  /** What a delivery to the controller means for rule 10. */
+  /** The read of this step decided the latest 409, while the form held its edits: how. */
+  let decision: "mine" | "conflict" | null = null;
+  /** The domains deleted and created again (their revision went back to 0). */
+  const recreated = new Set<string>();
+  const ourIds = () => new Set(ledger.map((truth) => truth.flight.id));
+  /** Ground truth: the save of this page that stored this revision, if any. */
+  const storedByUs = (target: string, revision: number) => {
+    const id = storedBy.get(`${target}:${revision}`);
+    return id !== undefined && ourIds().has(id) ? id : null;
+  };
+  /** What a policy read (or a save's own answer) tells of each unknown attempt (rule 10). */
+  const settleTruth = (value: AttachmentPolicy) => {
+    for (const truth of ledger) {
+      if (truth.outcome !== "unknown") continue;
+      if (storedBy.get(`${truth.flight.domain}:${value.revision}`) === truth.flight.id) truth.outcome = "stored";
+      else if (value.revision !== truth.flight.body!.expectedRevision) truth.outcome = "neverLanded";
+    }
+  };
+  /** What a delivery the controller saw means for the ledger. */
   const note = (flight: Flight, outcome: Outcome) => {
     if (flight.kind === "put") {
-      if (outcome.ok) unanswered = [];
-      else if (statusOf(outcome.error) !== 0 && statusOf(outcome.error) < 500) unanswered = unanswered.filter((other) => other !== flight);
+      const truth = ledger.find((entry) => entry.flight === flight);
+      if (!truth) return;
+      if (outcome.ok) {
+        truth.outcome = "stored";
+        settleTruth(outcome.value);
+      } else {
+        const status = statusOf(outcome.error);
+        truth.outcome = status === 409 ? "conflict" : status !== 0 && status < 500 ? "refused" : "unknown";
+      }
       return;
     }
     if (!outcome.ok) return;
     const value = outcome.value;
-    // Ground truth, from the server: the save that stored this revision, if one of this admin's.
-    const ours = storedBy.get(`${flight.domain}:${value.revision}`);
-    const stored = unanswered.find((other) => other.id === ours);
-    // Liveness: a revision this admin's unanswered save stored is confirmed by the first read that shows it,
-    // and "saved" is said when it holds exactly the latest save's edits (rule 11).
-    if (stored) {
+    const held = controller.getState().draft;
+    settleTruth(value);
+    const ours = storedByUs(flight.domain, value.revision) !== null;
+    if (ours) {
       oursDue += 1;
-      if (latest && sameDraft(draftOf(latest.body!), toDraft(value))) {
-        confirmDue += 1;
-        confirmWhy = `#${flight.id} shows r${value.revision}, stored by #${stored.id}, with the edits of the latest save #${latest.id}`;
-      } else reached.add("earlier lost save confirmed under a later save");
-      reached.add("lost save confirmed by a read");
-    } else if (unanswered.some((other) => sameDraft(draftOf(other.body!), toDraft(value)))) {
-      // ABA: another save with the content of a lost one, which must confirm nothing.
+      reached.add("read shows a save of this page");
+    } else if (ledger.some((truth) => sameDraft(draftOf(truth.flight.body!), toDraft(value)))) {
+      // ABA: another save with the content of one of this page's: only ids tell them apart.
       reached.add("another save with a lost save's content");
     }
-    // The read settles the save that stored it, and those that can never land past its revision (compare-and-set).
-    unanswered = unanswered.filter((other) => other !== stored && value.revision <= other.body!.expectedRevision);
+    const latest = ledger.at(-1);
+    if (latest && latest.outcome === "conflict" && !latest.decided) {
+      latest.decided = true;
+      if (held && sameDraft(held, draftOf(latest.flight.body!))) {
+        decision = ours ? "mine" : "conflict";
+        if (ours && sameDraft(toDraft(value), draftOf(latest.flight.body!))) latest.outcome = "stored";
+      }
+    }
   };
+  /** What the form must say (rule 11), computed from the ledger, the network and ground truth. */
+  const expectedView = (state: AttachmentsState): string => {
+    if (state.saving) return "saving";
+    const latest = ledger.at(-1);
+    if (!latest || !state.draft || !sameDraft(state.draft, draftOf(latest.flight.body!))) return "none";
+    const reading = flights.some((flight) => flight.kind === "get" && live(flight));
+    const dirty = isDirty(state);
+    const by = state.saved && storedByUs(domain, state.saved.revision) !== null ? "mine" : "other";
+    switch (latest.outcome) {
+      case "unknown":
+        return reading ? "checking" : "unconfirmed";
+      case "refused":
+        return "refused";
+      case "neverLanded":
+        return dirty ? `notStored:${by}` : "none";
+      case "conflict":
+        if (!latest.decided) return reading ? "checking" : "notStoredUnchecked";
+        return state.conflict || !dirty ? "none" : `notStored:${by}`;
+      default:
+        return "none";
+    }
+  };
+  const viewOf = (view: OutcomeView) => (view.kind === "notStored" ? `notStored:${view.by}` : view.kind);
   /** Every save asked for, and its request: it must answer once the request ends (rule 7). */
   const saves: { flight: Flight | null; answered: boolean }[] = [];
   /** The requests on their way when the step began. */
@@ -232,7 +282,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       // Rule 10: every attempt has its own save id, in the form the contract allows.
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(body!.saveId) || flights.some((other) => other.body?.saveId === body!.saveId)) fail("rule 10", `save id ${body!.saveId} reused or malformed`);
       // Rule 4: not while the edits of a conflict wait to be reapplied or discarded, or a 409 is checked.
-      if (state.conflict || state.checking) fail("rule 4", "a save while a conflict is open or checked");
+      if (state.conflict || isFrozen(state)) fail("rule 4", "a save while a conflict is open or a 409 is checked");
       // Rule 3: the revision the draft was made from, and the draft shown.
       if (!state.base || body!.expectedRevision !== state.base.revision) {
         fail("rule 3", `expectedRevision ${body!.expectedRevision}, base ${state.base?.revision}`);
@@ -260,10 +310,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         reject,
       };
       flights.push(flight);
-      if (kind === "put") {
-        unanswered.push(flight);
-        latest = flight;
-      }
+      if (kind === "put") ledger.push({ flight, outcome: "pending", decided: false });
       trace.push(`  -> #${flight.id} ${kind} ${target}${body ? ` ${JSON.stringify(body)}` : ""} fault=${flight.fault}`);
       // Like fetch: an abort rejects at once, but the request may still reach the server.
       signal.addEventListener("abort", () => {
@@ -329,7 +376,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (state.domain !== domain) fail("rule 1", `state is about ${state.domain}, ${domain} is open`);
     if (state.conflict && state.conflict.from.domain !== domain) fail("rule 1", `a conflict about ${state.conflict.from.domain}`);
     // Rule 7: a request the page cancelled is no failure to report.
-    const reported = state.saveFailure?.error ?? state.loadError;
+    const reported = state.attempts.at(-1)?.error ?? state.loadError;
     if (reported instanceof DOMException && reported.name === "AbortError") fail("rule 7", "a cancelled request was reported as a failure");
     for (const [name, policy] of [["saved", state.saved], ["base", state.base]] as const) {
       if (!policy) continue;
@@ -340,22 +387,19 @@ async function runModel(seed: number, steps: number): Promise<void> {
         fail("rule 3", `${name} r${policy.revision} is not what the server had`);
       }
     }
-    // Rule 4: a 409 being checked keeps exactly its edits in the form, and is no conflict yet.
-    if (state.checking) {
-      if (state.checking.from.domain !== domain) fail("rule 1", "a 409 checked for another domain");
-      if (!exactDraft(state.draft, state.checking.mine)) fail("rule 4", "the form does not show the edits a 409 is checked for");
-      if (state.conflict) fail("rule 4", "a conflict and a 409 being checked at once");
-    }
+    // Rule 4: a 409 being checked is no conflict yet.
+    if (isFrozen(state) && state.conflict) fail("rule 4", "a conflict and a 409 being checked at once");
+    // Rule 11: what the form says, from ground truth.
+    const said = viewOf(outcomeView(state));
+    const due = expectedView(state);
+    if (said !== due) fail("rule 11", `the form says ${said}, the facts call for ${due}`);
+    else reached.add(`says ${said}`);
     // Rule 9: without unsaved edits, the form shows the latest policy read.
     if (state.draft && state.saved && !isDirty(state)) {
       if (!sameDraft(state.draft, toDraft(state.saved)) || state.base?.revision !== state.saved.revision) {
         fail("rule 9", `a clean draft on r${state.base?.revision} while r${state.saved.revision} was read`);
       }
     }
-    // A save on its way shows no failure of an earlier one.
-    if (state.saving && state.saveFailure) fail("rule 6", "an earlier failure is shown while saving");
-    // Rule 6: a failure is shown only while the edits it was about are unsaved.
-    if (state.saveFailure && state.draft && !isDirty(state)) fail("rule 6", "a save failure shown without unsaved edits");
     // Rule 7: nothing waits for ever.
     const liveGets = flights.filter((flight) => flight.kind === "get" && live(flight)).length;
     const livePuts = flights.filter((flight) => flight.kind === "put" && live(flight)).length;
@@ -368,8 +412,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
   /** What a step that is not the user's may change (rules 2, 4, 5 and 6). */
   const worldStep = (before: AttachmentsState, after: AttachmentsState, delivered: Delivered | null, sameDomain: boolean) => {
     if (stopped || !sameDomain) return;
-    // Rule 5: never back in time.
-    if (before.saved && after.saved && after.saved.revision < before.saved.revision) {
+    // Rule 5: never back in time (a domain created again starts at 0 again).
+    if (before.saved && after.saved && after.saved.revision < before.saved.revision && !(after.saved.revision === 0 && recreated.has(domain))) {
       fail("rule 5", `saved went back from r${before.saved.revision} to r${after.saved.revision}`);
     }
     // Rule 2: the draft being saved stays as sent.
@@ -378,35 +422,20 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (isDirty(before)) {
       const kept =
         (after.draft !== null && sameDraft(after.draft, before.draft!)) ||
-        (after.conflict !== null && sameDraft(after.conflict.mine, before.draft!)) ||
-        (after.checking !== null && sameDraft(after.checking.mine, before.draft!));
+        (after.conflict !== null && sameDraft(after.conflict.mine, before.draft!));
       if (!kept) fail("rule 4", "unsaved edits were dropped");
       // Rule 3: base moves under unsaved edits only when the server has them: they are saved, a read
       // confirmed this page's own save (rule 10), or the read deciding a 409 moved them to the conflict.
-      if (!before.checking && oursDue === 0 && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
+      if (decision !== "conflict" && oursDue === 0 && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
         fail("rule 3", `base moved from r${before.base.revision} to r${after.base.revision} under unsaved edits`);
       }
     }
     // Rule 4: a conflict ends only by reapply or discard (user steps), whatever is read.
     if (before.conflict && after.conflict !== before.conflict) fail("rule 4", "a conflict changed or ended without the administrator");
-    if (before.checking) {
-      const mine = before.checking.mine;
-      const readFailed = delivered?.kind === "get" && !delivered.outcome.ok;
-      const kept =
-        (after.checking !== null && sameDraft(after.checking.mine, mine)) ||
-        (after.conflict !== null && sameDraft(after.conflict.mine, mine)) ||
-        // On top of this page's own lost save, confirmed by the read (rule 10), or unfrozen after a failed read.
-        ((oursDue > 0 || readFailed) && after.draft !== null && exactDraft(after.draft, mine));
-      if (!kept) fail("rule 4", "the edits of a 409 being checked were dropped");
-      if (readFailed) {
-        reached.add("read after a 409 failed");
-        if (after.checking || after.conflict || after.base !== before.base) fail("rule 4", "a failed read after a 409 did not unfreeze the edits on their old base");
-      }
-    }
-    // Rule 10: confirmed counts a save's own answer, or a read equal to a body sent without a definite answer, and nothing else.
-    const expected = (delivered?.kind === "put" && delivered.outcome.ok ? 1 : 0) + confirmDue;
-    if (after.confirmed - before.confirmed !== expected) {
-      fail("rule 10", `confirmed went from ${before.confirmed} to ${after.confirmed}, expected +${expected}${confirmWhy ? ` (${confirmWhy})` : ""}`);
+    // Rule 4: a failed read leaves the edits and their base as they were.
+    if (delivered?.kind === "get" && !delivered.outcome.ok) {
+      if (!exactDraft(after.draft, before.draft) || after.base !== before.base) fail("rule 4", "a failed read changed the edits or their base");
+      if (isFrozen(before)) reached.add("read after a 409 failed");
     }
     if (!delivered) return;
     const outcome = delivered.outcome;
@@ -421,63 +450,39 @@ async function runModel(seed: number, steps: number): Promise<void> {
       // Rule 6: a failure changes neither the policy nor the draft.
       if (after.saved !== before.saved) fail("rule 6", "a failed save changed the saved policy");
       if (!exactDraft(after.draft, before.draft)) fail("rule 6", "a failed save changed the draft");
-      // Rule 6: an unknown outcome is said as such.
-      if ((status === 0 || status >= 500) && !after.saveFailure?.unknown) fail("rule 6", "an unknown outcome is not said as unknown");
       // Rule 6: read again when the outcome is unknown, or after a 409.
       if ((status === 409 || status === 0 || status >= 500) && !getSentThisStep) fail("rule 6", `no read after ${explain(outcome.error)}`);
       // Rule 5: the read the save cancelled is sent again.
       if (delivered.cancelledRead && !getSentThisStep) fail("rule 5", "the read the save cancelled was not sent again");
-      // Rule 4: a 409 is checked before it is a conflict.
-      if (status === 409 && (!after.checking || !sameDraft(after.checking.mine, before.draft!) || after.conflict)) fail("rule 4", "a 409 was not checked first");
+      // Rule 4: a 409 is checked before it is a conflict, its edits frozen meanwhile.
+      if (status === 409 && (!isFrozen(after) || !exactDraft(after.draft, before.draft) || after.conflict)) fail("rule 4", "a 409 was not checked first");
       // Rule 8.
       if (status === 422) {
         const fields = ((outcome.error as ProblemError).problem as { errors: { field: string }[] }).errors;
         const listed = fields.some((field) => field.field.startsWith("extensions"));
         const other = fields.some((field) => !field.field.startsWith("extensions"));
-        if (listed !== Boolean(after.saveFailure?.list)) fail("rule 8", "a list error is not under the list");
-        if (other !== Boolean(after.saveFailure?.form)) fail("rule 8", "a form error is not said, or one is said that wasn't");
+        const view = outcomeView(after);
+        const invalid = view.kind === "refused" ? view.invalid : null;
+        if (listed !== Boolean(invalid?.list)) fail("rule 8", "a list error is not under the list");
+        if (other !== Boolean(invalid?.form)) fail("rule 8", "a form error is not said, or one is said that wasn't");
       }
     }
     if (delivered.kind === "get" && outcome.ok && after.saved === null) fail("rule 6", "a read's answer was not shown");
     // Rule 6: a successful read or save clears a read's failure.
     if (outcome.ok && after.loadError !== null) fail("rule 6", "a failed read is still shown after a successful answer");
-    if (delivered.kind === "get" && outcome.ok && before.checking) {
-      // Rule 4: the read decides the 409, by the save that stored what it shows, never by content.
-      const ours = oursDue > 0;
-      reached.add(ours ? "409 after this page's own lost save" : "409 that is a conflict");
-      // Rule 11: after its own earlier save explains the 409, the latest save is said to be not stored, unless that save holds its edits.
-      if (ours && !sameDraft(toDraft(outcome.value), before.checking.mine)) {
-        reached.add("409 explained by an earlier lost save, latest not stored");
-        const said = after.saveFailure;
-        if (!said || said.unknown || !said.notStored || said.saveId !== latest?.body?.saveId) fail("rule 11", "the latest save that got the 409 is not said to be not stored");
+    if (delivered.kind === "get" && outcome.ok && decision) {
+      // Rule 4: the read decides the 409 by the save that stored what it shows, never by content.
+      const latest = ledger.at(-1)!;
+      const edits = draftOf(latest.flight.body!);
+      reached.add(decision === "mine" ? "409 after this page's own lost save" : "409 that is a conflict");
+      if (decision === "conflict" && sameDraft(toDraft(outcome.value), edits)) reached.add("409 whose edits another save holds");
+      if (isFrozen(after)) fail("rule 4", "a read did not decide the 409");
+      if (decision === "mine" && (after.conflict || !after.draft || !sameDraft(after.draft, edits) || after.base?.revision !== outcome.value.revision)) {
+        fail("rule 10", "after this page's own save the edits are not on top of it");
       }
-      if (!ours && sameDraft(toDraft(outcome.value), before.checking.mine)) reached.add("409 whose edits another save holds");
-      if (after.checking) fail("rule 4", "a read did not decide the 409");
-      if (ours && after.conflict) fail("rule 4", "this page's own lost save shown as a conflict");
-      if (ours && !(after.draft && sameDraft(after.draft, before.checking.mine) && after.base?.revision === outcome.value.revision)) {
-        fail("rule 10", "after this page's own lost save the edits are not on top of it");
-      }
-      if (!ours && !(after.conflict && sameDraft(after.conflict.mine, before.checking.mine) && after.draft && sameDraft(after.draft, toDraft(outcome.value)))) {
+      if (decision === "conflict" && !(after.conflict && sameDraft(after.conflict.mine, edits) && after.draft && sameDraft(after.draft, toDraft(outcome.value)))) {
         fail("rule 4", "a 409 that is a conflict does not show the saved policy and offer the edits");
       }
-    }
-    if (delivered.kind === "get" && outcome.ok && before.saveFailure?.unknown && before.saveFailure.saveId) {
-      // Rule 6, from ground truth: the save landed, can never land (compare-and-set), or may still land.
-      const failed = flights.find((other) => other.body?.saveId === before.saveFailure!.saveId)!;
-      const body = failed.body!;
-      // Ground truth: the server's record of which save stored the revision read.
-      const landed = storedBy.get(`${failed.domain}:${outcome.value.revision}`) === failed.id;
-      const gone = !landed && outcome.value.revision > body.expectedRevision;
-      if (!landed && !gone) reached.add("outcome still unknown at its revision");
-      if (landed && after.saveFailure) fail("rule 6", "a failure is shown for a save the read shows landed");
-      if (gone && after.saveFailure && (after.saveFailure.unknown || !after.saveFailure.notStored)) {
-        fail("rule 11", "what is stored now doesn't have the edits, and the form doesn't say so");
-      }
-      if (!landed && !gone && after.saveFailure && !after.saveFailure.unknown) fail("rule 6", "said not saved while the save may still land");
-    }
-    // Rule 6: a read drops a failure only with the edits it was about, never while they are still unsaved.
-    if (delivered.kind === "get" && before.saveFailure && !after.saveFailure && after.draft && isDirty(after) && sameDraft(after.draft, before.draft!)) {
-      fail("rule 6", "a read dropped the failure of edits that are still unsaved");
     }
     if (delivered.kind === "get" && outcome.ok && after.saved?.revision === outcome.value.revision) {
       // Rule 6: a read showing the draft makes it the base (it confirms nothing by itself).
@@ -506,9 +511,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
   for (let step = 0; step < steps && violations.length === 0; step += 1) {
     const before = controller.getState();
     getSentThisStep = false;
-    confirmDue = 0;
     oursDue = 0;
-    confirmWhy = "";
+    decision = null;
+    const latestAtStart = ledger.at(-1) ?? null;
+    const latestOutcomeAtStart = latestAtStart?.outcome;
     liveAtStart = flights.filter(live);
     let kind: StepKind = "world";
     let delivered: Delivered | null = null;
@@ -530,11 +536,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
       } else {
         const next = random.chance(0.6) ? domain : random.pick(DOMAINS);
         sameDomain = sameDomain && next === domain;
-        // Another domain forgets the sends of this one (rule 10).
-        if (next !== domain) {
-          unanswered = [];
-          latest = null;
-        }
+        // Another domain starts a new ledger (rule 10).
+        if (next !== domain) ledger = [];
         if (next !== domain && before.saving) reached.add("domain changed while saving");
         domain = next;
         stopped = false;
@@ -563,6 +566,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (savingBefore) reached.add("second save while saving");
       if (before.conflict && before.draft) reached.add("save while a conflict is open");
       if (savingBefore && flights.length !== sentBefore) fail("rule 2", "a save while one waits sent a request");
+      // Rule 4: no save while a 409 waits for the read that decides it (checked here: the save clears loading first).
+      if (isFrozen(before) && flights.length !== sentBefore) fail("rule 4", "a save while a 409 is checked");
+      if (isFrozen(before)) reached.add("save while a 409 is checked");
     } else if (roll < 45) {
       kind = "user";
       const [name, action] = random.pick(userActions);
@@ -576,13 +582,23 @@ async function runModel(seed: number, steps: number): Promise<void> {
         if (before.conflict && name !== "discard" && name !== "reapply" && !(acted.conflict && sameDraft(acted.conflict.mine, before.conflict.mine))) {
           fail("rule 4", `${name} dropped the edits of a conflict`);
         }
-        if (before.checking && !(acted.checking && exactDraft(acted.draft, before.checking.mine))) fail("rule 4", `${name} changed a 409 being checked`);
-        if (before.checking) reached.add("edit while a 409 is checked");
+        if (isFrozen(before) && !exactDraft(acted.draft, before.draft)) fail("rule 4", `${name} changed a 409 being checked`);
+        if (isFrozen(before)) reached.add("edit while a 409 is checked");
       }
-      // A failure was about the edits it was sent with: a new edit clears it.
-      const edited = controller.getState();
-      if (!stopped && draft && edited.draft && !exactDraft(draft, edited.draft) && edited.saveFailure) fail("rule 6", `${name} kept the failure of other edits`);
       if (before.saving && !exactDraft(controller.getState().draft, draft)) fail("rule 2", `${name} changed the draft while saving`);
+    } else if (roll < 57 && roll >= 55) {
+      // The domain is deleted and created again: its revision goes back to 0 (review D).
+      const entry = random.pick(DOMAINS);
+      const fresh = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false };
+      const record = server.get(entry)!;
+      record.revision = 0;
+      record.stored = fresh;
+      record.saveId = null;
+      record.updatedAt = null;
+      record.history.set(0, fresh);
+      recreated.add(entry);
+      reached.add("domain created again");
+      trace.push(`${step}: ${entry} is deleted and created again (r0)`);
     } else if (roll < 55) {
       const entry = random.pick(DOMAINS);
       const extensions = sorted(POOL.filter(() => random.chance(0.4)));
@@ -615,7 +631,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
         } else if (sameTick < 3) {
           kind = "user";
           trace.push(`${step}: and save in the same tick`);
+          const frozen = isFrozen(controller.getState());
+          const sentBefore = flights.length;
           controller.save().catch((error: unknown) => fail("rule 7", `save threw ${String(error)}`));
+          if (frozen && flights.length !== sentBefore) fail("rule 4", "a save while a 409 is checked");
         } else if (sameTick < 5) {
           kind = "user";
           const [name, action] = random.pick(userActions);
@@ -663,8 +682,18 @@ async function runModel(seed: number, steps: number): Promise<void> {
     } else {
       continue;
     }
+    // A save the page cancelled (a stop, or the same domain opened again) may still land: unknown (rule 10).
+    for (const truth of ledger) if (truth.outcome === "pending" && truth.flight.signal.aborted && !live(truth.flight)) truth.outcome = "unknown";
     await flush();
     const after = controller.getState();
+    // Rule 11: "saved" once, when the latest attempt became stored while the form holds its edits; nothing else counts.
+    if (!stopped && sameDomain && before.domain === after.domain) {
+      const latest = ledger.at(-1) ?? null;
+      const due = latest && latest === latestAtStart && latestOutcomeAtStart !== "stored" && latest.outcome === "stored" && after.draft && sameDraft(after.draft, draftOf(latest.flight.body!)) ? 1 : 0;
+      const dueNew = latest && latest !== latestAtStart && latest.outcome === "stored" && after.draft && sameDraft(after.draft, draftOf(latest.flight.body!)) ? 1 : 0;
+      if (after.confirmed - before.confirmed !== due + dueNew) fail("rule 11", `confirmed went from ${before.confirmed} to ${after.confirmed}, expected +${due + dueNew}`);
+      if (due + dueNew > 0) reached.add(latest!.flight.kind === "put" && delivered?.kind === "get" ? "lost save confirmed by a read" : "saved");
+    }
     if (saveOutcome && savingBefore) {
       // A refusal answers at once; the model never waits for a save on its way.
       if (refusal !== "refused") fail("rule 2", `a save while one waits answered ${refusal ?? "nothing yet"}`);
@@ -715,10 +744,7 @@ describe("attachments controller: model", () => {
       "409 whose edits another save holds",
       "another save with a lost save's content",
       "read after a 409 failed",
-      "outcome still unknown at its revision",
       "409 after this page's own lost save",
-      "409 explained by an earlier lost save, latest not stored",
-      "earlier lost save confirmed under a later save",
       "lost save confirmed by a read",
       "409 that is a conflict",
       "edit while a 409 is checked",
@@ -735,6 +761,16 @@ describe("attachments controller: model", () => {
       "stopped while saving",
       "domain changed while saving",
       "second save while saving",
+      "says checking",
+      "save while a 409 is checked",
+      "says unconfirmed",
+      "says notStored:mine",
+      "says notStored:other",
+      "says notStoredUnchecked",
+      "says refused",
+      "says saving",
+      "domain created again",
+      "read shows a save of this page",
     ]) {
       expect(reached, event).toContain(event);
     }

@@ -25,15 +25,16 @@ import { Surface } from "../components/Surface.tsx";
 import { formatDateTime } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { useToast } from "../shell/toasts.tsx";
-import { NetworkError } from "@rustpost/jmap-client";
 import {
   AttachmentsController,
   isDirty,
+  isFrozen,
+  outcomeView,
   RequestTimeout,
   type AttachmentsIo,
   type AttachmentsState,
   type Conflict,
-  type SaveFailure,
+  type OutcomeView,
 } from "./controller.ts";
 import { changesOf, type Changes } from "./draft.ts";
 
@@ -117,29 +118,42 @@ function ConflictAlert({ conflict, onReapply, onDiscard }: { conflict: Conflict;
   );
 }
 
-function listError(failure: SaveFailure | null, i18nText: { invalid: (extension: string | null) => string; range: string; other: string }): string | null {
-  const list = failure?.list;
+/** The list's error, from a 422 or from too many extensions here (rule 8 of the controller). */
+function listError(view: OutcomeView, i18nText: { invalid: (extension: string | null) => string; range: string; other: string }): string | null {
+  if (view.kind === "tooMany") return i18nText.range;
+  const list = view.kind === "refused" ? view.invalid?.list : null;
   if (!list) return null;
   if (list.code === "extension.invalid") return i18nText.invalid(list.extension);
   if (list.code === "value.range") return i18nText.range;
   return i18nText.other;
 }
 
-/** What a failed save means for the administrator (rule 6 of the controller). */
-function useSaveFailureText(): (failure: SaveFailure) => string {
+/** What the form says about the latest save (rule 11 of the controller), and whether it offers Check again. */
+function useOutcomeText(): (view: OutcomeView) => { text: string; severity: "error" | "warning"; check: boolean } | null {
   const { t, i18n } = useLingui();
-  return (failure) => {
-    const { error } = failure;
-    const noAnswer = error instanceof RequestTimeout || error instanceof NetworkError;
-    // The read after it is sent at once; if it fails, its own message offers Try again.
-    if (failure.unknown) {
-      return noAnswer
-        ? t`The server didn't answer, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again.`
-        : t`The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again.`;
+  return (view) => {
+    switch (view.kind) {
+      case "unconfirmed":
+        return { text: t`Your changes may have been saved, but we couldn't confirm it.`, severity: "warning", check: true };
+      case "notStoredUnchecked":
+        return {
+          text: t`Your changes were not saved: the settings changed while you were editing, and we couldn't check what is stored now.`,
+          severity: "error",
+          check: true,
+        };
+      case "notStored":
+        return view.by === "mine"
+          ? { text: t`What is stored now is an earlier save of yours, without these changes. Save them again.`, severity: "error", check: false }
+          : {
+              text: t`What is stored now doesn't have your changes (another administrator may have saved after you). Save them again.`,
+              severity: "error",
+              check: false,
+            };
+      case "refused":
+        return view.invalid && !view.invalid.form ? null : { text: i18n._(problemMessage(view.error)), severity: "error", check: false };
+      default:
+        return null;
     }
-    // A read can't tell whether they never landed or landed and were replaced (rule 11).
-    if (failure.notStored) return t`What is stored now doesn't have your changes (another administrator may have saved after you). Save them again.`;
-    return i18n._(problemMessage(error));
   };
 }
 
@@ -163,14 +177,16 @@ function AttachmentsForm({
 }) {
   const { t } = useLingui();
   const { intl } = useLocale();
-  const saveFailureText = useSaveFailureText();
+  const outcomeText = useOutcomeText();
   const labelId = useId();
   const [text, setText] = useState("");
   const [typedError, setTypedError] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   /** After a removal, focus goes to the remove button that took its place. */
   const focusAfter = useRef<number | null>(null);
-  const { draft, saved, saving, saveFailure, conflict, checking } = state;
+  const { draft, saved, saving, conflict } = state;
+  const view = outcomeView(state);
+  const said = outcomeText(view);
   const custom = draft?.custom;
   useEffect(() => {
     const index = focusAfter.current;
@@ -182,7 +198,7 @@ function AttachmentsForm({
   }, [custom, name]);
   if (!draft || !saved) return null;
   // Saving, or checking what a 409 means: the edits stay as they are (rules 2 and 4).
-  const busy = saving || checking !== null;
+  const busy = saving || isFrozen(state);
   // Typed but not added yet counts when it changes the list: saving adds it first.
   const typed = draft.useDefaults ? null : parseExtensions(text);
   const typedChanges = typed !== null && (typed.invalid !== null || typed.extensions.some((extension) => !draft.custom.includes(extension)));
@@ -196,7 +212,7 @@ function AttachmentsForm({
   const changedAt = saved.updatedAt === null ? null : formatDateTime(saved.updatedAt, intl);
   const fieldError =
     typedError ??
-    listError(saveFailure, {
+    listError(view, {
       invalid: invalidText,
       range: t`A list can have at most ${maxTypes} types.`,
       other: t`The list isn't valid.`,
@@ -365,10 +381,28 @@ function AttachmentsForm({
       </Box>
 
       {/* Mounted empty with the form, filled when a save fails: announced once. */}
-      <Box role="alert" sx={{ mt: saveFailure?.form ? 2 : 0 }}>
-        {saveFailure?.form && (
-          <Alert severity={saveFailure.unknown ? "warning" : "error"} role="none">
-            {saveFailureText(saveFailure)}
+      <Box role="alert" sx={{ mt: said ? 2 : 0 }}>
+        {said && (
+          <Alert
+            severity={said.severity}
+            role="none"
+            action={
+              said.check ? (
+                // aria-disabled, not disabled: focus stays on it while the read waits.
+                <Button
+                  color="inherit"
+                  size="small"
+                  aria-disabled={state.loading || saving}
+                  // The controller sends no read while one or a save waits.
+                  onClick={controller.refresh}
+                  sx={{ "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}
+                >
+                  <Trans>Check again</Trans>
+                </Button>
+              ) : undefined
+            }
+          >
+            {said.text}
           </Alert>
         )}
       </Box>
@@ -410,7 +444,7 @@ export function BlockedAttachments({ name }: { name: string }) {
   useEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
-  const saveError = state.saveFailure?.error;
+  const saveError = state.attempts.at(-1)?.error;
   const { loadError, confirmed } = state;
   const seen = useRef(confirmed);
   // A failed read is shown a moment after its region was emptied: the same failure again is announced again.
@@ -420,7 +454,11 @@ export function BlockedAttachments({ name }: { name: string }) {
     const timer = setTimeout(() => setAnnounced(loadError), 100);
     return () => clearTimeout(timer);
   }, [loadError]);
-  const shownLoadError = loadError && announced === loadError ? loadError : null;
+  const view = outcomeView(state);
+  // The form says it itself, with Check again, when the latest save waits for a read that failed.
+  const ownCheck = view.kind === "unconfirmed" || view.kind === "notStoredUnchecked";
+  // While a save waits, its answer will tell what is stored: an earlier failed read is not shown.
+  const shownLoadError = loadError && announced === loadError && !ownCheck && !state.saving ? loadError : null;
   const retryBusy = state.loading || state.saving;
   useEffect(() => {
     if (saveError) authLost(saveError);
@@ -455,11 +493,11 @@ export function BlockedAttachments({ name }: { name: string }) {
       padded
     >
       {/* Live regions, mounted empty and filled later, so what they say is announced. */}
-      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: state.checking || state.saving ? 2 : 0 }}>
-        {(state.checking || state.saving) && (
+      <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0 }}>
+        {(view.kind === "checking" || view.kind === "saving") && (
           <>
             <CircularProgress size={16} />
-            <Typography variant="body2">{state.checking ? <Trans>Checking what is saved…</Trans> : <Trans>Saving…</Trans>}</Typography>
+            <Typography variant="body2">{view.kind === "checking" ? <Trans>Checking what is saved…</Trans> : <Trans>Saving…</Trans>}</Typography>
           </>
         )}
       </Box>
