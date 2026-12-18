@@ -6539,6 +6539,10 @@ msgstr ""
 msgid "Trusted root"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Try {name} again"
+msgstr ""
+
 #: apps/webmail/src/oauth/ConsentPage.tsx
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -6817,6 +6821,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Waiting to start…"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting to upload"
 msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx

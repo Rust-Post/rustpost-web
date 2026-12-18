@@ -6539,6 +6539,10 @@ msgstr "Trust this certificate for {0}"
 msgid "Trusted root"
 msgstr "Trusted root"
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Try {name} again"
+msgstr "Try {name} again"
+
 #: apps/webmail/src/oauth/ConsentPage.tsx
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -6818,6 +6822,10 @@ msgstr "Wait until the attachments finish uploading."
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Waiting to start…"
 msgstr "Waiting to start…"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting to upload"
+msgstr "Waiting to upload"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Waiting: the message would pass {totalLimit}"

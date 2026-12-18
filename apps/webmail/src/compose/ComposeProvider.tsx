@@ -18,7 +18,7 @@ import { useToast } from "../shell/toasts.tsx";
 import { AddressBook, ContactsSource, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
-import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, newContentId, serverLimit, type DraftAttachment, type DraftFields } from "./draft.ts";
+import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, MAX_PARALLEL_UPLOADS, newContentId, serverLimit, type DraftAttachment, type DraftFields } from "./draft.ts";
 import { inMessageOrder } from "./carry.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { shownCids } from "./html.ts";
@@ -92,6 +92,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         if (!store.mailboxByRole("drafts")) await store.reloadMailboxes();
       },
       maxUploadBytes: serverLimit((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: unknown } | undefined)?.maxSizeUpload, DEFAULT_MAX_UPLOAD),
+      maxConcurrentUploads: serverLimit((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxConcurrentUpload?: unknown } | undefined)?.maxConcurrentUpload, MAX_PARALLEL_UPLOADS),
       maxAttachmentsBytes: serverLimit(
         (store.session?.accounts[store.accountId]?.accountCapabilities["urn:ietf:params:jmap:mail"] as { maxSizeAttachmentsPerEmail?: unknown } | undefined)
           ?.maxSizeAttachmentsPerEmail,

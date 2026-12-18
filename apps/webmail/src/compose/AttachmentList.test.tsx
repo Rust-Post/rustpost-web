@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n/i18n.tsx";
 import { ThemeRoot } from "../theme/ThemeRoot.tsx";
 import { AttachmentList } from "./AttachmentList.tsx";
@@ -7,11 +8,11 @@ import type { DraftAttachment } from "./draft.ts";
 
 const part = (name: string, size: number, extra: Partial<DraftAttachment> = {}): DraftAttachment => ({ key: name, name, type: "application/pdf", size, status: "ready", loaded: size, inline: false, ...extra });
 
-async function renderList(attachments: DraftAttachment[], totalBytes: number, waiting = 0) {
+async function renderList(attachments: DraftAttachment[], totalBytes: number, waiting = 0, onRetry: (key: string) => void = () => {}) {
   render(
     <LocaleProvider>
       <ThemeRoot>
-        <AttachmentList attachments={attachments} maxBytes={50_000_000} totalBytes={totalBytes} maxTotalBytes={50_000_000} waiting={waiting} onRemove={() => {}} />
+        <AttachmentList attachments={attachments} maxBytes={50_000_000} totalBytes={totalBytes} maxTotalBytes={50_000_000} waiting={waiting} onRemove={() => {}} onRetry={onRetry} />
       </ThemeRoot>
     </LocaleProvider>,
   );
@@ -49,4 +50,19 @@ it("has its live region before the first file, so the first change is heard", as
 it("says how many files wait, as the composer counts them", async () => {
   const list = await renderList([part("a.pdf", 30_000_000), part("b.pdf", 30_000_000, { status: "error", error: "overTotal" })], 30_000_000, 1);
   expect(list).toHaveAccessibleDescription("29 MB of 48 MB per message · 1 file waits for room: remove another one");
+});
+
+it("says which uploads wait their turn, without a progress bar", async () => {
+  const list = await renderList([part("a.pdf", 10, { status: "uploading", loaded: 5 }), part("b.pdf", 10, { status: "uploading", loaded: 0, queued: true })], 20);
+  const items = within(list!).getAllByRole("listitem");
+  expect(items.map((item) => item.getAttribute("aria-label"))).toEqual(["a.pdf, Uploading, 50%", "b.pdf, Waiting to upload"]);
+  expect(items[1]!.querySelector(".MuiLinearProgress-root")).toBeNull();
+});
+
+it("offers to try again a failed upload whose bytes are kept, and only that one", async () => {
+  const onRetry = vi.fn();
+  const list = await renderList([part("kept.pdf", 10, { status: "error", error: "failed", retry: true }), part("gone.pdf", 10, { status: "error", error: "failed" })], 0, 0, onRetry);
+  expect(within(list!).queryByRole("button", { name: "Try gone.pdf again" })).toBeNull();
+  await userEvent.setup().click(within(list!).getByRole("button", { name: "Try kept.pdf again" }));
+  expect(onRetry).toHaveBeenCalledWith("kept.pdf");
 });

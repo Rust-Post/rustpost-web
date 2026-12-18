@@ -6539,6 +6539,10 @@ msgstr "Confiar en este certificado para {0}"
 msgid "Trusted root"
 msgstr "Raíz de confianza"
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Try {name} again"
+msgstr "Volver a intentar {name}"
+
 #: apps/webmail/src/oauth/ConsentPage.tsx
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -6818,6 +6822,10 @@ msgstr "Espera a que terminen de subirse los adjuntos."
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Waiting to start…"
 msgstr "Esperando para empezar…"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting to upload"
+msgstr "Esperando para subir"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Waiting: the message would pass {totalLimit}"

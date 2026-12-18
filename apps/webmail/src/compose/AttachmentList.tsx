@@ -5,6 +5,7 @@ import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import ReplayIcon from "@mui/icons-material/Replay";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -32,7 +33,8 @@ const LIST_MIN_HEIGHT = 56;
  * images are listed until they are ready: they hold back sending and closing,
  * so they must be there to be removed. A line says how much of the message's
  * limit the files and the images in the body take, when there is more than
- * one file or the limit is passed (images alone can pass it).
+ * one file or the limit is passed (images alone can pass it). An upload
+ * that waits its turn says so; one that failed can be tried again.
  */
 export function AttachmentList({
   attachments,
@@ -41,6 +43,7 @@ export function AttachmentList({
   maxTotalBytes,
   waiting,
   onRemove,
+  onRetry,
 }: {
   attachments: DraftAttachment[];
   /** The limit of one file. */
@@ -50,6 +53,7 @@ export function AttachmentList({
   maxTotalBytes: number;
   waiting: number;
   onRemove: (key: string) => void;
+  onRetry: (key: string) => void;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
@@ -81,8 +85,9 @@ export function AttachmentList({
             const size = fileSize(attachment.size, intlLocale(locale));
             const progress = attachment.size > 0 ? Math.round((attachment.loaded / attachment.size) * 100) : 0;
             const name = attachment.name;
-            const statusText =
-              attachment.status === "uploading"
+            const statusText = attachment.queued
+              ? t`Waiting to upload`
+              : attachment.status === "uploading"
                 ? t`Uploading, ${progress}%`
                 : attachment.error === "tooLarge"
                   ? t`Larger than the ${limit} limit`
@@ -121,12 +126,19 @@ export function AttachmentList({
                     {statusText}
                   </Typography>
                 </Box>
+                {attachment.retry && (
+                  <Tooltip title={t`Try ${name} again`}>
+                    <IconButton size="small" aria-label={t`Try ${name} again`} onClick={() => onRetry(attachment.key)}>
+                      <ReplayIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
                 <Tooltip title={t`Remove ${name}`}>
                   <IconButton size="small" aria-label={t`Remove ${name}`} onClick={() => onRemove(attachment.key)}>
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
-                {attachment.status === "uploading" && (
+                {attachment.status === "uploading" && !attachment.queued && (
                   <LinearProgress
                     variant={attachment.loaded > 0 ? "determinate" : "indeterminate"}
                     value={progress}
