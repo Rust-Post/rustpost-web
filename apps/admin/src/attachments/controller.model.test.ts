@@ -107,7 +107,79 @@ type StepKind = "user" | "world";
 /** Events the runs reached: the model is only as good as what it reaches. */
 const reached = new Set<string>();
 
-async function runModel(seed: number, steps: number): Promise<void> {
+/**
+ * How often each thing happens. The calm profile is a page in use; the others are a bad network with
+ * the page left open, each tuned so that a long chain happens often enough to be checked: a late save
+ * landing after its domain was created again, or a 409 whose read fails before the edits change.
+ */
+interface Profile {
+  /** Upper bounds of a roll out of 100: open or stop, save, user edit, another admin saves, domain created again, an answer; the rest is time passing. */
+  rolls: [number, number, number, number, number, number];
+  stopChance: number;
+  sameDomainChance: number;
+  /** Of 10: below the first an answer arrives, then lost after the server acted, lost before it; the rest fails on the network. */
+  fates: [number, number, number];
+  getFaults: readonly ("none" | "forbidden" | "server")[];
+  putFaults: readonly Flight["fault"][];
+  copyChance: number;
+  /** The chance that an aborted request picked reaches the server now (else it stays in the network). */
+  lateChance: number;
+  /** The chance that another admin's save, or a domain created again, is about the domain open. */
+  openDomainChance: number;
+  /** How many of the user's edit actions are a refresh (Try again, Check again). */
+  refreshes: number;
+  /** Steps after another admin's save or a domain created again during which that domain changes no more from outside. */
+  quietSteps: number;
+  /** The chance, each step, that the world makes the move the page is most fragile to now (see `adversary`), when there is one. */
+  adversary: number;
+}
+const CALM: Profile = {
+  rolls: [8, 22, 45, 55, 57, 90],
+  stopChance: 0.2,
+  sameDomainChance: 0.6,
+  fates: [7, 8, 9],
+  getFaults: ["none", "none", "none", "none", "none", "none", "forbidden", "server"],
+  putFaults: ["none", "none", "none", "none", "invalid", "forbidden", "unauthorized", "notFound", "server", "serverActed"],
+  copyChance: 0.4,
+  lateChance: 1,
+  openDomainChance: 0.5,
+  refreshes: 1,
+  quietSteps: 0,
+  adversary: 0,
+};
+/** Domains created again while saves are still in the network: late saves land on a revision 0 that came back. */
+const RECREATED: Profile = {
+  rolls: [3, 18, 36, 40, 48, 84],
+  stopChance: 0.02,
+  sameDomainChance: 1,
+  fates: [5, 7, 8],
+  getFaults: ["none", "none", "none", "none", "none", "none", "none", "none", "forbidden", "server"],
+  putFaults: ["none", "none", "none", "none", "invalid", "forbidden", "unauthorized", "notFound", "server", "serverActed"],
+  copyChance: 0.6,
+  lateChance: 0.05,
+  openDomainChance: 0.9,
+  refreshes: 10,
+  quietSteps: 25,
+  adversary: 0.6,
+};
+/** Reads that fail and answers lost after the server acted, in a quiet domain: 409s caused by this page's own lost saves, checked by reads that fail. */
+const FLAKY: Profile = {
+  rolls: [3, 16, 42, 44, 45, 84],
+  stopChance: 0.05,
+  sameDomainChance: 0.95,
+  fates: [5, 8, 9],
+  getFaults: ["none", "none", "none", "forbidden", "server"],
+  // Saves that are carried out without an answer saying so.
+  putFaults: ["none", "none", "none", "serverActed", "serverActed", "serverActed", "server", "invalid", "forbidden"],
+  copyChance: 0.4,
+  lateChance: 0.3,
+  openDomainChance: 0.9,
+  refreshes: 4,
+  quietSteps: 0,
+  adversary: 0.6,
+};
+
+async function runModel(seed: number, steps: number, profile: Profile = CALM): Promise<void> {
   const random = rng(seed);
   const trace: string[] = [];
   const violations: string[] = [];
@@ -128,10 +200,16 @@ async function runModel(seed: number, steps: number): Promise<void> {
   };
 
   // The server: each domain's policy, and every revision it had.
-  const server = new Map<string, { revision: number; stored: Stored; updatedAt: string | null; saveId: string | null; history: Map<number, Stored> }>();
+  const server = new Map<string, { revision: number; stored: Stored; updatedAt: string | null; saveId: string | null; history: Map<number, Stored>; write: number }>();
+  /**
+   * Ground truth the controller never sees: every write the server made (a save, a domain created again)
+   * has its own number, even when two of them have the same revision (a domain created again is at 0 again).
+   */
+  let writes = 0;
+  const writeOf = new WeakMap<AttachmentPolicy, number>();
   for (const domain of DOMAINS) {
     const stored = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false };
-    server.set(domain, { revision: 0, stored, updatedAt: null, saveId: null, history: new Map([[0, stored]]) });
+    server.set(domain, { revision: 0, stored, updatedAt: null, saveId: null, history: new Map([[0, stored]]), write: ++writes });
   }
   /** One revision sequence for all domains, as the server has (docs/attachments.md section 6). */
   let sequence = 0;
@@ -139,7 +217,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
   const policyOf = (domain: string): AttachmentPolicy => {
     const entry = server.get(domain)!;
     const { stored } = entry;
-    return {
+    const policy: AttachmentPolicy = {
       domain,
       enabled: stored.enabled,
       useDefaults: stored.useDefaults,
@@ -150,12 +228,15 @@ async function runModel(seed: number, steps: number): Promise<void> {
       updatedAt: entry.updatedAt,
       saveId: entry.saveId,
     };
+    writeOf.set(policy, entry.write);
+    return policy;
   };
   /** Ground truth: which save of this admin stored each revision, as `domain:revision` → flight id. */
   const storedBy = new Map<string, number>();
   const store = (domain: string, next: Stored, flight?: Flight) => {
     const entry = server.get(domain)!;
     entry.revision = ++sequence;
+    entry.write = ++writes;
     entry.saveId = flight ? flight.body!.saveId : `other-${++others}`;
     if (flight) storedBy.set(`${domain}:${entry.revision}`, flight.id);
     entry.stored = { ...next, extensions: next.useDefaults ? [] : sorted(next.extensions) };
@@ -188,6 +269,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
     readsAfter: AttachmentPolicy[];
     /** The form held its edits when the read deciding a 409 arrived. */
     heldAtDecision: boolean;
+    /** A 409 whose deciding read showed an earlier save of this page with exactly these edits (rule 11: counts as stored). */
+    storedByEarlier: boolean;
+    /** The server write the edits were made from (ground truth), and what the page could see of it. */
+    baseWrite: number;
+    base: { revision: number; saveId: string | null };
   }
   /** The draft of the last save refused here with too many extensions, while it is the form's draft. */
   let tooManyDue = false;
@@ -202,6 +288,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
   let lastRead: AttachmentPolicy | null = null;
   /** The conflict the administrator must be offering, from the model's own record (rule 4). */
   let modelConflict: { fromRevision: number; mine: Draft } | null = null;
+  /** Until which step each domain changes no more from outside (`Profile.quietSteps`). */
+  const quietUntil = new Map<string, number>(DOMAINS.map((name) => [name, 0]));
   /** The domains deleted and created again (their revision went back to 0). */
   const recreated = new Set<string>();
   const ourIds = () => new Set(ledger.map((truth) => truth.flight.id));
@@ -214,17 +302,25 @@ async function runModel(seed: number, steps: number): Promise<void> {
   const settleTruth = (value: AttachmentPolicy) => {
     for (const truth of ledger) {
       if (storedBy.get(`${truth.flight.domain}:${value.revision}`) === truth.flight.id) truth.outcome = "stored";
-      else if (truth.outcome === "unknown" && value.revision !== truth.flight.body!.expectedRevision) truth.outcome = "neverLanded";
     }
   };
+  /** Ground truth: the save stored something at some point of the run. */
+  const everStored = (truth: Truth) => [...storedBy.values()].includes(truth.flight.id);
+  /** Ground truth: never landed, and never will: not stored, and no copy of the request is left in the network. */
+  const neverLanded = (truth: Truth) => truth.flight.acted && !everStored(truth);
   /** Ground truth at the time of the check: a policy the page saw was produced by this attempt. */
   const storedSeen = (truth: Truth) =>
     truth.answer === "ok" || truth.readsAfter.some((read) => storedBy.get(`${truth.flight.domain}:${read.revision}`) === truth.flight.id);
-  /** The page saw a policy past this unanswered attempt's base that it didn't produce: it can't land there. */
+  /**
+   * After an attempt without an answer, the page read what another write put there: a server write (ground
+   * truth) other than the one its edits were made from, and not this attempt's. The one thing the page
+   * can't see: a domain created again at revision 0 looks like the revision 0 it had (same revision, no
+   * save id), so that read is no news to it.
+   */
   const passed = (truth: Truth) =>
     truth.answer === "unknown" &&
     !storedSeen(truth) &&
-    truth.readsAfter.some((read) => read.revision !== truth.flight.body!.expectedRevision);
+    truth.readsAfter.some((read) => writeOf.get(read) !== truth.baseWrite && !(read.revision === truth.base.revision && read.saveId === truth.base.saveId));
   /** What a delivery the controller saw means for the ledger. */
   const note = (flight: Flight, outcome: Outcome) => {
     if (flight.kind === "put") {
@@ -266,13 +362,18 @@ async function runModel(seed: number, steps: number): Promise<void> {
       passedConflict = true;
       reached.add("lost save passed by another save: conflict");
     }
+    if (latestTruth && passedBefore && storedSeen(latestTruth)) reached.add("a read names a save a read had passed");
     if (latest && latest.outcome === "conflict" && !latest.decided) {
+      if (ours && !(held && sameDraft(held, draftOf(latest.flight.body!)))) reached.add("409 decided by a read naming an earlier save, after an edit");
       latest.decided = true;
       latest.heldAtDecision = Boolean(held && sameDraft(held, draftOf(latest.flight.body!)));
       if (held && sameDraft(held, draftOf(latest.flight.body!))) {
         decision = ours ? "mine" : "conflict";
         if (!ours) modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!) };
-        if (ours && sameDraft(toDraft(value), draftOf(latest.flight.body!))) latest.outcome = "stored";
+        if (ours && sameDraft(toDraft(value), draftOf(latest.flight.body!))) {
+          latest.outcome = "stored";
+          latest.storedByEarlier = true;
+        }
       }
     }
   };
@@ -322,7 +423,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       tooMany: tooManyDue,
       holds: Boolean(latest && state.draft && sameDraft(state.draft, draftOf(latest.flight.body!))),
       answer: latest?.answer ?? null,
-      stored: latest ? storedSeen(latest) : false,
+      stored: latest ? storedSeen(latest) || latest.storedByEarlier : false,
       passed: latest ? passed(latest) : false,
       decided: Boolean(latest && latest.readsAfter.length > 0),
       conflictOpen: modelConflict !== null,
@@ -333,6 +434,9 @@ async function runModel(seed: number, steps: number): Promise<void> {
   };
   const expectedView = (state: AttachmentsState): string => {
     const facts = factsOf(state);
+    // "Not stored" is said from what the page could see; ground truth tells whether the save is gone for good.
+    const latest = ledger.at(-1);
+    if (latest && facts.passed && facts.holds) reached.add(neverLanded(latest) ? "passed, and never landed" : "passed, still in the network");
     const row = SPEC.find(([, when]) => when(facts))!;
     reached.add(`spec: ${row[0]}`);
     return row[2](facts);
@@ -385,8 +489,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
         lost: false,
         fault:
           kind === "put"
-            ? random.pick(["none", "none", "none", "none", "invalid", "forbidden", "unauthorized", "notFound", "server", "serverActed"] as const)
-            : random.pick(["none", "none", "none", "none", "none", "none", "forbidden", "server"] as const),
+            ? random.pick(profile.putFaults)
+            : random.pick(profile.getFaults),
         // Rule 5: the read this save cancelled (on its way when the step began, aborted now).
         cancelledRead: kind === "put" && liveAtStart.some((other) => other.kind === "get" && other.signal.aborted),
         honoursAbort: random.chance(0.8),
@@ -394,7 +498,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
         reject,
       };
       flights.push(flight);
-      if (kind === "put") ledger.push({ flight, outcome: "pending", decided: false, answer: null, readsAfter: [], heldAtDecision: false });
+      if (kind === "put") {
+        const baseWrite = state.base ? writeOf.get(state.base) : undefined;
+        if (baseWrite === undefined) fail("model", "a save from a base the server never answered");
+        ledger.push({ flight, outcome: "pending", decided: false, answer: null, readsAfter: [], heldAtDecision: false, storedByEarlier: false, baseWrite: baseWrite ?? -1, base: { revision: state.base?.revision ?? -1, saveId: state.base?.saveId ?? null } });
+      }
       // More than 500 extensions are never sent.
       if (kind === "put" && body!.extensions.length > 500) fail("rule 8", `${body!.extensions.length} extensions sent`);
       trace.push(`  -> #${flight.id} ${kind} ${target}${body ? ` ${JSON.stringify(body)}` : ""} fault=${flight.fault}`);
@@ -438,7 +546,12 @@ async function runModel(seed: number, steps: number): Promise<void> {
       const [status, code] = flight.fault === "forbidden" ? [403, "admin.forbidden"] : flight.fault === "unauthorized" ? [401, "auth.required"] : [404, "not_found"];
       flight.outcome = { ok: false, error: new ProblemError(status as number, { code: code as string }) };
     } else {
-      if (flight.fault !== "server") store(flight.domain, { ...body }, flight);
+      if (flight.fault !== "server") {
+        const truth = ledger.find((entry) => entry.flight === flight);
+        // Its revision is back (0), but not the write its edits were made from.
+        if (truth && truth.baseWrite !== entry.write) reached.add("save from revision 0 lands after its domain was created again");
+        store(flight.domain, { ...body }, flight);
+      }
       flight.outcome =
         flight.fault === "none" ? { ok: true, value: policyOf(flight.domain) } : { ok: false, error: new ProblemError(500, { code: "server.error" }) };
     }
@@ -487,6 +600,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (state.saving !== savingNow()) fail("rule 2", `saving is ${state.saving}, the network says ${savingNow()}`);
     if (state.draft && lastRead && isDirty(state) !== dirtyNow(state)) fail("rule 9", `unsaved edits disagree with the last policy read: dirty ${isDirty(state)}, base r${state.base?.revision}, saved r${state.saved?.revision}, last read r${lastRead.revision}, draft ${JSON.stringify(state.draft)}, last ${JSON.stringify(toDraft(lastRead))}`);
     if (Boolean(state.conflict) !== Boolean(modelConflict)) fail("rule 4", `a conflict is ${state.conflict ? "" : "not "}offered, the record says otherwise`);
+    // Rule 4: while a conflict is open the form shows what is stored now.
+    if (state.conflict && lastRead && (!state.draft || !sameDraft(state.draft, toDraft(lastRead)))) fail("rule 4", "a conflict is open and the form shows something else than what is stored");
     if (state.conflict && modelConflict) {
       if (state.conflict.from.revision !== modelConflict.fromRevision) fail("rule 4", `the conflict is from r${state.conflict.from.revision}, its edits from r${modelConflict.fromRevision}`);
       if (!sameDraft(state.conflict.mine, modelConflict.mine)) fail("rule 4", "the conflict offers other edits than the save that got the 409");
@@ -536,6 +651,8 @@ async function runModel(seed: number, steps: number): Promise<void> {
         fail("rule 3", `base moved from r${before.base.revision} to r${after.base.revision} under unsaved edits`);
       }
     }
+    // Rule 9: what arrives never makes unsaved edits: a form without them follows what is read.
+    if (before.draft && !isDirty(before) && isDirty(after)) fail("rule 9", "unsaved edits the administrator never made");
     // Rule 4: a conflict ends only by reapply or discard (user steps), whatever is read.
     if (before.conflict && after.conflict !== before.conflict) fail("rule 4", "a conflict changed or ended without the administrator");
     // Rule 10: a read naming one of this page's saves moves base to it.
@@ -624,6 +741,126 @@ async function runModel(seed: number, steps: number): Promise<void> {
       reached.add("too many extensions");
     }
   };
+  /**
+   * The spec of Reapply (rule 4), written here apart from draft.ts: each setting the administrator
+   * changed from the policy their edits were made from (as the server had it) takes their value; types
+   * they added or removed are added to or removed from the list in force in the policy stored now, which
+   * makes it a custom list; anything else stays as stored now.
+   */
+  const reapplied = (form: Draft, offered: { fromRevision: number; mine: Draft }): Draft => {
+    const was = historical(domain, offered.fromRevision)!;
+    const { mine } = offered;
+    const next: Draft = { ...form, custom: [...form.custom] };
+    if (mine.enabled !== was.enabled) next.enabled = mine.enabled;
+    if (mine.blockEncrypted !== was.blockEncrypted) next.blockEncrypted = mine.blockEncrypted;
+    if (mine.useDefaults !== was.useDefaults) next.useDefaults = mine.useDefaults;
+    if (!mine.useDefaults) {
+      const before = was.useDefaults ? DEFAULTS : was.extensions;
+      const added = mine.custom.filter((extension) => !before.includes(extension));
+      const removed = before.filter((extension) => !mine.custom.includes(extension));
+      if (added.length > 0 || removed.length > 0) {
+        const inForce = form.useDefaults ? DEFAULTS : form.custom;
+        next.custom = sorted([...inForce.filter((extension) => !removed.includes(extension)), ...added]);
+        next.useDefaults = false;
+      }
+    }
+    return next;
+  };
+  /** The domain is deleted and created again: its revision goes back to 0 (review D). */
+  const recreate = (entry: string, step: number) => {
+    const fresh = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false };
+    const record = server.get(entry)!;
+    record.revision = 0;
+    record.stored = fresh;
+    record.saveId = null;
+    record.updatedAt = null;
+    record.history.set(0, fresh);
+    record.write = ++writes;
+    recreated.add(entry);
+    reached.add("domain created again");
+    trace.push(`${step}: ${entry} is deleted and created again (r0)`);
+  };
+  /**
+   * An adversarial scheduler: one of the moves the page is most fragile to now, if there is one. Each
+   * is something that happens anyway, at the worst time: another admin saving while a save made from
+   * revision 0 is in the network; the domain created again while that save is still there and a read
+   * has shown another save past it; that save reaching the server once the revision it expects is
+   * back; a save carried out with its answer lost; the read after it, or the read deciding a 409,
+   * failing; the administrator pressing Check again after their save went through unseen, or after
+   * editing what a failed read left unfrozen. Returns what it did, or null.
+   */
+  const adversary = (state: AttachmentsState, step: number): string | null => {
+    if (stopped) return null;
+    const latest = ledger.at(-1);
+    const record = server.get(domain)!;
+    const gets = flights.filter((flight) => flight.kind === "get" && live(flight));
+    const puts = flights.filter((flight) => flight.kind === "put" && live(flight));
+    const moves: [string, () => void][] = [];
+    if (latest && !latest.flight.acted && latest.answer !== "ok" && record.write === latest.baseWrite && latest.flight.body!.expectedRevision === 0) {
+      moves.push(["another admin saves under a save from revision 0", () => otherSaves(domain, step)]);
+    }
+    if (latest && passed(latest) && !latest.flight.acted && latest.flight.body!.expectedRevision === 0 && record.revision !== 0) {
+      moves.push(["created again under a late save", () => recreate(domain, step)]);
+    }
+    if (latest && !latest.flight.acted && !live(latest.flight) && latest.flight.body!.expectedRevision === record.revision && record.write !== latest.baseWrite) {
+      moves.push([
+        "late save lands",
+        () => {
+          trace.push(`${step}: #${latest.flight.id} reaches the server after its abort`);
+          act(latest.flight);
+        },
+      ]);
+    }
+    const carried = puts.find((flight) => !flight.acted && flight.body!.expectedRevision === record.revision);
+    if (carried) {
+      moves.push([
+        "a save is carried out, its answer lost",
+        () => {
+          carried.fault = "none";
+          trace.push(`${step}: #${carried.id} is lost after the server acted`);
+          act(carried);
+          carried.lost = true;
+        },
+      ]);
+    }
+    const readable = gets.find((flight) => !flight.acted && flight.fault === "none");
+    if (readable && (isFrozen(state) || (latest && latest.answer === "unknown" && everStored(latest) && !storedSeen(latest)))) {
+      moves.push([
+        isFrozen(state) ? "the read deciding a 409 will fail" : "the read after an unseen save will fail",
+        () => {
+          readable.fault = "server";
+          trace.push(`${step}: #${readable.id} will fail`);
+        },
+      ]);
+    }
+    const unseen = latest && everStored(latest) && !storedSeen(latest);
+    const editedAfterFailedRead = latest && latest.answer === "conflict" && latest.readsAfter.length === 0 && state.draft && !sameDraft(state.draft, draftOf(latest.flight.body!));
+    if ((unseen || editedAfterFailedRead) && gets.length === 0 && puts.length === 0) {
+      moves.push([
+        "check again",
+        () => {
+          trace.push(`${step}: refresh`);
+          controller.refresh();
+        },
+      ]);
+    }
+    if (moves.length === 0) return null;
+    const [name, run] = random.pick(moves);
+    run();
+    return name;
+  };
+  /** Another administrator saves the domain: now and then with the content of one of this admin's saves (ABA). */
+  const otherSaves = (entry: string, step: number) => {
+    const extensions = sorted(POOL.filter(() => random.chance(0.4)));
+    // Only the save id tells them apart.
+    const copied = [...flights].reverse().find((flight) => flight.kind === "put" && flight.domain === entry);
+    const next =
+      copied && random.chance(profile.copyChance)
+        ? { enabled: copied.body!.enabled, useDefaults: copied.body!.useDefaults, extensions: copied.body!.extensions, blockEncrypted: copied.body!.blockEncrypted }
+        : { enabled: random.chance(0.8), useDefaults: random.chance(0.4), extensions, blockEncrypted: random.chance(0.5) };
+    store(entry, next);
+    trace.push(`${step}: another admin saves ${entry} r${server.get(entry)!.revision} ${JSON.stringify(next)}`);
+  };
   const ext = () => random.pick(POOL);
   const userActions: [string, () => void | Promise<unknown>][] = [
     ["setEnabled", () => controller.setEnabled(random.chance(0.5))],
@@ -631,14 +868,23 @@ async function runModel(seed: number, steps: number): Promise<void> {
     ["setBlockEncrypted", () => controller.setBlockEncrypted(random.chance(0.5))],
     ["add", () => controller.add([ext()])],
     ["remove", () => controller.remove(ext())],
-    ["resetToDefaults", () => controller.resetToDefaults()],
+    ["addDefaults", () => controller.addDefaults()],
     // More than the 500 a list may hold (rule 8): refused here, never sent.
     ["addMany", () => controller.add(Array.from({ length: 501 }, (_, index) => `x${index}`))],
     [
       "reapply",
       () => {
+        const offered = modelConflict;
+        const stored = lastRead;
         if (!stopped) modelConflict = null;
         controller.reapply();
+        // Rule 4: what Reapply makes, from the model's own record of the conflict and the policy stored now.
+        if (!stopped && offered && stored) {
+          const due = reapplied(toDraft(stored), offered);
+          const now = controller.getState().draft;
+          if (!now || !sameDraft(now, due)) fail("rule 4", `reapply made ${JSON.stringify(now)}, the edits on the form call for ${JSON.stringify(due)}`);
+          reached.add("reapply checked");
+        }
       },
     ],
     [
@@ -648,7 +894,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         controller.discard();
       },
     ],
-    ["refresh", () => controller.refresh()],
+    ...Array.from({ length: profile.refreshes }, (): [string, () => void] => ["refresh", () => controller.refresh()]),
   ];
 
   controller.open(domain);
@@ -677,13 +923,13 @@ async function runModel(seed: number, steps: number): Promise<void> {
     /** The page closes, or opens a domain (the same one: React's double mount). */
     const openOrStop = (when: string) => {
       kind = "user";
-      if (random.chance(0.2)) {
+      if (random.chance(profile.stopChance)) {
         stopped = true;
         if (before.saving) reached.add("stopped while saving");
         trace.push(`${step}: stop${when}`);
         controller.stop();
       } else {
-        const next = random.chance(0.6) ? domain : random.pick(DOMAINS);
+        const next = random.chance(profile.sameDomainChance) ? domain : random.pick(DOMAINS);
         sameDomain = sameDomain && next === domain;
         // Another domain starts a new ledger, and nothing read or offered yet (rule 10).
         if (next !== domain) {
@@ -699,9 +945,14 @@ async function runModel(seed: number, steps: number): Promise<void> {
         controller.open(next);
       }
     };
-    if (roll < 8) {
+    const [openRoll, saveRoll, editRoll, otherRoll, recreateRoll, answerRoll] = profile.rolls;
+    const move = profile.adversary > 0 && random.chance(profile.adversary) ? adversary(before, step) : null;
+    if (move) {
+      reached.add(`adversary: ${move}`);
+      if (move === "check again") kind = "user";
+    } else if (roll < openRoll) {
       openOrStop("");
-    } else if (roll < 22) {
+    } else if (roll < saveRoll) {
       kind = "user";
       savingBefore = before.saving;
       trace.push(`${step}: save (dirty=${isDirty(before)}, saving=${before.saving})`);
@@ -724,7 +975,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       // Rule 4: no save while a 409 waits for the read that decides it (checked here: the save clears loading first).
       if (isFrozen(before) && flights.length !== sentBefore) fail("rule 4", "a save while a 409 is checked");
       if (isFrozen(before)) reached.add("save while a 409 is checked");
-    } else if (roll < 45) {
+    } else if (roll < editRoll) {
       kind = "user";
       const [name, action] = random.pick(userActions);
       trace.push(`${step}: ${name}`);
@@ -739,41 +990,33 @@ async function runModel(seed: number, steps: number): Promise<void> {
           fail("rule 4", `${name} dropped the edits of a conflict`);
         }
         if (isFrozen(before) && !exactDraft(acted.draft, before.draft)) fail("rule 4", `${name} changed a 409 being checked`);
+        // Rule 4: while a conflict is open the form takes no edits; it shows what is stored.
+        if (before.conflict && name !== "discard" && name !== "reapply" && !exactDraft(acted.draft, before.draft)) fail("rule 4", `${name} edited the form while a conflict is open`);
+        if (before.conflict && name !== "discard" && name !== "reapply" && name !== "refresh") reached.add("edit while a conflict is open");
         if (isFrozen(before)) reached.add("edit while a 409 is checked");
       }
       if (before.saving && !exactDraft(controller.getState().draft, draft)) fail("rule 2", `${name} changed the draft while saving`);
-    } else if (roll < 57 && roll >= 55) {
+    } else if (roll < recreateRoll && roll >= otherRoll) {
       // The domain is deleted and created again: its revision goes back to 0 (review D).
-      const entry = random.pick(DOMAINS);
-      const fresh = { enabled: true, useDefaults: true, extensions: [], blockEncrypted: false };
-      const record = server.get(entry)!;
-      record.revision = 0;
-      record.stored = fresh;
-      record.saveId = null;
-      record.updatedAt = null;
-      record.history.set(0, fresh);
-      recreated.add(entry);
-      reached.add("domain created again");
-      trace.push(`${step}: ${entry} is deleted and created again (r0)`);
-    } else if (roll < 55) {
-      const entry = random.pick(DOMAINS);
-      const extensions = sorted(POOL.filter(() => random.chance(0.4)));
-      // Now and then the content of one of this admin's saves (ABA): only the save id tells them apart.
-      const copied = [...flights].reverse().find((flight) => flight.kind === "put" && flight.domain === entry);
-      const next =
-        copied && random.chance(0.4)
-          ? { enabled: copied.body!.enabled, useDefaults: copied.body!.useDefaults, extensions: copied.body!.extensions, blockEncrypted: copied.body!.blockEncrypted }
-          : { enabled: random.chance(0.8), useDefaults: random.chance(0.4), extensions, blockEncrypted: random.chance(0.5) };
-      store(entry, next);
-      trace.push(`${step}: another admin saves ${entry} r${server.get(entry)!.revision} ${JSON.stringify(next)}`);
-    } else if (roll < 90 && pending.length > 0) {
-      const flight = random.pick(pending);
+      const entry = random.chance(profile.openDomainChance) ? domain : DOMAINS.find((other) => other !== domain)!;
+      if (step < quietUntil.get(entry)!) continue;
+      quietUntil.set(entry, step + profile.quietSteps);
+      recreate(entry, step);
+    } else if (roll < otherRoll) {
+      const entry = random.chance(profile.openDomainChance) ? domain : DOMAINS.find((other) => other !== domain)!;
+      if (step < quietUntil.get(entry)!) continue;
+      quietUntil.set(entry, step + profile.quietSteps);
+      otherSaves(entry, step);
+    } else if (roll < answerRoll && pending.length > 0) {
+      // Aborted requests still in the network reach the server now, or stay there for later.
+      const waiting = pending.filter((candidate) => !candidate.settled);
+      const flight = profile.lateChance < 1 && waiting.length > 0 && !random.chance(profile.lateChance) ? random.pick(waiting) : random.pick(pending);
       const fate = random.int(10);
       if (flight.settled) {
         // An aborted request reaching the server anyway.
         trace.push(`${step}: #${flight.id} reaches the server after its abort`);
         act(flight);
-      } else if (fate < 7) {
+      } else if (fate < profile.fates[0]) {
         trace.push(`${step}: #${flight.id} answers`);
         // An answer to a request the controller gave up on (an abort the I/O ignored) is no answer to it.
         const waited = live(flight);
@@ -802,11 +1045,11 @@ async function runModel(seed: number, steps: number): Promise<void> {
         }
         // A request the same-tick action cancelled (a stop, an open, a save cancelling a read): its answer is never seen.
         if (waited && !flight.signal.aborted) note(flight, flight.outcome!);
-      } else if (fate < 8) {
+      } else if (fate < profile.fates[1]) {
         trace.push(`${step}: #${flight.id} is lost after the server acted`);
         act(flight);
         flight.lost = true;
-      } else if (fate < 9) {
+      } else if (fate < profile.fates[2]) {
         trace.push(`${step}: #${flight.id} is lost before the server`);
         flight.lost = true;
         flight.acted = true;
@@ -892,10 +1135,22 @@ function explain(error: unknown): string {
 }
 
 describe("attachments controller: model", () => {
-  it("keeps every rule under random interleavings", async () => {
+  it("keeps every rule under random interleavings", { timeout: 120_000 }, async () => {
     const base = Number(process.env.MODEL_SEED ?? 1);
     const runs = Number(process.env.MODEL_RUNS ?? 300);
     for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 200);
+  });
+
+  it("keeps every rule while domains are created again under late saves", { timeout: 120_000 }, async () => {
+    const base = Number(process.env.MODEL_SEED ?? 1);
+    const runs = Number(process.env.MODEL_RUNS ?? 300);
+    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 400, RECREATED);
+  });
+
+  it("keeps every rule on a flaky network", { timeout: 120_000 }, async () => {
+    const base = Number(process.env.MODEL_SEED ?? 1);
+    const runs = Number(process.env.MODEL_RUNS ?? 300);
+    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 400, FLAKY);
   });
 
   // The model is only as good as what it reaches: each of these must happen in the runs above.
@@ -938,6 +1193,16 @@ describe("attachments controller: model", () => {
       "says saving",
       "domain created again",
       "read shows a save of this page",
+      "save from revision 0 lands after its domain was created again",
+      "a read names a save a read had passed",
+      "409 decided by a read naming an earlier save, after an edit",
+      "reapply checked",
+      "passed, and never landed",
+      "passed, still in the network",
+      "edit while a conflict is open",
+      "adversary: created again under a late save",
+      "adversary: the read deciding a 409 will fail",
+      "adversary: a save is carried out, its answer lost",
     ]) {
       expect(reached, event).toContain(event);
     }

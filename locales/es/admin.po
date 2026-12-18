@@ -456,6 +456,10 @@ msgstr "Añadir dominio"
 msgid "Add one from the list of well-known blocklists, or enter the zone of another one. A new blocklist is off until you enable it."
 msgstr "Añade una de las listas de bloqueo conocidas o introduce la zona de otra. Una lista nueva está desactivada hasta que la actives."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add the default types"
+msgstr "Añadir los tipos predeterminados"
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add the first domain to start receiving mail for it."
 msgstr "Añade el primer dominio para empezar a recibir correo para él."
@@ -1040,10 +1044,6 @@ msgstr "Copiar el valor del registro de la clave {0}"
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Copy script"
 msgstr "Copiar script"
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Copy the default list"
-msgstr "Copiar la lista predeterminada"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Copy the line \"{message}\" of {time}"

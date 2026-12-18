@@ -756,10 +756,59 @@ describe("attachments controller", () => {
     expect([calls[1]!.body!.saveId, calls[2]!.body!.saveId]).toEqual(["save1", "save2"]);
   });
 
-  it("copies the built-in list into the custom one", async () => {
-    const { controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe"] }));
-    controller.resetToDefaults();
-    expect(state().draft?.custom).toEqual(DEFAULTS);
+  it("adds the built-in types to the custom list and keeps the administrator's own (review: Add the default types)", async () => {
+    const { controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe", "pkg"] }));
+    controller.addDefaults();
+    expect(state().draft?.custom).toEqual(["bat", "exe", "js", "pkg"]);
     expect(state().draft?.useDefaults).toBe(false);
+  });
+
+  it("takes no edits while a conflict is open, and reapplies on top of what is stored then (model seed 1393)", async () => {
+    const { calls, controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe", "js"] }));
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 4, { useDefaults: false, extensions: ["exe", "iso", "js"], saveId: "other-1" }));
+    await flush();
+    expect(state().conflict).not.toBeNull();
+    // The form shows what is stored and takes no edits: none could be made on a policy older than the stored one.
+    controller.setBlockEncrypted(true);
+    controller.add(["lnk"]);
+    expect(state().draft).toEqual({ enabled: true, useDefaults: false, custom: ["exe", "iso", "js"], blockEncrypted: false });
+    // Another administrator saves again; the form follows.
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 5, { useDefaults: false, extensions: ["exe", "iso", "js", "msi"], saveId: "other-2" }));
+    await flush();
+    expect(isDirty(state())).toBe(false);
+    controller.reapply();
+    // The change listed (block password-protected archives) on top of r5, which the save will expect.
+    expect(state().draft).toEqual({ enabled: true, useDefaults: false, custom: ["exe", "iso", "js", "msi"], blockEncrypted: true });
+    expect(isDirty(state())).toBe(true);
+    void controller.save();
+    expect(calls[4]!.body?.expectedRevision).toBe(5);
+  });
+
+  it("follows a read naming a late save of this page when the form has no unsaved edits (model seed 693)", async () => {
+    const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 3));
+    controller.setEnabled(false);
+    void controller.save();
+    const put = calls[1]!;
+    expire();
+    await flush();
+    // The read after the time limit shows the policy unchanged: the save may still land.
+    calls[2]!.resolve(policy("example.org", 3));
+    await flush();
+    // The administrator undoes the edit: nothing unsaved.
+    controller.setEnabled(true);
+    expect(isDirty(state())).toBe(false);
+    // The save lands late; a read names it.
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 4, { enabled: false, saveId: put.body!.saveId }));
+    await flush();
+    // The form shows it, with no edits the administrator never made.
+    expect(state().draft?.enabled).toBe(false);
+    expect(state().base?.revision).toBe(4);
+    expect(isDirty(state())).toBe(false);
   });
 });

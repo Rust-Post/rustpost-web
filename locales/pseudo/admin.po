@@ -456,6 +456,10 @@ msgstr ""
 msgid "Add one from the list of well-known blocklists, or enter the zone of another one. A new blocklist is off until you enable it."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add the default types"
+msgstr ""
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add the first domain to start receiving mail for it."
 msgstr ""
@@ -1039,10 +1043,6 @@ msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Copy script"
-msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Copy the default list"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx

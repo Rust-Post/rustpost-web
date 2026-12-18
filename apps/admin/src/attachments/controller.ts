@@ -32,9 +32,11 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    content (another administrator may have saved the same): the form shows
  *    the policy saved now, and the edits stay offered until the
  *    administrator reapplies or discards them, the only ways a conflict
- *    ends; until then no save is sent, so a second 409 cannot replace them.
- *    They are reapplied as changes (what was turned on or off, added,
- *    removed), on top of what the form shows. If that read fails, the edits
+ *    ends; until then no save is sent, so a second 409 cannot replace them,
+ *    and the form takes no edits: it shows what is stored, following every
+ *    read, so nothing is ever edited on top of a policy older than the one
+ *    stored. The edits are reapplied as changes (what was turned on or off,
+ *    added, removed) on top of the policy stored now. If that read fails, the edits
  *    are unfrozen, still not stored; the next read that succeeds decides.
  *    A read showing another save past the base of a lost save whose edits
  *    the form holds opens the conflict the same way: saving them again could
@@ -58,6 +60,8 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    are undone, or a read adopts them, the draft and `base` move to the
  *    policy read last. A draft that is exactly the policy read last has no
  *    unsaved edits, whether a read or an edit made it so: `base` moves to it.
+ *    What arrives never makes unsaved edits: a draft without them follows
+ *    every read, a read naming a save of this page included.
  * 10. Each save attempt has a record in a ledger (`attempts`, the latest
  *    last) whose outcome moves only on definite facts: its own answer (200:
  *    stored; 409: conflict; 422 or another 4xx: refused; none, a server
@@ -224,12 +228,14 @@ export function outcomeView(state: AttachmentsState): OutcomeView {
     case "refused":
       return { kind: "refused", error: held.error, invalid: held.invalid };
     case "neverLanded":
-      // Another save past it opens the conflict (rule 4); else one of this page's is what is stored.
-      return state.conflict || !isDirty(state) ? NONE : { kind: "notStored", by };
+      // Another save past it opens the conflict (rule 4), and the form then has no unsaved edits; else one
+      // of this page's is what is stored.
+      return !isDirty(state) ? NONE : { kind: "notStored", by };
     case "conflict":
       if (!held.decided) return state.loading ? { kind: "checking" } : { kind: "notStoredUnchecked" };
-      // A conflict shows itself; a 409 explained by a save of this page leaves the edits, not stored.
-      return state.conflict || !isDirty(state) ? NONE : { kind: "notStored", by };
+      // A conflict shows itself (the form then has no unsaved edits); a 409 explained by a save of this page
+      // leaves the edits, not stored.
+      return !isDirty(state) ? NONE : { kind: "notStored", by };
     default:
       return NONE;
   }
@@ -346,7 +352,8 @@ export class AttachmentsController {
   save = async (): Promise<SaveOutcome> => {
     const state = this.#state;
     const { domain, draft, base } = state;
-    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state) || state.conflict || isFrozen(state)) return "refused";
+    // While a conflict is open the form has no unsaved edits (rule 4), so nothing is saved then either.
+    if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state) || isFrozen(state)) return "refused";
     if (!draft.useDefaults && draft.custom.length > ATTACHMENT_LIMITS.maxExtensions) {
       this.#set({ tooMany: draft });
       return "invalid";
@@ -395,19 +402,20 @@ export class AttachmentsController {
   add = (extensions: string[]) =>
     this.#edit((draft) => ({ ...draft, custom: [...new Set([...draft.custom, ...extensions])].sort() }));
   remove = (extension: string) => this.#edit((draft) => ({ ...draft, custom: draft.custom.filter((candidate) => candidate !== extension) }));
-  /** Copies the built-in list into the custom list. */
-  resetToDefaults = () => {
+  /** Adds the built-in types to the custom list; the administrator's own types stay. */
+  addDefaults = () => {
     const defaults = this.#state.saved?.defaults;
-    if (defaults) this.#edit((draft) => ({ ...draft, custom: [...defaults].sort() }));
+    if (defaults) this.add(defaults);
   };
 
-  /** Applies the edits that got a 409 on top of the form (rule 4). */
+  /** Applies the edits that got a 409 on top of the policy stored now (rule 4). */
   reapply = (): void => {
-    const { conflict, draft, saved } = this.#state;
+    const { conflict, saved } = this.#state;
     // No conflict is open while a save waits or a 409 is checked (rule 4); after stop `#set` changes nothing.
-    // A conflict comes with the read that decided it, so there is a draft and a saved policy.
+    // A conflict comes with the read that decided it, so there is a saved policy; the form shows it, and
+    // `base` is it (no edits while a conflict is open, rule 9).
     if (!conflict) return;
-    this.#set({ draft: applyChanges(draft!, changesOf(conflict.from, conflict.mine), saved!.defaults), conflict: null });
+    this.#set({ draft: applyChanges(toDraft(saved!), changesOf(conflict.from, conflict.mine), saved!.defaults), conflict: null });
   };
 
   /** Drops the edits that got a 409 (rule 4). */
@@ -417,8 +425,9 @@ export class AttachmentsController {
 
   #edit(change: (draft: Draft) => Draft): void {
     const { draft } = this.#state;
-    // Rule 2: the draft being saved stays as it was sent; rule 4: so do the edits a 409 is checked for.
-    if (this.#save || isFrozen(this.#state) || !draft) return;
+    // Rule 2: the draft being saved stays as it was sent; rule 4: so do the edits a 409 is checked for, and
+    // the form takes no edits while a conflict is open.
+    if (this.#save || isFrozen(this.#state) || this.#state.conflict || !draft) return;
     const next = change(draft);
     // An edit that changes nothing is no edit: what the form says about the edits it holds stays.
     if (JSON.stringify(next) === JSON.stringify(draft)) return;
@@ -433,6 +442,9 @@ export class AttachmentsController {
     const attempts = settleLedger(state.attempts, policy);
     // What is stored now came from a save of this page (rule 10).
     const named = state.attempts.some((attempt) => attempt.saveId === policy.saveId);
+    // A form without unsaved edits follows what is read (rule 9): moving `base` alone would make edits
+    // the administrator never made.
+    const kept = isDirty(state) ? state.draft : null;
     let { draft, base, conflict } = state;
     const latest = attempts.at(-1);
     if (latest && latest.outcome === "conflict" && !latest.decided) {
@@ -452,7 +464,7 @@ export class AttachmentsController {
       } else if (!draft || named) {
         // A draft that is exactly the policy read is adopted by `settle` (rule 9).
         base = policy;
-        draft = draft ?? fresh;
+        draft = kept ?? fresh;
       }
       attempts[attempts.length - 1] = decided;
     } else if (latest && latestBefore?.outcome === "unknown" && latest.outcome === "neverLanded" && !named && draft && sameDraft(draft, latest.edits) && !sameDraft(fresh, latest.edits)) {
@@ -465,7 +477,7 @@ export class AttachmentsController {
       // Nothing to keep yet; or this page's save is in, with later edits on top. A draft that is exactly
       // what is saved is adopted by `settle` (rule 9).
       base = policy;
-      draft = draft ?? fresh;
+      draft = kept ?? fresh;
     }
     // Rule 11: "saved" once, when the latest attempt became stored and the form holds its edits.
     const now = attempts.at(-1);

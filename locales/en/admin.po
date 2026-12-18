@@ -455,6 +455,10 @@ msgstr "Add domain"
 msgid "Add one from the list of well-known blocklists, or enter the zone of another one. A new blocklist is off until you enable it."
 msgstr "Add one from the list of well-known blocklists, or enter the zone of another one. A new blocklist is off until you enable it."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add the default types"
+msgstr "Add the default types"
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add the first domain to start receiving mail for it."
 msgstr "Add the first domain to start receiving mail for it."
@@ -1039,10 +1043,6 @@ msgstr "Copy record value of key {0}"
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Copy script"
 msgstr "Copy script"
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Copy the default list"
-msgstr "Copy the default list"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Copy the line \"{message}\" of {time}"

@@ -119,13 +119,15 @@ describe("blocked attachments", () => {
     expect(body!.extensions).toContain("iso");
   });
 
-  it("copies the defaults into the custom list, and goes back to the defaults", async () => {
+  it("adds the default types to the custom list, keeping the admin's own, and goes back to the defaults", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
     const list = section.getByLabelText("Blocked types");
     expect(chips(list)).toHaveLength(9);
-    await user.click(section.getByText("Copy the default list").closest("button")!);
-    expect(chips(list)).toHaveLength(DEFAULT_BLOCKED.length);
+    await user.type(section.getByLabelText("Add types"), "pkg{Enter}");
+    await user.click(section.getByText("Add the default types").closest("button")!);
+    // The defaults joined the list; pkg, added by the admin, is still there.
+    expect(chips(list)).toEqual([...new Set([...DEFAULT_BLOCKED, "pkg"])].sort().map((extension) => `.${extension}`));
     expect(section.getByLabelText("A custom list")).toBeChecked();
 
     await user.click(section.getByLabelText("The default list", { selector: "input" }));
@@ -189,13 +191,16 @@ describe("blocked attachments", () => {
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
     expect(box.getByText("Block password-protected archives")).toBeInTheDocument();
     await waitFor(() => expect(section.getByLabelText("Block dangerous attachment types")).not.toBeChecked());
-    // New edits wait too, until the earlier ones are reapplied or discarded.
+    // The form takes no edits until the earlier ones are reapplied or discarded: it shows what is stored.
     await user.click(section.getByLabelText("Block dangerous attachment types"));
+    expect(section.getByLabelText("Block dangerous attachment types")).not.toBeChecked();
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     await user.click(box.getByRole("button", { name: "Discard them" }));
     expect(section.queryByText("Another administrator changed these settings")).not.toBeInTheDocument();
     expect(saveOf(section)).toHaveFocus();
     expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).not.toBeChecked();
+    expect(saveOf(section)).toHaveAttribute(...usable(false));
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
     expect(saveOf(section)).toHaveAttribute(...usable(true));
   });
 
@@ -492,7 +497,44 @@ describe("blocked attachments", () => {
     expect(section.queryByText("Check again")).not.toBeInTheDocument();
   });
 
-  it("does nothing when the unusable Save is clicked during a conflict, even with typed text", async () => {
+  it("keeps text typed before a conflict opened when the unusable Save is clicked (review 9)", async () => {
+    let answerRead: (() => void) | null = null;
+    let server: MockAdminServer | null = null;
+    let puts = 0;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          puts += 1;
+          return problem(500, "server.error");
+        }
+        if (puts === 0) return null;
+        return new Promise<Response>((resolve) => {
+          answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+        }) as unknown as Response;
+      },
+    });
+    server = rendered.server;
+    const { user } = rendered;
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    await user.type(section.getByLabelText("Add types"), "iso");
+    // Another administrator saved meanwhile: the read opens the conflict.
+    server.attachments.changeAs("acme.example", { blockEncrypted: false });
+    act(() => answerRead!());
+    await section.findByText("Another administrator changed these settings");
+    await user.click(saveOf(section));
+    // Nothing was added or dropped: the text waits in the field.
+    expect(section.getByLabelText("Add types")).toHaveValue("iso");
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
+    expect(puts).toBe(1);
+  });
+
+  it("takes nothing typed during a conflict, and does nothing when the unusable Save is clicked", async () => {
     const { user, server, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
     await user.click(removeOf(section, "vbs"));
@@ -500,9 +542,9 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     await section.findByText("Another administrator changed these settings");
     await user.type(section.getByLabelText("Add types"), "iso");
+    expect(section.getByLabelText("Add types")).toHaveValue("");
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     await user.click(saveOf(section));
-    expect(section.getByLabelText("Add types")).toHaveValue("iso");
     expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toHaveLength(1);
   });
@@ -793,6 +835,7 @@ describe("blocked attachments", () => {
       expect(await sweep(user, await sectionOf())).toEqual([]);
       // Read-only meanwhile: what was typed into it didn't go in.
       expect(section.getByLabelText("Add types")).toHaveValue("");
+      expect(section.getByLabelText("Add types")).toHaveAttribute("readonly");
     });
 
     it("checking a 409", async () => {
@@ -810,6 +853,7 @@ describe("blocked attachments", () => {
       await section.findByText("Checking what is saved…");
       expect(await sweep(user, await sectionOf())).toEqual([]);
       expect(section.getByLabelText("Add types")).toHaveValue("");
+      expect(section.getByLabelText("Add types")).toHaveAttribute("readonly");
     });
 
     it("conflict", async () => {
@@ -821,6 +865,121 @@ describe("blocked attachments", () => {
       await section.findByText("Another administrator changed these settings");
       expect(await sweep(user, await sectionOf())).toEqual([]);
     });
+
+    /**
+     * A card whose next read waits until `answerRead` is called: a save fails (500), the read after it
+     * fails (503), the edit is undone, and Try again starts the read that waits.
+     */
+    async function waitingRead() {
+      let put = false;
+      let gets = 0;
+      let answerRead: (() => void) | null = null;
+      let server: MockAdminServer | null = null;
+      const rendered = render((url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          put = true;
+          return problem(500, "server.error");
+        }
+        if (!put) return null;
+        gets += 1;
+        if (gets === 1) return problem(503, "server.error");
+        return new Promise<Response>((resolve) => {
+          answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+        }) as unknown as Response;
+      });
+      server = rendered.server;
+      const { user } = rendered;
+      const section = await card();
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Your changes may have been saved, but we couldn't confirm it.");
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click((await section.findByText("Try again")).closest("button")!);
+      return { section, server, user, answer: () => act(() => answerRead!()) };
+    }
+
+    it("keeps focus in the card when a read switches to the default list under a remove button (review F1)", async () => {
+      const { section, server, answer } = await waitingRead();
+      removeOf(section, "exe").focus();
+      server.attachments.changeAs("acme.example", { extensions: null });
+      answer();
+      await waitFor(() => expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked());
+      // The control is gone: focus waits in the status region, not on the page.
+      expect(document.activeElement).toBe(section.getByRole("status", { name: "" }));
+    });
+
+    it("keeps focus in the card when a read drops the focused type (review F1)", async () => {
+      const { section, server, answer } = await waitingRead();
+      removeOf(section, "exe").focus();
+      server.attachments.changeAs("acme.example", { extensions: ["js"] });
+      answer();
+      await waitFor(() => expect(chips(section.getByLabelText("Blocked types"))).toEqual([".js"]));
+      expect(document.activeElement).toBe(section.getByRole("status", { name: "" }));
+    });
+
+    it("does nothing at all for Enter on an unusable remove button while saving: focus stays where it is put (review F2)", async () => {
+      let answerPut: (() => void) | null = null;
+      let server: MockAdminServer | null = null;
+      const rendered = render((url, init) => {
+        if (init.method !== "PUT" || !url.endsWith("/attachments")) return null;
+        return new Promise<Response>((resolve) => {
+          answerPut = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+        }) as unknown as Response;
+      });
+      server = rendered.server;
+      const { user } = rendered;
+      const section = await card();
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Saving…");
+      removeOf(section, "exe").focus();
+      await user.keyboard("{Enter}");
+      saveOf(section).focus();
+      act(() => answerPut!());
+      await screen.findByText("Blocked attachment types of acme.example saved.");
+      expect(saveOf(section)).toHaveFocus();
+    });
+
+    it("does nothing at all for Enter on an unusable remove button while a 409 is checked (review F2)", async () => {
+      let put = false;
+      let answerRead: (() => void) | null = null;
+      let server: MockAdminServer | null = null;
+      const rendered = render((url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") put = true;
+        else if (put)
+          return new Promise<Response>((resolve) => {
+            answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+          }) as unknown as Response;
+        return null;
+      });
+      server = rendered.server;
+      const { user } = rendered;
+      const section = await card();
+      server.attachments.changeAs("acme.example", { blockEncrypted: false });
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Checking what is saved…");
+      removeOf(section, "exe").focus();
+      await user.keyboard("{Enter}");
+      expect(chips(section.getByLabelText("Blocked types"))).toEqual([".exe", ".js"]);
+      saveOf(section).focus();
+      act(() => answerRead!());
+      // The conflict takes focus, as it does when it opens; nothing sends it back to the list.
+      const region = await section.findByRole("region", { name: "Another administrator changed these settings" });
+      expect(region).toHaveFocus();
+    });
+  });
+
+  it("says nothing about an empty list while blocking is off: nothing is refused then", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    server.attachments.changeAs("acme.example", { extensions: [] });
+    const section = await card();
+    expect(section.getByText(/^The list is empty: no type is blocked/)).toBeInTheDocument();
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    expect(section.queryByText(/^The list is empty: no type is blocked/)).not.toBeInTheDocument();
+    expect(section.getByText(/With blocking off/)).toBeInTheDocument();
   });
 
   it("saves nothing when the typed text holds an invalid type, and says so under the field (review guard)", async () => {
@@ -865,6 +1024,8 @@ describe("blocked attachments", () => {
     act(() => answerRead!());
     await section.findByText("Another administrator changed these settings");
     expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked();
+    // Once the conflict is dealt with, back on a custom list, the text is still there.
+    await user.click(section.getByRole("button", { name: "Discard them" }));
     await user.click(section.getByLabelText("A custom list"));
     expect(section.getByLabelText("Add types")).toHaveValue("iso");
   });

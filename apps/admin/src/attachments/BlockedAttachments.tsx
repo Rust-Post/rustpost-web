@@ -17,7 +17,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type RefObject } from "react";
 import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
@@ -37,6 +37,7 @@ import {
   type OutcomeView,
 } from "./controller.ts";
 import { changesOf, type Changes } from "./draft.ts";
+import { gate, useFocusKeeper } from "./focusKeeper.ts";
 
 const io: AttachmentsIo = { get: attachmentsApi.get, update: attachmentsApi.update };
 
@@ -169,14 +170,14 @@ function AttachmentsForm({
   state,
   controller,
   saveRef,
-  onCheck,
+  onRemove,
 }: {
   name: string;
   state: AttachmentsState;
   controller: AttachmentsController;
   saveRef: RefObject<HTMLButtonElement | null>;
-  /** Check again: reads, with focus moved first to a place that stays. */
-  onCheck: () => void;
+  /** Removes a type; focus goes on to the remove button that takes its place. */
+  onRemove: (extension: string, index: number) => void;
 }) {
   const { t } = useLingui();
   const { intl } = useLocale();
@@ -184,31 +185,21 @@ function AttachmentsForm({
   const labelId = useId();
   const [text, setText] = useState("");
   const [typedError, setTypedError] = useState<string | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  /** After a removal, focus goes to the remove button that took its place. */
-  const focusAfter = useRef<number | null>(null);
   const { draft, saved, saving, conflict } = state;
   const view = outcomeView(state);
   const said = outcomeText(view);
-  const custom = draft?.custom;
-  useEffect(() => {
-    const index = focusAfter.current;
-    if (index === null) return;
-    focusAfter.current = null;
-    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [];
-    const target = buttons[Math.min(index, buttons.length - 1)] ?? document.getElementById(`attachments-add-${name}`);
-    target?.focus();
-  }, [custom, name]);
   if (!draft || !saved) return null;
-  // Saving, or checking what a 409 means: the edits stay as they are (rules 2 and 4). No control is
-  // `disabled` (focus would fall to the page): it is aria-disabled, and the controller refuses the edit.
-  const busy = saving || isFrozen(state);
-  const off = (unusable: boolean) => ({ "aria-disabled": unusable });
+  // Saving, checking what a 409 means, or a conflict open: the form takes no edits (rules 2 and 4 of the
+  // controller). Every control goes through one guard (`gate`): aria-disabled, its handlers doing nothing.
+  const busy = saving || isFrozen(state) || conflict !== null;
+  const edit = gate(busy);
+  const addable = gate(busy || !text.trim());
+  const encrypted = gate(busy || !draft.enabled);
   const dimmed = (unusable: boolean) => (unusable ? { opacity: 0.6 } : undefined);
   // Typed but not added yet counts when it changes the list: saving adds it first.
   const typed = draft.useDefaults ? null : parseExtensions(text);
   const typedChanges = typed !== null && (typed.invalid !== null || typed.extensions.some((extension) => !draft.custom.includes(extension)));
-  const canSave = !busy && conflict === null && (isDirty(state) || typedChanges);
+  const canSave = !busy && (isDirty(state) || typedChanges);
   const invalidText = (extension: string | null) =>
     extension === null
       ? t`One of the types isn't valid. Use 1 to 32 letters, digits, - or _.`
@@ -257,7 +248,13 @@ function AttachmentsForm({
   return (
     <Box component="form" onSubmit={submit} noValidate aria-label={t`Blocked attachments of ${name}`}>
       <FormControlLabel
-        control={<Switch checked={draft.enabled} onChange={(_event, checked) => controller.setEnabled(checked)} slotProps={{ input: off(busy) as object }} />}
+        control={
+          <Switch
+            checked={draft.enabled}
+            onChange={edit.run((_event: unknown, checked: boolean) => controller.setEnabled(checked))}
+            slotProps={{ input: edit.aria as object }}
+          />
+        }
         sx={dimmed(busy)}
         label={t`Block dangerous attachment types`}
       />
@@ -273,13 +270,13 @@ function AttachmentsForm({
         </FormLabel>
         <RadioGroup
           aria-labelledby={labelId}
-          {...off(busy)}
+          {...edit.aria}
           sx={dimmed(busy)}
           value={draft.useDefaults ? DEFAULTS : CUSTOM}
-          onChange={(_event, value) => controller.setUseDefaults(value === DEFAULTS)}
+          onChange={edit.run((_event: unknown, value: string) => controller.setUseDefaults(value === DEFAULTS))}
         >
-          <FormControlLabel value={DEFAULTS} control={<Radio slotProps={{ input: off(busy) as object }} />} label={t`The default list`} />
-          <FormControlLabel value={CUSTOM} control={<Radio slotProps={{ input: off(busy) as object }} />} label={t`A custom list`} />
+          <FormControlLabel value={DEFAULTS} control={<Radio slotProps={{ input: edit.aria as object }} />} label={t`The default list`} />
+          <FormControlLabel value={CUSTOM} control={<Radio slotProps={{ input: edit.aria as object }} />} label={t`A custom list`} />
         </RadioGroup>
       </FormControl>
 
@@ -302,7 +299,6 @@ function AttachmentsForm({
           {draft.custom.length > 0 ? (
             <Box
               component="ul"
-              ref={listRef}
               aria-label={t`Blocked types`}
               sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, listStyle: "none", p: 0, m: 0 }}
             >
@@ -319,11 +315,9 @@ function AttachmentsForm({
                         <IconButton
                           size="small"
                           aria-label={t`Remove .${extension}`}
-                          {...off(busy)}
-                          onClick={() => {
-                            focusAfter.current = index;
-                            controller.remove(extension);
-                          }}
+                          data-remove=""
+                          {...edit.aria}
+                          onClick={edit.run(() => onRemove(extension, index))}
                           sx={{ p: 0.25, marginInlineStart: 0.25 }}
                         >
                           <CloseIcon sx={{ fontSize: 14 }} />
@@ -334,28 +328,29 @@ function AttachmentsForm({
                 </li>
               ))}
             </Box>
-          ) : (
+          ) : draft.enabled ? (
+            // With blocking off nothing is refused, as the warning above says.
             <Alert severity="info" variant="outlined">
               <Trans>
                 The list is empty: no type is blocked. If password-protected archives are blocked, those and
                 attachments that can't be checked are still refused; otherwise nothing is.
               </Trans>
             </Alert>
-          )}
+          ) : null}
           <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1, mt: 2 }}>
             <TextField
               id={`attachments-add-${name}`}
               label={t`Add types`}
               value={text}
-              onChange={(event) => {
+              onChange={edit.run((event: ChangeEvent<HTMLInputElement>) => {
                 setText(event.target.value);
                 setTypedError(null);
-              }}
+              })}
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
-                // Enter adds what was typed instead of saving the form.
+                // Enter adds what was typed instead of saving the form (and does nothing while it can't).
                 event.preventDefault();
-                addTyped();
+                edit.run(addTyped)();
               }}
               error={fieldError !== null}
               helperText={fieldError ?? t`Such as exe or .js. Separate several with commas or spaces.`}
@@ -363,15 +358,16 @@ function AttachmentsForm({
               sx={{ flex: "1 1 260px", maxWidth: 420 }}
               // A polite live region that is there before its text changes: an error under the field is announced.
               slotProps={{
-                htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false, readOnly: busy, ...off(busy) },
+                htmlInput: { dir: "ltr", autoComplete: "off", spellCheck: false, readOnly: busy, "data-add-types": "", ...edit.aria },
                 formHelperText: { "aria-live": "polite" } as object,
               }}
             />
-            <Button variant="outlined" onClick={addTyped} {...off(busy || !text.trim())} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
+            <Button variant="outlined" onClick={addable.run(addTyped)} {...addable.aria} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
               <Trans>Add</Trans>
             </Button>
-            <Button onClick={() => controller.resetToDefaults()} {...off(busy)} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
-              <Trans>Copy the default list</Trans>
+            {/* The built-in types join the administrator's own: nothing typed or added is lost. */}
+            <Button onClick={edit.run(() => controller.addDefaults())} {...edit.aria} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
+              <Trans>Add the default types</Trans>
             </Button>
           </Box>
         </Box>
@@ -384,10 +380,8 @@ function AttachmentsForm({
             <Checkbox
               checked={draft.blockEncrypted}
               // With blocking off the value is kept, not changed (the controller allows it, the card doesn't).
-              onChange={(_event, checked) => {
-                if (draft.enabled) controller.setBlockEncrypted(checked);
-              }}
-              slotProps={{ input: off(busy || !draft.enabled) as object }}
+              onChange={encrypted.run((_event: unknown, checked: boolean) => controller.setBlockEncrypted(checked))}
+              slotProps={{ input: encrypted.aria as object }}
             />
           }
           sx={dimmed(busy || !draft.enabled)}
@@ -409,8 +403,9 @@ function AttachmentsForm({
             role="none"
             action={
               said.check ? (
-                // Shown only with no read or save on its way; it goes away as its read starts.
-                <Button color="inherit" size="small" onClick={onCheck}>
+                // Shown only with no read or save on its way; it goes away as its read starts (the focus keeper
+                // moves focus to the status region).
+                <Button color="inherit" size="small" onClick={() => controller.refresh()}>
                   <Trans>Check again</Trans>
                 </Button>
               ) : undefined
@@ -452,13 +447,11 @@ export function BlockedAttachments({ name }: { name: string }) {
   const authLost = useAuthLost();
   const toast = useToast();
   const loadFailureText = useLoadFailureText();
-  const saveRef = useRef<HTMLButtonElement>(null);
-  /** The status region: it stays, so focus can wait there while a button that hides itself is at work. */
-  const statusRef = useRef<HTMLDivElement>(null);
   const [controller] = useState(() => new AttachmentsController(io));
   // The page is keyed by route, so another domain mounts a new card (and a new controller).
   useEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const { cardRef, statusRef, saveRef, act } = useFocusKeeper(controller.getState);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
   const saveError = state.attempts.at(-1)?.error;
   const { loadError, confirmed } = state;
@@ -483,16 +476,6 @@ export function BlockedAttachments({ name }: { name: string }) {
     if (confirmed > before) toast(t`Blocked attachment types of ${name} saved.`);
   }, [name, confirmed, toast, t]);
   const reason = shownLoadError ? loadFailureText(shownLoadError) : "";
-  /** A read asked for by a button that goes away when it starts: focus waits in the status region. */
-  const check = () => {
-    statusRef.current?.focus();
-    controller.refresh();
-  };
-  /** After the edits of a conflict are dealt with, the keyboard goes on from Save. */
-  const back = (action: () => void) => () => {
-    action();
-    saveRef.current?.focus();
-  };
 
   return (
     <Surface
@@ -507,61 +490,72 @@ export function BlockedAttachments({ name }: { name: string }) {
       }
       padded
     >
-      {/* Live regions, mounted empty and filled later, so what they say is announced. */}
-      <Box
-        role="status"
-        ref={statusRef}
-        tabIndex={-1}
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0,
-          borderRadius: 1,
-          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
-        }}
-      >
-        {(view.kind === "checking" || view.kind === "saving") && (
-          <>
-            <CircularProgress size={16} />
-            <Typography variant="body2">{view.kind === "checking" ? <Trans>Checking what is saved…</Trans> : <Trans>Saving…</Trans>}</Typography>
-          </>
+      {/* The focus keeper watches focus inside this box. */}
+      <Box ref={cardRef}>
+        {/* Live regions, mounted empty and filled later, so what they say is announced. */}
+        <Box
+          role="status"
+          ref={statusRef}
+          tabIndex={-1}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0,
+            borderRadius: 1,
+            "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+          }}
+        >
+          {(view.kind === "checking" || view.kind === "saving") && (
+            <>
+              <CircularProgress size={16} />
+              <Typography variant="body2">{view.kind === "checking" ? <Trans>Checking what is saved…</Trans> : <Trans>Saving…</Trans>}</Typography>
+            </>
+          )}
+        </Box>
+        <Box role="alert" sx={{ mb: shownLoadError ? 2 : 0 }}>
+          {shownLoadError ? (
+            <Alert
+              severity="error"
+              role="none"
+              action={
+                // Shown only with no read or save on its way; it goes away as its read starts (the focus keeper
+                // moves focus to the status region).
+                <Button color="inherit" size="small" onClick={() => controller.refresh()}>
+                  <Trans>Try again</Trans>
+                </Button>
+              }
+            >
+              {state.draft ? t`Couldn't check what is saved. ${reason}` : reason}
+            </Alert>
+          ) : null}
+        </Box>
+        {state.conflict && (
+          <ConflictAlert
+            conflict={state.conflict}
+            // With the edits of a conflict dealt with, the keyboard goes on from Save.
+            onReapply={() => act({ kind: "save" }, controller.reapply)}
+            onDiscard={() => act({ kind: "save" }, controller.discard)}
+          />
+        )}
+        {!state.draft ? (
+          state.loadError ? null : (
+            <Box role="status" aria-label={t`Loading blocked attachment types…`}>
+              <Skeleton height={40} />
+              <Skeleton height={40} />
+              <Skeleton height={40} />
+            </Box>
+          )
+        ) : (
+          <AttachmentsForm
+            name={name}
+            state={state}
+            controller={controller}
+            saveRef={saveRef}
+            onRemove={(extension, index) => act({ kind: "remove", index }, () => controller.remove(extension))}
+          />
         )}
       </Box>
-      <Box role="alert" sx={{ mb: shownLoadError ? 2 : 0 }}>
-        {shownLoadError ? (
-          <Alert
-            severity="error"
-            role="none"
-            action={
-              // Shown only with no read or save on its way; it goes away as its read starts.
-              <Button color="inherit" size="small" onClick={check}>
-                <Trans>Try again</Trans>
-              </Button>
-            }
-          >
-            {state.draft ? t`Couldn't check what is saved. ${reason}` : reason}
-          </Alert>
-        ) : null}
-      </Box>
-      {state.conflict && (
-        <ConflictAlert
-          conflict={state.conflict}
-          onReapply={back(controller.reapply)}
-          onDiscard={back(controller.discard)}
-        />
-      )}
-      {!state.draft ? (
-        state.loadError ? null : (
-          <Box role="status" aria-label={t`Loading blocked attachment types…`}>
-            <Skeleton height={40} />
-            <Skeleton height={40} />
-            <Skeleton height={40} />
-          </Box>
-        )
-      ) : (
-        <AttachmentsForm name={name} state={state} controller={controller} saveRef={saveRef} onCheck={check} />
-      )}
     </Surface>
   );
 }
