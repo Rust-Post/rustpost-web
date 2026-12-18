@@ -53,11 +53,20 @@ describe("sendErrorText", () => {
   });
 
   it("keeps a right-to-left override inside its name, so it can't reorder the sentence (review 4)", () => {
-    const sly = "invoice\u202Etxt.exe";
-    const said = text(refused("type", [sly]));
-    expect(said).toContain(q(sly));
-    // Outside the isolate, nothing overrides the direction.
-    expect(said.replace(/\u2068[^\u2069]*\u2069/g, "")).not.toMatch(/[\u202A-\u202E\u2066-\u2069]/);
+    // Direction controls inside a name are dropped; the name is shown in its own isolate.
+    for (const [sly, shown] of [
+      ["invoice\u202Etxt.exe", "invoicetxt.exe"],
+      // A stray isolate end and an override (review D2): the name can't leave its isolate.
+      ["a\u2069\u202Eexe.txt", "aexe.txt"],
+      // A stray isolate start, and marks.
+      ["b\u2068c\u200F\u200E\u061C.exe", "bc.exe"],
+    ]) {
+      const said = text(refused("type", [sly!]));
+      expect(said).toContain(q(shown!));
+      // Outside the isolates, nothing about direction; inside, nothing but the name.
+      expect(said.replace(/\u2068[^\u2068\u2069]*\u2069/g, "")).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/);
+      expect(said.match(/\u2068/g)).toHaveLength(said.match(/\u2069/g)!.length);
+    }
   });
 
   it("says when a file or an attachment has no name", () => {

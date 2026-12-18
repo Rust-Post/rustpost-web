@@ -26,10 +26,6 @@ msgstr ""
 msgid "\"{isolated}\""
 msgstr ""
 
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "\"{name}\""
-#~ msgstr ""
-
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactList.tsx
 msgid "(no name)"
@@ -5890,50 +5886,6 @@ msgid "The message was not sent because of one of its attachments: a type of fil
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{attachment}\" couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it, or attach the files another way, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{attachment}\" is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{attachment}\" is a type of file that isn't allowed, such as a program or a script. Remove it and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{entry}\", inside \"{attachment}\", couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove \"{attachment}\", or attach the files another way, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{entry}\", inside \"{attachment}\", is a password-protected archive, which isn't allowed because its contents can't be checked. Remove \"{attachment}\", or attach the files without a password, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{entry}\", inside \"{attachment}\", is a type of file that isn't allowed, such as a program or a script. Remove \"{attachment}\" and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{entry}\", inside an attachment without a name, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove that attachment and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{entry}\", inside an attachment without a name, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove that attachment, or attach the files without a password, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{entry}\", inside an attachment without a name, is a type of file that isn't allowed, such as a program or a script. Remove that attachment and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{name}\" is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: \"{name}\" is a type of file that isn't allowed, such as a program or a script. Remove it and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
 msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {archive}, or attach the files another way, and send again."
 msgstr ""
 
@@ -5956,18 +5908,6 @@ msgstr ""
 #: apps/webmail/src/mail/errors.ts
 msgid "The message was not sent: {file} is a type of file that isn't allowed, such as a program or a script. Remove it and send again."
 msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: an attachment without a name couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: an attachment without a name is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again."
-#~ msgstr ""
-
-#: apps/webmail/src/mail/errors.ts
-#~ msgid "The message was not sent: an attachment without a name is a type of file that isn't allowed, such as a program or a script. Remove it and send again."
-#~ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again."

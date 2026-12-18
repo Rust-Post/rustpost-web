@@ -56,6 +56,9 @@ const REFUSAL_TEXT = /^(?:5\.7\.1\s+)?(?:attachment type not allowed|password-pr
 /** A refusal for an attachment without the data that names it (an older server). */
 const GENERIC_REFUSAL = msg`The message was not sent because of one of its attachments: a type of file that isn't allowed, a password-protected archive, or a file that couldn't be checked. Remove the attachment and send again.`;
 
+/** Embeddings and overrides, isolates, and the directional marks (LRM, RLM, ALM). */
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
+
 /** What the composer says for a refusal: which file, and why, in the user's language. */
 export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
   const { path } = refusal;
@@ -64,9 +67,10 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
       ? i18n._(msg`The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again.`)
       : i18n._(GENERIC_REFUSAL);
   }
-  // Each name in its own direction (U+2068 … U+2069): a right-to-left override in it can't reorder the sentence.
+  // Each name in its own direction (U+2068 … U+2069), without the direction controls it may carry: an override
+  // or a stray isolate end in a name can't reorder the sentence or leave the isolate.
   const quoted = (name: string) => {
-    const isolated = `\u2068${name}\u2069`;
+    const isolated = `\u2068${name.replace(BIDI_CONTROLS, "")}\u2069`;
     return i18n._(msg`"${isolated}"`);
   };
   const archive = path[0] === "" ? i18n._(msg`an attachment without a name`) : quoted(path[0]!);
