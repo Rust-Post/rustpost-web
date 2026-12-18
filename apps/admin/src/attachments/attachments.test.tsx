@@ -590,6 +590,130 @@ describe("blocked attachments", () => {
     expect(saveOf(section)).toHaveFocus();
   });
 
+  /**
+   * acme.example, whose reads after a save wait for `answer()`; each save is stored, then answered as
+   * `put` says (by default, as the server does).
+   */
+  function waitingReads(put?: (url: string, init: RequestInit, server: MockAdminServer) => Promise<Response>) {
+    const waiting: (() => void)[] = [];
+    let saved = false;
+    let server: MockAdminServer | null = null;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          saved = true;
+          return put ? (put(url, init, server!) as unknown as Response) : null;
+        }
+        if (!saved) return null;
+        return new Promise<Response>((resolve) => {
+          waiting.push(() => void server!.handle(url, init).then((answer) => resolve(answer!)));
+        }) as unknown as Response;
+      },
+    });
+    server = rendered.server;
+    return { ...rendered, server, answer: () => act(() => waiting.shift()!()) };
+  }
+
+  it("reapplies exactly what it lists: a type the stored default list has keeps it the default list (review 11 M1)", async () => {
+    const { user, server, answer } = waitingReads();
+    const section = await card();
+    await user.type(section.getByLabelText("Add types"), "iso{Enter}");
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    // Another administrator switched to the default list, which blocks .iso, and kept the archives blocked.
+    server.attachments.changeAs("acme.example", { extensions: null });
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    answer();
+    const title = await section.findByText("Another administrator changed these settings");
+    const box = within(title.closest(".MuiAlert-root") as HTMLElement);
+    expect(box.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Allow password-protected archives"]);
+    await user.click(box.getByRole("button", { name: "Reapply my changes" }));
+    expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked();
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).not.toBeChecked();
+  });
+
+  it("closes a conflict with nothing to reapply without dropping what is typed, and says so when unseen (review 11 L1, L2)", async () => {
+    // The save is stored, its answer lost; another administrator saves on top and keeps it.
+    const { user, answer } = waitingReads(async (url, init, server) => {
+      await server.handle(url, init);
+      server.attachments.changeAs("acme.example", { enabled: false });
+      throw new TypeError("Failed to fetch");
+    });
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    await user.type(section.getByLabelText("Add types"), "iso");
+    const outside = document.createElement("input");
+    outside.setAttribute("aria-label", "outside");
+    document.body.appendChild(outside);
+    try {
+      await user.click(outside);
+      answer();
+      const title = await section.findByText("Another administrator changed these settings");
+      // Unseen, it is said in the alert region as the box says it: nothing was lost.
+      expect(section.getByText("Another administrator changed these settings. What is stored already has your changes.").closest("[role=alert]")).not.toBeNull();
+      expect(section.queryByText("Not saved: another administrator changed these settings.")).toBeNull();
+      await user.click(within(title.closest(".MuiAlert-root") as HTMLElement).getByRole("button", { name: "OK" }));
+      expect(section.queryByText("Another administrator changed these settings")).toBeNull();
+      // OK ends the conflict; only Discard drops what is typed.
+      expect(section.getByLabelText("Add types")).toHaveValue("iso");
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it("drops a typed entry's error with Discard (review 11)", async () => {
+    // The save gets no answer that says what happened: the read after it waits, and the form stays editable.
+    const { user, server, answer } = waitingReads(async () => problem(500, "server.error"));
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    await user.type(section.getByLabelText("Add types"), "bad!{Enter}");
+    expect(section.getByText(/"bad!" isn't a valid type/)).toBeInTheDocument();
+    // Another administrator saved meanwhile: the read opens the conflict, the error still under the field.
+    server.attachments.changeAs("acme.example", { blockEncrypted: false });
+    answer();
+    await section.findByText("Another administrator changed these settings");
+    expect(section.getByText(/"bad!" isn't a valid type/)).toBeInTheDocument();
+    await user.click(section.getByRole("button", { name: "Discard them" }));
+    expect(section.queryByText(/"bad!" isn't a valid type/)).toBeNull();
+    expect(section.getByLabelText("Add types")).toHaveValue("");
+  });
+
+  it("says nothing of an earlier unseen conflict when a later one takes focus (review 11)", async () => {
+    const { user, server, answer } = waitingReads();
+    const section = await card();
+    const outside = document.createElement("input");
+    outside.setAttribute("aria-label", "outside");
+    document.body.appendChild(outside);
+    try {
+      await user.click(removeOf(section, "vbs"));
+      server.attachments.changeAs("acme.example", { blockEncrypted: false });
+      await user.click(saveOf(section));
+      await section.findByText("Checking what is saved…");
+      await user.click(outside);
+      answer();
+      await section.findByText("Not saved: another administrator changed these settings.");
+      await user.click(section.getByRole("button", { name: "Discard them" }));
+      // A second conflict, with focus in the card: it takes focus and says itself; no notice.
+      await user.click(removeOf(section, "vbs"));
+      server.attachments.changeAs("acme.example", { blockEncrypted: true });
+      await user.click(saveOf(section));
+      await section.findByText("Checking what is saved…");
+      answer();
+      const title = await section.findByText("Another administrator changed these settings");
+      expect(title.closest(".MuiAlert-root")).toHaveFocus();
+      expect(section.queryByText("Not saved: another administrator changed these settings.")).toBeNull();
+    } finally {
+      outside.remove();
+    }
+  });
+
   it("takes nothing typed during a conflict, and does nothing when the unusable Save is clicked", async () => {
     const { user, server, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();

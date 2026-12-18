@@ -638,6 +638,10 @@ msgstr "Another administrator changed these settings while you edited them, so n
 msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
 msgstr "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Another administrator changed these settings. What is stored already has your changes."
+msgstr "Another administrator changed these settings. What is stored already has your changes."
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
 msgstr "Another kind of key"

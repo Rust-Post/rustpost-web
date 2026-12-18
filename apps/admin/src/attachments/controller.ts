@@ -1,7 +1,7 @@
 import { ProblemError } from "@rustpost/jmap-client";
 import { fieldErrors } from "../api/http.ts";
 import { ATTACHMENT_LIMITS, type AttachmentPolicy, type UpdateAttachmentPolicy } from "../api/attachments.ts";
-import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
+import { applyChanges, changesOf, missingChanges, sameDraft, toDraft, toUpdate, type Changes, type Draft } from "./draft.ts";
 
 /**
  * The state and decisions of a domain's "Blocked attachments" form, without
@@ -38,10 +38,15 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    stored. A lost save of these edits that lands late, and a read that
  *    names it, change only that: the form shows it, its attempt is stored,
  *    and nothing says "saved" while the conflict still offers the edits as
- *    not stored; Reapply or Discard ends it as always. The edits are
- *    reapplied as changes (what was turned on or off, added, removed) on top
- *    of the policy stored now. If that read fails, the edits are unfrozen,
- *    still not stored; the next read that succeeds decides.
+ *    not stored; Reapply or Discard ends it as always. A read can arrive while
+ *    a conflict is open (Check again, or one on its way): the form follows
+ *    it. What a conflict offers is one set of changes (`conflictChanges`):
+ *    of what the administrator changed (turned on or off, added, removed),
+ *    only what the policy stored now doesn't have yet, so it follows every
+ *    read too. The card lists exactly those, and Reapply applies exactly
+ *    those on top of the policy stored now; with none left, there is
+ *    nothing to reapply. If the read deciding a 409 fails, the edits are
+ *    unfrozen, still not stored; the next read that succeeds decides.
  *    A read showing another save past the base of a lost save whose edits
  *    the form holds opens the conflict the same way: saving them again could
  *    only get a 409.
@@ -197,6 +202,16 @@ export function outcomeUnknown(failure: unknown): boolean {
 function heldAttempt(state: AttachmentsState): Attempt | null {
   const latest = state.attempts.at(-1);
   return latest && state.draft && sameDraft(state.draft, latest.edits) ? latest : null;
+}
+
+/**
+ * What an open conflict offers to reapply (rule 4): of the administrator's changes, those the policy
+ * stored now doesn't have. The card lists these, and Reapply applies these: one source for both.
+ */
+export function conflictChanges(state: AttachmentsState): Changes | null {
+  const { conflict, saved } = state;
+  if (!conflict || !saved) return null;
+  return missingChanges(changesOf(conflict.from, conflict.mine), saved);
 }
 
 /** A 409 waits for the read that decides it: its edits stay as they are (rule 4). */
@@ -419,7 +434,8 @@ export class AttachmentsController {
     // A conflict comes with the read that decided it, so there is a saved policy; the form shows it, and
     // `base` is it (no edits while a conflict is open, rule 9).
     if (!conflict) return;
-    this.#set({ draft: applyChanges(toDraft(saved!), changesOf(conflict.from, conflict.mine), saved!.defaults), conflict: null });
+    // Exactly what the card lists (rule 4).
+    this.#set({ draft: applyChanges(toDraft(saved!), conflictChanges(this.#state)!, saved!.defaults), conflict: null });
   };
 
   /** Drops the edits that got a 409 (rule 4). */

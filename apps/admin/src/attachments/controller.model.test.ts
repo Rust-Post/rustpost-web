@@ -1,8 +1,8 @@
 import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
-import { AttachmentsController, isDirty, isFrozen, outcomeView, REQUEST_MS, type AttachmentsState, type AttemptOutcome, type Clock, type OutcomeView, type SaveOutcome } from "./controller.ts";
-import { changesOf, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
+import { AttachmentsController, conflictChanges, isDirty, isFrozen, outcomeView, REQUEST_MS, type AttachmentsState, type AttemptOutcome, type Clock, type OutcomeView, type SaveOutcome } from "./controller.ts";
+import { changesOf, sameDraft, toDraft, toUpdate, type Changes, type Draft } from "./draft.ts";
 
 /**
  * Model test of the controller's rules (see controller.ts). A fake server
@@ -600,6 +600,18 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
     if (state.saving !== savingNow()) fail("rule 2", `saving is ${state.saving}, the network says ${savingNow()}`);
     if (state.draft && lastRead && isDirty(state) !== dirtyNow(state)) fail("rule 9", `unsaved edits disagree with the last policy read: dirty ${isDirty(state)}, base r${state.base?.revision}, saved r${state.saved?.revision}, last read r${lastRead.revision}, draft ${JSON.stringify(state.draft)}, last ${JSON.stringify(toDraft(lastRead))}`);
     if (Boolean(state.conflict) !== Boolean(modelConflict)) fail("rule 4", `a conflict is ${state.conflict ? "" : "not "}offered, the record says otherwise`);
+    // Rule 4: a conflict lists only what the policy stored now doesn't have yet.
+    if (state.conflict && lastRead) {
+      const listed = conflictChanges(state)!;
+      const inForce = lastRead.extensions;
+      const stale =
+        (listed.enabled !== undefined && listed.enabled === lastRead.enabled) ||
+        (listed.useDefaults !== undefined && listed.useDefaults === lastRead.useDefaults) ||
+        (listed.blockEncrypted !== undefined && listed.blockEncrypted === lastRead.blockEncrypted) ||
+        listed.added.some((extension) => inForce.includes(extension)) ||
+        listed.removed.some((extension) => !inForce.includes(extension));
+      if (stale) fail("rule 4", `the conflict lists ${JSON.stringify(listed)}, some of it already in what is stored`);
+    }
     // Rule 4: while a conflict is open the form shows what is stored now.
     if (state.conflict && lastRead && (!state.draft || !sameDraft(state.draft, toDraft(lastRead)))) fail("rule 4", "a conflict is open and the form shows something else than what is stored");
     if (state.conflict && modelConflict) {
@@ -743,26 +755,40 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
   };
   /**
    * The spec of Reapply (rule 4), written here apart from draft.ts: each setting the administrator
-   * changed from the policy their edits were made from (as the server had it) takes their value; types
-   * they added or removed are added to or removed from the list in force in the policy stored now, which
-   * makes it a custom list; anything else stays as stored now.
+   * changed from the policy their edits were made from (as the server had it) takes their value; of the
+   * types they added or removed, those the policy stored now doesn't block yet, or still blocks, are
+   * added to or removed from its list in force, which makes it a custom list; when there are none, the
+   * list stays as stored (the default one included); anything else stays as stored now.
    */
-  const reapplied = (form: Draft, offered: { fromRevision: number; mine: Draft }): Draft => {
+  const reapplied = (stored: Draft, offered: { fromRevision: number; mine: Draft }): Draft => {
     const was = historical(domain, offered.fromRevision)!;
     const { mine } = offered;
-    const next: Draft = { ...form, custom: [...form.custom] };
+    const next: Draft = { ...stored, custom: [...stored.custom] };
     if (mine.enabled !== was.enabled) next.enabled = mine.enabled;
     if (mine.blockEncrypted !== was.blockEncrypted) next.blockEncrypted = mine.blockEncrypted;
     if (mine.useDefaults !== was.useDefaults) next.useDefaults = mine.useDefaults;
     if (!mine.useDefaults) {
       const before = was.useDefaults ? DEFAULTS : was.extensions;
-      const added = mine.custom.filter((extension) => !before.includes(extension));
-      const removed = before.filter((extension) => !mine.custom.includes(extension));
+      const inForce = stored.useDefaults ? DEFAULTS : stored.custom;
+      const added = mine.custom.filter((extension) => !before.includes(extension) && !inForce.includes(extension));
+      const removed = before.filter((extension) => !mine.custom.includes(extension) && inForce.includes(extension));
       if (added.length > 0 || removed.length > 0) {
-        const inForce = form.useDefaults ? DEFAULTS : form.custom;
         next.custom = sorted([...inForce.filter((extension) => !removed.includes(extension)), ...added]);
         next.useDefaults = false;
       }
+    }
+    return next;
+  };
+  /** The stored policy with exactly these changes on it, as the model reads a list of changes. */
+  const withChanges = (stored: Draft, changes: Changes): Draft => {
+    const next: Draft = { ...stored, custom: [...stored.custom] };
+    if (changes.enabled !== undefined) next.enabled = changes.enabled;
+    if (changes.blockEncrypted !== undefined) next.blockEncrypted = changes.blockEncrypted;
+    if (changes.useDefaults !== undefined) next.useDefaults = changes.useDefaults;
+    if (changes.added.length > 0 || changes.removed.length > 0) {
+      const inForce = stored.useDefaults ? DEFAULTS : stored.custom;
+      next.custom = sorted([...inForce.filter((extension) => !changes.removed.includes(extension)), ...changes.added]);
+      next.useDefaults = false;
     }
     return next;
   };
@@ -876,6 +902,8 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
       () => {
         const offered = modelConflict;
         const stored = lastRead;
+        // What the card lists for this conflict.
+        const listed = conflictChanges(controller.getState());
         if (!stopped) modelConflict = null;
         controller.reapply();
         // Rule 4: what Reapply makes, from the model's own record of the conflict and the policy stored now.
@@ -883,7 +911,11 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
           const due = reapplied(toDraft(stored), offered);
           const now = controller.getState().draft;
           if (!now || !sameDraft(now, due)) fail("rule 4", `reapply made ${JSON.stringify(now)}, the edits on the form call for ${JSON.stringify(due)}`);
+          // And exactly the changes listed, on the policy stored now: nothing listed is left out, nothing else is done.
+          if (!listed || !now || !sameDraft(now, withChanges(toDraft(stored), listed))) fail("rule 4", `reapply made ${JSON.stringify(now)}, not the changes listed ${JSON.stringify(listed)}`);
           reached.add("reapply checked");
+          // Custom-list edits whose types the default list stored now already has: it stays the default list (review M1).
+          if (!offered.mine.useDefaults && stored.useDefaults && now?.useDefaults) reached.add("reapply keeps the default list");
         }
       },
     ],
@@ -1201,6 +1233,7 @@ describe("attachments controller: model", () => {
       "a read names a save a read had passed",
       "409 decided by a read naming an earlier save, after an edit",
       "reapply checked",
+      "reapply keeps the default list",
       "passed, and never landed",
       "late save stored while a conflict is open",
       "passed, still in the network",

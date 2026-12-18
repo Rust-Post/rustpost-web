@@ -639,6 +639,10 @@ msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que
 msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
 msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Guardado ahora: directorio {savedDirectory}, contacto {savedContact}, {savedNames} nombres opcionales, {savedKey}."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Another administrator changed these settings. What is stored already has your changes."
+msgstr "Otro administrador cambió esta configuración. Lo que está guardado ya tiene tus cambios."
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
 msgstr "Otro tipo de clave"
@@ -2828,7 +2832,7 @@ msgstr "Desactivado: los filtros no pueden reenviar correo"
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "OK"
-msgstr "De acuerdo"
+msgstr "Aceptar"
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "On"

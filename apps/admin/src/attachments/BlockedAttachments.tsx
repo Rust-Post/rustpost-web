@@ -18,7 +18,7 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type RefObject } from "react";
-import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions, type AttachmentPolicy } from "../api/attachments.ts";
+import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
 import { Surface } from "../components/Surface.tsx";
@@ -27,6 +27,7 @@ import { useLocale } from "../i18n/i18n.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import {
   AttachmentsController,
+  conflictChanges,
   isDirty,
   isFrozen,
   outcomeView,
@@ -36,7 +37,7 @@ import {
   type Conflict,
   type OutcomeView,
 } from "./controller.ts";
-import { changesOf, missingChanges, noChanges, type Changes } from "./draft.ts";
+import { noChanges, type Changes } from "./draft.ts";
 import { gate, useFocusKeeper } from "./focusKeeper.ts";
 
 const io: AttachmentsIo = { get: attachmentsApi.get, update: attachmentsApi.update };
@@ -62,25 +63,29 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
 
 /**
  * What the administrator changed before another administrator's save got in (rule 4 of the controller):
- * only what is stored now doesn't have yet. Their own lost save may have landed, and the other save kept
- * some of it: that part is not lost, so it is not listed.
+ * exactly the changes Reapply applies (`conflictChanges`), only what is stored now doesn't have yet. Their
+ * own lost save may have landed, and the other save kept some of it: that part is not lost, so it is not
+ * listed.
  */
 function ConflictAlert({
   conflict,
-  stored,
+  changes,
   claim,
   onUnclaimed,
   onReapply,
+  onClose,
   onDiscard,
 }: {
   conflict: Conflict;
-  /** The policy stored now, which the form shows. */
-  stored: AttachmentPolicy;
+  /** What Reapply would apply. */
+  changes: Changes;
   /** Asks the focus keeper for focus (its rule 5). */
   claim: (element: HTMLElement | null) => boolean;
   /** Focus stayed elsewhere on the page: the conflict must be said another way. */
   onUnclaimed: (conflict: Conflict) => void;
   onReapply: () => void;
+  /** Nothing to reapply: the conflict ends, the rest of the form as it is. */
+  onClose: () => void;
   onDiscard: () => void;
 }) {
   const { t } = useLingui();
@@ -93,7 +98,6 @@ function ConflictAlert({
   useEffect(() => {
     if (!claim(ref.current)) onUnclaimed(conflict);
   }, [claim, conflict, onUnclaimed]);
-  const changes: Changes = missingChanges(changesOf(conflict.from, conflict.mine), stored);
   const nothing = noChanges(changes);
   const lines: string[] = [];
   if (changes.enabled !== undefined) lines.push(changes.enabled ? t`Turn blocking on` : t`Turn blocking off`);
@@ -119,7 +123,7 @@ function ConflictAlert({
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, alignItems: "flex-end" }}>
           {/* A conflict is shown only once the saved policy is read, and no save waits meanwhile (rule 4). */}
           {nothing ? (
-            <Button color="inherit" size="small" onClick={onDiscard}>
+            <Button color="inherit" size="small" onClick={onClose}>
               <Trans>OK</Trans>
             </Button>
           ) : (
@@ -219,7 +223,10 @@ interface Typing {
   setTypedError: (error: string | null) => void;
 }
 
-/** The form of one domain. It unmounts when the domain changes, so what is typed stays with its domain. */
+/**
+ * The form of one domain. What is typed in the field to add types is kept by the card (`typing`), which
+ * unmounts when the domain changes, so what is typed stays with its domain.
+ */
 function AttachmentsForm({
   name,
   state,
@@ -457,9 +464,10 @@ function AttachmentsForm({
         </Typography>
       </Box>
 
-      {/* Mounted empty with the form, filled when a save fails or a conflict opens unseen: announced once. */}
+      {/* Mounted empty with the form, filled when a save fails or a conflict opens unseen (the form says nothing
+          about saving while a conflict is open): announced once. */}
       <Box role="alert" sx={{ mt: said || notice ? 2 : 0 }}>
-        {!said && notice && (
+        {notice && (
           <Alert severity="warning" role="none">
             {notice}
           </Alert>
@@ -595,11 +603,13 @@ export function BlockedAttachments({ name }: { name: string }) {
         {state.conflict && (
           <ConflictAlert
             conflict={state.conflict}
-            stored={state.saved!}
+            changes={conflictChanges(state)!}
             onUnclaimed={setUnseen}
             claim={claim}
             // With the edits of a conflict dealt with, the keyboard goes on from Save.
             onReapply={() => act({ kind: "save" }, controller.reapply)}
+            // Nothing to reapply: the conflict ends; what was typed and not added stays.
+            onClose={() => act({ kind: "save" }, controller.discard)}
             onDiscard={() =>
               act({ kind: "save" }, () => {
                 // Discard drops every unsaved edit, what was typed and not added included.
@@ -632,7 +642,14 @@ export function BlockedAttachments({ name }: { name: string }) {
             controller={controller}
             saveRef={saveRef}
             typing={{ text, setText, typedError, setTypedError }}
-            notice={state.conflict && state.conflict === unseen ? t`Not saved: another administrator changed these settings.` : null}
+            notice={
+              // What the conflict box says, for a conflict that opened without focus.
+              state.conflict && state.conflict === unseen
+                ? noChanges(conflictChanges(state)!)
+                  ? t`Another administrator changed these settings. What is stored already has your changes.`
+                  : t`Not saved: another administrator changed these settings.`
+                : null
+            }
             onRemove={(extension, index) => act({ kind: "remove", index }, () => controller.remove(extension))}
           />
         )}

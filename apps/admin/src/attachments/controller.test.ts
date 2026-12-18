@@ -2,7 +2,7 @@ import { NetworkError, ProblemError, type ProblemDocument } from "@rustpost/jmap
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy, UpdateAttachmentPolicy } from "../api/attachments.ts";
 import { changesOf } from "./draft.ts";
-import { AttachmentsController, isDirty, isFrozen, outcomeView, randomSaveId, REQUEST_MS, type Clock } from "./controller.ts";
+import { AttachmentsController, conflictChanges, isDirty, isFrozen, outcomeView, randomSaveId, REQUEST_MS, type Clock } from "./controller.ts";
 
 /** One case per rule and per defect found, next to the model test. */
 
@@ -787,6 +787,23 @@ describe("attachments controller", () => {
     expect(isDirty(state())).toBe(true);
     void controller.save();
     expect(calls[4]!.body?.expectedRevision).toBe(5);
+  });
+
+  it("reapplies exactly the changes it lists: a type the stored default list has keeps it the default list (review 11 M1)", async () => {
+    const { calls, controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["exe"], blockEncrypted: true }));
+    controller.add(["js"]);
+    controller.setBlockEncrypted(false);
+    void controller.save();
+    calls[1]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    // Another administrator switched to the default list, which blocks .js.
+    calls[2]!.resolve(policy("example.org", 4, { useDefaults: true, blockEncrypted: true, saveId: "other-1" }));
+    await flush();
+    expect(state().conflict).not.toBeNull();
+    // Listed: only what the stored policy doesn't have.
+    expect(conflictChanges(state())).toEqual({ added: [], removed: [], blockEncrypted: false });
+    controller.reapply();
+    expect(state().draft).toMatchObject({ useDefaults: true, blockEncrypted: false });
   });
 
   it("says nothing is saved while a conflict offers the edits, even when their lost save lands late (review 10)", async () => {
