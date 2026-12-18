@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n/i18n.tsx";
@@ -67,4 +68,23 @@ it("offers to try again a failed upload whose bytes are kept, and only that one"
   expect(onRetry).toHaveBeenCalledWith("kept.pdf");
   // The button goes once the part is tried again: the focus stays on the file.
   expect(within(list!).getByRole("button", { name: "Remove kept.pdf" })).toHaveFocus();
+});
+
+it("keeps the focus in the list when the part tried again leaves it (an image that comes in at once)", async () => {
+  function Live() {
+    const [parts, setParts] = useState([part("pic.png", 10, { type: "image/png", inline: true, cid: "pic@rustpost", status: "error", error: "failed", retry: true })]);
+    return (
+      <AttachmentList attachments={parts} maxBytes={50_000_000} totalBytes={0} maxTotalBytes={50_000_000} waiting={0} onRemove={() => {}} onRetry={() => setParts([{ ...parts[0]!, status: "ready", error: undefined, retry: undefined }])} />
+    );
+  }
+  render(
+    <LocaleProvider>
+      <ThemeRoot>
+        <Live />
+      </ThemeRoot>
+    </LocaleProvider>,
+  );
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Try pic.png again" }));
+  expect(screen.queryByRole("list", { name: "Attachments" })).toBeNull();
+  await waitFor(() => expect(document.activeElement).not.toBe(document.body));
 });

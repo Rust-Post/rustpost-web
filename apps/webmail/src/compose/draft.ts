@@ -1190,6 +1190,8 @@ export class DraftController {
 
   /** An attachment is ready. A save made before lacks it, unless nothing was changed yet (rule 4). */
   #arrived(key: string, patch: Partial<DraftAttachment>) {
+    // Removed meanwhile: what comes for it is no change.
+    if (!this.#state.attachments.some((attachment) => attachment.key === key)) return;
     this.#patchAttachment(key, { ...patch, status: "ready" });
     if (this.#version > 0) this.update({});
   }
@@ -1276,10 +1278,11 @@ export class DraftController {
     };
     const wait = () => {
       if (idle !== null) this.#timers.clearTimeout(idle);
+      // It cannot fire once the upload ended: end() lets it go.
       idle = this.#timers.setTimeout(() => {
         controller.abort();
-        if (!end()) return;
-        this.#failed(key, "failed", blob);
+        end();
+        this.#unsent(key, blob, "failed");
         this.#pump();
       }, UPLOAD_IDLE_MS);
     };
@@ -1294,26 +1297,26 @@ export class DraftController {
           this.#progress(key, loaded);
         },
       });
-      outcome = () => {
-        if (!this.#state.attachments.some((candidate) => candidate.key === key)) return; // removed meanwhile
-        this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
-      };
+      outcome = () => this.#arrived(key, { blobId: answer.blobId, loaded: blob.size, size: answer.size || blob.size });
     } catch (error) {
-      outcome = () => {
-        // Removed meanwhile, or the composer is gone: then this changes nothing.
-        // Encrypt was turned on again meanwhile: the bytes kept here are enough.
-        if (this.#keepsLocal() && this.#state.attachments.some((candidate) => candidate.key === key && candidate.local)) {
-          this.#arrived(key, { loaded: blob.size });
-          return;
-        }
-        const tooLarge = error instanceof ProblemError && error.status === 413;
-        this.#failed(key, tooLarge ? "tooLarge" : "failed", blob);
-      };
+      outcome = () => this.#unsent(key, blob, error instanceof ProblemError && error.status === 413 ? "tooLarge" : "failed");
     }
     // Its time limit ended it already: the part failed then, and what comes now is too late.
     if (!end()) return;
     outcome();
     this.#pump();
+  }
+
+  /**
+   * An upload that did not get through, by its time limit or by an error. In
+   * one place, whatever ended it: with Encrypt on meanwhile, the bytes kept
+   * here are enough; else the part fails (rules 10, 11).
+   */
+  #unsent(key: string, blob: Blob, error: "tooLarge" | "failed") {
+    // The composer is gone: nothing is kept for it.
+    if (this.#disposed) return;
+    if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size });
+    else this.#failed(key, error, blob);
   }
 
   removeAttachment(key: string): void {

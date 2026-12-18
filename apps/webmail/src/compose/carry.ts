@@ -39,5 +39,5 @@ export function inMessageOrder<P, T>(attachments: readonly P[], referenced: read
  * back for good.
  */
 export function downloadTimeLimit(size: number): number {
-  return 60_000 + Math.ceil(Math.max(0, size) / 100_000) * 1000;
+  return 60_000 + Math.ceil(size / 100_000) * 1000;
 }

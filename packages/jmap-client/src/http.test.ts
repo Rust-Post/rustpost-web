@@ -93,12 +93,17 @@ describe("upload by XMLHttpRequest", () => {
     expect(FakeXhr.last).toBeNull();
   });
 
-  it("settles for an answer that a Response cannot hold, and for one without a body (review of #26)", async () => {
-    for (const status of [204, 304, 0]) {
+  it("settles for an answer without a body, and for one that a Response cannot hold (review of #26)", async () => {
+    const settle = (status: number) => {
       const answer = http().upload("/up", new Blob(["x"]), "");
       FakeXhr.last!.answer(status, "");
-      await expect(answer, String(status)).rejects.toBeTruthy();
-    }
+      return answer.catch((error: unknown) => error);
+    };
+    // No JSON in it: not an answer to an upload.
+    for (const status of [204, 205]) expect(await settle(status), String(status)).toBeInstanceOf(Error);
+    expect(await settle(304)).toMatchObject({ status: 304 });
+    expect(await settle(304)).toBeInstanceOf(ProblemError);
+    expect(await settle(600)).toBeInstanceOf(NetworkError);
   });
 
   it("fails with a network error when the connection fails", async () => {

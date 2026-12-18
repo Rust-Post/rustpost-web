@@ -12,7 +12,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
 import type { DraftAttachment } from "./draft.ts";
@@ -59,6 +59,7 @@ export function AttachmentList({
   const { locale } = useLocale();
   const c = useTheme().m3;
   const summaryId = useId();
+  const root = useRef<HTMLDivElement>(null);
   const listed = attachments.filter((attachment) => !attachment.inline || attachment.status !== "ready");
   const limit = fileSize(maxBytes, intlLocale(locale));
   const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
@@ -68,7 +69,7 @@ export function AttachmentList({
   return (
     // The summary over a list that gives way down to one row. A grid, because its smallest height is then
     // the summary, however many lines it takes, and one row: a flex column would not shrink below the list's content.
-    <Box sx={{ display: "grid", gridTemplateRows: `auto minmax(${LIST_MIN_HEIGHT}px, auto)`, flex: "0 1 auto" }}>
+    <Box ref={root} tabIndex={-1} sx={{ display: "grid", gridTemplateRows: `auto minmax(${LIST_MIN_HEIGHT}px, auto)`, flex: "0 1 auto", outline: "none" }}>
       {/* Read out when it changes: a file that does not fit is told, not only drawn in red. Always there, even with nothing listed, so the first change is heard. */}
       <Typography id={summaryId} role="status" variant="caption" component="div" sx={{ px: 2, pt: summarized ? 0.75 : 0, color: over ? c.error : "text.secondary" }}>
         {summarized && (
@@ -132,10 +133,14 @@ export function AttachmentList({
                       size="small"
                       aria-label={t`Try ${name} again`}
                       onClick={(event) => {
-                        // The button goes once it is pressed: the focus stays on the file, on its Remove button.
+                        // The button goes once it is pressed: the focus stays on the file, on its Remove button. An image
+                        // that comes in at once leaves the list: then the focus goes to the list, which stays.
                         const remove = event.currentTarget.closest("li")?.querySelector<HTMLButtonElement>("button[data-remove]");
                         onRetry(attachment.key);
                         remove?.focus();
+                        setTimeout(() => {
+                          if (!remove?.isConnected) root.current?.focus();
+                        });
                       }}
                     >
                       <ReplayIcon fontSize="small" />

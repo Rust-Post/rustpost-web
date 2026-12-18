@@ -118,10 +118,9 @@ export class Http {
           if (type) headers.set("Content-Type", type);
           const retry = xhr.getResponseHeader("Retry-After");
           if (retry) headers.set("Retry-After", retry);
-          // A Response cannot have a body with these statuses, nor any status outside 200–599.
-          const status = xhr.status >= 200 && xhr.status <= 599 ? xhr.status : 502;
-          const body = [204, 205, 304].includes(status) ? null : xhr.responseText;
-          const response = new Response(body, { status, headers });
+          // A Response cannot have a body with these statuses. One it cannot hold at all is a network error (below).
+          const body = [204, 205, 304].includes(xhr.status) ? null : xhr.responseText;
+          const response = new Response(body, { status: xhr.status, headers });
           if (!response.ok) {
             void problemFrom(response).then(reject, reject);
             return;

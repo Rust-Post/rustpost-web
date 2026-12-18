@@ -1,4 +1,4 @@
-import { MethodError, ProblemError, type BatchResult, type Identity, type JmapClient } from "@rustpost/jmap-client";
+import { MethodError, NetworkError, ProblemError, type BatchResult, type Identity, type JmapClient } from "@rustpost/jmap-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { deferred } from "../test/deferred.ts";
@@ -422,6 +422,76 @@ describe("DraftController", () => {
       calls[0]!.answer.resolve({ blobId: "Ba", size: 3 });
       await vi.waitFor(() => expect(calls.length).toBeGreaterThan(1));
       expect(wrong).toEqual([]);
+    });
+
+    describe("an upload that does not get through while Encrypt is on (second review of #26)", () => {
+      function encrypted(encrypt: boolean) {
+        const { client, clock } = setup();
+        const calls = heldUploads(client);
+        const controller = new DraftController(
+          { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+          { identityId: "I1", html: "<p></p>", encrypt },
+        );
+        return { controller, clock, calls };
+      }
+
+      it("keeps the bytes here when its time limit ends it", async () => {
+        const { controller, clock } = encrypted(true);
+        controller.addFiles([file("kept")]);
+        controller.setSecurity({ encrypt: false });
+        controller.setSecurity({ encrypt: true });
+        clock.fire(UPLOAD_IDLE_MS);
+        expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+        expect(controller.unfinished()).toBeNull();
+      });
+
+      it("keeps the bytes here when it fails, whether Encrypt came before or after the failure", async () => {
+        for (const encryptFirst of [true, false]) {
+          const { controller, calls } = encrypted(false);
+          controller.addFiles([file("plain")]);
+          if (encryptFirst) controller.setSecurity({ encrypt: true });
+          calls[0]!.answer.reject(new NetworkError(new Error("offline")));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!encryptFirst) controller.setSecurity({ encrypt: true });
+          expect(controller.getState().attachments[0]!.status, `Encrypt ${encryptFirst ? "before" : "after"}`).toBe("ready");
+        }
+      });
+    });
+
+    it("keeps no bytes for a new try once the composer is gone (second review of #26)", async () => {
+      const { client, controller } = setup();
+      heldUploads(client);
+      const { blob } = file("big");
+      controller.addFiles([{ blob, name: "big", type: "application/octet-stream" }]);
+      const kept = vi.spyOn(Map.prototype, "set");
+      controller.dispose();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const holding = kept.mock.calls.filter(([, value]) => value === blob);
+      kept.mockRestore();
+      expect(holding).toEqual([]);
+    });
+
+    it("changes nothing when the upload of a removed part answers late (second review of #26)", async () => {
+      const { client, controller } = setup({ maxConcurrentUploads: 2 });
+      // A transport that does not hear of the abort: each upload reaches the server when the test says.
+      const upload = client.upload.bind(client);
+      const calls: (() => void)[] = [];
+      vi.spyOn(client, "upload").mockImplementation(
+        (blob, type) =>
+          new Promise((resolve, reject) => {
+            calls.push(() => void upload(blob, type).then(resolve, reject));
+          }) as never,
+      );
+      const [gone] = controller.addFiles([file("gone"), file("stays")]);
+      controller.removeAttachment(gone!.key);
+      calls[1]!();
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(await controller.save()).toBe(true);
+      expect(controller.getState().dirty).toBe(false);
+      calls[0]!();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      // The answer for the removed part is no change to save.
+      expect(controller.getState().dirty).toBe(false);
     });
 
     it("shows how far uploads got at most every PROGRESS_MS, in one change", () => {
