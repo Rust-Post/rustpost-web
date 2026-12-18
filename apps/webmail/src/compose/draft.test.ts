@@ -1,20 +1,22 @@
-import { MethodError, ProblemError, type BatchResult, type Identity, type JmapClient } from "@rustpost/jmap-client";
+import { MethodError, NetworkError, ProblemError, type BatchResult, type Identity, type JmapClient } from "@rustpost/jmap-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { deferred } from "../test/deferred.ts";
 import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { recipient } from "./addresses.ts";
-import { DraftController, serverLimit, type ProtectedHooks, type Timers } from "./draft.ts";
+import { DraftController, PROGRESS_MS, UPLOAD_IDLE_MS, serverLimit, type ProtectedHooks, type Timers } from "./draft.ts";
 import { moveToSent } from "./moveToSent.ts";
 import { ComposeSessions } from "./sessions.ts";
 
 /** Timers that only fire when the test says so: no real waiting, no flakiness. */
 function manualTimers() {
-  const pending = new Map<number, () => void>();
+  const pending = new Map<number, { fn: () => void; ms: number }>();
+  const armed = new Map<number, number>();
   let next = 0;
   const timers: Timers = {
-    setTimeout: (fn) => {
-      pending.set(++next, fn);
+    setTimeout: (fn, ms) => {
+      armed.set(ms, (armed.get(ms) ?? 0) + 1);
+      pending.set(++next, { fn, ms });
       return next;
     },
     clearTimeout: (handle) => void pending.delete(handle as number),
@@ -24,16 +26,30 @@ function manualTimers() {
     get count() {
       return pending.size;
     },
+    /** How many timers of this duration were ever set. */
+    armedOf(ms: number) {
+      return armed.get(ms) ?? 0;
+    },
+    /** How many timers of this duration are set. */
+    countOf(ms: number) {
+      return [...pending.values()].filter((timer) => timer.ms === ms).length;
+    },
     /** Runs every timer that is due now. */
     flush() {
       const due = [...pending.values()];
       pending.clear();
-      due.forEach((fn) => fn());
+      due.forEach(({ fn }) => fn());
+    },
+    /** Runs the timers of this duration: that much time passed for them. */
+    fire(ms: number) {
+      const due = [...pending].filter(([, timer]) => timer.ms === ms);
+      for (const [handle] of due) pending.delete(handle);
+      due.forEach(([, { fn }]) => fn());
     },
   };
 }
 
-function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachmentsBytes?: number; maxUploadBytes?: number } = {}) {
+function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachmentsBytes?: number; maxUploadBytes?: number; maxConcurrentUploads?: number } = {}) {
   const { client, server } = mockClient({ canSend: options.canSend });
   const clock = manualTimers();
   let saved = 0;
@@ -48,6 +64,7 @@ function setup(options: { identities?: Identity[]; canSend?: boolean; maxAttachm
       onSaved: () => saved++,
       maxAttachmentsBytes: options.maxAttachmentsBytes,
       maxUploadBytes: options.maxUploadBytes,
+      maxConcurrentUploads: options.maxConcurrentUploads,
     },
     { identityId: "I1", html: "<p></p>" },
   );
@@ -221,6 +238,346 @@ describe("DraftController", () => {
     expect(server.blob(ready.blobId!)).toBeTruthy();
     const object = controller.emailObject();
     expect(object.attachments).toEqual([{ blobId: ready.blobId, name: "notes.txt", type: "text/plain", disposition: "attachment" }]);
+  });
+
+  describe("uploads with a time limit, a few at once (rule 11)", () => {
+    const file = (name: string, n = 2) => ({ blob: new Blob([new Uint8Array(n)]), name, type: "application/octet-stream" });
+    /** Uploads that end only when the test says so. */
+    function heldUploads(client: JmapClient) {
+      const calls: { name: string; signal?: AbortSignal; onProgress?: (loaded: number, total: number) => void; answer: ReturnType<typeof deferred<{ blobId: string; size: number }>> }[] = [];
+      vi.spyOn(client, "upload").mockImplementation((blob, _type, options = {}) => {
+        const answer = deferred<{ blobId: string; size: number }>();
+        options.signal?.addEventListener("abort", () => answer.reject(new DOMException("Aborted", "AbortError")));
+        calls.push({ name: (blob as File).name ?? "", signal: options.signal, onProgress: options.onProgress, answer });
+        return answer.promise as never;
+      });
+      return calls;
+    }
+    const states = (controller: DraftController) => controller.getState().attachments.map((part) => `${part.name}:${part.queued ? "queued" : (part.error ?? part.status)}`);
+
+    it("runs at most the uploads the server allows at once, and starts the others in their order as each one ends", async () => {
+      const { client, controller } = setup({ maxConcurrentUploads: 2 });
+      const calls = heldUploads(client);
+      controller.addFiles(["a", "b", "c", "d"].map((name) => file(name)));
+      expect(calls).toHaveLength(2);
+      expect(states(controller)).toEqual(["a:uploading", "b:uploading", "c:queued", "d:queued"]);
+      calls[1]!.answer.resolve({ blobId: "Bb", size: 2 });
+      await vi.waitFor(() => expect(calls).toHaveLength(3));
+      expect(states(controller)).toEqual(["a:uploading", "b:ready", "c:uploading", "d:queued"]);
+      // Still uploading as far as sending goes.
+      expect(controller.unfinished()).toBe("uploading");
+    });
+
+    it("never runs more than four at once, whatever the server allows, and at least one", () => {
+      expect(setup({ maxConcurrentUploads: 50 }).controller.uploadSlots).toBe(4);
+      expect(setup({ maxConcurrentUploads: 0 }).controller.uploadSlots).toBe(1);
+      expect(setup().controller.uploadSlots).toBe(4);
+    });
+
+    it("gives up an upload that sends nothing for the time limit, and lets the next one start", async () => {
+      const { client, clock, controller } = setup({ maxConcurrentUploads: 1 });
+      const calls = heldUploads(client);
+      controller.addFiles([file("stuck"), file("next")]);
+      expect(clock.countOf(UPLOAD_IDLE_MS)).toBe(1);
+      clock.fire(UPLOAD_IDLE_MS);
+      expect(calls[0]!.signal!.aborted).toBe(true);
+      await vi.waitFor(() => expect(calls).toHaveLength(2));
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed", retry: true });
+      expect(controller.unfinished()).toBe("uploading");
+      // The first one's time limit is gone with it; the second has its own.
+      expect(clock.countOf(UPLOAD_IDLE_MS)).toBe(1);
+    });
+
+    it("starts the time limit again whenever bytes go, and keeps none once the upload ends", async () => {
+      const { client, clock, controller } = setup();
+      const calls = heldUploads(client);
+      controller.addFiles([file("slow")]);
+      calls[0]!.onProgress!(1, 2);
+      // The time limit was set anew, and the one before let go.
+      expect(clock.armedOf(UPLOAD_IDLE_MS)).toBe(2);
+      expect(clock.countOf(UPLOAD_IDLE_MS)).toBe(1);
+      expect(calls[0]!.signal!.aborted).toBe(false);
+      calls[0]!.answer.resolve({ blobId: "B1", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(clock.countOf(UPLOAD_IDLE_MS)).toBe(0);
+      expect(clock.countOf(PROGRESS_MS)).toBe(0);
+    });
+
+    it("sets no time limit again for progress that comes after the upload ended", async () => {
+      const { client, clock, controller } = setup();
+      const calls = heldUploads(client);
+      controller.addFiles([file("done")]);
+      calls[0]!.answer.resolve({ blobId: "B1", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      calls[0]!.onProgress!(1, 2);
+      expect(clock.countOf(UPLOAD_IDLE_MS)).toBe(0);
+      // Nor is it shown: the part arrived whole.
+      clock.fire(PROGRESS_MS);
+      expect(controller.getState().attachments[0]!.loaded).toBe(2);
+    });
+
+    it("offers no new try for a file the server refused as too large", async () => {
+      const { client, controller } = setup();
+      vi.spyOn(client, "upload").mockRejectedValue(new ProblemError(413, {}, null));
+      controller.addFiles([file("huge")]);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge" }));
+      expect(controller.getState().attachments[0]!.retry).toBeUndefined();
+    });
+
+    it("uploads once a file that waits its turn while Encrypt goes off, on and off again", async () => {
+      const { client } = setup();
+      const calls = heldUploads(client);
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), maxConcurrentUploads: 1, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p></p>", encrypt: true },
+      );
+      controller.addFiles([file("a"), file("b")]);
+      controller.setSecurity({ encrypt: false });
+      controller.setSecurity({ encrypt: true });
+      controller.setSecurity({ encrypt: false });
+      calls[0]!.answer.resolve({ blobId: "Ba", size: 2 });
+      await vi.waitFor(() => expect(calls).toHaveLength(2));
+      calls[1]!.answer.resolve({ blobId: "Bb", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments.every((part) => part.status === "ready")).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(calls).toHaveLength(2);
+    });
+
+    it("refuses as too large, with nothing to try again, a 413 that comes as the time limit ends (review of #26)", async () => {
+      const { client, clock, controller } = setup();
+      const calls = heldUploads(client);
+      controller.addFiles([file("huge")]);
+      calls[0]!.answer.reject(new ProblemError(413, {}, null));
+      clock.fire(UPLOAD_IDLE_MS);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("error"));
+      // The time limit came first in the controller: what it decides then stands.
+      expect(controller.getState().attachments[0]!.error).toBe("failed");
+      // A 413 that comes first is a size, not a stall.
+      const second = setup();
+      const held = heldUploads(second.client);
+      second.controller.addFiles([file("huge")]);
+      held[0]!.answer.reject(new ProblemError(413, {}, null));
+      await vi.waitFor(() => expect(second.controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge" }));
+      second.clock.fire(UPLOAD_IDLE_MS);
+      expect(second.controller.getState().attachments[0]!.retry).toBeUndefined();
+    });
+
+    it("fails the part and frees its slot at the time limit, even if the transport never gives up (review of #26)", async () => {
+      const { client, clock, controller } = setup({ maxConcurrentUploads: 1 });
+      const calls: { resolve: (value: { blobId: string; size: number }) => void }[] = [];
+      // A transport that ignores the abort: its promise never settles.
+      vi.spyOn(client, "upload").mockImplementation(() => new Promise((resolve) => calls.push({ resolve: resolve as never })) as never);
+      controller.addFiles([file("stuck"), file("next")]);
+      clock.fire(UPLOAD_IDLE_MS);
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed", retry: true });
+      expect(calls).toHaveLength(2);
+      expect(controller.getState().attachments[1]!.queued).toBeUndefined();
+      // Its answer, when it comes at last, is too late.
+      calls[0]!.resolve({ blobId: "Blate", size: 2 });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "failed" });
+    });
+
+    it("starts a part tried again from nothing, and refuses it as too large without another try (review M10, M12)", async () => {
+      const { client, clock, controller } = setup();
+      const calls = heldUploads(client);
+      const [part] = controller.addFiles([file("again", 100)]);
+      calls[0]!.onProgress!(60, 100);
+      clock.fire(PROGRESS_MS);
+      clock.fire(UPLOAD_IDLE_MS);
+      controller.retryAttachment(part!.key);
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "uploading", loaded: 0 });
+      await vi.waitFor(() => expect(calls).toHaveLength(2));
+      calls[1]!.answer.reject(new ProblemError(413, {}, null));
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.error).toBe("tooLarge"));
+      expect(controller.getState().attachments[0]!.retry).toBeUndefined();
+    });
+
+    it("lets a failed upload in when Encrypt is turned on, as it needs no upload any more (review of #26)", async () => {
+      const { client, clock } = setup();
+      heldUploads(client);
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p></p>" },
+      );
+      controller.addFiles([file("plain")]);
+      clock.fire(UPLOAD_IDLE_MS);
+      expect(controller.getState().attachments[0]).toMatchObject({ error: "failed", retry: true });
+      controller.setSecurity({ encrypt: true });
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+      expect(controller.getState().attachments[0]!.local).toBeInstanceOf(Blob);
+    });
+
+    it("tells listeners only of decided states while uploads wait their turn (review M20)", async () => {
+      const { client, controller } = setup({ maxConcurrentUploads: 1, maxAttachmentsBytes: 4 });
+      const calls = heldUploads(client);
+      const [a] = controller.addFiles([file("a", 3), file("b", 3), file("c", 1)]);
+      const wrong: string[] = [];
+      controller.subscribe(() => {
+        const state = controller.getState();
+        const waiting = state.attachments.filter((part) => part.error === "overTotal").length;
+        if (state.waiting !== waiting) wrong.push(`${state.waiting} told, ${waiting} waiting`);
+      });
+      controller.removeAttachment(a!.key);
+      calls[0]!.answer.resolve({ blobId: "Ba", size: 3 });
+      await vi.waitFor(() => expect(calls.length).toBeGreaterThan(1));
+      expect(wrong).toEqual([]);
+    });
+
+    describe("an upload that does not get through while Encrypt is on (second review of #26)", () => {
+      function encrypted(encrypt: boolean) {
+        const { client, clock } = setup();
+        const calls = heldUploads(client);
+        const controller = new DraftController(
+          { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+          { identityId: "I1", html: "<p></p>", encrypt },
+        );
+        return { controller, clock, calls };
+      }
+
+      it("keeps the bytes here when its time limit ends it", async () => {
+        const { controller, clock } = encrypted(true);
+        controller.addFiles([file("kept")]);
+        controller.setSecurity({ encrypt: false });
+        controller.setSecurity({ encrypt: true });
+        clock.fire(UPLOAD_IDLE_MS);
+        expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+        expect(controller.unfinished()).toBeNull();
+      });
+
+      it("keeps the bytes here when it fails, whether Encrypt came before or after the failure", async () => {
+        for (const encryptFirst of [true, false]) {
+          const { controller, calls } = encrypted(false);
+          controller.addFiles([file("plain")]);
+          if (encryptFirst) controller.setSecurity({ encrypt: true });
+          calls[0]!.answer.reject(new NetworkError(new Error("offline")));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!encryptFirst) controller.setSecurity({ encrypt: true });
+          expect(controller.getState().attachments[0]!.status, `Encrypt ${encryptFirst ? "before" : "after"}`).toBe("ready");
+        }
+      });
+    });
+
+    it("keeps no bytes for a new try once the composer is gone (second review of #26)", async () => {
+      const { client, controller } = setup();
+      heldUploads(client);
+      const { blob } = file("big");
+      controller.addFiles([{ blob, name: "big", type: "application/octet-stream" }]);
+      const kept = vi.spyOn(Map.prototype, "set");
+      controller.dispose();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const holding = kept.mock.calls.filter(([, value]) => value === blob);
+      kept.mockRestore();
+      expect(holding).toEqual([]);
+    });
+
+    it("changes nothing when the upload of a removed part answers late (second review of #26)", async () => {
+      const { client, controller } = setup({ maxConcurrentUploads: 2 });
+      // A transport that does not hear of the abort: each upload reaches the server when the test says.
+      const upload = client.upload.bind(client);
+      const calls: (() => void)[] = [];
+      vi.spyOn(client, "upload").mockImplementation(
+        (blob, type) =>
+          new Promise((resolve, reject) => {
+            calls.push(() => void upload(blob, type).then(resolve, reject));
+          }) as never,
+      );
+      const [gone] = controller.addFiles([file("gone"), file("stays")]);
+      controller.removeAttachment(gone!.key);
+      calls[1]!();
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(await controller.save()).toBe(true);
+      expect(controller.getState().dirty).toBe(false);
+      calls[0]!();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      // The answer for the removed part is no change to save.
+      expect(controller.getState().dirty).toBe(false);
+    });
+
+    it("shows how far uploads got at most every PROGRESS_MS, in one change", () => {
+      const { client, clock, controller } = setup();
+      const calls = heldUploads(client);
+      controller.addFiles([file("a", 100), file("b", 100)]);
+      const heard = vi.fn();
+      controller.subscribe(heard);
+      for (let loaded = 1; loaded <= 50; loaded++) {
+        calls[0]!.onProgress!(loaded, 100);
+        calls[1]!.onProgress!(loaded * 2, 100);
+      }
+      expect(heard).not.toHaveBeenCalled();
+      clock.fire(PROGRESS_MS);
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(controller.getState().attachments.map((part) => part.loaded)).toEqual([50, 100]);
+    });
+
+    it("tries a failed upload again, and it is sent this time", async () => {
+      const { client, clock, controller } = setup();
+      const calls = heldUploads(client);
+      const [part] = controller.addFiles([file("again")]);
+      clock.fire(UPLOAD_IDLE_MS);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.error).toBe("failed"));
+      controller.retryAttachment(part!.key);
+      await vi.waitFor(() => expect(calls).toHaveLength(2));
+      expect(states(controller)).toEqual(["again:uploading"]);
+      calls[1]!.answer.resolve({ blobId: "B2", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "ready", blobId: "B2" }));
+      expect(controller.getState().attachments[0]!.retry).toBeUndefined();
+    });
+
+    it("lets a part tried again wait for room when others took it meanwhile (rule 10)", async () => {
+      const { client, clock, controller } = setup({ maxAttachmentsBytes: 4 });
+      heldUploads(client);
+      const [first] = controller.addFiles([file("first", 3)]);
+      clock.fire(UPLOAD_IDLE_MS);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.error).toBe("failed"));
+      controller.addFiles([file("second", 3)]);
+      controller.retryAttachment(first!.key);
+      expect(states(controller)).toEqual(["first:overTotal", "second:uploading"]);
+    });
+
+    it("does not start the upload of a part removed while it waited its turn", async () => {
+      const { client, controller } = setup({ maxConcurrentUploads: 1 });
+      const calls = heldUploads(client);
+      const [, second] = controller.addFiles([file("a"), file("b")]);
+      controller.removeAttachment(second!.key);
+      calls[0]!.answer.resolve({ blobId: "Ba", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(calls).toHaveLength(1);
+    });
+
+    it("keeps here the bytes of a part that waited its turn when Encrypt was turned on", async () => {
+      const { client, controller } = setup({ maxConcurrentUploads: 1 });
+      const calls = heldUploads(client);
+      const protectedController = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), maxConcurrentUploads: 1, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p></p>" },
+      );
+      void controller;
+      protectedController.addFiles([file("a"), file("b")]);
+      protectedController.setSecurity({ encrypt: true });
+      calls[0]!.answer.resolve({ blobId: "Ba", size: 2 });
+      await vi.waitFor(() => expect(protectedController.getState().attachments[1]!.status).toBe("ready"));
+      expect(calls).toHaveLength(1);
+      expect(protectedController.getState().attachments[1]!.local).toBeInstanceOf(Blob);
+    });
+
+    it("cannot try again a part that stalled and came in when Encrypt was turned on (model, seed 231)", async () => {
+      const { client, clock } = setup();
+      heldUploads(client);
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p></p>", encrypt: true },
+      );
+      const [part] = controller.addFiles([file("kept")]);
+      controller.setSecurity({ encrypt: false });
+      clock.fire(UPLOAD_IDLE_MS);
+      await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ error: "failed", retry: true }));
+      controller.setSecurity({ encrypt: true });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      expect(controller.getState().attachments[0]!.retry).toBeUndefined();
+      controller.retryAttachment(part!.key);
+      expect(controller.getState().attachments[0]!.status).toBe("ready");
+    });
   });
 
   describe("the limit of the whole message (rule 10)", () => {

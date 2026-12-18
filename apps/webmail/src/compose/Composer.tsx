@@ -409,6 +409,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             waiting={state.waiting}
             maxTotalBytes={controller.maxAttachmentsBytes}
             onRemove={removeAttachment}
+            onRetry={controller.retryAttachment.bind(controller)}
           />
           {security.notes}
           {problem && !overtaken && (
