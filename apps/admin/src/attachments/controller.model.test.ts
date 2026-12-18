@@ -1096,8 +1096,12 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
     // Rule 11: "saved" once, when the latest attempt became stored while the form holds its edits; nothing else counts.
     if (!stopped && sameDomain && before.domain === after.domain) {
       const latest = ledger.at(-1) ?? null;
-      const due = latest && latest === latestAtStart && latestOutcomeAtStart !== "stored" && latest.outcome === "stored" && after.draft && sameDraft(after.draft, draftOf(latest.flight.body!)) ? 1 : 0;
-      const dueNew = latest && latest !== latestAtStart && latest.outcome === "stored" && after.draft && sameDraft(after.draft, draftOf(latest.flight.body!)) ? 1 : 0;
+      // Never while a conflict is open: it offers those edits as not stored (rules 4 and 11).
+      const open = modelConflict !== null;
+      const due = !open && latest && latest === latestAtStart && latestOutcomeAtStart !== "stored" && latest.outcome === "stored" && after.draft && sameDraft(after.draft, draftOf(latest.flight.body!)) ? 1 : 0;
+      const dueNew = !open && latest && latest !== latestAtStart && latest.outcome === "stored" && after.draft && sameDraft(after.draft, draftOf(latest.flight.body!)) ? 1 : 0;
+      if (open && after.confirmed > before.confirmed) fail("rule 11", "says saved while a conflict offers the edits as not stored");
+      if (open && latest && latest.outcome === "stored" && latestOutcomeAtStart !== "stored") reached.add("late save stored while a conflict is open");
       if (after.confirmed - before.confirmed !== due + dueNew) fail("rule 11", `confirmed went from ${before.confirmed} to ${after.confirmed}, expected +${due + dueNew}`);
       if (due + dueNew > 0) reached.add(latest!.flight.kind === "put" && delivered?.kind === "get" ? "lost save confirmed by a read" : "saved");
     }
@@ -1198,6 +1202,7 @@ describe("attachments controller: model", () => {
       "409 decided by a read naming an earlier save, after an edit",
       "reapply checked",
       "passed, and never landed",
+      "late save stored while a conflict is open",
       "passed, still in the network",
       "edit while a conflict is open",
       "adversary: created again under a late save",

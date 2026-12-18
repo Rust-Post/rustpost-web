@@ -789,6 +789,27 @@ describe("attachments controller", () => {
     expect(calls[4]!.body?.expectedRevision).toBe(5);
   });
 
+  it("says nothing is saved while a conflict offers the edits, even when their lost save lands late (review 10)", async () => {
+    const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 0));
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    const put = calls[1]!;
+    expire();
+    await flush();
+    // Another administrator's save is read past the lost save's base: the conflict opens.
+    calls[2]!.resolve(policy("example.org", 7, { enabled: false, saveId: "other-1" }));
+    await flush();
+    expect(state().conflict).not.toBeNull();
+    // The domain was created again and the lost save landed on it; a read names it.
+    controller.refresh();
+    calls[3]!.resolve(policy("example.org", 8, { blockEncrypted: true, saveId: put.body!.saveId }));
+    await flush();
+    expect(state().attempts[0]!.outcome).toBe("stored");
+    expect(state().draft?.blockEncrypted).toBe(true);
+    expect(state().conflict).not.toBeNull();
+    expect(state().confirmed).toBe(0);
+  });
+
   it("follows a read naming a late save of this page when the form has no unsaved edits (model seed 693)", async () => {
     const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 3));
     controller.setEnabled(false);

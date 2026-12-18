@@ -749,9 +749,8 @@ describe("blocked attachments", () => {
     const sectionElement = await sectionOf();
     const section = within(sectionElement);
     await user.click((await section.findByText("Try again")).closest("button")!);
-    // The button went away with the failure it was about; focus waits in the status region, not on the page.
-    expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).toHaveAttribute("role", "status");
+    // The button went away with the failure it was about; focus waits on the loading box, named, not on the page.
+    expect(document.activeElement).toBe(section.getByRole("status", { name: "Loading blocked attachment types…" }));
     expect(sectionElement.contains(document.activeElement)).toBe(true);
     expect(section.queryByText("The server had a problem. Try again later.")).not.toBeInTheDocument();
   });
@@ -781,8 +780,8 @@ describe("blocked attachments", () => {
     await user.click(section.getByText("Check again").closest("button")!);
     await section.findByText("Checking what is saved…");
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).toHaveAttribute("role", "status");
+    // Check again went away as its read started: focus is on the form's first control, which has a name.
+    expect(document.activeElement).toBe(section.getByLabelText("Block dangerous attachment types"));
     expect(sectionElement.contains(document.activeElement)).toBe(true);
     // The earlier read's failure is not the latest word any more.
     expect(section.queryByText(/Couldn't check what is saved/)).not.toBeInTheDocument();
@@ -905,8 +904,8 @@ describe("blocked attachments", () => {
       server.attachments.changeAs("acme.example", { extensions: null });
       answer();
       await waitFor(() => expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked());
-      // The control is gone: focus waits in the status region, not on the page.
-      expect(document.activeElement).toBe(section.getByRole("status", { name: "" }));
+      // The control is gone: focus goes to the form's first control, not to the page.
+      expect(document.activeElement).toBe(section.getByLabelText("Block dangerous attachment types"));
     });
 
     it("keeps focus in the card when a read drops the focused type (review F1)", async () => {
@@ -915,7 +914,7 @@ describe("blocked attachments", () => {
       server.attachments.changeAs("acme.example", { extensions: ["js"] });
       answer();
       await waitFor(() => expect(chips(section.getByLabelText("Blocked types"))).toEqual([".js"]));
-      expect(document.activeElement).toBe(section.getByRole("status", { name: "" }));
+      expect(document.activeElement).toBe(section.getByLabelText("Block dangerous attachment types"));
     });
 
     it("does nothing at all for Enter on an unusable remove button while saving: focus stays where it is put (review F2)", async () => {
@@ -970,6 +969,137 @@ describe("blocked attachments", () => {
       const region = await section.findByRole("region", { name: "Another administrator changed these settings" });
       expect(region).toHaveFocus();
     });
+  });
+
+  describe("a conflict opening, and what spins (review 10)", () => {
+    /** acme.example: another administrator saved, and the read after the 409 waits until `answer()`. */
+    async function conflictPending() {
+      let put = false;
+      let answerRead: (() => void) | null = null;
+      let server: MockAdminServer | null = null;
+      const rendered = renderApp({
+        signedInAs: ADMIN,
+        path: "/domains/acme.example",
+        intercept: (url, init) => {
+          if (!url.endsWith("/attachments")) return null;
+          if (init.method === "PUT") put = true;
+          else if (put)
+            return new Promise<Response>((resolve) => {
+              answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+            }) as unknown as Response;
+          return null;
+        },
+      });
+      server = rendered.server;
+      const section = await card();
+      server.attachments.changeAs("acme.example", { blockEncrypted: false });
+      await rendered.user.click(section.getByLabelText("Block dangerous attachment types"));
+      await rendered.user.click(saveOf(section));
+      await section.findByText("Checking what is saved…");
+      return { ...rendered, section, answer: () => act(() => answerRead!()) };
+    }
+
+    it("leaves focus on a control outside the card when the conflict opens", async () => {
+      const { section, answer, user } = await conflictPending();
+      const outside = document.createElement("input");
+      outside.setAttribute("aria-label", "outside");
+      document.body.appendChild(outside);
+      try {
+        await user.click(outside);
+        answer();
+        await section.findByText("Another administrator changed these settings");
+        expect(outside).toHaveFocus();
+      } finally {
+        outside.remove();
+      }
+    });
+
+    it("spins only while a request is on its way, with a name", async () => {
+      const { section, answer } = await conflictPending();
+      // Checking what the 409 means: a read is on its way.
+      expect(within(saveOf(section)).getByRole("progressbar", { name: "Checking what is saved…" })).toBeInTheDocument();
+      expect(section.getAllByRole("progressbar", { name: "Checking what is saved…" })).toHaveLength(2);
+      answer();
+      await section.findByText("Another administrator changed these settings");
+      // The conflict waits for the administrator, not for the server.
+      expect(within(saveOf(section)).queryByRole("progressbar")).toBeNull();
+      expect(section.queryByRole("progressbar")).toBeNull();
+    });
+
+    it("names the spinner while saving", async () => {
+      const { user } = renderApp({
+        signedInAs: ADMIN,
+        path: "/domains/acme.example",
+        intercept: (url, init) => (init.method === "PUT" && url.endsWith("/attachments") ? (new Promise<Response>(() => {}) as unknown as Response) : null),
+      });
+      const section = await card();
+      await user.click(section.getByLabelText("Block dangerous attachment types"));
+      await user.click(saveOf(section));
+      await section.findByText("Saving…");
+      expect(within(saveOf(section)).getByRole("progressbar", { name: "Saving…" })).toBeInTheDocument();
+      expect(section.getAllByRole("progressbar", { name: "Saving…" })).toHaveLength(2);
+    });
+  });
+
+  it("keeps the typed text when Enter is pressed in the field during a conflict, and adds nothing (review 10)", async () => {
+    let answerRead: (() => void) | null = null;
+    let server: MockAdminServer | null = null;
+    let puts = 0;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments")) return null;
+        if (init.method === "PUT") {
+          puts += 1;
+          return problem(500, "server.error");
+        }
+        if (puts === 0) return null;
+        return new Promise<Response>((resolve) => {
+          answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+        }) as unknown as Response;
+      },
+    });
+    server = rendered.server;
+    const { user } = rendered;
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    await user.type(section.getByLabelText("Add types"), "iso");
+    server.attachments.changeAs("acme.example", { blockEncrypted: false });
+    act(() => answerRead!());
+    await section.findByText("Another administrator changed these settings");
+    section.getByLabelText("Add types").focus();
+    await user.keyboard("{Enter}");
+    expect(section.getByLabelText("Add types")).toHaveValue("iso");
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
+  });
+
+  it("takes nothing in the field while saving, Enter included (review 10)", async () => {
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => (init.method === "PUT" && url.endsWith("/attachments") ? (new Promise<Response>(() => {}) as unknown as Response) : null),
+    });
+    const section = await card();
+    await user.click(section.getByLabelText("Block dangerous attachment types"));
+    await user.click(saveOf(section));
+    await section.findByText("Saving…");
+    await user.type(section.getByLabelText("Add types"), "iso{Enter}");
+    expect(section.getByLabelText("Add types")).toHaveValue("");
+    expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
+  });
+
+  it("says comprobar, as the webmail does, for checking attachments in Spanish (review 10)", async () => {
+    const { server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example", locale: "es" });
+    server.attachments.changeAs("acme.example", { extensions: [] });
+    const main = within(await waitFor(() => document.querySelector<HTMLElement>("main") ?? Promise.reject(new Error("no main"))));
+    const heading = await main.findByRole("heading", { name: "Adjuntos bloqueados", level: 2 });
+    const section = heading.closest("section") as HTMLElement;
+    await within(section).findByText(/^La lista está vacía/);
+    expect(section.textContent).toContain("comprob");
+    expect(section.textContent).not.toMatch(/revis/);
   });
 
   it("says nothing about an empty list while blocking is off: nothing is refused then", async () => {
@@ -1084,6 +1214,12 @@ describe("blocked attachments: the mock contract", () => {
     expect(saved.body).toMatchObject({ useDefaults: false, extensions: ["exe", "js"], blockEncrypted: true, revision: 3, saveId: "s1" });
     expect((await call(server, "GET", path)).body).toMatchObject({ revision: 3, saveId: "s1" });
     expect(await put({ useDefaults: true, extensions: [], saveId: "s2" })).toMatchObject({ status: 409, body: { code: "attachments.changed" } });
+    // With the defaults the list is ignored, but its shape is still checked, as the server reads it (review 10).
+    for (const extensions of ["exe", [1], { exe: true }]) {
+      expect((await put({ useDefaults: true, extensions, expectedRevision: 3, saveId: "s4" })).body?.errors).toEqual([{ field: "extensions", code: "value.invalid" }]);
+    }
+    // Its content isn't checked: past validation, a stale revision gets its 409.
+    expect((await put({ useDefaults: true, extensions: ["not ok!"], expectedRevision: 0, saveId: "s5" })).status).toBe(409);
     // The save id is optional: without one, the policy names none.
     expect(await put({ useDefaults: true, expectedRevision: 3, saveId: undefined })).toMatchObject({ status: 200, body: { saveId: null } });
 

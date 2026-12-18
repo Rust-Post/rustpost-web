@@ -61,13 +61,25 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
 }
 
 /** What the administrator changed before another administrator's save got in (rule 4 of the controller). */
-function ConflictAlert({ conflict, onReapply, onDiscard }: { conflict: Conflict; onReapply: () => void; onDiscard: () => void }) {
+function ConflictAlert({
+  conflict,
+  claim,
+  onReapply,
+  onDiscard,
+}: {
+  conflict: Conflict;
+  /** Asks the focus keeper for focus (its rule 5). */
+  claim: (element: HTMLElement | null) => void;
+  onReapply: () => void;
+  onDiscard: () => void;
+}) {
   const { t } = useLingui();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const listId = useId();
-  // Focused once the read decided it: read out once, as a region (not also as an alert).
-  useEffect(() => ref.current?.focus(), []);
+  // Focused once the read decided it, unless the administrator is elsewhere on the page: read out once,
+  // as a region (not also as an alert).
+  useEffect(() => claim(ref.current), [claim]);
   const changes: Changes = changesOf(conflict.from, conflict.mine);
   const lines: string[] = [];
   if (changes.enabled !== undefined) lines.push(changes.enabled ? t`Turn blocking on` : t`Turn blocking off`);
@@ -252,7 +264,8 @@ function AttachmentsForm({
           <Switch
             checked={draft.enabled}
             onChange={edit.run((_event: unknown, checked: boolean) => controller.setEnabled(checked))}
-            slotProps={{ input: edit.aria as object }}
+            // The focus keeper's fallback: the first control of the form, named by its label.
+            slotProps={{ input: { ...edit.aria, "data-focus-fallback": "" } as object }}
           />
         }
         sx={dimmed(busy)}
@@ -427,7 +440,10 @@ function AttachmentsForm({
           variant="contained"
           // aria-disabled, not disabled: focus stays here while it saves, instead of falling to the page.
           aria-disabled={!canSave}
-          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}
+          // Only while a request is on its way: a conflict waits for the administrator, not the server.
+          startIcon={
+            saving || isFrozen(state) ? <CircularProgress size={16} color="inherit" aria-label={saving ? t`Saving…` : t`Checking what is saved…`} /> : null
+          }
           sx={{ "&[aria-disabled='true']": { bgcolor: "action.disabledBackground", color: "action.disabled", boxShadow: "none", cursor: "default" } }}
         >
           <Trans>Save blocked types</Trans>
@@ -451,7 +467,7 @@ export function BlockedAttachments({ name }: { name: string }) {
   // The page is keyed by route, so another domain mounts a new card (and a new controller).
   useEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const { cardRef, statusRef, saveRef, act } = useFocusKeeper(controller.getState);
+  const { cardRef, saveRef, act, claim } = useFocusKeeper(controller.getState);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
   const saveError = state.attempts.at(-1)?.error;
   const { loadError, confirmed } = state;
@@ -493,22 +509,10 @@ export function BlockedAttachments({ name }: { name: string }) {
       {/* The focus keeper watches focus inside this box. */}
       <Box ref={cardRef}>
         {/* Live regions, mounted empty and filled later, so what they say is announced. */}
-        <Box
-          role="status"
-          ref={statusRef}
-          tabIndex={-1}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0,
-            borderRadius: 1,
-            "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
-          }}
-        >
+        <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: view.kind === "checking" || view.kind === "saving" ? 2 : 0 }}>
           {(view.kind === "checking" || view.kind === "saving") && (
             <>
-              <CircularProgress size={16} />
+              <CircularProgress size={16} aria-label={view.kind === "checking" ? t`Checking what is saved…` : t`Saving…`} />
               <Typography variant="body2">{view.kind === "checking" ? <Trans>Checking what is saved…</Trans> : <Trans>Saving…</Trans>}</Typography>
             </>
           )}
@@ -520,7 +524,7 @@ export function BlockedAttachments({ name }: { name: string }) {
               role="none"
               action={
                 // Shown only with no read or save on its way; it goes away as its read starts (the focus keeper
-                // moves focus to the status region).
+                // moves focus on).
                 <Button color="inherit" size="small" onClick={() => controller.refresh()}>
                   <Trans>Try again</Trans>
                 </Button>
@@ -533,6 +537,7 @@ export function BlockedAttachments({ name }: { name: string }) {
         {state.conflict && (
           <ConflictAlert
             conflict={state.conflict}
+            claim={claim}
             // With the edits of a conflict dealt with, the keyboard goes on from Save.
             onReapply={() => act({ kind: "save" }, controller.reapply)}
             onDiscard={() => act({ kind: "save" }, controller.discard)}
@@ -540,7 +545,14 @@ export function BlockedAttachments({ name }: { name: string }) {
         )}
         {!state.draft ? (
           state.loadError ? null : (
-            <Box role="status" aria-label={t`Loading blocked attachment types…`}>
+            // A fallback of the focus keeper while it is there: named, with a focus ring.
+            <Box
+              role="status"
+              aria-label={t`Loading blocked attachment types…`}
+              tabIndex={-1}
+              data-focus-fallback=""
+              sx={{ borderRadius: 1, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 } }}
+            >
               <Skeleton height={40} />
               <Skeleton height={40} />
               <Skeleton height={40} />

@@ -682,7 +682,7 @@ msgstr "Cualquier resultado"
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Applies only while blocking is on. Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
-msgstr "Solo se aplica con el bloqueo activado. Su contenido no se puede revisar, por eso son una forma habitual de ocultar malware. Algunos remitentes legítimos también los usan, por ejemplo para facturas o nóminas."
+msgstr "Solo se aplica con el bloqueo activado. Su contenido no se puede comprobar, por eso son una forma habitual de ocultar malware. Algunos remitentes legítimos también los usan, por ejemplo para facturas o nóminas."
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Arrived through"
@@ -2414,7 +2414,7 @@ msgstr "El correo enviado a cualquiera de estas direcciones llega a este buzón.
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
-msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Si el bloqueo está activado y la lista no está vacía, o si los archivos comprimidos con contraseña están bloqueados, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
+msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se comprueban los archivos dentro de los ZIP. Si el bloqueo está activado y la lista no está vacía, o si los archivos comprimidos con contraseña están bloqueados, también se rechazan los adjuntos que no se pueden comprobar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
@@ -4311,7 +4311,7 @@ msgstr "Los límites permiten el próximo pedido {allowedIn}; «Renovar ahora» 
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is."
-msgstr "La lista está vacía: no se bloquea ningún tipo. Si los archivos comprimidos con contraseña están bloqueados, se siguen rechazando esos y los adjuntos que no se pueden revisar; si no, no se rechaza nada."
+msgstr "La lista está vacía: no se bloquea ningún tipo. Si los archivos comprimidos con contraseña están bloqueados, se siguen rechazando esos y los adjuntos que no se pueden comprobar; si no, no se rechaza nada."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list isn't valid."

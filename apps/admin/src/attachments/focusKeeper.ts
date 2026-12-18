@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 /**
  * One guard for every control of the card: a control that can't be used now is aria-disabled (never
@@ -24,19 +24,21 @@ export type FocusTarget = { kind: "save" } | { kind: "remove"; index: number };
  * 1. Focus inside the card never falls to the page: after every render, if the control last focused
  *    in the card is gone and focus is on <body>, focus moves into the card.
  * 2. It moves to the target the action that removed the control asked for (Save; the remove button
- *    that took the removed one's place, else the field to add types), else to the status region,
- *    which is always there.
+ *    that took the removed one's place, else the field to add types), else to the first fallback of
+ *    the card (`data-focus-fallback`): a control with a name a screen reader reads and a focus ring.
  * 3. An action asks for a target only when it changed the state, and the target counts for the render
  *    of that change only (every render forgets it): an action refused, or long past, never moves focus.
- * 4. Focus that left the card for a control outside it is left alone, even when that control goes away.
+ * 4. Focus that left the card for a control outside it is left alone, even when that control goes away,
+ *    and so is focus that something else took meanwhile.
+ * 5. An element that appears and asks for focus (`claim`, a conflict) gets it only when focus is in the
+ *    card or fell to the page: never from a control outside the card.
  *
  * It runs after every render of the component that uses it, which renders on every change of the
- * state `current` reads. `cardRef` is the box the keeper watches, `statusRef` the status region, `saveRef` the Save button;
- * remove buttons carry `data-remove`, the field to add types `data-add-types`.
+ * state `current` reads. `cardRef` is the box the keeper watches, `saveRef` the Save button; remove
+ * buttons carry `data-remove`, the field to add types `data-add-types`, the fallbacks `data-focus-fallback`.
  */
 export function useFocusKeeper<S>(current: () => S) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const statusRef = useRef<HTMLDivElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   /** The control last focused inside the card; forgotten when focus goes to a control outside (rule 4). */
   const last = useRef<Element | null>(null);
@@ -73,7 +75,7 @@ export function useFocusKeeper<S>(current: () => S) {
       const buttons = card?.querySelectorAll<HTMLElement>("[data-remove]") ?? [];
       target = buttons[Math.min(asked.index, buttons.length - 1)] ?? card?.querySelector<HTMLElement>("[data-add-types]") ?? null;
     }
-    (target ?? statusRef.current)?.focus();
+    (target ?? card?.querySelector<HTMLElement>("[data-focus-fallback]"))?.focus();
   });
   /** Runs an action; if it changed the state and removes the focused control, focus goes to `target` (rules 2 and 3). */
   const act = (target: FocusTarget, action: () => void) => {
@@ -82,5 +84,12 @@ export function useFocusKeeper<S>(current: () => S) {
     const after = current();
     intent.current = after === before ? null : target;
   };
-  return { cardRef, statusRef, saveRef, act };
+  /** Rule 5: focus for an element that appears, unless focus is on a control outside the card. */
+  const claim = useCallback((element: HTMLElement | null) => {
+    const active = document.activeElement;
+    const card = cardRef.current;
+    const free = active === null || active === document.body || !active.isConnected || Boolean(card?.contains(active));
+    if (element && free) element.focus();
+  }, []);
+  return { cardRef, saveRef, act, claim };
 }

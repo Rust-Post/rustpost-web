@@ -105,7 +105,10 @@ export class MockAttachments {
     const raw = body.extensions;
     let extensions: string[] = [];
     if (body.useDefaults === true) {
-      // Ignored, not even checked.
+      // Ignored, but it must still have the shape: absent, null or a list of strings (as the server reads it).
+      if (raw !== undefined && raw !== null && (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string"))) {
+        errors.push({ field: "extensions", code: "value.invalid" });
+      }
     } else if (raw === undefined) {
       errors.push({ field: "extensions", code: "value.required" });
     } else if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string")) {

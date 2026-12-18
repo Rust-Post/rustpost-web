@@ -35,9 +35,13 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    ends; until then no save is sent, so a second 409 cannot replace them,
  *    and the form takes no edits: it shows what is stored, following every
  *    read, so nothing is ever edited on top of a policy older than the one
- *    stored. The edits are reapplied as changes (what was turned on or off,
- *    added, removed) on top of the policy stored now. If that read fails, the edits
- *    are unfrozen, still not stored; the next read that succeeds decides.
+ *    stored. A lost save of these edits that lands late, and a read that
+ *    names it, change only that: the form shows it, its attempt is stored,
+ *    and nothing says "saved" while the conflict still offers the edits as
+ *    not stored; Reapply or Discard ends it as always. The edits are
+ *    reapplied as changes (what was turned on or off, added, removed) on top
+ *    of the policy stored now. If that read fails, the edits are unfrozen,
+ *    still not stored; the next read that succeeds decides.
  *    A read showing another save past the base of a lost save whose edits
  *    the form holds opens the conflict the same way: saving them again could
  *    only get a 409.
@@ -481,7 +485,8 @@ export class AttachmentsController {
     }
     // Rule 11: "saved" once, when the latest attempt became stored and the form holds its edits.
     const now = attempts.at(-1);
-    const told = Boolean(now && now.outcome === "stored" && latestBefore?.outcome !== "stored" && draft && sameDraft(draft, now.edits));
+    // Not while a conflict is open: it still offers those edits as not stored (rule 4).
+    const told = Boolean(now && now.outcome === "stored" && latestBefore?.outcome !== "stored" && draft && sameDraft(draft, now.edits) && !conflict);
     this.#set({ saved: policy, base, draft, conflict, attempts, confirmed: state.confirmed + (told ? 1 : 0) });
   }
 
