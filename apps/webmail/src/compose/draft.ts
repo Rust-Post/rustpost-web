@@ -1,5 +1,6 @@
 import { NetworkError, ProblemError, type EmailAddress, type Id, type Identity, type JmapClient, type KeyType, type SetError } from "@rustpost/jmap-client";
 import type { CryptoProblem } from "../crypto/send.ts";
+import { encodedPart, protectedSize, type Protection } from "../crypto/sendLimits.ts";
 import { htmlDocument, htmlToText, inlineCids, isBlankHtml, prepareEmailHtml, shownCids } from "./html.ts";
 import { isStateMismatch, moves, moveToSent, sentPatch, type SentFolders } from "./moveToSent.ts";
 
@@ -57,6 +58,8 @@ export interface DraftState extends DraftFields {
   notice: Notice | null;
   /** What the parts that go out add up to (rule 10), for the composer to show. */
   attachedBytes: number;
+  /** With Sign or Encrypt: about how large the message built from them is, against the limit of one upload (rule 10). */
+  protectedBytes: number | null;
   /** How many parts that would go out wait for room (rule 10). */
   waiting: number;
 }
@@ -183,13 +186,26 @@ const PROTECTED_TIMEOUT_MS = 600_000;
  * uploaded or uploading. Not what failed or waits, nor an image out of the body.
  */
 export function attachedBytes(attachments: DraftAttachment[], shown: Set<string>): number {
-  let total = 0;
+  return loadOf(attachments, shown).bytes;
+}
+
+/** What parts take of the limits of a message (rule 10): their bytes, and what they add to it signed or encrypted. */
+interface Load {
+  bytes: number;
+  encoded: number;
+}
+
+const withPart = (load: Load, size: number, name: string): Load => ({ bytes: load.bytes + size, encoded: load.encoded + encodedPart(size, name) });
+
+/** The load of what goes out of `attachments`, as `attachedBytes` counts it. */
+function loadOf(attachments: DraftAttachment[], shown: Set<string>): Load {
+  let load: Load = { bytes: 0, encoded: 0 };
   for (const attachment of attachments) {
     if (attachment.status === "error") continue;
     if (attachment.inline && !shown.has(attachment.cid ?? "")) continue;
-    total += attachment.size;
+    load = withPart(load, attachment.size, attachment.name);
   }
-  return total;
+  return load;
 }
 
 /** Fails when `ask` takes longer than `ms`, whatever it waits for; its request is given up then. */
@@ -269,10 +285,15 @@ export function newContentId(): string {
  *    draft is saved without it. Should
  *    the parts get over the limit all the same (an image brought back into the
  *    body, a forwarded part larger than it said), it is not sent, saved or
- *    closed either. A forwarded part counts at the size of its bytes once
+ *    closed either (signed only, the draft is saved as it is, and closes). A forwarded part counts at the size of its bytes once
  *    they are here, whether it waits or came in; if they cannot be had, it
  *    fails. A part the person tries again after it failed comes in like a
- *    waiting one.
+ *    waiting one. Signed or encrypted, the message is built here and uploaded
+ *    as one blob, larger than its parts (crypto/sendLimits.ts): then the parts
+ *    must also fit, in that blob, the limit of one upload. Turning Sign or
+ *    Encrypt on or off decides again: on, it can take the parts over the
+ *    limit; off, it can let waiting parts in. An encrypted draft is one
+ *    upload too; any other draft is not.
  * 11. No upload hangs the message, and few run at once. At most
  *    `maxConcurrentUploads` uploads are on their way; the others wait their
  *    turn in the order they came in, listed as waiting to
@@ -340,8 +361,11 @@ export class DraftController {
       sending: false,
       notice: null,
       attachedBytes: attachedBytes(initial.attachments ?? [], shownCids(initial.html ?? "")),
+      protectedBytes: null,
       waiting: 0,
     };
+    const protection = this.#protection();
+    if (protection) this.#state.protectedBytes = protectedSize(loadOf(this.#state.attachments, shownCids(this.#state.html)).encoded, protection);
     this.#reopened = initial.draftId ?? null;
     if (initial.draftId) this.#stored.set(initial.draftId, new Set());
   }
@@ -360,7 +384,8 @@ export class DraftController {
     if (this.#deciding) return;
     // Rule 10 is decided after every change of what goes out: the parts (added, removed, failed, a new size) or
     // the body that shows images. Here, so that no path can leave it out.
-    if (patch.attachments !== undefined || patch.html !== undefined) this.#reconcile();
+    // Sign and Encrypt change how large the message is (rule 10).
+    if (patch.attachments !== undefined || patch.html !== undefined || patch.sign !== undefined || patch.encrypt !== undefined || patch.cryptoType !== undefined) this.#reconcile();
     this.#notify();
   }
 
@@ -466,7 +491,7 @@ export class DraftController {
   get unsaved(): boolean {
     if (this.#disposed) return false;
     if (this.#sending) return true;
-    return this.#version > 0 && !this.#worthless() && (this.#state.dirty || this.unfinished() !== null);
+    return this.#version > 0 && !this.#worthless() && (this.#state.dirty || this.unfinished(true) !== null);
   }
 
   /** Nothing in it, and nothing stored that would come back. */
@@ -673,8 +698,8 @@ export class DraftController {
   async #save(): Promise<boolean> {
     const lacking = this.#lacking() && (await this.#prepare());
     if (this.#disposed) return true; // over meanwhile
-    // The server would refuse it: the version stored before stays (rule 10).
-    if (this.attachedBytes() > this.maxAttachmentsBytes) {
+    // The server would refuse it: the version stored before stays (rule 10). An encrypted draft is one upload.
+    if (this.#tooLarge(this.#load(), true)) {
       this.#set({ saveStatus: "error", saveError: { type: "tooLarge" } });
       return false;
     }
@@ -747,8 +772,12 @@ export class DraftController {
     return this.#state.attachments.filter((attachment) => !attachment.inline || shown.has(attachment.cid ?? ""));
   }
 
-  /** Why the message is not complete yet: something the composer shows would be missing from it (rule 1). */
-  unfinished(): "uploading" | "attachmentFailed" | "tooLarge" | null {
+  /**
+   * Why the message is not complete yet: something the composer shows would be
+   * missing from it (rule 1). `draft`: for closing, when what counts is whether
+   * the draft can be stored; signed only, it is stored as it is (rule 10).
+   */
+  unfinished(draft = false): "uploading" | "attachmentFailed" | "tooLarge" | null {
     const shown = shownCids(this.#state.html);
     const parts = this.#parts(shown);
     if (parts.some((attachment) => attachment.status === "uploading")) return "uploading";
@@ -757,7 +786,28 @@ export class DraftController {
     if (parts.some((attachment) => attachment.error === "overTotal")) return "tooLarge";
     const cids = new Set(inlineCids(parts));
     if (![...shown].every((cid) => cids.has(cid))) return "attachmentFailed";
-    return this.attachedBytes(shown) > this.maxAttachmentsBytes ? "tooLarge" : null;
+    return this.#tooLarge(this.#load(shown), draft) ? "tooLarge" : null;
+  }
+
+  /** What goes out takes of the limits now (rule 10). */
+  #load(shown = shownCids(this.#state.html)): Load {
+    return loadOf(this.#state.attachments, shown);
+  }
+
+  /**
+   * How the message goes out: signed or encrypted, it is built here and
+   * uploaded as one blob. A draft is, only when encrypted.
+   */
+  #protection(draft = false): Protection | null {
+    const { sign, encrypt, cryptoType } = this.#state;
+    if (!this.#env.protected || !(encrypt || (sign && !draft))) return null;
+    return { encrypt, type: cryptoType };
+  }
+
+  /** Whether parts that take `load` are more than the server takes (rule 10): by themselves, or in the one blob of a protected message. */
+  #tooLarge(load: Load, draft = false): boolean {
+    const protection = this.#protection(draft);
+    return load.bytes > this.maxAttachmentsBytes || (protection !== null && protectedSize(load.encoded, protection) > this.maxUploadBytes);
   }
 
   /** What goes out adds up to now (rule 10). */
@@ -1002,7 +1052,7 @@ export class DraftController {
       }
       if (this.#version === 0 || this.#disposed || this.#worthless()) break;
       // Checked even when nothing is left to save: a draft saved while a part was missing is stored without it.
-      const unfinished = this.unfinished();
+      const unfinished = this.unfinished(true);
       if (unfinished) return { ok: false, problem: unfinished };
       if (!this.#state.dirty) break;
       const lacking = this.#lacking() && (await this.#prepare());
@@ -1032,11 +1082,11 @@ export class DraftController {
   addFiles(files: { blob: Blob; name: string; type: string }[], inline = false): DraftAttachment[] {
     const keep = this.#keepsLocal();
     // Decided here, in order, for the editor to put the images that fit into the body at once.
-    let held = this.attachedBytes();
+    let held = this.#load();
     const added = files.map(({ blob, name, type }): DraftAttachment => {
       const tooLarge = blob.size > this.maxUploadBytes;
-      const fits = !tooLarge && held + blob.size <= this.maxAttachmentsBytes;
-      if (fits) held += blob.size;
+      const fits = !tooLarge && !this.#tooLarge(withPart(held, blob.size, name));
+      if (fits) held = withPart(held, blob.size, name);
       const base = { key: nextKey(), name, type: type || "application/octet-stream", size: blob.size, loaded: 0 };
       if (!fits) return { ...base, status: "error", inline: false, error: tooLarge ? "tooLarge" : "overTotal" };
       const image = inline ? { cid: newContentId(), previewUrl: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : undefined } : {};
@@ -1122,14 +1172,14 @@ export class DraftController {
     this.#deciding = true;
     try {
       const shown = shownCids(this.#state.html);
-      let held = attachedBytes(this.#state.attachments, shown);
+      let held = loadOf(this.#state.attachments, shown);
       for (const attachment of this.#state.attachments) {
         const bytes = this.#waiting.get(attachment.key);
         if (!bytes) continue;
         // An image out of the body does not go out: it waits until it is back.
         if (attachment.inline && !shown.has(attachment.cid ?? "")) continue;
-        if (held + attachment.size > this.maxAttachmentsBytes) continue;
-        held += attachment.size;
+        if (this.#tooLarge(withPart(held, attachment.size, attachment.name))) continue;
+        held = withPart(held, attachment.size, attachment.name);
         this.#waiting.delete(attachment.key);
         this.#patchAttachment(attachment.key, { status: "uploading", error: undefined });
         this.#carry(attachment.key, bytes);
@@ -1145,9 +1195,11 @@ export class DraftController {
 
   #recount(shown = shownCids(this.#state.html)) {
     const parts = this.#state.attachments;
-    const total = attachedBytes(parts, shown);
+    const load = loadOf(parts, shown);
+    const protection = this.#protection();
+    const sealed = protection ? protectedSize(load.encoded, protection) : null;
     const waiting = parts.filter((attachment) => attachment.error === "overTotal" && (!attachment.inline || shown.has(attachment.cid ?? ""))).length;
-    if (total !== this.#state.attachedBytes || waiting !== this.#state.waiting) this.#set({ attachedBytes: total, waiting });
+    if (load.bytes !== this.#state.attachedBytes || sealed !== this.#state.protectedBytes || waiting !== this.#state.waiting) this.#set({ attachedBytes: load.bytes, protectedBytes: sealed, waiting });
   }
 
   /** Uploads a part that came in once its bytes are here, or keeps them here for an encrypted message. */

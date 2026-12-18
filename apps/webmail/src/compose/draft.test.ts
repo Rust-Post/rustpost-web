@@ -580,6 +580,105 @@ describe("DraftController", () => {
     });
   });
 
+  describe("the limit of one upload for a signed or encrypted message (rule 10)", () => {
+    /** A file that says it is `size` bytes, without holding them. */
+    const sized = (size: number, name = `f${size}.bin`) => ({ blob: Object.defineProperty(new Blob(["x"]), "size", { value: size }), name, type: "application/octet-stream" });
+    function protectedSetup(fields: { encrypt?: boolean; sign?: boolean } = {}) {
+      const { client, clock } = setup();
+      // The server answers with the size it was told.
+      const upload = client.upload.bind(client);
+      vi.spyOn(client, "upload").mockImplementation(async (blob, type, options) => ({ ...(await upload(blob, type, options)), size: blob.size }));
+      const hooks = { save: vi.fn(async () => ({ ok: true as const, draftId: "Dsealed" })), send: vi.fn() };
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: hooks },
+        { identityId: "I1", html: "<p>Plan</p>", ...fields },
+      );
+      const settled = () => vi.waitFor(() => expect(controller.getState().attachments.some((part) => part.status === "uploading")).toBe(false));
+      return { controller, hooks, settled };
+    }
+
+    it("refuses, encrypted, a file that the parts alone would take, but the encrypted message would not (issue #27)", () => {
+      const { controller } = protectedSetup({ encrypt: true });
+      // 25 MB encrypted is about 48 MB, under 50 MB; with 10 MB more it is about 67 MB, although 35 MB of parts fit 50 MB.
+      expect(controller.addFiles([sized(25_000_000)])[0]).toMatchObject({ status: "ready" });
+      expect(controller.addFiles([sized(10_000_000)])[0]).toMatchObject({ error: "overTotal" });
+      expect(controller.getState().attachedBytes).toBe(25_000_000);
+      expect(controller.getState().protectedBytes).toBeGreaterThan(45_000_000);
+      expect(controller.getState().protectedBytes).toBeLessThan(50_000_000);
+      expect(controller.unfinished()).toBe("tooLarge");
+    });
+
+    it("lets the waiting file in when Encrypt is turned off", async () => {
+      const { controller, settled } = protectedSetup({ encrypt: true });
+      controller.addFiles([sized(25_000_000), sized(10_000_000, "later")]);
+      controller.setSecurity({ encrypt: false });
+      await settled();
+      expect(controller.getState().attachments.map((part) => part.error ?? part.status)).toEqual(["ready", "ready"]);
+      expect(controller.getState().protectedBytes).toBeNull();
+      expect(controller.unfinished()).toBeNull();
+    });
+
+    it("holds the message back, and saves no encrypted draft, when Encrypt is turned on over the limit", async () => {
+      const { controller, hooks, settled } = protectedSetup();
+      controller.addFiles([sized(30_000_000)]);
+      await settled();
+      controller.setSecurity({ encrypt: true });
+      expect(controller.unfinished()).toBe("tooLarge");
+      expect(await controller.save()).toBe(false);
+      expect(controller.getState().saveError).toEqual({ type: "tooLarge" });
+      expect(hooks.save).not.toHaveBeenCalled();
+    });
+
+    it("holds back sending, signed only, but still saves the plain draft", async () => {
+      const { controller, hooks, settled } = protectedSetup();
+      controller.update({ to: [recipient({ name: null, email: "a@example.org" })], subject: "x" });
+      controller.addFiles([sized(40_000_000)]);
+      await settled();
+      controller.setSecurity({ sign: true });
+      // Signed, the message is about a third larger than its parts.
+      expect(controller.getState().protectedBytes).toBeGreaterThan(50_000_000);
+      expect(controller.unfinished()).toBe("tooLarge");
+      const saved = await controller.save();
+      expect({ saved, error: controller.getState().saveError }).toEqual({ saved: true, error: null });
+      expect(hooks.save).not.toHaveBeenCalled();
+      expect(hooks.send).not.toHaveBeenCalled();
+    });
+
+    it("counts nothing more for Sign when there is nothing to sign with: the message goes out as it is", () => {
+      const { client, clock } = setup();
+      const controller = new DraftController({ client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers }, { identityId: "I1", html: "<p></p>", sign: true });
+      expect(controller.addFiles([sized(40_000_000)]).map((part) => part.error ?? part.status)).toEqual(["uploading"]);
+      expect(controller.getState().protectedBytes).toBeNull();
+    });
+
+    it("closes, signed only, once the plain draft holds everything (review of #27)", async () => {
+      const { controller, settled } = protectedSetup();
+      controller.addFiles([sized(40_000_000)]);
+      await settled();
+      controller.setSecurity({ sign: true });
+      expect(controller.unfinished()).toBe("tooLarge");
+      expect(await controller.save()).toBe(true);
+      expect(await controller.close()).toEqual({ ok: true });
+    });
+
+    it("decides again when OpenPGP turns to S/MIME, whose encrypted message is a little smaller (review of #27)", () => {
+      const { controller } = protectedSetup({ encrypt: true });
+      controller.setSecurity({ cryptoType: "openpgp" });
+      // About 50.01 MB with the OpenPGP armor (lines of 64), 49.77 MB in S/MIME (lines of 76).
+      const [part] = controller.addFiles([sized(26_100_000)]);
+      expect(part).toMatchObject({ error: "overTotal" });
+      controller.setSecurity({ cryptoType: "smime" });
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
+      expect(controller.getState().protectedBytes).toBeLessThan(50_000_000);
+    });
+
+    it("counts nothing more when Sign and Encrypt are off", () => {
+      const { controller } = protectedSetup();
+      expect(controller.addFiles([sized(30_000_000), sized(20_000_000)]).map((part) => part.error ?? part.status)).toEqual(["uploading", "uploading"]);
+      expect(controller.getState().protectedBytes).toBeNull();
+    });
+  });
+
   describe("the limit of the whole message (rule 10)", () => {
     it("takes the limits the server announces, zero included, and the default only when there is none (CodeRabbit on #30)", () => {
       expect(serverLimit(0, 50)).toBe(0);

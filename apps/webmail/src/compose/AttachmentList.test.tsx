@@ -9,11 +9,11 @@ import type { DraftAttachment } from "./draft.ts";
 
 const part = (name: string, size: number, extra: Partial<DraftAttachment> = {}): DraftAttachment => ({ key: name, name, type: "application/pdf", size, status: "ready", loaded: size, inline: false, ...extra });
 
-async function renderList(attachments: DraftAttachment[], totalBytes: number, waiting = 0, onRetry: (key: string) => void = () => {}) {
+async function renderList(attachments: DraftAttachment[], totalBytes: number, waiting = 0, onRetry: (key: string) => void = () => {}, sealed: { encrypt: boolean } | null = null) {
   render(
     <LocaleProvider>
       <ThemeRoot>
-        <AttachmentList attachments={attachments} maxBytes={50_000_000} totalBytes={totalBytes} maxTotalBytes={50_000_000} waiting={waiting} onRemove={() => {}} onRetry={onRetry} />
+        <AttachmentList attachments={attachments} maxBytes={50_000_000} totalBytes={totalBytes} maxTotalBytes={50_000_000} waiting={waiting} sealed={sealed} onRemove={() => {}} onRetry={onRetry} />
       </ThemeRoot>
     </LocaleProvider>,
   );
@@ -87,4 +87,14 @@ it("keeps the focus in the list when the part tried again leaves it (an image th
   await userEvent.setup().click(await screen.findByRole("button", { name: "Try pic.png again" }));
   expect(screen.queryByRole("list", { name: "Attachments" })).toBeNull();
   await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+});
+
+it("says about how large the encrypted message is, even with one file", async () => {
+  const list = await renderList([part("plan.pdf", 20_000_000)], 39_000_000, 0, () => {}, { encrypt: true });
+  expect(list).toHaveAccessibleDescription("About 37 MB of 48 MB once encrypted");
+});
+
+it("says it of a signed message too", async () => {
+  const list = await renderList([part("plan.pdf", 20_000_000)], 27_000_000, 0, () => {}, { encrypt: false });
+  expect(list).toHaveAccessibleDescription("About 26 MB of 48 MB once signed");
 });

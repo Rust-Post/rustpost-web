@@ -44,6 +44,7 @@ export function inputFor(controller: DraftController, mailbox: (role: "drafts" |
     notMoved: controller.environment.onNotMoved,
     refreshFolders: controller.environment.refreshFolders,
     chosen: choices.get(controller),
+    maxUploadBytes: controller.maxUploadBytes,
   };
 }
 
@@ -65,7 +66,8 @@ export function protectedHooks(client: JmapClient, accountId: Id, mailbox: (role
       const { saveEncryptedDraft } = await import("../send.ts");
       const result = await saveEncryptedDraft(store(), input, signal);
       if (result.ok) return { ok: true, draftId: result.draftId };
-      if ("problem" in result) return { ok: false, error: { type: "crypto.noOwnKey" } };
+      // Too large is a size of this draft, as for any other (rule 10); else there is no key to encrypt it to.
+      if ("problem" in result) return { ok: false, error: { type: result.problem.kind === "tooLarge" ? "tooLarge" : "crypto.noOwnKey" } };
       return { ok: false, error: result.setError };
     },
   };
