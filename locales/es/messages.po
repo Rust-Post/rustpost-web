@@ -353,6 +353,10 @@ msgstr "{hidden, plural, one {# evento más} other {# eventos más}}"
 msgid "{hidden, plural, one {+# more} other {+# more}}"
 msgstr "{hidden, plural, one {+# más} other {+# más}}"
 
+#: apps/webmail/src/mail/errors.ts
+msgid "{inner}, inside {outer}"
+msgstr "{inner}, dentro de {outer}"
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "{interval, plural, one {Every day} other {Every # days}}"
 msgstr "{interval, plural, one {Cada día} other {Cada # días}}"
@@ -953,6 +957,10 @@ msgstr "Un asistente de IA escribió esta nota para ti. Comprueba lo importante 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "An app is asking for access to your mailbox on this server. Check who is asking before you decide."
 msgstr "Una aplicación pide acceso a tu buzón en este servidor. Comprueba quién lo pide antes de decidir."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "an archive without a name"
+msgstr "un archivo comprimido sin nombre"
 
 #: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
@@ -5886,16 +5894,16 @@ msgid "The message was not sent because of one of its attachments: a type of fil
 msgstr "El mensaje no se envió por uno de sus adjuntos: un tipo de archivo que no está permitido, un archivo comprimido protegido con contraseña o un archivo que no se pudo revisar. Quita ese adjunto y vuelve a enviarlo."
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {archive}, or attach the files another way, and send again."
-msgstr "El mensaje no se envió: no se pudo comprobar si {entry}, dentro de {archive}, tiene archivos peligrosos, por ejemplo porque está dañado o es un tipo de archivo comprimido poco habitual. Quita {archive}, o adjunta los archivos de otra forma, y vuelve a enviarlo."
+msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {attachment}, or attach the files another way, and send again."
+msgstr "El mensaje no se envió: no se pudo comprobar si {entry}, dentro de {archive}, tiene archivos peligrosos, por ejemplo porque está dañado o es un tipo de archivo comprimido poco habitual. Quita {attachment}, o adjunta los archivos de otra forma, y vuelve a enviarlo."
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {archive}, or attach the files without a password, and send again."
-msgstr "El mensaje no se envió: {entry}, dentro de {archive}, es un archivo comprimido protegido con contraseña, que no está permitido porque su contenido no se puede revisar. Quita {archive}, o adjunta los archivos sin contraseña, y vuelve a enviarlo."
+msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {attachment}, or attach the files without a password, and send again."
+msgstr "El mensaje no se envió: {entry}, dentro de {archive}, es un archivo comprimido protegido con contraseña, que no está permitido porque su contenido no se puede revisar. Quita {attachment}, o adjunta los archivos sin contraseña, y vuelve a enviarlo."
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {archive} and send again."
-msgstr "El mensaje no se envió: {entry}, dentro de {archive}, es un tipo de archivo que no está permitido, como un programa o un script. Quita {archive} y vuelve a enviarlo."
+msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {attachment} and send again."
+msgstr "El mensaje no se envió: {entry}, dentro de {archive}, es un tipo de archivo que no está permitido, como un programa o un script. Quita {attachment} y vuelve a enviarlo."
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The message was not sent: {file} couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it, or attach the files another way, and send again."

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../test/renderApp.tsx";
@@ -13,7 +13,8 @@ describe("composer: blocked attachments", () => {
   it("names the file inside an archive, from the refusal's data", async () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true });
-    const folders = await screen.findByRole("navigation", { name: "Folders" });
+    // The folders' navigation, found without a role query over the whole screen.
+    const folders = await waitFor(() => document.querySelector<HTMLElement>('nav[aria-label="Folders"]') ?? Promise.reject(new Error("no folders yet")));
     await user.click(within(folders).getByRole("button", { name: "New message" }));
     await waitFor(() => expect(composer()).toBeTruthy());
     const root = composer();

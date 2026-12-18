@@ -353,6 +353,10 @@ msgstr ""
 msgid "{hidden, plural, one {+# more} other {+# more}}"
 msgstr ""
 
+#: apps/webmail/src/mail/errors.ts
+msgid "{inner}, inside {outer}"
+msgstr ""
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "{interval, plural, one {Every day} other {Every # days}}"
 msgstr ""
@@ -952,6 +956,10 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "An app is asking for access to your mailbox on this server. Check who is asking before you decide."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "an archive without a name"
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -5886,15 +5894,15 @@ msgid "The message was not sent because of one of its attachments: a type of fil
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {archive}, or attach the files another way, and send again."
+msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {attachment}, or attach the files another way, and send again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {archive}, or attach the files without a password, and send again."
+msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {attachment}, or attach the files without a password, and send again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
-msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {archive} and send again."
+msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {attachment} and send again."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts

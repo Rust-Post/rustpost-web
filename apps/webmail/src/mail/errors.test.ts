@@ -47,8 +47,9 @@ describe("sendErrorText", () => {
       `The message was not sent: ${q("run.js")}, inside ${q("photos.zip")}, is a type of file that isn't allowed, such as a program or a script. Remove ${q("photos.zip")} and send again.`,
     );
     // Names with " (contains " and parentheses of their own are taken as they are.
+    // Every archive of the chain is named, innermost first (review C); the outermost is the one to remove.
     expect(text(refused("type", ["a (contains b).zip", "inner.zip", "setup (1).exe"]))).toBe(
-      `The message was not sent: ${q("setup (1).exe")}, inside ${q("a (contains b).zip")}, is a type of file that isn't allowed, such as a program or a script. Remove ${q("a (contains b).zip")} and send again.`,
+      `The message was not sent: ${q("setup (1).exe")}, inside ${q("inner.zip")}, inside ${q("a (contains b).zip")}, is a type of file that isn't allowed, such as a program or a script. Remove ${q("a (contains b).zip")} and send again.`,
     );
   });
 
@@ -67,6 +68,13 @@ describe("sendErrorText", () => {
       expect(said.replace(/\u2068[^\u2068\u2069]*\u2069/g, "")).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/);
       expect(said.match(/\u2068/g)).toHaveLength(said.match(/\u2069/g)!.length);
     }
+  });
+
+  it("says a name left empty or blank by its direction controls has no name (review C)", () => {
+    expect(text(refused("encrypted", ["photos.zip", "\u2066\u202E"]))).toContain(`a file without a name, inside ${q("photos.zip")}`);
+    expect(text(refused("type", [" \u200F "]))).toContain("an attachment without a name is a type of file");
+    expect(text(refused("type", ["a.zip", "", "run.js"]))).toContain(`${q("run.js")}, inside an archive without a name, inside ${q("a.zip")}`);
+    for (const said of [text(refused("type", ["\u202E"])), text(refused("type", ["a.zip", "  "]))]) expect(said).not.toContain('"\u2068\u2069"');
   });
 
   it("says when a file or an attachment has no name", () => {
@@ -106,6 +114,7 @@ describe("sendErrorText", () => {
       refused("type", ["photos.zip", "run.js"]),
       refused("type", ["", "run.js"]),
       refused("encrypted", ["a.zip", "b.zip", ""]),
+      refused("type", ["a.zip", "", "run.js"]),
       refused("unchecked", ["broken.zip"]),
       refused("unchecked", []),
       refused("unchecked", [""]),
@@ -114,6 +123,8 @@ describe("sendErrorText", () => {
     expect(texts[0]).toBe(
       "El mensaje no se envió: «\u2068run.js\u2069», dentro de «\u2068photos.zip\u2069», es un tipo de archivo que no está permitido, como un programa o un script. Quita «\u2068photos.zip\u2069» y vuelve a enviarlo.",
     );
+    // The whole chain, in Spanish too.
+    expect(texts[2]).toContain("un archivo sin nombre, dentro de «\u2068b.zip\u2069», dentro de «\u2068a.zip\u2069»");
     for (const spanish of texts) {
       expect(spanish).toMatch(/^El mensaje no se envió/);
       expect(spanish).not.toMatch(/contains|unnamed attachment|the message|not allowed|without a name/);

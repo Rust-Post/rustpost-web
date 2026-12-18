@@ -68,14 +68,17 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
       : i18n._(GENERIC_REFUSAL);
   }
   // Each name in its own direction (U+2068 … U+2069), without the direction controls it may carry: an override
-  // or a stray isolate end in a name can't reorder the sentence or leave the isolate.
-  const quoted = (name: string) => {
-    const isolated = `\u2068${name.replace(BIDI_CONTROLS, "")}\u2069`;
+  // or a stray isolate end in a name can't reorder the sentence or leave the isolate. A name left empty or blank
+  // is said as having no name.
+  const named = (name: string, unnamed: string) => {
+    const clean = name.replace(BIDI_CONTROLS, "");
+    if (clean.trim() === "") return unnamed;
+    const isolated = `\u2068${clean}\u2069`;
     return i18n._(msg`"${isolated}"`);
   };
-  const archive = path[0] === "" ? i18n._(msg`an attachment without a name`) : quoted(path[0]!);
+  const attachment = named(path[0]!, i18n._(msg`an attachment without a name`));
   if (path.length === 1) {
-    const file = archive;
+    const file = attachment;
     switch (refusal.reason) {
       case "type":
         return i18n._(msg`The message was not sent: ${file} is a type of file that isn't allowed, such as a program or a script. Remove it and send again.`);
@@ -89,20 +92,26 @@ export function refusalText(refusal: AttachmentRefusal, i18n: I18n): string {
         );
     }
   }
-  const last = path.at(-1)!;
-  const entry = last === "" ? i18n._(msg`a file without a name`) : quoted(last);
+  const entry = named(path.at(-1)!, i18n._(msg`a file without a name`));
+  // Every archive of the chain, innermost first: "b.zip", inside "a.zip".
+  let archive = named(path.at(-2)!, path.length === 2 ? i18n._(msg`an attachment without a name`) : i18n._(msg`an archive without a name`));
+  for (let index = path.length - 3; index >= 0; index -= 1) {
+    const inner = archive;
+    const outer = named(path[index]!, index === 0 ? i18n._(msg`an attachment without a name`) : i18n._(msg`an archive without a name`));
+    archive = i18n._(msg`${inner}, inside ${outer}`);
+  }
   switch (refusal.reason) {
     case "type":
       return i18n._(
-        msg`The message was not sent: ${entry}, inside ${archive}, is a type of file that isn't allowed, such as a program or a script. Remove ${archive} and send again.`,
+        msg`The message was not sent: ${entry}, inside ${archive}, is a type of file that isn't allowed, such as a program or a script. Remove ${attachment} and send again.`,
       );
     case "encrypted":
       return i18n._(
-        msg`The message was not sent: ${entry}, inside ${archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove ${archive}, or attach the files without a password, and send again.`,
+        msg`The message was not sent: ${entry}, inside ${archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove ${attachment}, or attach the files without a password, and send again.`,
       );
     case "unchecked":
       return i18n._(
-        msg`The message was not sent: ${entry}, inside ${archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove ${archive}, or attach the files another way, and send again.`,
+        msg`The message was not sent: ${entry}, inside ${archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove ${attachment}, or attach the files another way, and send again.`,
       );
   }
 }
