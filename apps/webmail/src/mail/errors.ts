@@ -62,9 +62,10 @@ const GENERIC_REFUSAL = msg`The message was not sent because of one of its attac
 
 /**
  * What can't be seen in a name: controls, format characters (U+200B, U+FEFF…), separators, combining
- * marks, and the fillers that render blank (Hangul U+3164, U+115F, U+1160, U+FFA0, Braille U+2800).
+ * marks, default-ignorable code points (assigned or not: U+2065, U+FFF0, tags, variation selectors…),
+ * and the fillers that render blank (Hangul U+3164, U+115F, U+1160, U+FFA0, Braille U+2800).
  */
-const INVISIBLE = /[\p{Cc}\p{Cf}\p{Z}\p{Mn}\p{Me}\u3164\u115F\u1160\uFFA0\u2800]/gu;
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Z}\p{Mn}\p{Me}\p{Default_Ignorable_Code_Point}\u3164\u115F\u1160\uFFA0\u2800]/gu;
 
 /** Embeddings and overrides, isolates, and the directional marks (LRM, RLM, ALM). */
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;

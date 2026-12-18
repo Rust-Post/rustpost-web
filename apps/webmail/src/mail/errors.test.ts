@@ -94,6 +94,12 @@ describe("sendErrorText", () => {
     expect(text(refused("type", ["\u0915\u094D\u200D\u0937.exe"]))).toContain(q("\u0915\u094D\u200D\u0937.exe"));
   });
 
+  it("says a name made only of default-ignorable code points has no name, unassigned ones included (review 10)", () => {
+    for (const blank of ["\u2065", "\uFFF0", "\u{E0080}", "\u{E01F0}", "\u2065\u{E0080}\uFFF0"]) {
+      expect(text(refused("type", [blank]))).toContain("an attachment without a name is a type of file");
+    }
+  });
+
   it("names the outermost attachment without a name with its article, three levels down (review guard)", () => {
     const said = text(refused("type", ["", "b.zip", "run.js"]));
     expect(said).toContain(`${q("run.js")}, inside ${q("b.zip")}, inside an attachment without a name`);
