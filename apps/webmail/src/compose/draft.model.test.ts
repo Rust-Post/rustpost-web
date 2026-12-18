@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { inputFor } from "../crypto/compose/protectedHooks.ts";
 import { identities } from "../mock/data.ts";
 import { recipient } from "./addresses.ts";
-import { DraftController, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
+import { DEFAULT_MAX_UPLOAD, DraftController, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
 import { inlineCids, prepareEmailHtml } from "./html.ts";
 
 const SEEDS = 300;
@@ -208,7 +208,12 @@ function fakeClient(world: World, encrypting: () => boolean) {
     if (encrypting()) world.failures.push(`${what} of an encrypted message in the clear`);
   };
   return {
-    upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => (inTheClear("upload"), world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal)),
+    upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => {
+      inTheClear("upload");
+      // Rule 10: a part larger than one upload is refused before it is uploaded.
+      if (blob.size > DEFAULT_MAX_UPLOAD) world.failures.push(`an upload of ${blob.size} bytes`);
+      return world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal);
+    },
     call: (name: string, args: Parameters<typeof emailSet>[0] & { ids: string[] | null; ifInState?: string }) => {
       if (name === "Email/get") return world.request("find", () => ({ state: world.mailState, list: args.ids!.filter((id) => world.drafts.has(id)).map((id) => ({ id, mailboxIds: { Mdrafts: true } })) }));
       if (name === "EmailSubmission/get") return world.request("look", () => ({ state: world.state, list: args.ids ? [] : [...world.submissions] }));

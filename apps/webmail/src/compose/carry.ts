@@ -2,8 +2,9 @@
  * The parts a forwarded or reopened message carries, in the order of the
  * message: its attachments as they come, each image the body shows in its
  * place among them, and then the images the body shows that are not
- * attachments. Rule 10 of the draft lets parts in in this order, so a part
- * never loses its place to one that came after it.
+ * attachments. Rule 10 of the draft lets parts in in this order, so which
+ * of them fit does not depend on how they are listed. (A part whose size
+ * turns out other than it said can still find its room taken.)
  *
  * `referenced` are the images the body shows, `images` what became of each of
  * them (same index), `file` what a part that is not one of them becomes, or

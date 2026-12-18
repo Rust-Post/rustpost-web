@@ -1047,11 +1047,10 @@ export class DraftController {
       const bytes = entries[index]!.bytes;
       // Fetched already, whether or not the part comes in.
       bytes.catch(() => {});
-      if (attachment.error === "failed") return;
       if (attachment.error === "overTotal") this.#waiting.set(attachment.key, bytes);
       // Before anything else hears of them (#carry listens later): the size of the bytes decides from now on.
       bytes.then(
-        (blob) => this.#sized(attachment.key, bytes, blob),
+        (blob) => this.#sized(attachment.key, blob),
         () => {
           // One that came in fails in #carry; one refused for its size stays refused.
           if (this.#waiting.get(attachment.key) !== bytes) return;
@@ -1071,17 +1070,17 @@ export class DraftController {
    * the limit of the message and for the limit of one upload (rule 10),
    * whether it waits, came in or was refused for the size it said.
    */
-  #sized(key: string, bytes: Promise<Blob>, blob: Blob) {
+  #sized(key: string, blob: Blob) {
     // Removed meanwhile. It cannot have been uploaded yet: its upload starts after this.
     const part = this.#state.attachments.find((candidate) => candidate.key === key);
     if (!part) return;
-    const waits = this.#waiting.get(key) === bytes;
-    const refused = part.status === "error" && part.error === "tooLarge";
+    const refused = part.error === "tooLarge";
     if (blob.size > this.maxUploadBytes) {
       this.#waiting.delete(key);
       return this.#patchAttachment(key, { size: blob.size, status: "error", error: "tooLarge" });
     }
-    if (waits || refused) this.#waiting.set(key, blob);
+    // A waiting part keeps its promise, which is resolved now; one refused for the size it said waits from now on.
+    if (refused) this.#waiting.set(key, blob);
     this.#patchAttachment(key, refused ? { size: blob.size, error: "overTotal" } : { size: blob.size });
   }
 

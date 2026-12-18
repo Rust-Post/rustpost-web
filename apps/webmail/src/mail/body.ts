@@ -16,12 +16,12 @@ export function textOf(email: Pick<Email, "textBody" | "bodyValues">): string {
 }
 
 /** The same part of a message, wherever it is listed: an inline image can be both an attachment and part of the HTML body (RFC 8621 4.1.4). */
-export const partKey = (part: EmailBodyPart): string => part.partId ?? part.blobId ?? "";
+export const partKey = (part: EmailBodyPart): unknown => part.partId ?? part.blobId ?? part;
 
 /** Inline parts that the HTML references by Content-ID, each once, in the order of the attachments and then of the body. */
 export function inlineParts(email: Email): EmailBodyPart[] {
   const html = htmlOf(email) ?? "";
-  const seen = new Set<string>();
+  const seen = new Set<unknown>();
   return [...email.attachments, ...email.htmlBody].filter((part) => {
     if (!part.cid || !part.blobId || !part.type.startsWith("image/") || !html.toLowerCase().includes(stripCid(part.cid).toLowerCase())) return false;
     if (seen.has(partKey(part))) return false;
