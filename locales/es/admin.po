@@ -264,11 +264,11 @@ msgstr "Un certificado que hayas obtenido en otro sitio, con su clave privada. A
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "A custom list"
-msgstr "Una lista propia"
+msgstr "Una lista personalizada"
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "A custom list doesn't change when RustPost is upgraded."
-msgstr "Una lista propia no cambia cuando se actualiza RustPost."
+msgstr "Una lista personalizada no cambia cuando se actualiza RustPost."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "A directory on this server (simplest, for one server)"
@@ -769,12 +769,8 @@ msgid "Block sender"
 msgstr "Bloquear remitente"
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Blocked attachment types of {domain} saved."
-msgstr "Se guardaron los tipos de adjuntos bloqueados de {domain}."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Blocked attachment types of {name} saved."
-#~ msgstr "Se guardaron los tipos de adjuntos bloqueados de {name}."
+msgid "Blocked attachment types of {name} saved."
+msgstr "Se guardaron los tipos de adjuntos bloqueados de {name}."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Blocked attachments"
@@ -1090,11 +1086,6 @@ msgstr "Correcto"
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Couldn't check"
 msgstr "No se pudo comprobar"
-
-#. placeholder {0}: loadFailureText(state.loadError)
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Couldn't check what is saved. {0}"
-#~ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Couldn't check what is saved. {reason}"
@@ -2421,16 +2412,8 @@ msgid "Mail to any of these addresses arrives in this mailbox."
 msgstr "El correo enviado a cualquiera de estas direcciones llega a este buzón."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. The sender gets the refusal; nothing is delivered."
-#~ msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. El remitente recibe el rechazo; no se entrega nada."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
-msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Con el bloqueo activado y la lista no vacía, o con los archivos comprimidos con contraseña bloqueados, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
-#~ msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Con el bloqueo activado, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
+msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se revisan los archivos dentro de los ZIP. Si el bloqueo está activado y la lista no está vacía, o si los archivos comprimidos con contraseña están bloqueados, también se rechazan los adjuntos que no se pueden revisar, como archivos comprimidos dañados o poco habituales. El remitente recibe el rechazo; no se entrega nada."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
@@ -3377,10 +3360,6 @@ msgstr "Restablecer todo a los valores predeterminados"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Reset password"
 msgstr "Restablecer contraseña"
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Reset to defaults"
-#~ msgstr "Restablecer los predeterminados"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Result"
@@ -4334,10 +4313,6 @@ msgid "The list is empty: no type is blocked. If password-protected archives are
 msgstr "La lista está vacía: no se bloquea ningún tipo. Si los archivos comprimidos con contraseña están bloqueados, se siguen rechazando esos y los adjuntos que no se pueden revisar; si no, no se rechaza nada."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
-#~ msgstr "La lista está vacía: no se bloquea ningún tipo. Solo se pueden rechazar los archivos comprimidos con contraseña, si esa opción está activada."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list isn't valid."
 msgstr "La lista no es válida."
 
@@ -4735,16 +4710,12 @@ msgid "The server couldn't read the authority's directory. Check the address, an
 msgstr "El servidor no pudo leer el directorio de la autoridad. Comprueba la dirección y que el servidor puede llegar a ella."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved."
-#~ msgstr "El servidor no respondió a tiempo, así que puede que la configuración se haya guardado o no. Se vuelve a leer para mostrar lo que está guardado."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The server didn't answer in time."
 msgstr "El servidor no respondió a tiempo."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server didn't answer, so your changes may have been saved. The form will show what is stored as soon as the server answers."
-msgstr "El servidor no respondió, así que puede que tus cambios se hayan guardado. El formulario mostrará lo que está guardado en cuanto el servidor responda."
+msgid "The server didn't answer, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
+msgstr "El servidor no respondió, así que puede que tus cambios se hayan guardado. El formulario está comprobando lo que está guardado; si falla, pulsa Reintentar."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
@@ -4763,8 +4734,8 @@ msgid "The server gets its certificate from the authority below and renews it by
 msgstr "El servidor obtiene su certificado de la autoridad de abajo y lo renueva por sí mismo, mucho antes de que caduque."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers."
-msgstr "El servidor tuvo un problema, así que puede que tus cambios se hayan guardado. El formulario mostrará lo que está guardado en cuanto el servidor responda."
+msgid "The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
+msgstr "El servidor tuvo un problema, así que puede que tus cambios se hayan guardado. El formulario está comprobando lo que está guardado; si falla, pulsa Reintentar."
 
 #: apps/admin/src/api/problems.ts
 msgid "The server had a problem. Try again later."
@@ -4975,10 +4946,6 @@ msgstr "La zona no está firmada con DNSSEC, o su registro DS no está en el reg
 msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
 msgstr "La zona lista 127.0.0.1, que ninguna lista de bloqueo puede listar. Probablemente es un dominio aparcado o con comodín. Si la activas con la acción \"Rechazar\", rechaza todo el correo. Mantenla desactivada."
 
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
-#~ msgstr "Su contenido no se puede revisar, por eso son una forma habitual de ocultar malware. Algunos remitentes legítimos también los usan, por ejemplo para facturas o nóminas."
-
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Their mail is delivered to the inbox without blocklists or a score. SPF, DKIM and DMARC are still checked and recorded in the message's headers."
 msgstr "Su correo se entrega en la bandeja de entrada sin listas de bloqueo ni puntuación. SPF, DKIM y DMARC se siguen comprobando y se registran en las cabeceras del mensaje."
@@ -5040,16 +5007,8 @@ msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open w
 msgstr "Ya no podrá iniciar sesión en el correo web, IMAP ni SMTP, y sus sesiones web abiertas se cerrarán. El correo que se le envíe se seguirá aceptando y guardando. Puedes volver a activar la cuenta cuando quieras."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply or discard your changes before saving again. Your changes were:"
-msgstr "Guardó mientras editabas, así que tus cambios no se guardaron. El formulario muestra ahora lo que está guardado. Vuelve a aplicar o descarta tus cambios antes de guardar de nuevo. Tus cambios eran:"
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
-#~ msgstr "Guardó mientras editabas, así que tus cambios no se guardaron. El formulario muestra ahora lo que está guardado. Tus cambios eran:"
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "They saved while you were editing, so your changes were not saved. Your changes were:"
-#~ msgstr "Guardó mientras editabas, así que tus cambios no se guardaron. Tus cambios eran:"
+msgid "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
+msgstr "Esa persona guardó sus cambios mientras editabas, así que lo guardado ahora no incluye los tuyos. El formulario muestra ahora lo que está guardado. Vuelve a aplicar o descarta tus cambios antes de guardar de nuevo. Tus cambios eran:"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."
@@ -5415,7 +5374,7 @@ msgstr "¿Usar un certificado que ningún registro TLSA acepta?"
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Use a custom list"
-msgstr "Usar una lista propia"
+msgstr "Usar una lista personalizada"
 
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
@@ -5619,6 +5578,10 @@ msgstr "Qué ocurre con su correo"
 msgid "What happens to this user's incoming mail. Only the user can change their filters."
 msgstr "Qué pasa con el correo entrante de este usuario. Solo el usuario puede cambiar sus filtros."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."
+msgstr "Lo guardado ahora no incluye tus cambios (puede que otro administrador haya guardado después que tú). Vuelve a guardarlos."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr "Qué lista"
@@ -5763,10 +5726,6 @@ msgstr "Tus remitentes bloqueados incluyen {value}: su correo se rechaza."
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Your changes are kept over the settings saved now. Review them, then save again."
 msgstr "Tus cambios se conservan sobre los ajustes guardados ahora. Revísalos y vuelve a guardar."
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Your changes were not saved: what is stored now doesn't have them. Save them again."
-msgstr "Tus cambios no se guardaron: lo que está guardado ahora no los tiene. Vuelve a guardarlos."
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Your domains"

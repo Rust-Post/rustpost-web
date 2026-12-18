@@ -138,9 +138,12 @@ describe("blocked attachments", () => {
 
     const alert = await section.findByText("Another administrator changed these settings");
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
-    // Shown once the read decided it, focused, and read out as a region rather than also as an alert.
-    expect(alert.closest(".MuiAlert-root")).toHaveFocus();
-    expect(alert.closest(".MuiAlert-root")).toHaveAttribute("role", "region");
+    // Shown once the read decided it, focused, and read out as a region rather than also as an alert,
+    // described by its list of changes.
+    const region = alert.closest(".MuiAlert-root") as HTMLElement;
+    expect(region).toHaveFocus();
+    expect(region).toHaveAttribute("role", "region");
+    expect(region).toHaveAccessibleDescription("Add .iso Remove .vbs");
     expect(box.getByText("Add .iso")).toBeInTheDocument();
     expect(box.getByText("Remove .vbs")).toBeInTheDocument();
     // The form shows what is saved now: their .hta and .vbs, not the edits.
@@ -309,7 +312,9 @@ describe("blocked attachments", () => {
     await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await user.click(saveOf(section));
     expect(
-      await section.findByText("The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers."),
+      await section.findByText(
+        "The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again.",
+      ),
     ).toBeInTheDocument();
     // The read after it failed: said, with a retry, and the form stays.
     expect(await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.")).toBeInTheDocument();
@@ -468,7 +473,8 @@ describe("blocked attachments", () => {
     expect(saveOf(section)).toHaveAttribute(...usable(false));
     expect(saveOf(section)).toHaveFocus();
     expect(section.getByLabelText("Block dangerous attachment types")).toBeDisabled();
-    expect(section.getByText("Try again").closest("button")).toBeDisabled();
+    // aria-disabled, not disabled: it keeps focus, like Save.
+    expect(section.getByText("Try again").closest("button")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("does nothing when the unusable Save is clicked during a conflict, even with typed text", async () => {
@@ -541,7 +547,35 @@ describe("blocked attachments", () => {
     const section = await card();
     await rendered.user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await rendered.user.click(saveOf(section));
-    expect(await section.findByText("Your changes were not saved: what is stored now doesn't have them. Save them again.")).toBeInTheDocument();
+    expect(
+      await section.findByText("What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."),
+    ).toBeInTheDocument();
+  });
+
+  it("announces the same load failure again: its region is emptied before it is filled", async () => {
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => ((init.method ?? "GET") === "GET" && url.endsWith("/attachments") ? problem(503, "server.error") : null),
+    });
+    const section = within((await screen.findByRole("heading", { name: "Blocked attachments", level: 2 })).closest<HTMLElement>("section")!);
+    const message = "The server had a problem. Try again later.";
+    await section.findByText(message);
+    const region = section.getByText(message).closest("[role=alert]") as HTMLElement;
+    const texts: string[] = [];
+    const observer = new MutationObserver(() => texts.push(region.textContent ?? ""));
+    observer.observe(region, { childList: true, subtree: true, characterData: true });
+    try {
+      await user.click(section.getByText("Try again").closest("button")!);
+      // Emptied, then the same text again.
+      await waitFor(() => {
+        const emptied = texts.indexOf("");
+        expect(emptied).toBeGreaterThanOrEqual(0);
+        expect(texts.slice(emptied).some((text) => text.includes(message))).toBe(true);
+      });
+    } finally {
+      observer.disconnect();
+    }
   });
 
   it("lets a domain admin change their own domain", async () => {
@@ -598,6 +632,8 @@ describe("blocked attachments: the mock contract", () => {
     expect(saved.body).toMatchObject({ useDefaults: false, extensions: ["exe", "js"], blockEncrypted: true, revision: 3, saveId: "s1" });
     expect((await call(server, "GET", path)).body).toMatchObject({ revision: 3, saveId: "s1" });
     expect(await put({ useDefaults: true, extensions: [], saveId: "s2" })).toMatchObject({ status: 409, body: { code: "attachments.changed" } });
+    // The save id is optional: without one, the policy names none.
+    expect(await put({ useDefaults: true, expectedRevision: 3, saveId: undefined })).toMatchObject({ status: 200, body: { saveId: null } });
 
     // A server admin learns that a domain doesn't exist.
     expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(404);

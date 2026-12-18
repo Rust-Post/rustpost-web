@@ -278,7 +278,9 @@ describe("attachments controller", () => {
   it("refuses more than 500 extensions without a request", async () => {
     const { calls, controller, state } = await opened();
     controller.setUseDefaults(false);
-    controller.add(Array.from({ length: 500 }, (_, index) => `x${index}`));
+    // Exactly one too many: 3 + 498 = 501.
+    controller.add(Array.from({ length: 501 - DEFAULTS.length }, (_, index) => `x${index}`));
+    expect(state().draft?.custom).toHaveLength(501);
     expect(await controller.save()).toBe("invalid");
     expect(state().saveFailure?.list?.code).toBe("value.range");
     expect(calls).toHaveLength(1);
@@ -502,10 +504,53 @@ describe("attachments controller", () => {
     // The read shows D1 stored as r4: D2, sent against r3, can't be stored any more.
     calls[4]!.resolve(policy("example.org", 4, { blockEncrypted: true, saveId: calls[1]!.body!.saveId }));
     await flush();
-    expect(state().confirmed).toBe(1);
+    // D1 is in, but the latest save, D2, is not: no "saved" (rule 11).
+    expect(state().confirmed).toBe(0);
     expect(state().base?.revision).toBe(4);
     expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
     expect(state().saveFailure).toMatchObject({ form: true, unknown: false });
+  });
+
+  it("says the latest save was not stored when the read after its 409 shows an earlier lost save (review class E)", async () => {
+    const { calls, controller, state } = await opened();
+    // D1, lost; the read is still at r3.
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    calls[2]!.resolve(policy("example.org", 3));
+    await flush();
+    // D2 against r3; meanwhile D1 lands as r4, so D2 gets 409.
+    controller.setBlockEncrypted(true);
+    void controller.save();
+    calls[3]!.reject(new ProblemError(409, { code: "attachments.changed" }));
+    await flush();
+    calls[4]!.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
+    await flush();
+    // D1 is the base; D2 is not stored, its edits kept to save again, and no "saved".
+    expect(state().confirmed).toBe(0);
+    expect(state().conflict).toBeNull();
+    expect(state().base?.revision).toBe(4);
+    expect(state().draft).toMatchObject({ enabled: false, blockEncrypted: true });
+    expect(state().saveFailure).toMatchObject({ form: true, unknown: false, notStored: true, saveId: calls[3]!.body!.saveId });
+    void controller.save();
+    expect(calls[5]!.body?.expectedRevision).toBe(4);
+  });
+
+  it("tells nothing about a save from an earlier visit of a domain (model seed 33)", async () => {
+    const { calls, controller, state } = await opened();
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.reject(new NetworkError(new TypeError("Failed to fetch")));
+    await flush();
+    controller.open("acme.example");
+    controller.open("example.org");
+    const read = calls.at(-1)!;
+    expect(read).toMatchObject({ kind: "get", domain: "example.org" });
+    // The old save landed meanwhile: that is what is stored now, not news of a save made here.
+    read.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
+    await flush();
+    expect(state().confirmed).toBe(0);
   });
 
   it("confirms nothing when a read equals edits that were never sent (review L4)", async () => {

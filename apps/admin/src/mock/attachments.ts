@@ -99,8 +99,9 @@ export class MockAttachments {
     }
     const revision = body.expectedRevision;
     if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) errors.push({ field: "expectedRevision", code: "value.invalid" });
+    // Optional; when sent, the server names it in the policy it produces.
     const saveId = body.saveId;
-    if (typeof saveId !== "string" || !SAVE_ID.test(saveId)) errors.push({ field: "saveId", code: "value.invalid" });
+    if (saveId !== undefined && (typeof saveId !== "string" || !SAVE_ID.test(saveId))) errors.push({ field: "saveId", code: "value.invalid" });
     const raw = body.extensions;
     let extensions: string[] = [];
     if (body.useDefaults === true) {
@@ -126,7 +127,7 @@ export class MockAttachments {
       blockEncrypted: body.blockEncrypted as boolean,
       revision: ++this.#sequence,
       updatedAt: iso(this.#now()),
-      saveId: saveId as string,
+      saveId: typeof saveId === "string" ? saveId : null,
     });
     return { status: 200, body: this.policy(domain) };
   }

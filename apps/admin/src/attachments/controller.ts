@@ -69,6 +69,16 @@ import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } fro
  *    made since on top of it. An unanswered save is forgotten once it gets
  *    a definite answer, a read confirms it or shows it can never land
  *    (rule 6), a later save succeeds, or another domain opens.
+ * 11. The administrator is told what became of the latest save, the one
+ *    whose edits the form holds. "Saved" (`confirmed` counts up) only when
+ *    a save of this page put exactly those edits in; an earlier lost save
+ *    that a read confirms just becomes the base. Otherwise, once the latest save
+ *    has ended, the form says it is not stored: a conflict, a failure, or
+ *    after a 409 explained by an earlier lost save of this page, "not
+ *    stored" with its edits kept to save again; or that its outcome is
+ *    still unknown. A read showing another save past it can't tell whether
+ *    it never landed or landed and was replaced: what is stored now
+ *    doesn't have its edits.
  */
 
 export interface AttachmentsIo {
@@ -106,6 +116,8 @@ export interface SaveFailure {
   form: boolean;
   /** No answer or a server error: the edits may be saved, until a read tells (rule 6). */
   unknown: boolean;
+  /** A read showed the edits are not in what is stored now (rules 6 and 11). */
+  notStored: boolean;
   /** The save this failure is about, when it was sent. */
   saveId: string | null;
 }
@@ -124,6 +136,8 @@ interface Unanswered {
 }
 
 export interface Conflict {
+  /** The save that got the 409, when it was sent. */
+  saveId?: string;
   /** The policy the administrator's edits were made from. */
   from: AttachmentPolicy;
   /** The draft that got the 409. */
@@ -197,6 +211,8 @@ export class AttachmentsController {
   #save: Pending | null = null;
   /** Saves sent without a definite answer yet (rule 10): a read naming one confirms it. */
   #unknown: Unanswered[] = [];
+  /** The edits of the latest save sent for this domain (rule 11). */
+  #latest: Draft | null = null;
   #newSaveId: () => string;
 
   constructor(io: AttachmentsIo, clock: Clock = realClock, newSaveId: () => string = randomSaveId) {
@@ -221,6 +237,8 @@ export class AttachmentsController {
     this.#cancelAll();
     this.#stopped = false;
     const same = domain === this.#state.domain;
+    // Another domain starts afresh (rule 1): coming back later, an old save of this page is no news to tell.
+    // (`#latest` is only read with a save of this list, so it needs no reset.)
     if (!same) this.#unknown = [];
     this.#state = same ? { ...this.#state, loading: false, saving: false } : empty(domain);
     this.#notify();
@@ -266,7 +284,7 @@ export class AttachmentsController {
     const { domain, draft, base } = state;
     if (this.#stopped || this.#save || domain === null || !draft || !base || !isDirty(state) || state.conflict || state.checking) return "refused";
     if (!draft.useDefaults && draft.custom.length > ATTACHMENT_LIMITS.maxExtensions) {
-      this.#set({ saveFailure: { error: null, list: { code: "value.range", extension: null }, form: false, unknown: false, saveId: null } });
+      this.#set({ saveFailure: { error: null, list: { code: "value.range", extension: null }, form: false, unknown: false, notStored: false, saveId: null } });
       return "invalid";
     }
     // Its answer would predate the save (rule 5).
@@ -278,6 +296,7 @@ export class AttachmentsController {
     const body = toUpdate(draft, base.revision, this.#newSaveId());
     // Sent: a read naming it confirms it (rule 10).
     this.#unknown = [...this.#unknown, { saveId: body.saveId, expectedRevision: body.expectedRevision }];
+    this.#latest = draft;
     this.#set({ saving: true, loading: false, saveFailure: null });
     let policy: AttachmentPolicy;
     try {
@@ -286,7 +305,7 @@ export class AttachmentsController {
       if (this.#save !== pending) return "stale";
       this.#save = null;
       this.#end(pending);
-      return this.#failed(failure, { from: base, mine: draft }, body, cancelledRead);
+      return this.#failed(failure, { from: base, mine: draft, saveId: body.saveId }, body, cancelledRead);
     }
     if (this.#save !== pending) return "stale";
     this.#save = null;
@@ -338,18 +357,25 @@ export class AttachmentsController {
     const { draft, checking, saveFailure } = state;
     const fresh = toDraft(policy);
     // Rule 10: only a read naming one of this page's unanswered saves confirms it; content never does.
-    const mine = policy.saveId !== null && this.#unknown.some((sent) => sent.saveId === policy.saveId);
+    const mine = this.#unknown.some((sent) => sent.saveId === policy.saveId);
+    // Rule 11: "saved" only when this page's save put exactly the latest save's edits in; else it just becomes the base.
+    const told = mine && this.#latest !== null && sameDraft(this.#latest, fresh);
     // Rule 6: the read settles the save it names, and those that can never land past this revision.
     this.#unknown = this.#unknown.filter((sent) => sent.saveId !== policy.saveId && policy.revision <= sent.expectedRevision);
-    const confirmed = state.confirmed + (mine ? 1 : 0);
+    const confirmed = state.confirmed + (told ? 1 : 0);
     // Rule 6: an unknown outcome is known once the save can never land; while the read is still at its
     // expected revision, it stays unknown. A save that landed has its edits saved: `settle` drops the failure.
     const pending = saveFailure?.saveId != null && this.#unknown.some((sent) => sent.saveId === saveFailure.saveId);
-    const failure = saveFailure?.unknown && !pending ? { ...saveFailure, unknown: false } : saveFailure;
+    const failure = saveFailure?.unknown && !pending ? { ...saveFailure, unknown: false, notStored: true } : saveFailure;
     const known = { saved: policy, confirmed, saveFailure: failure };
     if (checking) {
       // The read that decides a 409 (rule 4): this page's own lost save, or a conflict.
-      if (mine) this.#set({ ...known, base: policy, draft: checking.mine, checking: null });
+      if (mine) {
+        // Rule 11: the 409 was definite: its edits are not stored; they stay, to be saved again, and the form
+        // says so. If an earlier save of this page stored the same, the draft is clean and `settle` drops it.
+        const notStored: SaveFailure = { error: null, list: null, form: true, unknown: false, notStored: true, saveId: checking.saveId ?? null };
+        this.#set({ ...known, saveFailure: notStored, base: policy, draft: checking.mine, checking: null });
+      }
       else this.#set({ ...known, base: policy, draft: fresh, checking: null, conflict: checking });
       return;
     }
@@ -376,7 +402,7 @@ export class AttachmentsController {
       if (cancelledRead) this.refresh();
       return "invalid";
     }
-    this.#set({ saving: false, saveFailure: { error: failure, list: null, form: true, unknown, saveId: body.saveId } });
+    this.#set({ saving: false, saveFailure: { error: failure, list: null, form: true, unknown, notStored: false, saveId: body.saveId } });
     if (unknown || cancelledRead) this.refresh();
     return "failed";
   }
@@ -449,5 +475,5 @@ function invalidFailure(failure: ProblemError, body: UpdateAttachmentPolicy): Sa
     const index = match[1] === undefined ? null : Number(match[1]);
     list ??= { code: entry.code, extension: index === null ? null : (body.extensions[index] ?? null) };
   }
-  return { error: failure, list, form: form || list === null, unknown: false, saveId: body.saveId };
+  return { error: failure, list, form: form || list === null, unknown: false, notStored: false, saveId: body.saveId };
 }

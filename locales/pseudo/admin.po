@@ -769,12 +769,8 @@ msgid "Block sender"
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Blocked attachment types of {domain} saved."
+msgid "Blocked attachment types of {name} saved."
 msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Blocked attachment types of {name} saved."
-#~ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Blocked attachments"
@@ -1090,11 +1086,6 @@ msgstr ""
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Couldn't check"
 msgstr ""
-
-#. placeholder {0}: loadFailureText(state.loadError)
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Couldn't check what is saved. {0}"
-#~ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Couldn't check what is saved. {reason}"
@@ -2421,16 +2412,8 @@ msgid "Mail to any of these addresses arrives in this mailbox."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. The sender gets the refusal; nothing is delivered."
-#~ msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
 msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
-#~ msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
@@ -3377,10 +3360,6 @@ msgstr ""
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Reset password"
 msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Reset to defaults"
-#~ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Result"
@@ -4334,10 +4313,6 @@ msgid "The list is empty: no type is blocked. If password-protected archives are
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "The list is empty: no type is blocked. Only password-protected archives can be refused, if that is on."
-#~ msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list isn't valid."
 msgstr ""
 
@@ -4735,15 +4710,11 @@ msgid "The server couldn't read the authority's directory. Check the address, an
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "The server didn't answer in time, so the settings may or may not be saved. They are read again to show what is saved."
-#~ msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The server didn't answer in time."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server didn't answer, so your changes may have been saved. The form will show what is stored as soon as the server answers."
+msgid "The server didn't answer, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -4763,7 +4734,7 @@ msgid "The server gets its certificate from the authority below and renews it by
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers."
+msgid "The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -4975,10 +4946,6 @@ msgstr ""
 msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
 msgstr ""
 
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
-#~ msgstr ""
-
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Their mail is delivered to the inbox without blocklists or a score. SPF, DKIM and DMARC are still checked and recorded in the message's headers."
 msgstr ""
@@ -5040,16 +5007,8 @@ msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open w
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply or discard your changes before saving again. Your changes were:"
+msgid "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
 msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "They saved while you were editing, so your changes were not saved. The form now shows what is saved. Your changes were:"
-#~ msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-#~ msgid "They saved while you were editing, so your changes were not saved. Your changes were:"
-#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."
@@ -5619,6 +5578,10 @@ msgstr ""
 msgid "What happens to this user's incoming mail. Only the user can change their filters."
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr ""
@@ -5762,10 +5725,6 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Your changes are kept over the settings saved now. Review them, then save again."
-msgstr ""
-
-#: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Your changes were not saved: what is stored now doesn't have them. Save them again."
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx

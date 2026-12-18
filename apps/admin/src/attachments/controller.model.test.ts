@@ -174,6 +174,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
   let unanswered: Flight[] = [];
   /** The confirmation the step's delivery calls for, and why (rule 10). */
   let confirmDue = 0;
+  /** A read this step showed a revision stored by one of this admin's unanswered saves (ground truth). */
+  let oursDue = 0;
+  /** The latest save sent for the open domain: rule 11 is about what became of it. */
+  let latest: Flight | null = null;
   let confirmWhy = "";
   /** What a delivery to the controller means for rule 10. */
   const note = (flight: Flight, outcome: Outcome) => {
@@ -187,10 +191,14 @@ async function runModel(seed: number, steps: number): Promise<void> {
     // Ground truth, from the server: the save that stored this revision, if one of this admin's.
     const ours = storedBy.get(`${flight.domain}:${value.revision}`);
     const stored = unanswered.find((other) => other.id === ours);
-    // Liveness: a revision this admin's unanswered save stored is confirmed by the first read that shows it.
+    // Liveness: a revision this admin's unanswered save stored is confirmed by the first read that shows it,
+    // and "saved" is said when it holds exactly the latest save's edits (rule 11).
     if (stored) {
-      confirmDue += 1;
-      confirmWhy = `#${flight.id} shows r${value.revision}, stored by #${stored.id}`;
+      oursDue += 1;
+      if (latest && sameDraft(draftOf(latest.body!), toDraft(value))) {
+        confirmDue += 1;
+        confirmWhy = `#${flight.id} shows r${value.revision}, stored by #${stored.id}, with the edits of the latest save #${latest.id}`;
+      } else reached.add("earlier lost save confirmed under a later save");
       reached.add("lost save confirmed by a read");
     } else if (unanswered.some((other) => sameDraft(draftOf(other.body!), toDraft(value)))) {
       // ABA: another save with the content of a lost one, which must confirm nothing.
@@ -252,7 +260,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
         reject,
       };
       flights.push(flight);
-      if (kind === "put") unanswered.push(flight);
+      if (kind === "put") {
+        unanswered.push(flight);
+        latest = flight;
+      }
       trace.push(`  -> #${flight.id} ${kind} ${target}${body ? ` ${JSON.stringify(body)}` : ""} fault=${flight.fault}`);
       // Like fetch: an abort rejects at once, but the request may still reach the server.
       signal.addEventListener("abort", () => {
@@ -372,7 +383,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
       if (!kept) fail("rule 4", "unsaved edits were dropped");
       // Rule 3: base moves under unsaved edits only when the server has them: they are saved, a read
       // confirmed this page's own save (rule 10), or the read deciding a 409 moved them to the conflict.
-      if (!before.checking && confirmDue === 0 && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
+      if (!before.checking && oursDue === 0 && after.base && before.base && after.base.revision !== before.base.revision && after.draft && !(sameDraft(after.draft, before.draft!) && !isDirty(after))) {
         fail("rule 3", `base moved from r${before.base.revision} to r${after.base.revision} under unsaved edits`);
       }
     }
@@ -385,7 +396,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
         (after.checking !== null && sameDraft(after.checking.mine, mine)) ||
         (after.conflict !== null && sameDraft(after.conflict.mine, mine)) ||
         // On top of this page's own lost save, confirmed by the read (rule 10), or unfrozen after a failed read.
-        ((confirmDue > 0 || readFailed) && after.draft !== null && exactDraft(after.draft, mine));
+        ((oursDue > 0 || readFailed) && after.draft !== null && exactDraft(after.draft, mine));
       if (!kept) fail("rule 4", "the edits of a 409 being checked were dropped");
       if (readFailed) {
         reached.add("read after a 409 failed");
@@ -432,8 +443,14 @@ async function runModel(seed: number, steps: number): Promise<void> {
     if (outcome.ok && after.loadError !== null) fail("rule 6", "a failed read is still shown after a successful answer");
     if (delivered.kind === "get" && outcome.ok && before.checking) {
       // Rule 4: the read decides the 409, by the save that stored what it shows, never by content.
-      const ours = confirmDue > 0;
+      const ours = oursDue > 0;
       reached.add(ours ? "409 after this page's own lost save" : "409 that is a conflict");
+      // Rule 11: after its own earlier save explains the 409, the latest save is said to be not stored, unless that save holds its edits.
+      if (ours && !sameDraft(toDraft(outcome.value), before.checking.mine)) {
+        reached.add("409 explained by an earlier lost save, latest not stored");
+        const said = after.saveFailure;
+        if (!said || said.unknown || !said.notStored || said.saveId !== latest?.body?.saveId) fail("rule 11", "the latest save that got the 409 is not said to be not stored");
+      }
       if (!ours && sameDraft(toDraft(outcome.value), before.checking.mine)) reached.add("409 whose edits another save holds");
       if (after.checking) fail("rule 4", "a read did not decide the 409");
       if (ours && after.conflict) fail("rule 4", "this page's own lost save shown as a conflict");
@@ -446,13 +463,17 @@ async function runModel(seed: number, steps: number): Promise<void> {
     }
     if (delivered.kind === "get" && outcome.ok && before.saveFailure?.unknown && before.saveFailure.saveId) {
       // Rule 6, from ground truth: the save landed, can never land (compare-and-set), or may still land.
-      const body = flights.find((other) => other.body?.saveId === before.saveFailure!.saveId)!.body!;
-      const landed = outcome.value.saveId === body.saveId;
-      const never = !landed && outcome.value.revision > body.expectedRevision;
-      if (!landed && !never) reached.add("outcome still unknown at its revision");
+      const failed = flights.find((other) => other.body?.saveId === before.saveFailure!.saveId)!;
+      const body = failed.body!;
+      // Ground truth: the server's record of which save stored the revision read.
+      const landed = storedBy.get(`${failed.domain}:${outcome.value.revision}`) === failed.id;
+      const gone = !landed && outcome.value.revision > body.expectedRevision;
+      if (!landed && !gone) reached.add("outcome still unknown at its revision");
       if (landed && after.saveFailure) fail("rule 6", "a failure is shown for a save the read shows landed");
-      if (never && after.saveFailure?.unknown) fail("rule 6", "a save that can never land is still said to be unknown");
-      if (!landed && !never && after.saveFailure && !after.saveFailure.unknown) fail("rule 6", "said not saved while the save may still land");
+      if (gone && after.saveFailure && (after.saveFailure.unknown || !after.saveFailure.notStored)) {
+        fail("rule 11", "what is stored now doesn't have the edits, and the form doesn't say so");
+      }
+      if (!landed && !gone && after.saveFailure && !after.saveFailure.unknown) fail("rule 6", "said not saved while the save may still land");
     }
     // Rule 6: a read drops a failure only with the edits it was about, never while they are still unsaved.
     if (delivered.kind === "get" && before.saveFailure && !after.saveFailure && after.draft && isDirty(after) && sameDraft(after.draft, before.draft!)) {
@@ -486,6 +507,7 @@ async function runModel(seed: number, steps: number): Promise<void> {
     const before = controller.getState();
     getSentThisStep = false;
     confirmDue = 0;
+    oursDue = 0;
     confirmWhy = "";
     liveAtStart = flights.filter(live);
     let kind: StepKind = "world";
@@ -509,7 +531,10 @@ async function runModel(seed: number, steps: number): Promise<void> {
         const next = random.chance(0.6) ? domain : random.pick(DOMAINS);
         sameDomain = sameDomain && next === domain;
         // Another domain forgets the sends of this one (rule 10).
-        if (next !== domain) unanswered = [];
+        if (next !== domain) {
+          unanswered = [];
+          latest = null;
+        }
         if (next !== domain && before.saving) reached.add("domain changed while saving");
         domain = next;
         stopped = false;
@@ -692,6 +717,8 @@ describe("attachments controller: model", () => {
       "read after a 409 failed",
       "outcome still unknown at its revision",
       "409 after this page's own lost save",
+      "409 explained by an earlier lost save, latest not stored",
+      "earlier lost save confirmed under a later save",
       "lost save confirmed by a read",
       "409 that is a conflict",
       "edit while a 409 is checked",

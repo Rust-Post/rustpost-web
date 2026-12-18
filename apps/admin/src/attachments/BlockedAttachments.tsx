@@ -17,7 +17,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
 import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
@@ -29,7 +29,6 @@ import { NetworkError } from "@rustpost/jmap-client";
 import {
   AttachmentsController,
   isDirty,
-  outcomeUnknown,
   RequestTimeout,
   type AttachmentsIo,
   type AttachmentsState,
@@ -64,6 +63,7 @@ function ConflictAlert({ conflict, onReapply, onDiscard }: { conflict: Conflict;
   const { t } = useLingui();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const listId = useId();
   // Focused once the read decided it: read out once, as a region (not also as an alert).
   useEffect(() => ref.current?.focus(), []);
   const changes: Changes = changesOf(conflict.from, conflict.mine);
@@ -83,6 +83,8 @@ function ConflictAlert({ conflict, onReapply, onDiscard }: { conflict: Conflict;
       tabIndex={-1}
       role="region"
       aria-labelledby={titleId}
+      // Focused, the region is read with its list of changes.
+      aria-describedby={listId}
       severity="warning"
       sx={{ mb: 2 }}
       action={
@@ -101,10 +103,10 @@ function ConflictAlert({ conflict, onReapply, onDiscard }: { conflict: Conflict;
         <Trans>Another administrator changed these settings</Trans>
       </AlertTitle>
       <Trans>
-        They saved while you were editing, so your changes were not saved. The form now shows what is saved. Reapply or
+        They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or
         discard your changes before saving again. Your changes were:
       </Trans>
-      <Box component="ul" sx={{ my: 0.5, pl: 2.5 }}>
+      <Box component="ul" id={listId} sx={{ my: 0.5, pl: 2.5 }}>
         {lines.map((line) => (
           <li key={line} dir="auto">
             {line}
@@ -129,13 +131,14 @@ function useSaveFailureText(): (failure: SaveFailure) => string {
   return (failure) => {
     const { error } = failure;
     const noAnswer = error instanceof RequestTimeout || error instanceof NetworkError;
+    // The read after it is sent at once; if it fails, its own message offers Try again.
     if (failure.unknown) {
       return noAnswer
-        ? t`The server didn't answer, so your changes may have been saved. The form will show what is stored as soon as the server answers.`
-        : t`The server had a problem, so your changes may have been saved. The form will show what is stored as soon as the server answers.`;
+        ? t`The server didn't answer, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again.`
+        : t`The server had a problem, so your changes may have been saved. The form is checking what is stored; if that fails, press Try again.`;
     }
-    // The outcome was unknown, and a read showed the policy without the changes.
-    if (outcomeUnknown(error)) return t`Your changes were not saved: what is stored now doesn't have them. Save them again.`;
+    // A read can't tell whether they never landed or landed and were replaced (rule 11).
+    if (failure.notStored) return t`What is stored now doesn't have your changes (another administrator may have saved after you). Save them again.`;
     return i18n._(problemMessage(error));
   };
 }
@@ -403,27 +406,35 @@ export function BlockedAttachments({ name }: { name: string }) {
   const loadFailureText = useLoadFailureText();
   const saveRef = useRef<HTMLButtonElement>(null);
   const [controller] = useState(() => new AttachmentsController(io));
-  // Before paint: the policy of the domain left is never shown under the new name.
-  useLayoutEffect(() => controller.open(name), [controller, name]);
+  // The page is keyed by route, so another domain mounts a new card (and a new controller).
+  useEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
   const saveError = state.saveFailure?.error;
-  const { loadError, domain, confirmed } = state;
+  const { loadError, confirmed } = state;
   const seen = useRef(confirmed);
+  // A failed read is shown a moment after its region was emptied: the same failure again is announced again.
+  const [announced, setAnnounced] = useState<unknown>(null);
+  useEffect(() => {
+    if (!loadError) return;
+    const timer = setTimeout(() => setAnnounced(loadError), 100);
+    return () => clearTimeout(timer);
+  }, [loadError]);
+  const shownLoadError = loadError && announced === loadError ? loadError : null;
+  const retryBusy = state.loading || state.saving;
   useEffect(() => {
     if (saveError) authLost(saveError);
   }, [saveError, authLost]);
   useEffect(() => {
     if (loadError) authLost(loadError);
   }, [loadError, authLost]);
-  // "Saved" once per save the controller confirms: by its answer, or by the read that found it stored (rule 10).
+  // "Saved" once per save the controller says so for (rules 10 and 11).
   useEffect(() => {
     const before = seen.current;
     seen.current = confirmed;
-    // Another domain starts again from 0: going there is no save, and its first save counts up from there.
-    if (domain !== null && confirmed > before) toast(t`Blocked attachment types of ${domain} saved.`);
-  }, [domain, confirmed, toast, t]);
-  const reason = state.loadError ? loadFailureText(state.loadError) : "";
+    if (confirmed > before) toast(t`Blocked attachment types of ${name} saved.`);
+  }, [name, confirmed, toast, t]);
+  const reason = shownLoadError ? loadFailureText(shownLoadError) : "";
   /** After the edits of a conflict are dealt with, the keyboard goes on from Save. */
   const back = (action: () => void) => () => {
     action();
@@ -452,13 +463,21 @@ export function BlockedAttachments({ name }: { name: string }) {
           </>
         )}
       </Box>
-      <Box role="alert" sx={{ mb: state.loadError ? 2 : 0 }}>
-        {state.loadError ? (
+      <Box role="alert" sx={{ mb: shownLoadError ? 2 : 0 }}>
+        {shownLoadError ? (
           <Alert
             severity="error"
             role="none"
             action={
-              <Button color="inherit" size="small" onClick={controller.refresh} disabled={state.loading || state.saving}>
+              // aria-disabled, not disabled: focus stays on it while the read waits, like Save.
+              <Button
+                color="inherit"
+                size="small"
+                aria-disabled={retryBusy}
+                // The controller sends no read while one or a save waits.
+                onClick={controller.refresh}
+                sx={{ "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}
+              >
                 <Trans>Try again</Trans>
               </Button>
             }
