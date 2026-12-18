@@ -29,7 +29,9 @@ function Grabber() {
 /** Asks the keeper for focus as it mounts. */
 function Claimer({ claim }: { claim: (element: HTMLElement | null) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => claim(ref.current), [claim]);
+  useEffect(() => {
+    claim(ref.current);
+  }, [claim]);
   return (
     <div ref={ref} tabIndex={-1} role="region" aria-label="Claimer">
       Claimer

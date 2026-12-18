@@ -2768,6 +2768,10 @@ msgstr "Not listed"
 msgid "Not planned yet"
 msgstr "Not planned yet"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Not saved: another administrator changed these settings."
+msgstr "Not saved: another administrator changed these settings."
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Not sent: automatic replies are turned off for this domain or the server."
 msgstr "Not sent: automatic replies are turned off for this domain or the server."
@@ -2820,6 +2824,10 @@ msgstr "Off"
 #: apps/admin/src/sieve/text.tsx
 msgid "Off: filters can't forward mail"
 msgstr "Off: filters can't forward mail"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "OK"
+msgstr "OK"
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "On"
@@ -4999,8 +5007,12 @@ msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open w
 msgstr "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
-msgstr "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
+msgid "They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours. Reapply or discard them before saving again:"
+msgstr "They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours. Reapply or discard them before saving again:"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved their changes while you were editing. What is stored now already has the changes you made, so there is nothing to reapply. The form shows what is stored."
+msgstr "They saved their changes while you were editing. What is stored now already has the changes you made, so there is nothing to reapply. The form shows what is stored."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."

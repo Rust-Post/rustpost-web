@@ -31,7 +31,8 @@ export type FocusTarget = { kind: "save" } | { kind: "remove"; index: number };
  * 4. Focus that left the card for a control outside it is left alone, even when that control goes away,
  *    and so is focus that something else took meanwhile.
  * 5. An element that appears and asks for focus (`claim`, a conflict) gets it only when focus is in the
- *    card or fell to the page: never from a control outside the card.
+ *    card or fell to the page: never from a control outside the card. `claim` says whether it did, so
+ *    that what appeared can be announced another way.
  *
  * It runs after every render of the component that uses it, which renders on every change of the
  * state `current` reads. `cardRef` is the box the keeper watches, `saveRef` the Save button; remove
@@ -84,12 +85,14 @@ export function useFocusKeeper<S>(current: () => S) {
     const after = current();
     intent.current = after === before ? null : target;
   };
-  /** Rule 5: focus for an element that appears, unless focus is on a control outside the card. */
-  const claim = useCallback((element: HTMLElement | null) => {
+  /** Rule 5: focus for an element that appears, unless focus is on a control outside the card; says whether it got it. */
+  const claim = useCallback((element: HTMLElement | null): boolean => {
     const active = document.activeElement;
     const card = cardRef.current;
     const free = active === null || active === document.body || !active.isConnected || Boolean(card?.contains(active));
-    if (element && free) element.focus();
+    if (!element || !free) return false;
+    element.focus();
+    return true;
   }, []);
   return { cardRef, saveRef, act, claim };
 }

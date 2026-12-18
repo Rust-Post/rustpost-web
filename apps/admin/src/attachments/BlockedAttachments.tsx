@@ -18,7 +18,7 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type RefObject } from "react";
-import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
+import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions, type AttachmentPolicy } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
 import { Surface } from "../components/Surface.tsx";
@@ -36,7 +36,7 @@ import {
   type Conflict,
   type OutcomeView,
 } from "./controller.ts";
-import { changesOf, type Changes } from "./draft.ts";
+import { changesOf, missingChanges, noChanges, type Changes } from "./draft.ts";
 import { gate, useFocusKeeper } from "./focusKeeper.ts";
 
 const io: AttachmentsIo = { get: attachmentsApi.get, update: attachmentsApi.update };
@@ -60,27 +60,41 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
   );
 }
 
-/** What the administrator changed before another administrator's save got in (rule 4 of the controller). */
+/**
+ * What the administrator changed before another administrator's save got in (rule 4 of the controller):
+ * only what is stored now doesn't have yet. Their own lost save may have landed, and the other save kept
+ * some of it: that part is not lost, so it is not listed.
+ */
 function ConflictAlert({
   conflict,
+  stored,
   claim,
+  onUnclaimed,
   onReapply,
   onDiscard,
 }: {
   conflict: Conflict;
+  /** The policy stored now, which the form shows. */
+  stored: AttachmentPolicy;
   /** Asks the focus keeper for focus (its rule 5). */
-  claim: (element: HTMLElement | null) => void;
+  claim: (element: HTMLElement | null) => boolean;
+  /** Focus stayed elsewhere on the page: the conflict must be said another way. */
+  onUnclaimed: (conflict: Conflict) => void;
   onReapply: () => void;
   onDiscard: () => void;
 }) {
   const { t } = useLingui();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const textId = useId();
   const listId = useId();
   // Focused once the read decided it, unless the administrator is elsewhere on the page: read out once,
   // as a region (not also as an alert).
-  useEffect(() => claim(ref.current), [claim]);
-  const changes: Changes = changesOf(conflict.from, conflict.mine);
+  useEffect(() => {
+    if (!claim(ref.current)) onUnclaimed(conflict);
+  }, [claim, conflict, onUnclaimed]);
+  const changes: Changes = missingChanges(changesOf(conflict.from, conflict.mine), stored);
+  const nothing = noChanges(changes);
   const lines: string[] = [];
   if (changes.enabled !== undefined) lines.push(changes.enabled ? t`Turn blocking on` : t`Turn blocking off`);
   if (changes.useDefaults !== undefined) lines.push(changes.useDefaults ? t`Use the default list` : t`Use a custom list`);
@@ -97,36 +111,57 @@ function ConflictAlert({
       tabIndex={-1}
       role="region"
       aria-labelledby={titleId}
-      // Focused, the region is read with its list of changes.
-      aria-describedby={listId}
+      // Focused, the region is read with what it says and its list of changes.
+      aria-describedby={nothing ? textId : `${textId} ${listId}`}
       severity="warning"
       sx={{ mb: 2 }}
       action={
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, alignItems: "flex-end" }}>
           {/* A conflict is shown only once the saved policy is read, and no save waits meanwhile (rule 4). */}
-          <Button color="inherit" size="small" onClick={onReapply}>
-            <Trans>Reapply my changes</Trans>
-          </Button>
-          <Button color="inherit" size="small" onClick={onDiscard}>
-            <Trans>Discard them</Trans>
-          </Button>
+          {nothing ? (
+            <Button color="inherit" size="small" onClick={onDiscard}>
+              <Trans>OK</Trans>
+            </Button>
+          ) : (
+            <>
+              <Button color="inherit" size="small" onClick={onReapply}>
+                <Trans>Reapply my changes</Trans>
+              </Button>
+              <Button color="inherit" size="small" onClick={onDiscard}>
+                <Trans>Discard them</Trans>
+              </Button>
+            </>
+          )}
         </Box>
       }
     >
       <AlertTitle id={titleId}>
         <Trans>Another administrator changed these settings</Trans>
       </AlertTitle>
-      <Trans>
-        They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or
-        discard your changes before saving again. Your changes were:
-      </Trans>
-      <Box component="ul" id={listId} sx={{ my: 0.5, pl: 2.5 }}>
-        {lines.map((line) => (
-          <li key={line} dir="auto">
-            {line}
-          </li>
-        ))}
-      </Box>
+      {nothing ? (
+        <Box component="p" id={textId} sx={{ m: 0 }}>
+          <Trans>
+            They saved their changes while you were editing. What is stored now already has the changes you made, so there is nothing to
+            reapply. The form shows what is stored.
+          </Trans>
+        </Box>
+      ) : (
+        <>
+          <Box component="p" id={textId} sx={{ m: 0 }}>
+            <Trans>
+              They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours.
+              Reapply or discard them before saving again:
+            </Trans>
+          </Box>
+          <Box component="ul" id={listId} sx={{ my: 0.5, pl: 2.5 }}>
+            {lines.map((line) => (
+              <li key={line} dir="auto">
+                {line}
+              </li>
+            ))}
+          </Box>
+        </>
+      )}
     </Alert>
   );
 }
@@ -176,18 +211,32 @@ function useLoadFailureText(): (error: unknown) => string {
   return (error) => (error instanceof RequestTimeout ? t`The server didn't answer in time.` : i18n._(problemMessage(error)));
 }
 
+/** Text typed in the field to add types and not added yet, and what is wrong with it. */
+interface Typing {
+  text: string;
+  setText: (text: string) => void;
+  typedError: string | null;
+  setTypedError: (error: string | null) => void;
+}
+
 /** The form of one domain. It unmounts when the domain changes, so what is typed stays with its domain. */
 function AttachmentsForm({
   name,
   state,
   controller,
   saveRef,
+  typing,
+  notice,
   onRemove,
 }: {
   name: string;
   state: AttachmentsState;
   controller: AttachmentsController;
   saveRef: RefObject<HTMLButtonElement | null>;
+  /** What is typed in the field to add types, and its error: kept by the card, which drops them on Discard. */
+  typing: Typing;
+  /** Something to say in the form's alert region when nothing else is said there. */
+  notice: string | null;
   /** Removes a type; focus goes on to the remove button that takes its place. */
   onRemove: (extension: string, index: number) => void;
 }) {
@@ -195,8 +244,7 @@ function AttachmentsForm({
   const { intl } = useLocale();
   const outcomeText = useOutcomeText();
   const labelId = useId();
-  const [text, setText] = useState("");
-  const [typedError, setTypedError] = useState<string | null>(null);
+  const { text, setText, typedError, setTypedError } = typing;
   const { draft, saved, saving, conflict } = state;
   const view = outcomeView(state);
   const said = outcomeText(view);
@@ -355,10 +403,11 @@ function AttachmentsForm({
               id={`attachments-add-${name}`}
               label={t`Add types`}
               value={text}
-              onChange={edit.run((event: ChangeEvent<HTMLInputElement>) => {
+              // Read-only while the form takes no edits: nothing typed reaches here then.
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 setText(event.target.value);
                 setTypedError(null);
-              })}
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
                 // Enter adds what was typed instead of saving the form (and does nothing while it can't).
@@ -408,8 +457,13 @@ function AttachmentsForm({
         </Typography>
       </Box>
 
-      {/* Mounted empty with the form, filled when a save fails: announced once. */}
-      <Box role="alert" sx={{ mt: said ? 2 : 0 }}>
+      {/* Mounted empty with the form, filled when a save fails or a conflict opens unseen: announced once. */}
+      <Box role="alert" sx={{ mt: said || notice ? 2 : 0 }}>
+        {!said && notice && (
+          <Alert severity="warning" role="none">
+            {notice}
+          </Alert>
+        )}
         {said && (
           <Alert
             severity={said.severity}
@@ -417,7 +471,7 @@ function AttachmentsForm({
             action={
               said.check ? (
                 // Shown only with no read or save on its way; it goes away as its read starts (the focus keeper
-                // moves focus to the status region).
+                // moves focus to the card's first fallback, `data-focus-fallback`).
                 <Button color="inherit" size="small" onClick={() => controller.refresh()}>
                   <Trans>Check again</Trans>
                 </Button>
@@ -468,6 +522,10 @@ export function BlockedAttachments({ name }: { name: string }) {
   useEffect(() => controller.open(name), [controller, name]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const { cardRef, saveRef, act, claim } = useFocusKeeper(controller.getState);
+  const [text, setText] = useState("");
+  const [typedError, setTypedError] = useState<string | null>(null);
+  /** A conflict that opened while focus was elsewhere on the page: said in the form's alert region. */
+  const [unseen, setUnseen] = useState<Conflict | null>(null);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
   const saveError = state.attempts.at(-1)?.error;
   const { loadError, confirmed } = state;
@@ -537,10 +595,19 @@ export function BlockedAttachments({ name }: { name: string }) {
         {state.conflict && (
           <ConflictAlert
             conflict={state.conflict}
+            stored={state.saved!}
+            onUnclaimed={setUnseen}
             claim={claim}
             // With the edits of a conflict dealt with, the keyboard goes on from Save.
             onReapply={() => act({ kind: "save" }, controller.reapply)}
-            onDiscard={() => act({ kind: "save" }, controller.discard)}
+            onDiscard={() =>
+              act({ kind: "save" }, () => {
+                // Discard drops every unsaved edit, what was typed and not added included.
+                controller.discard();
+                setText("");
+                setTypedError(null);
+              })
+            }
           />
         )}
         {!state.draft ? (
@@ -564,6 +631,8 @@ export function BlockedAttachments({ name }: { name: string }) {
             state={state}
             controller={controller}
             saveRef={saveRef}
+            typing={{ text, setText, typedError, setTypedError }}
+            notice={state.conflict && state.conflict === unseen ? t`Not saved: another administrator changed these settings.` : null}
             onRemove={(extension, index) => act({ kind: "remove", index }, () => controller.remove(extension))}
           />
         )}

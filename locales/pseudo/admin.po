@@ -2769,6 +2769,10 @@ msgstr ""
 msgid "Not planned yet"
 msgstr ""
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Not saved: another administrator changed these settings."
+msgstr ""
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Not sent: automatic replies are turned off for this domain or the server."
 msgstr ""
@@ -2820,6 +2824,10 @@ msgstr ""
 
 #: apps/admin/src/sieve/text.tsx
 msgid "Off: filters can't forward mail"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "OK"
 msgstr ""
 
 #: apps/admin/src/sieve/DomainFilters.tsx
@@ -5000,7 +5008,11 @@ msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open w
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
+msgid "They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours. Reapply or discard them before saving again:"
+msgstr ""
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved their changes while you were editing. What is stored now already has the changes you made, so there is nothing to reapply. The form shows what is stored."
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx

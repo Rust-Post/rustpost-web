@@ -2769,6 +2769,10 @@ msgstr "No listado"
 msgid "Not planned yet"
 msgstr "Aún sin planificar"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Not saved: another administrator changed these settings."
+msgstr "No se guardó: otro administrador cambió esta configuración."
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Not sent: automatic replies are turned off for this domain or the server."
 msgstr "No se envía: las respuestas automáticas están desactivadas para este dominio o para el servidor."
@@ -2821,6 +2825,10 @@ msgstr "Desactivado"
 #: apps/admin/src/sieve/text.tsx
 msgid "Off: filters can't forward mail"
 msgstr "Desactivado: los filtros no pueden reenviar correo"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "OK"
+msgstr "De acuerdo"
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "On"
@@ -5000,8 +5008,12 @@ msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open w
 msgstr "Ya no podrá iniciar sesión en el correo web, IMAP ni SMTP, y sus sesiones web abiertas se cerrarán. El correo que se le envíe se seguirá aceptando y guardando. Puedes volver a activar la cuenta cuando quieras."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "They saved their changes while you were editing, so what is stored now doesn't have yours. The form now shows what is stored. Reapply or discard your changes before saving again. Your changes were:"
-msgstr "Guardó sus cambios mientras editabas, así que lo guardado ahora no incluye los tuyos. El formulario muestra ahora lo que está guardado. Vuelve a aplicar o descarta tus cambios antes de guardar de nuevo. Tus cambios eran:"
+msgid "They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours. Reapply or discard them before saving again:"
+msgstr "Guardó sus cambios mientras editabas. El formulario muestra ahora lo que está guardado, que no tiene estos cambios tuyos. Vuelve a aplicarlos o descártalos antes de guardar de nuevo:"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved their changes while you were editing. What is stored now already has the changes you made, so there is nothing to reapply. The form shows what is stored."
+msgstr "Guardó sus cambios mientras editabas. Lo que está guardado ya tiene los cambios que hiciste, así que no hay nada que volver a aplicar. El formulario muestra lo que está guardado."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."

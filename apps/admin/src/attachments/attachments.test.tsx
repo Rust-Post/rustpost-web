@@ -55,7 +55,7 @@ function chips(list: HTMLElement): string[] {
 }
 
 describe("blocked attachments", () => {
-  it("shows the defaults, edits a custom list and saves it against the revision read", async () => {
+  it("shows the defaults, and a custom list that starts as them", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
     const section = await card();
     expect(section.getByText(/both mail received by example.org and mail sent from it/)).toBeInTheDocument();
@@ -74,10 +74,19 @@ describe("blocked attachments", () => {
 
     // A custom list starts as the defaults.
     await user.click(section.getByLabelText("A custom list"));
+    expect(chips(section.getByLabelText("Blocked types"))).toHaveLength(DEFAULT_BLOCKED.length);
+    expect(sent(fetchMock, "PUT", "/api/admin/domains/example.org/attachments")).toEqual([]);
+  });
+
+  // A short list: the defaults as chips with buttons are slow to render on CI.
+  it("edits a custom list and saves it against the revision read", async () => {
+    const { user, server, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
+    const revision = server.attachments.changeAs("example.org", { extensions: ["bat", "js"] }).revision;
+    const section = await card();
+    const save = saveOf(section);
     const list = section.getByLabelText("Blocked types");
-    expect(chips(list)).toHaveLength(DEFAULT_BLOCKED.length);
     await user.click(removeOf(section, "bat"));
-    expect(chips(list)).not.toContain(".bat");
+    expect(chips(list)).toEqual([".js"]);
 
     // What can't be a type is said under the field, and nothing is added.
     const field = section.getByLabelText("Add types");
@@ -98,9 +107,15 @@ describe("blocked attachments", () => {
     await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
     await user.click(save);
     expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
-    const expected = [...DEFAULT_BLOCKED.filter((extension) => extension !== "bat"), "pkg", "torrent"].sort();
     expect(sent(fetchMock, "PUT", "/api/admin/domains/example.org/attachments")).toEqual([
-      { enabled: true, useDefaults: false, extensions: expected, blockEncrypted: true, expectedRevision: 0, saveId: expect.stringMatching(/^[0-9a-f]{32}$/) },
+      {
+        enabled: true,
+        useDefaults: false,
+        extensions: ["exe", "js", "pkg", "torrent"],
+        blockEncrypted: true,
+        expectedRevision: revision,
+        saveId: expect.stringMatching(/^[0-9a-f]{32}$/),
+      },
     ]);
     await waitFor(() => expect(saveOf(section)).toHaveAttribute(...usable(false)));
     // Focus stayed on Save through the save, instead of falling to the page.
@@ -152,13 +167,17 @@ describe("blocked attachments", () => {
     const alert = await section.findByText("Another administrator changed these settings");
     const box = within(alert.closest(".MuiAlert-root") as HTMLElement);
     // Shown once the read decided it, focused, and read out as a region rather than also as an alert,
-    // described by its list of changes.
+    // described by what it says and its list of changes (review L1).
     const region = alert.closest(".MuiAlert-root") as HTMLElement;
     expect(region).toHaveFocus();
     expect(region).toHaveAttribute("role", "region");
-    expect(region).toHaveAccessibleDescription("Add .iso Remove .vbs");
+    expect(region).toHaveAccessibleDescription(
+      "They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours. Reapply or discard them before saving again: Add .iso Remove .vbs",
+    );
     expect(box.getByText("Add .iso")).toBeInTheDocument();
     expect(box.getByText("Remove .vbs")).toBeInTheDocument();
+    // Focused, it says itself: nothing more in the alert region.
+    expect(section.queryByText("Not saved: another administrator changed these settings.")).toBeNull();
     // The form shows what is saved now: their .hta and .vbs, not the edits.
     await waitFor(() => expect(chips(section.getByLabelText("Blocked types"))).toContain(".hta"));
     const list = section.getByLabelText("Blocked types");
@@ -532,6 +551,43 @@ describe("blocked attachments", () => {
     expect(section.getByLabelText("Add types")).toHaveValue("iso");
     expect(chips(section.getByLabelText("Blocked types"))).not.toContain(".iso");
     expect(puts).toBe(1);
+    // Discard drops every unsaved edit, the text typed and not added included: nothing is left to save (review suspicion 2).
+    await user.click(section.getByRole("button", { name: "Discard them" }));
+    expect(section.getByLabelText("Add types")).toHaveValue("");
+    expect(saveOf(section)).toHaveAttribute(...usable(false));
+  });
+
+  it("lists no change what is stored already has: a lost save landed and another save kept it (review M1)", async () => {
+    let server: MockAdminServer | null = null;
+    const rendered = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if (!url.endsWith("/attachments") || init.method !== "PUT") return null;
+        // The server stores the save; the answer is lost. Then another administrator saves on top of it.
+        return (async () => {
+          await server!.handle(url, init);
+          server!.attachments.changeAs("example.org", { enabled: false });
+          throw new TypeError("Failed to fetch");
+        })() as unknown as Response;
+      },
+    });
+    server = rendered.server;
+    const { user } = rendered;
+    const section = await card();
+    await user.click(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)"));
+    await user.click(saveOf(section));
+    const title = await section.findByText("Another administrator changed these settings");
+    const box = within(title.closest(".MuiAlert-root") as HTMLElement);
+    // What is stored has the change: nothing is said lost, nothing is offered to reapply.
+    expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
+    expect(section.queryByText(/doesn't have these changes of yours/)).toBeNull();
+    expect(box.getByText(/What is stored now already has the changes you made, so there is nothing to reapply/)).toBeInTheDocument();
+    expect(box.queryByRole("listitem")).toBeNull();
+    expect(box.queryByRole("button", { name: "Reapply my changes" })).toBeNull();
+    await user.click(box.getByRole("button", { name: "OK" }));
+    expect(section.queryByText("Another administrator changed these settings")).toBeNull();
+    expect(saveOf(section)).toHaveFocus();
   });
 
   it("takes nothing typed during a conflict, and does nothing when the unusable Save is clicked", async () => {
@@ -1009,6 +1065,9 @@ describe("blocked attachments", () => {
         answer();
         await section.findByText("Another administrator changed these settings");
         expect(outside).toHaveFocus();
+        // Not focused, so said in the form's alert region, mounted empty (review M2).
+        const notice = section.getByText("Not saved: another administrator changed these settings.");
+        expect(notice.closest("[role=alert]")).not.toBeNull();
       } finally {
         outside.remove();
       }
@@ -1154,9 +1213,9 @@ describe("blocked attachments", () => {
     act(() => answerRead!());
     await section.findByText("Another administrator changed these settings");
     expect(section.getByLabelText("The default list", { selector: "input" })).toBeChecked();
-    // Once the conflict is dealt with, back on a custom list, the text is still there.
-    await user.click(section.getByRole("button", { name: "Discard them" }));
-    await user.click(section.getByLabelText("A custom list"));
+    // Reapplied (the removal of .vbs makes the list a custom one again), the text is still there.
+    await user.click(section.getByRole("button", { name: "Reapply my changes" }));
+    expect(section.getByLabelText("A custom list")).toBeChecked();
     expect(section.getByLabelText("Add types")).toHaveValue("iso");
   });
 

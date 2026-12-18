@@ -58,6 +58,28 @@ export function changesOf(from: AttachmentPolicy, mine: Draft): Changes {
   return changes;
 }
 
+/**
+ * Of what an administrator changed, what a policy does not have yet: the changes that applying them
+ * would still make. Turned on or off, and the list chosen, compared with the policy's; a type added
+ * that the policy already blocks, or removed that it doesn't, is in it already.
+ */
+export function missingChanges(changes: Changes, policy: AttachmentPolicy): Changes {
+  const blocked = new Set(policy.extensions);
+  const missing: Changes = {
+    added: changes.added.filter((extension) => !blocked.has(extension)),
+    removed: changes.removed.filter((extension) => blocked.has(extension)),
+  };
+  if (changes.enabled !== undefined && changes.enabled !== policy.enabled) missing.enabled = changes.enabled;
+  if (changes.useDefaults !== undefined && changes.useDefaults !== policy.useDefaults) missing.useDefaults = changes.useDefaults;
+  if (changes.blockEncrypted !== undefined && changes.blockEncrypted !== policy.blockEncrypted) missing.blockEncrypted = changes.blockEncrypted;
+  return missing;
+}
+
+/** No change at all. */
+export function noChanges(changes: Changes): boolean {
+  return changes.enabled === undefined && changes.useDefaults === undefined && changes.blockEncrypted === undefined && changes.added.length === 0 && changes.removed.length === 0;
+}
+
 /** Applies what an administrator changed on top of another draft. */
 export function applyChanges(onto: Draft, changes: Changes, defaults: readonly string[]): Draft {
   const next: Draft = { ...onto, custom: [...onto.custom] };

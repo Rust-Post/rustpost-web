@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AttachmentPolicy } from "../api/attachments.ts";
-import { applyChanges, changesOf, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
+import { applyChanges, changesOf, missingChanges, noChanges, sameDraft, toDraft, toUpdate, type Draft } from "./draft.ts";
 
 const DEFAULTS = ["bat", "exe", "js"];
 
@@ -58,5 +58,24 @@ describe("draft helpers", () => {
     expect(toUpdate(draft({ custom: ["js", "exe"] }), 4, "s1").extensions).toEqual(["exe", "js"]);
     expect(toUpdate(draft({ useDefaults: true }), 4, "s1").extensions).toEqual([]);
     expect(toDraft(policy({ extensions: ["js", "exe"] })).custom).toEqual(["exe", "js"]);
+  });
+
+  it("keeps of the admin's changes only those a policy doesn't have yet (review M1)", () => {
+    const from = policy();
+    const mine = changesOf(from, draft({ enabled: false, custom: ["exe", "iso"], blockEncrypted: true }));
+    expect(mine).toEqual({ enabled: false, blockEncrypted: true, added: ["iso"], removed: ["js"] });
+    // Stored now: blocking off and iso blocked already, js still blocked, archives allowed.
+    const stored = policy({ enabled: false, extensions: ["exe", "iso", "js"] });
+    expect(missingChanges(mine, stored)).toEqual({ blockEncrypted: true, added: [], removed: ["js"] });
+    // All of them in what is stored: nothing left.
+    const all = missingChanges(mine, policy({ enabled: false, extensions: ["exe", "iso"], blockEncrypted: true }));
+    expect(noChanges(all)).toBe(true);
+    expect(noChanges(mine)).toBe(false);
+    // A type left to add or to remove is a change too.
+    expect(noChanges({ added: ["iso"], removed: [] })).toBe(false);
+    expect(noChanges({ added: [], removed: ["js"] })).toBe(false);
+    // The list chosen counts as a change of its own.
+    expect(missingChanges(changesOf(from, draft({ useDefaults: true })), policy({ useDefaults: true, extensions: DEFAULTS }))).toEqual({ added: [], removed: [] });
+    expect(missingChanges(changesOf(from, draft({ useDefaults: true })), policy())).toEqual({ useDefaults: true, added: [], removed: [] });
   });
 });
