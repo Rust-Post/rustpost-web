@@ -68,3 +68,15 @@ it("gives the folders as they are when they are needed, and says when the messag
   expect(input.refreshFolders).toBe(refreshFolders);
   controller.dispose();
 });
+
+it("passes the limit of one upload, and tells a draft too large for it as too large (issue #27)", async () => {
+  const client = {} as JmapClient;
+  const hooks = protectedHooks(client, "A1", () => "M1");
+  const controller = new DraftController({ client, accountId: "A1", mailbox: () => "M1", identities: () => identities(), maxUploadBytes: 7_000_000 }, { encrypt: true });
+  expect(inputFor(controller, () => "M1").maxUploadBytes).toBe(7_000_000);
+  saveEncryptedDraft.mockResolvedValueOnce({ ok: false, problem: { kind: "tooLarge", limit: 7_000_000 } });
+  expect(await hooks.save(controller, new AbortController().signal)).toEqual({ ok: false, error: { type: "tooLarge" } });
+  saveEncryptedDraft.mockResolvedValueOnce({ ok: false, problem: { kind: "noOwnKey", type: "openpgp" } });
+  expect(await hooks.save(controller, new AbortController().signal)).toEqual({ ok: false, error: { type: "crypto.noOwnKey" } });
+  controller.dispose();
+});

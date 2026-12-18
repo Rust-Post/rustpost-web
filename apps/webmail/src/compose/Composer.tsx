@@ -26,7 +26,7 @@ import { draftErrorMessage, sendErrorMessage, sendRequestErrorMessage } from "..
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
-import { AttachmentList } from "./AttachmentList.tsx";
+import { AttachmentList, type Sealed } from "./AttachmentList.tsx";
 import type { DraftController, SendProblem } from "./draft.ts";
 import { RichEditor } from "./Editor.tsx";
 import { removeImage } from "./extensions.ts";
@@ -98,6 +98,12 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
       case "attachmentFailed":
         return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "tooLarge": {
+        // Signed or encrypted, the message is one upload: that limit is the one it passes.
+        const sealed = controller.getState().protectedBytes;
+        if (sealed !== null && (sealed > controller.maxUploadBytes || controller.getState().attachedBytes <= controller.maxAttachmentsBytes)) {
+          const limit = fileSize(controller.maxUploadBytes, intlLocale(locale));
+          return t`Signed or encrypted, the message would be larger than ${limit}. Remove some attachments or images.`;
+        }
         const limit = fileSize(controller.maxAttachmentsBytes, intlLocale(locale));
         return t`Some attachments or images do not fit in the ${limit} limit per message. Remove some of them.`;
       }
@@ -122,6 +128,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     security.handleProblem(state.notice.crypto);
   });
   // What an upload caused is over when the upload is.
+  /** Signed or encrypted, the list counts the message built from the parts (rule 10). */
+  const sealedAs = ({ protectedBytes, encrypt }: typeof state): Sealed => (protectedBytes === null ? null : { encrypt });
   const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" || problem?.kind === "tooLarge" ? controller.unfinished() !== problem.kind : false;
   useEffect(() => {
     // For good: the next upload does not bring it back.
@@ -405,9 +413,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           <AttachmentList
             attachments={state.attachments}
             maxBytes={controller.maxUploadBytes}
-            totalBytes={state.attachedBytes}
+            totalBytes={state.protectedBytes ?? state.attachedBytes}
             waiting={state.waiting}
-            maxTotalBytes={controller.maxAttachmentsBytes}
+            maxTotalBytes={state.protectedBytes === null ? controller.maxAttachmentsBytes : controller.maxUploadBytes}
+            sealed={sealedAs(state)}
             onRemove={removeAttachment}
             onRetry={controller.retryAttachment.bind(controller)}
           />

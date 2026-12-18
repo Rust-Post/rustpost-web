@@ -647,6 +647,14 @@ msgstr ""
 msgid "A user of this server"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "About {total} of {totalLimit} once encrypted"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "About {total} of {totalLimit} once signed"
+msgstr ""
+
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/mail/InvitationBanner.tsx
 msgid "Accept"
@@ -1064,8 +1072,8 @@ msgid "Attachments"
 msgstr ""
 
 #: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
-msgid "Attachments over 50 MB can't be sent encrypted."
-msgstr ""
+#~ msgid "Attachments over 50 MB can't be sent encrypted."
+#~ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Attendees"
@@ -5323,6 +5331,11 @@ msgstr ""
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Signed on"
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Signed or encrypted, the message would be larger than {limit}. Remove some attachments or images."
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx

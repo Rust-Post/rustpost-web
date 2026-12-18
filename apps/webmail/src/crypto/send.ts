@@ -15,7 +15,7 @@ import { CRYPTO_RANDOM, foldBase64Header, newMessageId } from "./mime/headers.ts
 import { selectKey, type RecipientKey } from "./lookup.ts";
 import type { CryptoStore } from "./store.ts";
 
-import { MAX_BYTES } from "./sendLimits.ts";
+import { DEFAULT_UPLOAD_BYTES, encodedPart, protectedSize } from "./sendLimits.ts";
 
 export interface ProtectedAttachment {
   name: string;
@@ -52,6 +52,8 @@ export interface ProtectedInput {
   /** Keys the person chose in the send dialogs (a changed key kept or replaced). */
   chosen?: Map<string, KeyCandidate>;
   now?: number;
+  /** The limit of one upload (`maxSizeUpload`): the whole message must fit it. */
+  maxUploadBytes?: number;
 }
 
 export type CryptoProblem =
@@ -59,7 +61,8 @@ export type CryptoProblem =
   | { kind: "locked"; fingerprints: string[] }
   | { kind: "missingKeys"; addresses: string[] }
   | { kind: "keyChanged"; keys: RecipientKey[] }
-  | { kind: "tooLarge" };
+  /** Built, the message would be larger than `limit`, the limit of one upload. */
+  | { kind: "tooLarge"; limit: number };
 
 export type ProtectedSendOutcome =
   /** `failed`: recipients it did not go out to. */
@@ -217,8 +220,10 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
   const own = store.defaultKey(input.type);
   if (!own || !store.usable(own)) return { ok: false, problem: { kind: "noOwnKey", type: input.type } };
   if (input.sign && !store.isUnlocked(own.fingerprint)) return { ok: false, problem: { kind: "locked", fingerprints: [own.fingerprint.toUpperCase()] } };
-  const size = input.attachments.reduce((sum, attachment) => sum + attachment.size, 0);
-  if (size > MAX_BYTES) return { ok: false, problem: { kind: "tooLarge" } };
+  // Not even built when it would not fit: encrypting it takes long.
+  const limit = input.maxUploadBytes ?? DEFAULT_UPLOAD_BYTES;
+  const encoded = input.attachments.reduce((sum, attachment) => sum + encodedPart(attachment.size), 0);
+  if (protectedSize(encoded, { encrypt: input.encrypt, type: input.type }) > limit) return { ok: false, problem: { kind: "tooLarge", limit } };
 
   const recipients = new Map<string, KeyCandidate>();
   if (input.encrypt) {
@@ -254,6 +259,8 @@ export async function sendProtected(store: CryptoStore, input: ProtectedInput, s
   try {
     const built = await build(store, input, { own: { fingerprint: own.fingerprint, publicKey: own.publicKey }, recipients }, signal);
     mayGoOn();
+    // The estimate leaves room for the body; a body that took more is told here, not by the server's refusal.
+    if ([built.main, ...built.bccCopies.map((copy) => copy.bytes)].some((bytes) => bytes.length > limit)) return { ok: false, problem: { kind: "tooLarge", limit } };
     const mainBlob = await upload(store, built.main, signal);
     const copies = await Promise.all(built.bccCopies.map(async (copy) => ({ address: copy.address, blobId: await upload(store, copy.bytes, signal) })));
     const accountId = store.accountId;
@@ -345,6 +352,8 @@ export async function saveEncryptedDraft(store: CryptoStore, input: ProtectedInp
     const { der } = await store.crypto.call("encryptSmime", { data: payload, recipients: [fromBase64(own.publicKey)] });
     bytes = buildSmimeEnveloped(fields, der, { subject: "[...]", bcc: true });
   }
+  const limit = input.maxUploadBytes ?? DEFAULT_UPLOAD_BYTES;
+  if (bytes.length > limit) return { ok: false, problem: { kind: "tooLarge", limit } };
   const blobId = await upload(store, bytes, signal);
   stopIfGivenUp(signal);
   const response = await store.client.call(

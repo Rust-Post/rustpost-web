@@ -23,6 +23,9 @@ function iconFor(type: string) {
   return InsertDriveFileOutlinedIcon;
 }
 
+/** How the message goes out, when it is built from the parts (signed, and maybe encrypted): the list then counts it. */
+export type Sealed = { encrypt: boolean } | null;
+
 /** About two rows of files: more scroll inside the list, so the fields and the body stay in view. */
 export const LIST_MAX_HEIGHT = 128;
 /** One row: in a short composer the list shrinks to it, and no further. */
@@ -42,6 +45,7 @@ export function AttachmentList({
   totalBytes,
   maxTotalBytes,
   waiting,
+  sealed = null,
   onRemove,
   onRetry,
 }: {
@@ -52,6 +56,8 @@ export function AttachmentList({
   totalBytes: number;
   maxTotalBytes: number;
   waiting: number;
+  /** Signed or encrypted: then the total is about how large the message built from the parts is, against the limit of one upload. */
+  sealed?: Sealed;
   onRemove: (key: string) => void;
   onRetry: (key: string) => void;
 }) {
@@ -65,7 +71,8 @@ export function AttachmentList({
   const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
   const total = fileSize(totalBytes, intlLocale(locale));
   const over = totalBytes > maxTotalBytes || waiting > 0;
-  const summarized = listed.length > 1 || over;
+  // Signed or encrypted, even one file can take the message near its limit.
+  const summarized = listed.length > 1 || over || (sealed !== null && listed.length > 0);
   return (
     // The summary over a list that gives way down to one row. A grid, because its smallest height is then
     // the summary, however many lines it takes, and one row: a flex column would not shrink below the list's content.
@@ -74,7 +81,7 @@ export function AttachmentList({
       <Typography id={summaryId} role="status" variant="caption" component="div" sx={{ px: 2, pt: summarized ? 0.75 : 0, color: over ? c.error : "text.secondary" }}>
         {summarized && (
           <>
-            {t`${total} of ${totalLimit} per message`}
+            {sealed?.encrypt ? t`About ${total} of ${totalLimit} once encrypted` : sealed ? t`About ${total} of ${totalLimit} once signed` : t`${total} of ${totalLimit} per message`}
             {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
           </>
         )}
