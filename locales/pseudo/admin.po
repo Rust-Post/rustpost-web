@@ -4409,6 +4409,10 @@ msgid "The recipient's domain requires encryption through DNSSEC-signed TLSA rec
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's mailbox is full: the sending server will try again later."
+msgstr ""
+
+#: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's mailbox is on this server."
 msgstr ""
 
