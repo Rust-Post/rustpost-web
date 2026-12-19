@@ -764,6 +764,16 @@ export class DraftController {
     return this.attachedBytes(shown) > this.maxAttachmentsBytes ? "tooLarge" : null;
   }
 
+  /**
+   * Whether the parts that failed and hold the message back were all refused
+   * as too large (rule 11): adding them again would bring the same answer.
+   * Only the parts that go out count, as in `unfinished`.
+   */
+  failedAsTooLarge(): boolean {
+    const failed = this.#parts().filter((attachment) => attachment.status === "error" && attachment.error !== "overTotal");
+    return failed.length > 0 && failed.every((attachment) => attachment.error === "tooLarge");
+  }
+
   /** What goes out adds up to now (rule 10). */
   attachedBytes(shown = shownCids(this.#state.html)): number {
     return attachedBytes(this.#state.attachments, shown);

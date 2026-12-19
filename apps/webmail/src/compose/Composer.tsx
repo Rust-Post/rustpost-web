@@ -97,7 +97,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return t`Wait until the attachments finish uploading.`;
       case "attachmentFailed":
         // Refused as too large, adding them again brings the same answer.
-        return state.attachments.filter((attachment) => attachment.status === "error" && attachment.error !== "overTotal").every((attachment) => attachment.error === "tooLarge")
+        return controller.failedAsTooLarge()
           ? t`Some attachments or images are too large for the server. Remove them.`
           : t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "tooLarge": {

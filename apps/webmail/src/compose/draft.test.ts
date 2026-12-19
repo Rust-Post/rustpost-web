@@ -482,6 +482,31 @@ describe("DraftController", () => {
       });
     });
 
+    describe("whether what holds the message back was all refused as too large (second review of #32)", () => {
+      it("looks only at the parts that go out: an image taken out of the body counts no more", async () => {
+        const { client, controller } = setup();
+        const calls = heldUploads(client);
+        controller.addFiles([file("doc")]);
+        const [image] = controller.addFiles([file("image")], true);
+        controller.update({ html: `<p>x<img src="${image!.previewUrl}" data-cid="${image!.cid}"></p>` });
+        calls[0]!.answer.reject(new ProblemError(413, {}, null));
+        calls[1]!.answer.reject(new NetworkError(new Error("offline")));
+        await vi.waitFor(() => expect(controller.getState().attachments.every((part) => part.status === "error")).toBe(true));
+        // The image failed for another reason: adding it again may help.
+        expect(controller.failedAsTooLarge()).toBe(false);
+        controller.update({ html: "<p>x</p>" });
+        expect(controller.unfinished()).toBe("attachmentFailed");
+        expect(controller.failedAsTooLarge()).toBe(true);
+      });
+
+      it("is not so when nothing failed, and an image of the body has no part", () => {
+        const { controller } = setup();
+        controller.update({ html: '<p>x<img src="blob:x/gone" data-cid="gone@rustpost"></p>' });
+        expect(controller.unfinished()).toBe("attachmentFailed");
+        expect(controller.failedAsTooLarge()).toBe(false);
+      });
+    });
+
     it("keeps no bytes of a removed part, whether its upload failed before or after it was removed (review of #32)", async () => {
       for (const failFirst of [true, false]) {
         const { client, controller } = setup();
