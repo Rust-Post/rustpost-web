@@ -5,6 +5,7 @@ import { addGroupMembers, recipient } from "../compose/addresses.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 import { undoWindow } from "./PeopleModule.tsx";
+import { apps } from "../test/shell.ts";
 
 beforeEach(() => {
   undoWindow.ms = 50;
@@ -24,7 +25,7 @@ function setup() {
 const sets = (server: ReturnType<typeof setup>["server"], name: string) => jmapCalls(server).filter(([method]) => method === name).map(([, args]) => args);
 
 async function openPeople(user: User) {
-  await user.click(await screen.findByRole("button", { name: "People" }));
+  await user.click(await waitFor(() => apps().getByRole("button", { name: "People" })));
   await screen.findByRole("option", { name: /^Ana García, RustPost/ });
 }
 
@@ -220,7 +221,7 @@ describe("People", () => {
     const bo = await openContact(user, "bo lind", /^Bo Lind/);
     await user.click(within(bo).getByRole("button", { name: "New message" }));
     expect(await screen.findByLabelText("Bo Lind <bo.lind@example.net>")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mail" })).toHaveAttribute("aria-current", "page");
+    expect(apps().getByRole("button", { name: "Mail" })).toHaveAttribute("aria-current", "page");
   });
 
   it("adds a directory entry to my contacts as a new card", async () => {
