@@ -600,6 +600,7 @@ describe("trace details", () => {
       events: [
         { time: "2026-11-27T10:00:00Z", kind: "received", recipient: null, clientIp: "192.0.2.7", helo: "mx.remote.test", tls: false },
         { time: "2026-11-27T10:00:00Z", kind: "rejected", recipient: "nobody@example.org", stage: "rcpt", reason: "relay_denied", reply: "550 5.7.1 relaying denied" },
+        { time: "2026-11-27T10:00:01Z", kind: "rejected", recipient: "full@example.org", stage: "rcpt", reason: "mailbox_full", reply: "452 4.2.2 mailbox full" },
       ],
     };
     renderTrace(refused);
@@ -607,6 +608,7 @@ describe("trace details", () => {
     const timeline = await within(dialog).findByRole("list", { name: "What happened" });
     expect(timeline).toHaveTextContent("Received from mx.remote.test (192.0.2.7) over an unencrypted connection.");
     expect(timeline).toHaveTextContent("it doesn't pass on mail for strangers (relaying denied)");
+    expect(timeline).toHaveTextContent("The recipient's mailbox is full: the sending server will try again later.");
     expect(dialog).toHaveTextContent("Empty sender (a bounce or another automatic notice)");
     expect(dialog).toHaveTextContent("No message was received: the recipient was refused first.");
     expect(dialog).not.toHaveTextContent("Message-ID");

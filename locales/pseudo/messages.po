@@ -5396,6 +5396,10 @@ msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images are too large for the server. Remove them."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
 msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
 msgstr ""
 
@@ -6508,6 +6512,10 @@ msgstr ""
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Too large"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Too large for the server"
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx

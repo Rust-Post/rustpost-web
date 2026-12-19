@@ -217,14 +217,18 @@ describe("composer", () => {
   });
 
   describe("with an image in the body that has not arrived", () => {
-    /** Opens a composer and pastes an image whose upload stays on its way until `fail` or `finish`. */
+    /** Opens a composer and pastes an image whose upload stays on its way until `fail`, `refuse` or `finish`. */
     async function pasteImage(user: ReturnType<typeof userEvent.setup>) {
       const { server, fetchMock } = renderApp({ signedIn: true });
       const root = await openNew(user);
       const answer = fetchMock.getMockImplementation()!;
       const gate = deferred<void>();
+      let refused = false;
       fetchMock.mockImplementation(async (input, init) => {
-        if (String(input).includes("/jmap/upload/")) await gate.promise;
+        if (!String(input).includes("/jmap/upload/")) return answer(input, init);
+        await gate.promise;
+        // As a proxy in front of the server may answer, below the size the server announces.
+        if (refused) return new Response(JSON.stringify({ title: "Payload Too Large", status: 413 }), { status: 413, headers: { "Content-Type": "application/problem+json" } });
         return answer(input, init);
       });
       await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
@@ -233,9 +237,23 @@ describe("composer", () => {
       const file = new File([new Uint8Array([137, 80])], "chart.png", { type: "image/png" });
       fireEvent.paste(body, { clipboardData: { files: [file], types: ["Files"], getData: () => "" } });
       await waitFor(() => expect(body.querySelector("img[data-cid]")).toBeTruthy());
-      return { root, body, server, fail: () => gate.reject(new TypeError("offline")), finish: () => gate.resolve() };
+      const refuse = () => {
+        refused = true;
+        gate.resolve();
+      };
+      return { root, body, server, fail: () => gate.reject(new TypeError("offline")), refuse, finish: () => gate.resolve() };
     }
     const tiles = (root: HTMLElement) => within(root).queryAllByRole("listitem").map((item) => item.getAttribute("aria-label"));
+
+    it("says a part the server refused as too large is too large, and not to add it again (review of #32)", async () => {
+      const user = userEvent.setup();
+      const { root, refuse } = await pasteImage(user);
+      refuse();
+      await waitFor(() => expect(tiles(root)).toEqual(["chart.png, Too large for the server"]));
+      expect(within(root).queryByRole("button", { name: "Try chart.png again" })).not.toBeInTheDocument();
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Some attachments or images are too large for the server. Remove them.")).toBeInTheDocument();
+    });
 
     it("holds back Send when the upload fails; removing it takes the image out of the body", async () => {
       const user = userEvent.setup();

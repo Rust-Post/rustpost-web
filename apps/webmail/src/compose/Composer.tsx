@@ -96,7 +96,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
       case "uploading":
         return t`Wait until the attachments finish uploading.`;
       case "attachmentFailed":
-        return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
+        // Refused as too large, adding them again brings the same answer.
+        return controller.failedAsTooLarge()
+          ? t`Some attachments or images are too large for the server. Remove them.`
+          : t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "tooLarge": {
         // Signed or encrypted, the message is one upload: that limit is the one it passes.
         const sealed = controller.getState().protectedBytes;

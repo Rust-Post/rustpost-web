@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n/i18n.tsx";
 import { ThemeRoot } from "../theme/ThemeRoot.tsx";
 import { AttachmentList } from "./AttachmentList.tsx";
@@ -97,4 +97,92 @@ it("says about how large the encrypted message is, even with one file", async ()
 it("says it of a signed message too", async () => {
   const list = await renderList([part("plan.pdf", 20_000_000)], 27_000_000, 0, () => {}, { encrypt: false });
   expect(list).toHaveAccessibleDescription("About 26 MB of 48 MB once signed");
+});
+
+describe("an image tried again that comes in later (second review of #32)", () => {
+  /** A failed image whose new try ends when the test says, with a field outside the list to move the focus to. */
+  async function later() {
+    let arrive: () => void = () => {};
+    function Live() {
+      const [parts, setParts] = useState([part("pic.png", 10, { type: "image/png", inline: true, cid: "pic@rustpost", status: "error", error: "failed", retry: true }), part("doc.pdf", 10)]);
+      arrive = () => setParts((now) => [{ ...now[0]!, status: "ready", error: undefined }, ...now.slice(1)]);
+      return (
+        <>
+          <input aria-label="Subject" />
+          <AttachmentList attachments={parts} maxBytes={50_000_000} totalBytes={0} maxTotalBytes={50_000_000} waiting={0} onRemove={() => {}} onRetry={() => setParts((now) => [{ ...now[0]!, status: "uploading", error: undefined, retry: undefined }, ...now.slice(1)])} />
+        </>
+      );
+    }
+    render(
+      <LocaleProvider>
+        <ThemeRoot>
+          <Live />
+        </ThemeRoot>
+      </LocaleProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Try pic.png again" }));
+    expect(screen.getByRole("button", { name: "Remove pic.png" })).toHaveFocus();
+    // Its upload ends after anything the click left to do.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return { user, arrive: () => act(() => arrive()) };
+  }
+
+  it("keeps the focus in the list when its row leaves it", async () => {
+    const { arrive } = await later();
+    arrive();
+    expect(screen.queryByRole("listitem", { name: /^pic\.png/ })).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("leaves the focus on another file of the list the person moved to", async () => {
+    const { arrive } = await later();
+    act(() => screen.getByRole("button", { name: "Remove doc.pdf" }).focus());
+    arrive();
+    expect(screen.getByRole("button", { name: "Remove doc.pdf" })).toHaveFocus();
+  });
+
+  it("keeps the focus in the list also when the browser blurs the row as it goes, as Chrome does", async () => {
+    const { arrive } = await later();
+    const removeChild = Node.prototype.removeChild;
+    const spy = vi.spyOn(Node.prototype, "removeChild").mockImplementation(function (this: Node, child) {
+      const active = document.activeElement;
+      if (active && child.contains(active)) active.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+      return removeChild.call(this, child) as never;
+    });
+    try {
+      arrive();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(screen.queryByRole("listitem", { name: /^pic\.png/ })).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("leaves the focus where the person took it meanwhile", async () => {
+    const { user, arrive } = await later();
+    await user.click(screen.getByRole("textbox", { name: "Subject" }));
+    arrive();
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveFocus();
+  });
+
+  it("leaves the focus where the person took it as the image comes in", async () => {
+    const { arrive } = await later();
+    act(() => screen.getByRole("textbox", { name: "Subject" }).focus());
+    arrive();
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveFocus();
+  });
+
+  it("leaves the focus out of the list when the person clicked where nothing takes it", async () => {
+    const { user, arrive } = await later();
+    await user.click(document.body);
+    expect(document.activeElement).toBe(document.body);
+    arrive();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+it("says a file within the announced limit that the server refused is too large for the server, not over the limit (review of #32)", async () => {
+  const list = await renderList([part("scan.pdf", 30_000_000, { status: "error", error: "tooLarge", loaded: 0 }), part("video.mp4", 60_000_000, { status: "error", error: "tooLarge", loaded: 0 })], 0);
+  expect(within(list!).getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual(["scan.pdf, Too large for the server", "video.mp4, Larger than the 48 MB limit"]);
 });
