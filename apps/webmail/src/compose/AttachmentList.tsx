@@ -91,7 +91,10 @@ export function AttachmentList({
               : attachment.status === "uploading"
                 ? t`Uploading, ${progress}%`
                 : attachment.error === "tooLarge"
-                  ? t`Larger than the ${limit} limit`
+                  ? // Within the limit the server announces, yet refused as too large (a 413).
+                    attachment.size > maxBytes
+                    ? t`Larger than the ${limit} limit`
+                    : t`Too large for the server`
                   : attachment.error === "overTotal"
                     ? t`Waiting: the message would pass ${totalLimit}`
                     : attachment.status === "error"

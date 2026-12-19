@@ -88,3 +88,8 @@ it("keeps the focus in the list when the part tried again leaves it (an image th
   expect(screen.queryByRole("list", { name: "Attachments" })).toBeNull();
   await waitFor(() => expect(document.activeElement).not.toBe(document.body));
 });
+
+it("says a file within the announced limit that the server refused is too large for the server, not over the limit (review of #32)", async () => {
+  const list = await renderList([part("scan.pdf", 30_000_000, { status: "error", error: "tooLarge", loaded: 0 }), part("video.mp4", 60_000_000, { status: "error", error: "tooLarge", loaded: 0 })], 0);
+  expect(within(list!).getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual(["scan.pdf, Too large for the server", "video.mp4, Larger than the 48 MB limit"]);
+});

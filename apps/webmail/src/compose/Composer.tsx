@@ -96,7 +96,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
       case "uploading":
         return t`Wait until the attachments finish uploading.`;
       case "attachmentFailed":
-        return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
+        // Refused as too large, adding them again brings the same answer.
+        return state.attachments.filter((attachment) => attachment.status === "error" && attachment.error !== "overTotal").every((attachment) => attachment.error === "tooLarge")
+          ? t`Some attachments or images are too large for the server. Remove them.`
+          : t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "tooLarge": {
         const limit = fileSize(controller.maxAttachmentsBytes, intlLocale(locale));
         return t`Some attachments or images do not fit in the ${limit} limit per message. Remove some of them.`;

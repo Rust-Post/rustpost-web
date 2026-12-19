@@ -634,6 +634,11 @@ async function run(seed: number, stats: Record<string, number>) {
 
   if (!calm) {
     person.push(["paste huge image", () => add(true, 60_000_000)]);
+    // Where big uploads are refused, Encrypt goes on and off more often: a refused part must stay refused either way.
+    if (world.proxyLimit < BIG) {
+      const encrypt = person.find(([action]) => action === "encrypt")!;
+      person.push(encrypt, encrypt, encrypt);
+    }
     person.push(["attach big file", () => add(false, BIG)]);
     person.push(["paste big image", () => add(true, BIG)]);
     // An image taken out of the body frees its room; bringing it back can take the parts over the limit.
