@@ -9,6 +9,7 @@ import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { announceIdentity } from "../shell/identityEvents.ts";
 import { AUTOSAVE_MS } from "./draft.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
+import { folders, header } from "../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,7 +18,7 @@ const editorOf = (root: HTMLElement) => (within(root).getByRole("textbox", { nam
 
 async function openNew(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "New message" }));
+  await user.click(folders().getByRole("button", { name: "New message" }));
   await waitFor(() => expect(composer()).toBeTruthy());
   return composer();
 }
@@ -808,7 +809,7 @@ describe("composer", () => {
       });
       const all = () => [...document.querySelectorAll<HTMLElement>("[data-composer]")];
       for (const count of [2, 3, 4]) {
-        await user.click(screen.getByRole("button", { name: "New message" }));
+        await user.click(folders().getByRole("button", { name: "New message" }));
         await waitFor(() => expect(all()).toHaveLength(count));
       }
       const one = all().find((candidate) => candidate.querySelector("h2")!.textContent === "One")!;
@@ -842,7 +843,7 @@ describe("composer", () => {
       await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Plan");
       expect(leaving()).toBe(true);
       const signOut = async () => {
-        await user.click(screen.getByRole("button", { name: /^Account:/ }));
+        await user.click(header().getByRole("button", { name: /^Account:/ }));
         await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
       };
       await signOut();
@@ -869,7 +870,7 @@ describe("composer", () => {
       const user = userEvent.setup();
       renderApp({ signedIn: true });
       await openNew(user);
-      await user.click(screen.getByRole("button", { name: /^Account:/ }));
+      await user.click(header().getByRole("button", { name: /^Account:/ }));
       await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
       expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
     });
@@ -879,7 +880,7 @@ describe("composer", () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true, locale: "es" });
     await screen.findByRole("listbox", { name: /Mensajes en Bandeja de entrada/ });
-    await user.click(screen.getByRole("button", { name: "Nuevo mensaje" }));
+    await user.click(folders({ name: "Carpetas" }).getByRole("button", { name: "Nuevo mensaje" }));
     await waitFor(() => expect(composer()).toBeTruthy());
     const root = composer();
     expect(within(root).getByRole("combobox", { name: "Para" })).toBeInTheDocument();

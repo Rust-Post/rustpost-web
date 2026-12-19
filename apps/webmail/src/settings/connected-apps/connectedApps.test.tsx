@@ -11,6 +11,7 @@ import { settingsLinkFromHash } from "../link.ts";
 import { COPY_WAIT_MS } from "./copy.ts";
 import { connectedAppsHref, expectedAccount, type ExpectedAccount } from "./link.ts";
 import { MAX_STRAY_LISTS } from "./handoff.ts";
+import { header } from "../../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -18,7 +19,7 @@ async function openSettings(server: MockServerOptions = {}, strict = false) {
   const user = userEvent.setup();
   const view = renderApp({ signedIn: true, server, strict });
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(header().getByRole("button", { name: "Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   return { user, dialog, ...view };
 }
@@ -536,7 +537,7 @@ describe("connected apps", () => {
     const inbox = await screen.findByRole("listbox", { name: /Messages in Inbox/ });
     await user.click(await within(inbox).findByRole("option", { name: /Revisión del contrato de hosting 2027/ }));
     await within(await screen.findByRole("article", { name: "Revisión del contrato de hosting 2027" })).findByRole("complementary", { name: "Note from Claude" });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(await within(dialog).findByRole("button", { name: "Connected apps" }));
     await user.click(await within(dialog).findByRole("button", { name: "Remove access for Claude" }));
@@ -817,7 +818,7 @@ describe("connected apps when another tab signs in as someone else", () => {
   /** The Settings dialog of the shell built for `displayName`: a change of account replaces the shell, and its dialog with it. */
   const settingsOf = async (displayName: string) => {
     // Behind the dialog, so hidden from the accessibility tree.
-    await screen.findByRole("button", { name: `Account: ${displayName}`, hidden: true });
+    await waitFor(() => header({ hidden: true }).getByRole("button", { name: `Account: ${displayName}`, hidden: true }));
     return screen.findByRole("dialog", { name: "Settings" });
   };
   type Server = Awaited<ReturnType<typeof openConnectedApps>>["server"];
@@ -968,8 +969,8 @@ describe("connected apps when another tab signs in as someone else", () => {
     ended = false;
     await user.type(screen.getByLabelText("Password"), "demo");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    await screen.findByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await waitFor(() => header().getByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const next = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(await within(next).findByRole("button", { name: "Connected apps" }));
     expect(await within(next).findByText("No app has access to your mail.")).toBeInTheDocument();
@@ -1003,7 +1004,7 @@ describe("connected apps when another tab signs in as someone else", () => {
     // The first account is signed in again by the time Settings is opened again.
     elsewhere = false;
     hold = false;
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     // Settings opens where it was left, on this page.
     const again = await screen.findByRole("dialog", { name: "Settings" });
     expect((await within(again).findByRole("list", { name: "Apps with access to your mail" })).children).toHaveLength(2);
@@ -1181,7 +1182,7 @@ describe("connected apps when another tab signs in as someone else", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.queryByRole("heading", { level: 1, name: "Sign in" })).not.toBeInTheDocument();
     expect(other).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}`, hidden: true })).toBeInTheDocument();
+    expect(header({ hidden: true }).getByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}`, hidden: true })).toBeInTheDocument();
   });
 
   it("builds the mailbox anew for the account now signed in, so nothing of the first account stays under its name", async () => {

@@ -6,6 +6,7 @@ import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { ANA } from "../mock/calendarData.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
+import { apps } from "../test/shell.ts";
 
 // Wednesday 2 December 2026, 12:00 in Madrid. The sample week is 30 Nov – 6 Dec.
 const NOW = Date.parse("2026-12-02T11:00:00Z");
@@ -30,7 +31,7 @@ function setup(options: { locale?: string; settings?: Record<string, unknown> } 
 }
 
 async function openCalendar(user: ReturnType<typeof userEvent.setup>, rail = "Calendar") {
-  await user.click(await screen.findByRole("button", { name: rail }));
+  await user.click(await waitFor(() => apps().getByRole("button", { name: rail })));
   const grid = await screen.findByRole("grid", { name: /Week|Semana/ });
   await within(grid).findAllByRole("button", { name: /Daily standup/ });
   return grid;
@@ -341,7 +342,7 @@ describe("keyboard and right to left", () => {
 
   it("runs days right to left in a right-to-left locale, with arrows following the reading direction", async () => {
     const { user } = setup({ locale: PSEUDO_RTL_LOCALE });
-    await user.click(await screen.findByRole("button", { name: "Calendar" }));
+    await user.click(await waitFor(() => apps().getByRole("button", { name: "Calendar" })));
     const grid = await screen.findByRole("grid", { name: /Week/ });
     expect(document.documentElement.dir).toBe("rtl");
     const headers = within(grid).getAllByRole("columnheader").slice(1);

@@ -1805,6 +1805,11 @@ describe("review of 1234df2: the overview", () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
     };
+    // The page takes the failure in before the clock moves: a failure it
+    // notes after the minute below would push the next try a minute later.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
     // The first read failed at once; a minute later, the second one starts.
     await advance(60_000);
     expect(reads).toBe(2);

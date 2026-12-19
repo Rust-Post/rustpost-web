@@ -21,13 +21,13 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { ContactCard, Id } from "@rustpost/jmap-client";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { usePhoto } from "./ContactAvatar.tsx";
 import { monthNames } from "./format.ts";
 import { initialsOf } from "./names.ts";
 import { centredCrop, checkSource, clampCrop, PhotoError, renderPhoto, browserPhotoEnvironment, type Crop, type Picture } from "./photo.ts";
-import { canSave, draftProblems, suggestedDisplayName, withNamePart, type AddressRow, type ContactDraft, type EmailRow, type EmailType, type LinkRow, type PhoneRow, type PhoneType } from "./requests.ts";
+import { addLabels, canSave, draftProblems, suggestedDisplayName, withNamePart, type AddressRow, type ContactDraft, type EmailRow, type EmailType, type LinkRow, type PhoneRow, type PhoneType } from "./requests.ts";
 import type { BookRef } from "./store.ts";
 
 export type PhotoInput = { kind: "keep" } | { kind: "remove" } | { kind: "new"; blob: Blob };
@@ -210,6 +210,8 @@ export function ContactEditor({
   const [chosen, setChosen] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
+  /** What is typed in Labels and not a label yet. */
+  const [labelText, setLabelText] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const existing = usePhoto(photo?.accountId ?? null, photo?.card, photo?.state);
   const problems = draftProblems(draft);
@@ -223,6 +225,17 @@ export function ContactEditor({
   const emailTypes: [EmailType, string][] = [["work", t`Work`], ["home", t`Home`], ["other", t`Other`]];
   const phoneTypes: [PhoneType, string][] = [["mobile", t`Mobile`], ["work", t`Work`], ["home", t`Home`], ["other", t`Other`], ["fax", t`Fax`], ["pager", t`Pager`]];
   const months = monthNames(intlLocale(locale));
+
+  /**
+   * Makes what is typed in Labels a label when the field is left: Android's
+   * Next key does only that. Saving leaves it first (Save is clicked, or Enter
+   * pressed in another field; in this one Enter makes the label).
+   */
+  const commitLabels = () => {
+    if (!labelText.trim()) return;
+    setDraft((current) => ({ ...current, labels: addLabels(current.labels, labelText) }));
+    setLabelText("");
+  };
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -442,14 +455,42 @@ export function ContactEditor({
             freeSolo
             options={labelSuggestions.filter((label) => !draft.labels.includes(label))}
             value={draft.labels}
-            onChange={(_event, labels) => set({ labels: [...new Set(labels.map((label) => label.trim()).filter(Boolean))] })}
+            // Only a new label is split at commas: one that holds a comma (from another client) stays whole.
+            onChange={(_event, labels) => set({ labels: labels.reduce((kept, label) => (draft.labels.includes(label) ? [...new Set([...kept, label])] : addLabels(kept, label)), [] as string[]) })}
+            inputValue={labelText}
+            onInputChange={(_event, text) => {
+              // A comma or a semicolon ends a label, as Enter does: typed or pasted.
+              const parts = text.split(/[,;]/);
+              if (parts.length === 1) return setLabelText(text);
+              set({ labels: addLabels(draft.labels, parts.slice(0, -1)) });
+              setLabelText(parts.at(-1)!.trimStart());
+            }}
             renderValue={(values, getItemProps) =>
               values.map((label, index) => {
                 const { key, ...rest } = getItemProps({ index });
                 return <Chip key={key} {...rest} size="small" label={label} />;
               })
             }
-            renderInput={(params) => <TextField {...params} size="small" label={t`Labels`} helperText={t`Press Enter after each label.`} />}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                size="small"
+                label={t`Labels`}
+                helperText={t`Press Enter or type a comma after each label.`}
+                slotProps={{
+                  ...params.slotProps,
+                  htmlInput: {
+                    ...params.slotProps.htmlInput,
+                    // An Enter key on phone keyboards, instead of Next, which would leave the field.
+                    enterKeyHint: "enter",
+                    onBlur: (event: FocusEvent<HTMLInputElement>) => {
+                      params.slotProps.htmlInput.onBlur?.(event);
+                      commitLabels();
+                    },
+                  },
+                }}
+              />
+            )}
           />
           <TextField label={t`Notes`} value={draft.notes} onChange={(event) => set({ notes: event.target.value })} multiline minRows={3} slotProps={{ htmlInput: { dir: "auto", maxLength: 32768 } }} />
           {books && books.length > 0 && (
