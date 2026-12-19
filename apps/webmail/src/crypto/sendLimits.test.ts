@@ -27,7 +27,8 @@ function noise(n: number): Uint8Array {
 }
 
 /** Builds for real the message that sendProtected would upload, with attachments of these sizes. */
-type Builder = (sizes: number[], html?: string, names?: (index: number) => string) => Promise<number>;
+/** `words` is the body's text, which goes out in text and in HTML. */
+type Builder = (sizes: number[], words?: string, names?: (index: number) => string) => Promise<number>;
 
 async function builders(): Promise<Record<string, { protection: Protection; build: Builder }>> {
   const { privateKey } = await openpgp.generateKey({ type: "ecc", curve: "curve25519Legacy", userIDs: [{ email: "ana@example.org" }], format: "object", config: { v6Keys: false } });
@@ -36,31 +37,31 @@ async function builders(): Promise<Record<string, { protection: Protection; buil
   const ana = await ca.user("ana@example.org", { kind: "rsa" });
   const boCert = await ca.user("bo@example.org", { kind: "rsa" });
   const identity = { certificate: ana.der, chain: [ca.intermediate.der], privateKey: ana.privateKey };
-  const payload = (sizes: number[], html = "<p>Hello</p>", names = (index: number) => `f${index}.bin`) =>
-    buildPayload(fields, { text: html.replace(/<[^>]+>/g, ""), html, attachments: sizes.map((size, index) => ({ name: names(index), type: "application/octet-stream", data: noise(size) })) }, { hp: "cipher", outerSubject: "[...]" });
+  const payload = (sizes: number[], words = "Hello", names = (index: number) => `f${index}.bin`) =>
+    buildPayload(fields, { text: words, html: `<p>${words}</p>`, attachments: sizes.map((size, index) => ({ name: names(index), type: "application/octet-stream", data: noise(size) })) }, { hp: "cipher", outerSubject: "[...]" });
   return {
     "OpenPGP, signed": {
       protection: { type: "openpgp", encrypt: false },
-      build: async (sizes, html, names) => {
-        const data = payload(sizes, html, names);
+      build: async (sizes, words, names) => {
+        const data = payload(sizes, words, names);
         return buildPgpSigned(fields, data, await signDetached(data, privateKey)).length;
       },
     },
     "OpenPGP, signed and encrypted": {
       protection: { type: "openpgp", encrypt: true },
-      build: async (sizes, html, names) => buildPgpEncrypted(fields, await encrypt(payload(sizes, html, names), [bo, privateKey.toPublic()], privateKey)).length,
+      build: async (sizes, words, names) => buildPgpEncrypted(fields, await encrypt(payload(sizes, words, names), [bo, privateKey.toPublic()], privateKey)).length,
     },
     "S/MIME, signed": {
       protection: { type: "smime", encrypt: false },
-      build: async (sizes, html, names) => {
-        const data = payload(sizes, html, names);
+      build: async (sizes, words, names) => {
+        const data = payload(sizes, words, names);
         return buildSmimeSigned(fields, data, await smimeSign(data, identity)).length;
       },
     },
     "S/MIME, signed and encrypted": {
       protection: { type: "smime", encrypt: true },
-      build: async (sizes, html, names) => {
-        const data = payload(sizes, html, names);
+      build: async (sizes, words, names) => {
+        const data = payload(sizes, words, names);
         const signed = buildSmimeSigned(null, data, await smimeSign(data, identity));
         return buildSmimeEnveloped(fields, await encryptEnveloped(signed, [boCert.der, ana.der])).length;
       },
@@ -95,8 +96,7 @@ describe("the size of a signed or encrypted message (sendLimits)", () => {
       const one = (await build([10, 10], undefined, names)) - (await build([10], undefined, names));
       expect(estimateNamed([10, 10], names, protection) - estimateNamed([10], names, protection), `${name}, one named part`).toBeGreaterThanOrEqual(one);
       // A long body, in text and in HTML, still fits what the estimate leaves around the attachments.
-      const body = `<p>${"word ".repeat(50_000)}</p>`;
-      expect(estimate(small, protection), `${name}, long body`).toBeGreaterThanOrEqual(await build(small, body));
+      expect(estimate(small, protection), `${name}, long body`).toBeGreaterThanOrEqual(await build(small, "word ".repeat(50_000)));
     }
   }, 120_000);
 
