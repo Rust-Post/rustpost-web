@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { describe, expect, it } from "vitest";
-import { gate, useFocusKeeper } from "./focusKeeper.ts";
+import { describe, expect, it, vi } from "vitest";
+import { focusLoss, gate, useFocusKeeper } from "./focusKeeper.ts";
 
 /** The rules of the focus keeper (focusKeeper.ts), on a card made of what it needs and nothing else. */
 
@@ -95,8 +95,13 @@ function Card({ data }: { data: ReturnType<typeof store> }) {
 
 function setup(items = ["a", "b", "c"]) {
   const data = store({ items, outside: true });
-  render(<Card data={data} />);
-  return { data, user: userEvent.setup(), first: screen.getByRole("button", { name: "First" }), button: (name: string) => screen.getByRole("button", { name }) };
+  const view = render(<Card data={data} />);
+  return { data, view, user: userEvent.setup(), first: screen.getByRole("button", { name: "First" }), button: (name: string) => screen.getByRole("button", { name }) };
+}
+
+/** Lets queued microtasks run (the keeper decides a loss of focus once it has settled). */
+async function settled() {
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
 }
 
 describe("focus keeper", () => {
@@ -174,9 +179,11 @@ describe("focus keeper", () => {
     button("b").focus();
     fireEvent.pointerDown(document.body);
     fireEvent.pointerCancel(document.body);
-    // Some browsers say focus left a control as it is removed, with no related target: no press is going on then.
-    fireEvent.focusOut(button("b"), { relatedTarget: null });
-    act(() => data.set({ items: ["a", "c"] }));
+    // Some browsers say focus left a control as it is removed: focus on the page, no related target.
+    act(() => {
+      button("b").blur();
+      data.set({ items: ["a", "c"] });
+    });
     expect(first).toHaveFocus();
   });
 
@@ -223,6 +230,101 @@ describe("focus keeper: what others do with focus", () => {
   });
 });
 
+describe("focus keeper: did focus leave the card? (rule 4, review 14)", () => {
+  it("forgets after a touch tap outside, whose compatibility mousedown moves focus after the pointer is up", async () => {
+    const { data, button } = setup();
+    button("b").focus();
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    fireEvent.pointerUp(document.body, { pointerType: "touch" });
+    fireEvent.mouseDown(document.body);
+    button("b").blur();
+    await act(settled);
+    act(() => data.set({ items: ["a", "c"] }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps the card's control after a press outside whose end never came, then Tab and a removal that says focus left", async () => {
+    const { data, user, first, button } = setup();
+    button("b").focus();
+    fireEvent.pointerDown(document.body);
+    await user.tab();
+    expect(button("c")).toHaveFocus();
+    act(() => {
+      // As a browser that reports focus leaving a control as it is removed: focus on the page, no related
+      // target, the control still there for the moment.
+      button("c").blur();
+      data.set({ items: ["a", "b"] });
+    });
+    await act(settled);
+    expect(first).toHaveFocus();
+  });
+
+  it("keeps the card's control when it is removed during a press held outside", async () => {
+    const { data, first, button } = setup();
+    button("b").focus();
+    fireEvent.pointerDown(document.body);
+    act(() => {
+      button("b").blur();
+      data.set({ items: ["a", "c"] });
+    });
+    await act(settled);
+    expect(first).toHaveFocus();
+  });
+
+  it("counts focus back in the card by the time a loss settles as not having left", async () => {
+    const { data, first, button } = setup();
+    button("b").focus();
+    button("b").blur();
+    // Focus is back in the card, on c, before the loss of b is decided.
+    button("c").focus();
+    await act(settled);
+    act(() => data.set({ items: ["a", "b"] }));
+    expect(first).toHaveFocus();
+  });
+
+  it("leaves nothing listening on the page once unmounted", () => {
+    const added: [string, unknown][] = [];
+    const removed: [string, unknown][] = [];
+    const add = vi.spyOn(document, "addEventListener").mockImplementation(function (this: Document, type: string, listener: unknown) {
+      added.push([type, listener]);
+    } as never);
+    const remove = vi.spyOn(document, "removeEventListener").mockImplementation(function (this: Document, type: string, listener: unknown) {
+      removed.push([type, listener]);
+    } as never);
+    try {
+      const { view } = setup();
+      view.unmount();
+      for (const [type, listener] of added) expect(removed).toContainEqual([type, listener]);
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
+  });
+
+  it("reads a loss of focus from the change itself", () => {
+    const card = document.createElement("div");
+    const inside = document.createElement("button");
+    const other = document.createElement("button");
+    const outside = document.createElement("button");
+    card.append(inside, other);
+    document.body.append(card, outside);
+    try {
+      expect(focusLoss(inside, card, outside, outside, document.body)).toBe("left");
+      expect(focusLoss(inside, card, other, other, document.body)).toBe("within");
+      // To nothing, the control still there: a click or tap on page space.
+      expect(focusLoss(inside, card, null, document.body, document.body)).toBe("left");
+      // To nothing, the control gone: a removal.
+      const gone = document.createElement("button");
+      expect(focusLoss(gone, card, null, document.body, document.body)).toBe("removed");
+      // To nothing, but focus is in the card again by now.
+      expect(focusLoss(inside, card, null, other, document.body)).toBe("within");
+    } finally {
+      card.remove();
+      outside.remove();
+    }
+  });
+});
+
 describe("gate", () => {
   it("marks an unusable control and runs none of its handlers", () => {
     let runs = 0;
@@ -233,5 +335,136 @@ describe("gate", () => {
     on.run(() => (runs += 1))();
     expect(on.aria).toEqual({ "aria-disabled": false });
     expect(runs).toBe(1);
+  });
+});
+
+/**
+ * Model test of the keeper's rules 1 and 4: random interleavings of presses and clicks inside and outside
+ * the card (with their ends lost or reordered, touch taps whose focus moves after the pointer is up),
+ * Tab, script focus and blur, and changes that remove the focused control, with or without the browser
+ * saying focus left as it goes. The model records where the administrator put focus; the keeper must
+ * bring focus back into the card only when it was there and its control went away.
+ */
+describe("focus keeper: model", () => {
+  function rng(seed: number) {
+    let state = Math.imul(seed ^ (seed >>> 16), 0x85eb_ca6b) >>> 0 || 1;
+    const next = () => {
+      state ^= state << 13;
+      state >>>= 0;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      state >>>= 0;
+      return state / 0x1_0000_0000;
+    };
+    return { chance: (p: number) => next() < p, pick: <T,>(items: readonly T[]): T => items[Math.floor(next() * items.length)]! };
+  }
+
+  async function run(seed: number, steps: number) {
+    const random = rng(seed);
+    const trace: string[] = [];
+    const { data, view, button } = setup(["a", "b", "c", "d"]);
+    const card = view.container.querySelector("[data-focus-fallback]")!.parentElement!;
+    /** The administrator's focus is in the card (ground truth: what they last did with it). */
+    let inside = false;
+    let fresh = 0;
+    const active = () => document.activeElement as HTMLElement | null;
+    const label = (element: Element | null) => (!element || element === document.body ? "the page" : element.textContent);
+    const inCard = (element: Element | null) => Boolean(element && element !== document.body && card.contains(element));
+    const press = (target: Element, pointerType: string, end: "up" | "cancel" | "lost") => {
+      fireEvent.pointerDown(target, { pointerType });
+      if (end === "up") fireEvent.pointerUp(target, { pointerType });
+      if (end === "cancel") fireEvent.pointerCancel(target, { pointerType });
+    };
+    const actions: [string, () => void][] = [
+      ["focus an item", () => {
+        const items = [...card.querySelectorAll<HTMLElement>("[data-remove]")];
+        if (items.length === 0) return;
+        random.pick(items).focus();
+        inside = true;
+      }],
+      ["focus First", () => {
+        button("First").focus();
+        inside = true;
+      }],
+      ["Tab out", () => {
+        const outside = view.container.ownerDocument.querySelector<HTMLElement>("body > div > button");
+        if (!outside || card.contains(outside)) return;
+        outside.focus();
+        inside = false;
+      }],
+      ["click on the page", () => {
+        press(document.body, "mouse", random.pick(["up", "lost"] as const));
+        fireEvent.mouseDown(document.body);
+        active()?.blur();
+        inside = false;
+      }],
+      ["tap on the page", () => {
+        press(document.body, "touch", "up");
+        fireEvent.mouseDown(document.body);
+        active()?.blur();
+        inside = false;
+      }],
+      ["swipe on the page", () => press(document.body, "touch", random.pick(["cancel", "lost"] as const))],
+      ["press held on the page", () => press(document.body, "mouse", "lost")],
+      ["press inside, end lost", () => {
+        const items = [...card.querySelectorAll<HTMLElement>("[data-remove]")];
+        if (items.length === 0) return;
+        const target = random.pick(items);
+        press(target, "mouse", "lost");
+        target.focus();
+        inside = true;
+      }],
+      ["script blur", () => {
+        if (!active() || active() === document.body) return;
+        active()!.blur();
+        inside = false;
+      }],
+      ["remove the focused item", () => {
+        const focused = active();
+        if (!focused?.hasAttribute("data-remove")) return;
+        const says = random.chance(0.5);
+        trace.push(`  (focusout as it goes: ${says})`);
+        act(() => {
+          // Focus on the page and no related target, the control still there for the moment.
+          if (says) focused.blur();
+          data.set({ items: data.get().items.filter((item) => item !== focused.textContent) });
+        });
+      }],
+      ["remove another item", () => {
+        const others = data.get().items.filter((item) => item !== active()?.textContent);
+        if (others.length === 0) return;
+        const gone = random.pick(others);
+        act(() => data.set({ items: data.get().items.filter((item) => item !== gone) }));
+      }],
+      ["add an item", () => act(() => data.set({ items: [...data.get().items, `n${++fresh}`] }))],
+    ];
+    for (let step = 0; step < steps; step += 1) {
+      const [name, action] = random.pick(actions);
+      const before = active();
+      const insideBefore = inside;
+      trace.push(`${step}: ${name} (focus on ${label(before)}, inside ${inside})`);
+      action();
+      await act(settled);
+      const after = active();
+      const fail = (rule: string) => {
+        throw new Error(`seed ${seed}: ${rule} (focus on ${label(after)})\n${trace.join("\n")}`);
+      };
+      if (name === "remove the focused item" && before?.hasAttribute("data-remove")) {
+        // Rule 1: focus that was in the card stays in it; rule 4: focus the administrator took out stays out.
+        if (insideBefore && !inCard(after)) fail("rule 1: focus fell out of the card");
+        if (!insideBefore && inCard(after)) fail("rule 4: focus pulled back into the card");
+      } else if (name === "remove another item" || name === "add an item" || name.startsWith("swipe") || name.startsWith("press held")) {
+        // Nothing the administrator did moved focus, and no control of theirs went away: focus stays put.
+        if (after !== before) fail("focus moved though nothing took it");
+      }
+      if (!inside && inCard(after)) fail("rule 4: focus is in the card though the administrator left it");
+    }
+    view.unmount();
+  }
+
+  it("keeps rules 1 and 4 under random interleavings", { timeout: 120_000 }, async () => {
+    const base = Number(process.env.MODEL_SEED ?? 1);
+    const runs = Number(process.env.KEEPER_RUNS ?? 50);
+    for (let seed = base; seed < base + runs; seed += 1) await run(seed, 30);
   });
 });
