@@ -665,6 +665,15 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
     }
     // Rule 9: what arrives never makes unsaved edits: a form without them follows what is read.
     if (before.draft && !isDirty(before) && isDirty(after)) fail("rule 9", "unsaved edits the administrator never made");
+    // Rule 9: a read never replaces a draft of the same meaning: what only the form holds (the custom list
+    // kept while the default list is chosen) stays (CodeRabbit 4985911396).
+    if (delivered?.kind === "get" && delivered.outcome.ok && before.draft && sameDraft(before.draft, toDraft(delivered.outcome.value))) {
+      if (!after.draft || !exactDraft(after.draft, before.draft)) fail("rule 9", `a read of the same meaning replaced the draft ${JSON.stringify(before.draft)} with ${JSON.stringify(after.draft)}`);
+      if (before.draft.useDefaults && !sameList(sorted(before.draft.custom), sorted(DEFAULTS))) {
+        reached.add("inactive custom list kept by a read");
+        if (storedByUs(domain, delivered.outcome.value.revision) !== null) reached.add("inactive custom list kept by a read naming a save of this page");
+      }
+    }
     // Rule 4: a conflict ends only by reapply or discard (user steps), whatever is read.
     if (before.conflict && after.conflict !== before.conflict) fail("rule 4", "a conflict changed or ended without the administrator");
     // Rule 10: a read naming one of this page's saves moves base to it.
@@ -1258,6 +1267,8 @@ describe("attachments controller: model", () => {
       "save from revision 0 lands after its domain was created again",
       "a read names a save a read had passed",
       "409 decided by a read naming an earlier save, after an edit",
+      "inactive custom list kept by a read",
+      "inactive custom list kept by a read naming a save of this page",
       "reapply checked",
       "reapply keeps the default list",
       "reapply lists the custom list it makes",

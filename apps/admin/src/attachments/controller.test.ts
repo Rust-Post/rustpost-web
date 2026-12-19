@@ -806,6 +806,32 @@ describe("attachments controller", () => {
     expect(state().draft).toMatchObject({ useDefaults: true, blockEncrypted: false });
   });
 
+  it("keeps the custom list the form holds while the default list is chosen when a read names an earlier save (CodeRabbit 4985911396)", async () => {
+    const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 3));
+    // An earlier save of this page, with the default list, goes through.
+    controller.setEnabled(false);
+    void controller.save();
+    calls[1]!.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
+    await flush();
+    // A second save is lost; its recovery read waits.
+    controller.setEnabled(true);
+    void controller.save();
+    expire();
+    await flush();
+    expect(calls[3]!.kind).toBe("get");
+    // Meanwhile: blocking off again, a custom list with pdf, then the default list again: no unsaved edits.
+    controller.setEnabled(false);
+    controller.setUseDefaults(false);
+    controller.add(["pdf"]);
+    controller.setUseDefaults(true);
+    expect(isDirty(state())).toBe(false);
+    // The read, at the same revision, names the earlier save.
+    calls[3]!.resolve(policy("example.org", 4, { enabled: false, saveId: calls[1]!.body!.saveId }));
+    await flush();
+    controller.setUseDefaults(false);
+    expect(state().draft?.custom).toContain("pdf");
+  });
+
   it("lists the custom list Reapply makes when its edits land on a stored default list (review 12)", async () => {
     const { calls, controller, state } = await opened("example.org", policy("example.org", 3, { useDefaults: false, extensions: ["bat", "exe"] }));
     controller.remove("bat");

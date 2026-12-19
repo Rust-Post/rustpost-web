@@ -73,7 +73,11 @@ import { applyChanges, changesOf, missingChanges, sameDraft, toDraft, toUpdate, 
  *    policy read last. A draft that is exactly the policy read last has no
  *    unsaved edits, whether a read or an edit made it so: `base` moves to it.
  *    What arrives never makes unsaved edits: a draft without them follows
- *    every read, a read naming a save of this page included.
+ *    every read, a read naming a save of this page included. Following a
+ *    read never replaces a draft of the same meaning: what only the form
+ *    holds (the custom list kept while the default list is chosen) stays.
+ *    Only a save's own answer, the list just discarded by the server, and
+ *    another domain start the form afresh.
  * 10. Each save attempt has a record in a ledger (`attempts`, the latest
  *    last) whose outcome moves only on definite facts: its own answer (200:
  *    stored; 409: conflict; 422 or another 4xx: refused; none, a server
@@ -469,6 +473,8 @@ export class AttachmentsController {
     // the administrator never made.
     const kept = isDirty(state) ? state.draft : null;
     let { draft, base, conflict } = state;
+    // The form, following the read: kept as it is when it means the same (rule 9).
+    const follow = (current: Draft | null) => (current && sameDraft(current, fresh) ? current : fresh);
     const latest = attempts.at(-1);
     if (latest && latest.outcome === "conflict" && !latest.decided) {
       // The read that decides a 409 (rule 4), while the form holds its edits.
@@ -481,26 +487,26 @@ export class AttachmentsController {
           base = policy;
         } else {
           conflict = { from: latest.from, mine: latest.edits };
-          draft = fresh;
+          draft = follow(draft);
           base = policy;
         }
       } else if (!draft || named) {
         // A draft that is exactly the policy read is adopted by `settle` (rule 9).
         base = policy;
-        draft = kept ?? fresh;
+        draft = kept ?? follow(draft);
       }
       attempts[attempts.length - 1] = decided;
     } else if (latest && latestBefore?.outcome === "unknown" && latest.outcome === "neverLanded" && !named && draft && sameDraft(draft, latest.edits) && !sameDraft(fresh, latest.edits)) {
       // Another save is in, past the base of the edits the form holds, and it isn't those edits: saving them
       // again could only get a 409, so the conflict opens now, as after one (rule 4).
       conflict = { from: latest.from, mine: latest.edits };
-      draft = fresh;
+      draft = follow(draft);
       base = policy;
     } else if (!draft || named) {
       // Nothing to keep yet; or this page's save is in, with later edits on top. A draft that is exactly
       // what is saved is adopted by `settle` (rule 9).
       base = policy;
-      draft = kept ?? fresh;
+      draft = kept ?? follow(draft);
     }
     // Rule 11: "saved" once, when the latest attempt became stored and the form holds its edits.
     const now = attempts.at(-1);
