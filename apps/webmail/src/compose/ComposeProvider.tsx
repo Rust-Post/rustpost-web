@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type R
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { protectedHooks } from "../crypto/compose/protectedHooks.ts";
 import { protectedOriginal } from "../crypto/compose/original.ts";
-import { inlineParts } from "../mail/body.ts";
+import { inlineParts, partKey } from "../mail/body.ts";
 import { displayName, fullDate } from "../mail/format.ts";
 import { useMailState, type MailStore } from "../mail/store.ts";
 import { stripCid } from "../sanitize/css.ts";
@@ -18,7 +18,8 @@ import { useToast } from "../shell/toasts.tsx";
 import { AddressBook, ContactsSource, SeenAddressSource, recipient, type AddressSource } from "./addresses.ts";
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
-import { DEFAULT_MAX_UPLOAD, DraftController, newContentId, type DraftAttachment, type DraftFields } from "./draft.ts";
+import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, newContentId, serverLimit, type DraftAttachment, type DraftFields } from "./draft.ts";
+import { inMessageOrder } from "./carry.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { shownCids } from "./html.ts";
 import { ComposeSessions, type Session } from "./sessions.ts";
@@ -90,8 +91,12 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         if (store.getState().identities.length === 0) await store.loadIdentities();
         if (!store.mailboxByRole("drafts")) await store.reloadMailboxes();
       },
-      maxUploadBytes:
-        Number((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: number } | undefined)?.maxSizeUpload) || DEFAULT_MAX_UPLOAD,
+      maxUploadBytes: serverLimit((store.session?.capabilities["urn:ietf:params:jmap:core"] as { maxSizeUpload?: unknown } | undefined)?.maxSizeUpload, DEFAULT_MAX_UPLOAD),
+      maxAttachmentsBytes: serverLimit(
+        (store.session?.accounts[store.accountId]?.accountCapabilities["urn:ietf:params:jmap:mail"] as { maxSizeAttachmentsPerEmail?: unknown } | undefined)
+          ?.maxSizeAttachmentsPerEmail,
+        DEFAULT_MAX_ATTACHMENTS,
+      ),
       onSaved: () => store.touched(),
       onNotMoved: () => toast(t`The message was sent, but it is still in Drafts.`, { lasting: true }),
       refreshFolders: (signal: AbortSignal) => store.reloadMailboxes(signal),
@@ -125,10 +130,11 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   const carryParts = useCallback(
     async (email: Email, includeAttachments: boolean) => {
       const inline = new Map<string, CarriedImage>();
-      const pending: Parameters<DraftController["addPending"]>[0] = [];
       const referenced = inlineParts(email);
+      // In the order of the message, whichever arrives first: which part fits under the limit must not depend on the network.
+      const images: Parameters<DraftController["addPending"]>[0] = [];
       await Promise.all(
-        referenced.map(async (part) => {
+        referenced.map(async (part, index) => {
           try {
             // The composer opens only with these in it.
             const blob = await fetchPart(store, part, AbortSignal.timeout(IMAGE_TIMEOUT_MS));
@@ -136,21 +142,20 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
             const previewUrl = URL.createObjectURL(blob);
             const cid = newContentId();
             inline.set(received.toLowerCase(), { url: previewUrl, cid });
-            pending.push({ name: part.name ?? received, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) });
+            images[index] = { name: part.name ?? received, type: part.type, size: blob.size, inline: true, cid, previewUrl, bytes: Promise.resolve(blob) };
           } catch (error) {
             // It cannot be shown in the body, so it is listed as a file that failed: the message waits until the person has seen it.
             const bytes = Promise.reject(error);
             bytes.catch(() => {}); // Read only when all parts are in.
-            pending.push({ name: part.name ?? stripCid(part.cid ?? ""), type: part.type, size: part.size, bytes });
+            images[index] = { name: part.name ?? stripCid(part.cid ?? ""), type: part.type, size: part.size, bytes, failed: true };
           }
         }),
       );
-      if (includeAttachments) {
-        for (const part of email.attachments) {
-          if (referenced.includes(part)) continue;
-          pending.push({ name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part) });
-        }
-      }
+      // Files and images together, in the order of the message: which of them fits depends on it.
+      const pending = inMessageOrder(email.attachments, referenced, images, (part) =>
+        includeAttachments ? { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part) } : null,
+        partKey,
+      );
       return { inline, pending };
     },
     [store, t],
