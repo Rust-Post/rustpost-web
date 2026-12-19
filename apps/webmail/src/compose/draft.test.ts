@@ -456,6 +456,51 @@ describe("DraftController", () => {
           expect(controller.getState().attachments[0]!.status, `Encrypt ${encryptFirst ? "before" : "after"}`).toBe("ready");
         }
       });
+
+      it("refuses a part the server found too large, whether Encrypt came before or after the 413 (review of #32)", async () => {
+        for (const encryptFirst of [true, false]) {
+          const { controller, calls } = encrypted(false);
+          controller.addFiles([file("huge")]);
+          if (encryptFirst) controller.setSecurity({ encrypt: true });
+          calls[0]!.answer.reject(new ProblemError(413, {}, null));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!encryptFirst) controller.setSecurity({ encrypt: true });
+          // Encrypted, the message only grows: it would be refused all the same.
+          expect(controller.getState().attachments[0], `Encrypt ${encryptFirst ? "before" : "after"}`).toMatchObject({ status: "error", error: "tooLarge" });
+          expect(controller.getState().attachments[0]!.retry).toBeUndefined();
+        }
+      });
+
+      it("keeps refusing a part with its bytes here that the server found too large once Encrypt was off (review of #32)", async () => {
+        const { controller, calls } = encrypted(true);
+        controller.addFiles([file("huge")]);
+        controller.setSecurity({ encrypt: false });
+        calls[0]!.answer.reject(new ProblemError(413, {}, null));
+        await vi.waitFor(() => expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge" }));
+        controller.setSecurity({ encrypt: true });
+        expect(controller.getState().attachments[0]).toMatchObject({ status: "error", error: "tooLarge" });
+      });
+    });
+
+    it("keeps no bytes of a removed part, whether its upload failed before or after it was removed (review of #32)", async () => {
+      for (const failFirst of [true, false]) {
+        const { client, controller } = setup();
+        const calls = heldUploads(client);
+        const { blob } = file("gone");
+        const set = vi.spyOn(Map.prototype, "set");
+        controller.addFiles([{ blob, name: "gone", type: "application/octet-stream" }]);
+        const { key } = controller.getState().attachments[0]!;
+        if (failFirst) {
+          calls[0]!.answer.reject(new NetworkError(new Error("offline")));
+          await vi.waitFor(() => expect(controller.getState().attachments[0]!.retry).toBe(true));
+        }
+        controller.removeAttachment(key);
+        if (!failFirst) calls[0]!.answer.reject(new NetworkError(new Error("offline")));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const holding = set.mock.contexts.filter((map) => [...(map as Map<unknown, unknown>).values()].includes(blob));
+        set.mockRestore();
+        expect(holding, `failed ${failFirst ? "before" : "after"} it was removed`).toEqual([]);
+      }
     });
 
     it("keeps no bytes for a new try once the composer is gone (second review of #26)", async () => {

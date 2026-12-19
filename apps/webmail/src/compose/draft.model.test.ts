@@ -6,7 +6,7 @@
  * The person's message is kept here, apart from the controller's state, so a
  * part the controller forgets is noticed.
  */
-import { MethodError, type JmapClient } from "@rustpost/jmap-client";
+import { MethodError, ProblemError, type JmapClient } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import { inputFor } from "../crypto/compose/protectedHooks.ts";
 import { identities } from "../mock/data.ts";
@@ -75,6 +75,12 @@ class World {
   uploads: { onProgress?: (loaded: number, total: number) => void; size: number }[] = [];
   /** Requests whose answer was lost before the server acted: they can still arrive. */
   late: Flight[] = [];
+  /** Uploads larger than this are refused with a 413, as a proxy in front of the server may do below the size it announces. */
+  proxyLimit = Infinity;
+  /** The name of the part each file's bytes belong to. */
+  names = new WeakMap<Blob, string>();
+  /** The parts whose upload the composer heard refused with a 413. */
+  refusedLarge = new Set<string>();
   /** The server's record of what it sent. */
   submissions: { id: string; emailId: string }[] = [];
   drafts = new Map<string, Content>();
@@ -218,7 +224,18 @@ function fakeClient(world: World, encrypting: () => boolean) {
       if (blob.size > DEFAULT_MAX_UPLOAD) world.failures.push(`an upload of ${blob.size} bytes`);
       const upload = { onProgress: options.onProgress, size: blob.size };
       world.uploads.push(upload);
-      const answer = world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal);
+      const answer = world.request(
+        "upload",
+        () => {
+          if (blob.size > world.proxyLimit) throw new ProblemError(413, {}, null);
+          return { blobId: `B${blob.size}`, size: blob.size };
+        },
+        options.signal,
+      );
+      // A 413 the composer hears: an aborted upload answers AbortError instead, whatever the server said.
+      answer.catch((error: unknown) => {
+        if (error instanceof ProblemError && error.status === 413) world.refusedLarge.add(world.names.get(blob) ?? "?");
+      });
       // Over for the composer when it settles, answered, lost or aborted: an aborted one may still reach the server.
       const over = () => void world.uploads.splice(world.uploads.indexOf(upload), 1);
       answer.then(over, over);
@@ -307,6 +324,8 @@ async function run(seed: number, stats: Record<string, number>) {
 
   let healthy = false;
   const world = new World(content, () => !healthy && rng.chance(0.15), () => !healthy && !calm && rng.chance(0.15));
+  // In some stories that are not calm, the server takes no big file in one upload, below what it announces.
+  if (!calm && rng.chance(0.5)) world.proxyLimit = BIG - 1;
   /** The timers that are set: autosave, the time limit of each upload, the progress that is shown. */
   const timers = new Map<number, { fn: () => void; ms: number }>();
   let handles = 0;
@@ -350,7 +369,11 @@ async function run(seed: number, stats: Record<string, number>) {
       size === 1 ? 1 : size + rng.pick(waits ? [0, -30_000_000, -30_000_000, 20_000_000] : [0, -20_000_000, -30_000_000, 20_000_000]);
     const bytes = (name: string, size: number) => {
       const real = actual(size, name === "carried.png");
-      const download = world.request(`download ${name}`, () => (real === 1 ? new Blob(["x"]) : fakeBlob(real)));
+      const download = world.request(`download ${name}`, () => {
+        const blob = real === 1 ? new Blob(["x"]) : fakeBlob(real);
+        world.names.set(blob, name);
+        return blob;
+      });
       // Once its bytes are here, they say how large the part is (rule 10).
       download.then(
         (blob) => downloaded.set(name, blob.size),
@@ -400,7 +423,9 @@ async function run(seed: number, stats: Record<string, number>) {
     touched = true;
     const name = `f${list().length}-${++texts}.png`;
     const before = counted();
-    const [added] = controller.addFiles([{ blob: size === 1 ? new Blob(["x"], { type: "image/png" }) : fakeBlob(size, "image/png"), name, type: "image/png" }], inline);
+    const blob = size === 1 ? new Blob(["x"], { type: "image/png" }) : fakeBlob(size, "image/png");
+    world.names.set(blob, name);
+    const [added] = controller.addFiles([{ blob, name, type: "image/png" }], inline);
     // Rule 10: refused when it is added, exactly when it would take the parts over the limit.
     const over = size <= controller.maxUploadBytes && before + size > LIMIT;
     if (over) stats.overTotal = (stats.overTotal ?? 0) + 1;
@@ -545,6 +570,12 @@ async function run(seed: number, stats: Record<string, number>) {
       const limits = [...timers.values()].filter((timer) => timer.ms === UPLOAD_IDLE_MS).length;
       if (limits !== active) failures.push(`${active} uploads on their way and ${limits} time limits`);
       if (queued.length > 0) stats.queued = (stats.queued ?? 0) + 1;
+    }
+    // A part the server refused as too large stays refused, Encrypt on or off: encrypted, it only grows.
+    for (const part of list()) {
+      if (!world.refusedLarge.has(part.name)) continue;
+      stats.refusedLarge = (stats.refusedLarge ?? 0) + 1;
+      if (part.status !== "error" || part.error !== "tooLarge") failures.push(`${part.name} was refused as too large, and is ${part.error ?? part.status}`);
     }
     for (const part of list()) {
       if (part.queued && part.status !== "uploading") failures.push(`${part.name} waits its turn and is ${part.status}`);
@@ -727,7 +758,7 @@ describe("DraftController (model)", () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "admitted", "queued", "progress", "retried", "stalled"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge"]) expect(stats[ending], ending).toBeGreaterThan(10);
     // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
     expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(0);
   }, 120_000);

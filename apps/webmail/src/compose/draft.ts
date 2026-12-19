@@ -279,6 +279,9 @@ export function newContentId(): string {
  *    upload; for sending they are uploading. An upload that sends
  *    nothing and gets no answer for `UPLOAD_IDLE_MS` is aborted, and its part
  *    fails. A part that failed while its bytes are here can be tried again.
+ *    A part the server refused as too large (413) stays refused, whether
+ *    Encrypt was on before the answer or turned on after it: encrypted, the
+ *    message only grows. It is not tried again.
  *    How far uploads got is shown at most every `PROGRESS_MS`, and changes
  *    nothing else.
  */
@@ -422,7 +425,8 @@ export class DraftController {
       // Their upload failed, but nothing has to be uploaded any more: they come in again like waiting files,
       // if there is room (rule 10). Counted again as they were, they could take the parts over the limit.
       for (const attachment of this.#state.attachments) {
-        if (attachment.status !== "error") continue;
+        // One the server found too large would only be larger encrypted (rule 11).
+        if (attachment.status !== "error" || attachment.error === "tooLarge") continue;
         const bytes = attachment.local ?? this.#retryBytes.get(attachment.key);
         if (bytes) this.#wait(attachment.key, bytes);
       }
@@ -1310,12 +1314,13 @@ export class DraftController {
   /**
    * An upload that did not get through, by its time limit or by an error. In
    * one place, whatever ended it: with Encrypt on meanwhile, the bytes kept
-   * here are enough; else the part fails (rules 10, 11).
+   * here are enough, unless the server found them too large; else the part
+   * fails (rules 10, 11).
    */
   #unsent(key: string, blob: Blob, error: "tooLarge" | "failed") {
     // The composer is gone: nothing is kept for it.
     if (this.#disposed) return;
-    if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size });
+    if (error === "failed" && this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size });
     else this.#failed(key, error, blob);
   }
 
