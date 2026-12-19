@@ -1289,6 +1289,18 @@ describe("blocked attachments", () => {
       }
     });
 
+    it("leaves focus on the page after a click on page space when the conflict opens, and says it (review 15)", async () => {
+      const { section, answer, user } = await conflictPending();
+      expect(saveOf(section)).toHaveFocus();
+      // A click on page space that takes no focus: the page's heading.
+      await user.click(within(document.querySelector<HTMLElement>("main")!).getByRole("heading", { level: 1 }));
+      expect(document.activeElement).toBe(document.body);
+      answer();
+      await section.findByText("Another administrator changed these settings");
+      expect(document.activeElement).toBe(document.body);
+      expect(section.getByText("Not saved: another administrator changed these settings.").closest("[role=alert]")).not.toBeNull();
+    });
+
     it("spins only while a request is on its way, with a name", async () => {
       const { section, answer } = await conflictPending();
       // Checking what the 409 means: a read is on its way.

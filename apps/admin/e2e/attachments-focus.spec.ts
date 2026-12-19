@@ -69,6 +69,46 @@ test("a click on blank page space leaves focus there when a read then removes th
   expect(await focused(page)).toBe("page");
 });
 
+test("a click on page space keeps focus there when a conflict opens, and the conflict is said (rule 5)", async ({ page }) => {
+  const card = await openCard(page);
+  // The next save gets a 409; the read after it waits for `release`, then shows another administrator's save.
+  await page.evaluate(() => {
+    const original = globalThis.fetch;
+    let saved = false;
+    let release: (() => void) | null = null;
+    (globalThis as unknown as { release: () => void }).release = () => release?.();
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (!url.endsWith("/domains/acme.example/attachments")) return original(input, init);
+      if (init?.method === "PUT") {
+        saved = true;
+        return new Response(JSON.stringify({ type: "about:blank", title: "Changed", status: 409, code: "attachments.changed" }), {
+          status: 409,
+          headers: { "Content-Type": "application/problem+json" },
+        });
+      }
+      if (!saved) return original(input, init);
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const answer = await original(input, init);
+      const policy = (await answer.json()) as { enabled: boolean; revision: number; saveId: string | null };
+      const theirs = { ...policy, enabled: false, revision: policy.revision + 1, saveId: "other-1" };
+      return new Response(JSON.stringify(theirs), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+  });
+  await card.getByLabel("Block password-protected archives (ZIP, RAR, 7z)").click();
+  await card.getByRole("button", { name: "Save blocked types" }).click();
+  await expect(card.getByText("Checking what is saved…")).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+  expect(await focused(page)).toBe("page");
+  await page.evaluate(() => (globalThis as unknown as { release: () => void }).release());
+  await expect(card.getByText("Another administrator changed these settings", { exact: true })).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(await focused(page)).toBe("page");
+  await expect(card.getByRole("alert").filter({ hasText: "Not saved: another administrator changed these settings." })).toBeVisible();
+});
+
 test("Enter on a remove button moves focus to the next one (rule 1)", async ({ page }) => {
   const card = await openCard(page);
   await card.getByRole("button", { name: "Remove .lnk" }).focus();

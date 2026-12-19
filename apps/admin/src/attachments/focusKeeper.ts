@@ -46,9 +46,11 @@ export type FocusTarget = { kind: "save" } | { kind: "remove"; index: number };
  *    (`focusLoss`): a control still on the page that lost focus to nothing in the card was left; one no
  *    longer on the page was removed. Pointer events tell nothing (a press may move no focus, and its
  *    end may never come). Focus that something else took meanwhile is left alone too.
- * 5. An element that appears and asks for focus (`claim`, a conflict) gets it only when focus is in the
- *    card or fell to the page: never from a control outside the card. `claim` says whether it did, so
- *    that what appeared can be announced another way.
+ * 5. An element that appears and asks for focus (`claim`, a conflict) gets it when focus is in the card,
+ *    when it fell to the page with a control of the card that went away, or when it was never in the card
+ *    (the page just loaded: the administrator chose nothing else). It never takes focus the administrator
+ *    moved out of the card (rule 4): from a control outside, or from the page after a click or tap on page
+ *    space. `claim` says whether it took focus, so that what appeared can be announced another way.
  *
  * It runs after every render of the component that uses it, which renders on every change of the
  * state `current` reads. `cardRef` is the box the keeper watches, `saveRef` the Save button; remove
@@ -61,27 +63,33 @@ export function useFocusKeeper<S>(current: () => S) {
   const last = useRef<Element | null>(null);
   /** The target the action of the render to come asked for (rule 3). */
   const intent = useRef<FocusTarget | null>(null);
+  /** The administrator moved focus out of the card, and it has not come back (rules 4 and 5). */
+  const left = useRef(false);
   /**
    * Decides a loss of focus (rule 4): forgets the card's control when the administrator left. Run once the
    * change has settled; a restore before then finds the control still there, or gone, which is a removal.
    */
-  const settle = useCallback((left: Element, related: Node | null) => {
+  const settle = useCallback((control: Element, related: Node | null) => {
     const card = cardRef.current;
-    if (card && focusLoss(left, card, related, document.activeElement, document.body) === "left") last.current = null;
+    if (card && focusLoss(control, card, related, document.activeElement, document.body) === "left") {
+      last.current = null;
+      left.current = true;
+    }
   }, []);
   useEffect(() => {
     const card = cardRef.current;
     if (!card) return;
     const onIn = (event: FocusEvent) => {
       last.current = event.target as Element;
+      left.current = false;
     };
     const onOut = (event: FocusEvent) => {
-      const left = event.target as Element;
+      const control = event.target as Element;
       const related = event.relatedTarget as Node | null;
       // A control outside the card is known at once; to nothing, only once the change has settled (a removal
       // may say focus left before its control is gone). Once unmounted, the card is gone: nothing is decided.
-      if (related) settle(left, related);
-      else queueMicrotask(() => settle(left, related));
+      if (related) settle(control, related);
+      else queueMicrotask(() => settle(control, related));
     };
     card.addEventListener("focusin", onIn);
     card.addEventListener("focusout", onOut);
@@ -117,7 +125,8 @@ export function useFocusKeeper<S>(current: () => S) {
   const claim = useCallback((element: HTMLElement | null): boolean => {
     const active = document.activeElement;
     const card = cardRef.current;
-    const free = active === null || active === document.body || !active.isConnected || Boolean(card?.contains(active));
+    const onPage = active === null || active === document.body || !active.isConnected;
+    const free = Boolean(card?.contains(active)) || (onPage && !left.current);
     if (!element || !free) return false;
     element.focus();
     return true;
