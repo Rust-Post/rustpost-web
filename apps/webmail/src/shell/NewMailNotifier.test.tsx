@@ -10,6 +10,7 @@ import { FakeAudioContext } from "../test/fakeAudio.ts";
 import { installFakeLocks } from "../test/fakeLocks.ts";
 import { resetChime } from "./chime.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
+import { apps, header } from "../test/shell.ts";
 
 /** The browser's Notification, as far as the app uses it. */
 class FakeNotification {
@@ -66,7 +67,7 @@ async function openNotificationSettings() {
   const user = userEvent.setup();
   const view = renderApp({ signedIn: true });
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(header().getByRole("button", { name: "Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   await user.click(await within(dialog).findByRole("button", { name: "Layout" }));
   const section = await within(dialog).findByRole("region", { name: "Notifications" });
@@ -189,7 +190,7 @@ describe("new mail notifier", () => {
 
   it("shows new mail in the Inbox, and a click opens it in Mail", async () => {
     const { user, server, focus } = await watching();
-    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    await user.click(apps().getByRole("button", { name: "Calendar" }));
     const email = await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
     const [notification] = FakeNotification.shown;
@@ -215,7 +216,7 @@ describe("new mail notifier", () => {
     const { user, server } = await watching();
     await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    await user.click(header().getByRole("button", { name: /^Account:/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await screen.findByLabelText("Username");
     expect(FakeNotification.shown[0]!.close).toHaveBeenCalled();
@@ -234,7 +235,7 @@ describe("new mail notifier", () => {
 
   it("shows one notification that counts them for more than three, and its click opens the Inbox", async () => {
     const { user, server } = await watching();
-    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    await user.click(apps().getByRole("button", { name: "Calendar" }));
     await deliver(server, 4);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
     expect(FakeNotification.shown[0]!.title).toBe("4 new messages");
@@ -247,7 +248,7 @@ describe("new mail notifier", () => {
 
   it("closes the settings to show the message a click opens", async () => {
     const { user, server } = await watching();
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     await screen.findByRole("dialog", { name: "Settings" });
     const email = await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
@@ -301,7 +302,7 @@ describe("new mail notifier", () => {
     const { user, server } = await watching();
     const email = await deliver(server);
     await waitFor(() => expect(FakeNotification.shown).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     await screen.findByRole("dialog", { name: "Settings" });
     act(() => FakeNotification.shown[0]!.onclick!(new Event("click")));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument());
@@ -401,7 +402,7 @@ describe("new mail notifier", () => {
 
   it("opens the message once the settings have closed, after the user discards unsaved changes", async () => {
     const { user, server } = await watching();
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(await within(dialog).findByRole("button", { name: "Out of office" }));
     await user.click(await within(dialog).findByRole("switch", { name: "Send automatic replies" }));
@@ -485,8 +486,8 @@ describe("new mail notifier", () => {
 
   it("opens the message only after the settings close, also when Mail was not open", async () => {
     const { user, server, fetchMock } = await watching();
-    await user.click(screen.getByRole("button", { name: "Calendar" }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(apps().getByRole("button", { name: "Calendar" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(await within(dialog).findByRole("button", { name: "Out of office" }));
     await user.click(await within(dialog).findByRole("switch", { name: "Send automatic replies" }));

@@ -5,6 +5,7 @@ import { addGroupMembers, recipient } from "../compose/addresses.ts";
 import { ACCOUNT_ID } from "../mock/data.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 import { undoWindow } from "./PeopleModule.tsx";
+import { apps } from "../test/shell.ts";
 
 beforeEach(() => {
   undoWindow.ms = 50;
@@ -24,7 +25,7 @@ function setup() {
 const sets = (server: ReturnType<typeof setup>["server"], name: string) => jmapCalls(server).filter(([method]) => method === name).map(([, args]) => args);
 
 async function openPeople(user: User) {
-  await user.click(await screen.findByRole("button", { name: "People" }));
+  await user.click(await waitFor(() => apps().getByRole("button", { name: "People" })));
   await screen.findByRole("option", { name: /^Ana García, RustPost/ });
 }
 
@@ -63,6 +64,45 @@ describe("People", () => {
     await user.keyboard(" ");
     expect(await within(tree).findByRole("treeitem", { name: "All contacts, 14 contacts" })).toBeInTheDocument();
     expect(contacts).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("takes several labels with Enter, commas, a paste, or by leaving the field as Android's Next key does, and loses none on Save", async () => {
+    const { user, server } = setup();
+    await openPeople(user);
+    await user.click(screen.getByRole("button", { name: "New contact" }));
+    const editor = await screen.findByRole("dialog", { name: "New contact" });
+    await user.type(within(editor).getByLabelText("First name"), "Zoe");
+    const labels = within(editor).getByRole("combobox", { name: "Labels" });
+    // Phone keyboards show an Enter key here, not Next.
+    expect(labels).toHaveAttribute("enterkeyhint", "enter");
+    const chips = () => within(editor).getAllByRole("button").map((chip) => chip.textContent).filter((text) => ["Family", "Work", "Friends", "Clients", "Gym", "Club", "Team"].includes(text ?? ""));
+    await user.type(labels, "Family{Enter}");
+    await user.type(labels, "Work, Friends;");
+    expect(chips()).toEqual(["Family", "Work", "Friends"]);
+    await user.click(labels);
+    await user.paste("Clients, Gym");
+    // The last one is still being typed.
+    expect(chips()).toEqual(["Family", "Work", "Friends", "Clients"]);
+    expect(labels).toHaveValue("Gym");
+    // Next on Android only moves the focus.
+    await user.tab();
+    expect(chips()).toEqual(["Family", "Work", "Friends", "Clients", "Gym"]);
+    expect(labels).toHaveValue("");
+    // Typed and saved straight away, with Enter in another field.
+    await user.type(labels, "Club");
+    await user.type(within(editor).getByLabelText("First name"), "{Enter}");
+    await screen.findByRole("article", { name: "Zoe" });
+    expect(sets(server, "ContactCard/set").at(-1)!.create).toMatchObject({ c1: { keywords: { Family: true, Work: true, Friends: true, Clients: true, Gym: true, Club: true } } });
+
+    // Adding one to a contact that has some.
+    await user.click(within(screen.getByRole("article", { name: "Zoe" })).getByRole("button", { name: "Edit" }));
+    const edit = await screen.findByRole("dialog", { name: "Edit contact" });
+    await user.type(within(edit).getByRole("combobox", { name: "Labels" }), "Team");
+    await user.click(within(edit).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit contact" })).not.toBeInTheDocument());
+    const update = sets(server, "ContactCard/set").at(-1)!.update as Record<string, Record<string, unknown>>;
+    const patch = Object.values(update)[0]!;
+    expect(Object.keys((patch.keywords ?? {}) as object).sort()).toEqual(["Clients", "Club", "Family", "Friends", "Gym", "Team", "Work"]);
   });
 
   it("creates, edits and deletes a contact with the requests of section 5.5", async () => {
@@ -181,7 +221,7 @@ describe("People", () => {
     const bo = await openContact(user, "bo lind", /^Bo Lind/);
     await user.click(within(bo).getByRole("button", { name: "New message" }));
     expect(await screen.findByLabelText("Bo Lind <bo.lind@example.net>")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mail" })).toHaveAttribute("aria-current", "page");
+    expect(apps().getByRole("button", { name: "Mail" })).toHaveAttribute("aria-current", "page");
   });
 
   it("adds a directory entry to my contacts as a new card", async () => {

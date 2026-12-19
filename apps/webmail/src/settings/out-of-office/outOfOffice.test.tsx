@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockServerOptions } from "../../mock/server.ts";
 import { jmapCalls, renderApp } from "../../test/renderApp.tsx";
+import { header } from "../../test/shell.ts";
 
 // Monday 30 November 2026, 10:00 in Madrid.
 const NOW = Date.parse("2026-11-30T09:00:00Z");
@@ -23,7 +24,7 @@ async function openPage(sieve: MockServerOptions["sieve"] = {}, setup?: (server:
   const view = renderApp({ signedIn: true, server: { sieve, now: () => Date.now() } });
   setup?.(view.server);
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(header().getByRole("button", { name: "Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   await user.click(await within(dialog).findByRole("button", { name: "Out of office" }));
   await within(dialog).findByRole("switch", { name: "Send automatic replies" });
@@ -94,7 +95,7 @@ describe("out of office", () => {
     // en-US in jsdom: "January 4"; en-GB writes "4 January".
     expect(within(bar).getByText(/^Automatic replies are on until (4 January|January 4)$/)).toBeInTheDocument();
     // The account menu says the same.
-    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    await user.click(header().getByRole("button", { name: /^Account:/ }));
     expect(await screen.findByRole("menuitem", { name: /Automatic replies On until (4 Jan|Jan 4)/ })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await user.click(within(bar).getByRole("button", { name: "Turn off" }));
@@ -107,7 +108,7 @@ describe("out of office", () => {
     const { server } = renderApp({ signedIn: true, server: { now: () => Date.now() } });
     server.sieve.setVacation({ isEnabled: true, fromDate: "2026-12-20T00:00:00Z", toDate: null });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    await user.click(header().getByRole("button", { name: /^Account:/ }));
     expect(await screen.findByRole("menuitem", { name: /Automatic replies On from (20 Dec|Dec 20)/ })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Automatic replies" })).toBeNull();
   });

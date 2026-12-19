@@ -9,6 +9,7 @@ import { ACCOUNT_ID } from "../mock/data.ts";
 import { loadJmapSession } from "../settings/session.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import { loginErrorMessage, requestErrorMessage } from "./problems.ts";
+import { apps, header } from "../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,7 +34,7 @@ describe("sign-out", () => {
       return real(input, init);
     });
 
-    await user.click(screen.getByRole("button", { name: "Account: Demo User" }));
+    await user.click(header().getByRole("button", { name: "Account: Demo User" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     // The cookie still works and the mailbox is still there: anything it asks for now is this account's.
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/auth/logout"))).toBe(true));
@@ -45,7 +46,7 @@ describe("sign-out", () => {
     await screen.findByLabelText("Username");
     elsewhere = true;
     await signIn(user, "demo@rustpost.test", "demo");
-    await screen.findByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` });
+    await waitFor(() => header().getByRole("button", { name: `Account: ${OTHER_ACCOUNT.displayName}` }));
     // The session the client works with (upload and download addresses, capabilities) is the new account's.
     await expect(jmap.accountId()).resolves.toBe(OTHER_ACCOUNT.accountId);
   });
@@ -94,8 +95,8 @@ describe("login", () => {
     renderApp();
     await signIn(user, "demo@rustpost.test", "demo");
     await screen.findByRole("tree", { name: "Folders" });
-    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin/");
-    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    expect(apps().getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin/");
+    await user.click(header().getByRole("button", { name: /^Account:/ }));
     expect(await screen.findByRole("menuitem", { name: "Admin console" })).toHaveAttribute("href", "/admin/");
   });
 
