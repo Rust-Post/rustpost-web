@@ -11,11 +11,18 @@ import { describe, expect, it } from "vitest";
 import { inputFor } from "../crypto/compose/protectedHooks.ts";
 import { identities } from "../mock/data.ts";
 import { recipient } from "./addresses.ts";
-import { DraftController, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
+import { DEFAULT_MAX_UPLOAD, DraftController, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
 import { inlineCids, prepareEmailHtml } from "./html.ts";
 
 const SEEDS = 300;
 const STEPS = 40;
+/** What the parts of one message may add up to (rule 10), and the size of a big file. */
+const LIMIT = 70_000_000;
+const BIG = 30_000_000;
+/** A file that says it has `size` bytes, without them. */
+const fakeBlob = (size: number, type = "application/octet-stream") => Object.defineProperty(new Blob(["x"], { type }), "size", { value: size });
+/** What the blobs of a create add up to: the fake server names a blob after its size. */
+const sizeOf = (create: Create) => create.attachments.reduce((sum, part) => sum + Number(part.blobId.slice(1)), 0);
 
 function random(seed: number) {
   let a = seed;
@@ -176,14 +183,20 @@ class World {
   }
 }
 
-type Create = { bodyValues: { html: { value: string } }; attachments: { name: string; disposition: string; cid?: string }[] };
+type Create = { bodyValues: { html: { value: string } }; attachments: { blobId: string; name: string; disposition: string; cid?: string }[] };
 const stored = (create: Create) => contentOf(create.bodyValues.html.value, create.attachments.map((part) => ({ ...part, inline: part.disposition === "inline" })));
 
 function fakeClient(world: World, encrypting: () => boolean) {
   const emailSet = (args: { create?: { d1: Create }; destroy?: string[] }) => {
     const content = args.create ? stored(args.create.d1) : null;
+    // As the real server: the parts of one message have a limit (rule 10).
+    const tooLarge = args.create ? sizeOf(args.create.d1) > LIMIT : false;
     const shown = world.expected();
     return () => {
+      if (tooLarge) {
+        world.failures.push(`the server was asked to store ${sizeOf(args.create!.d1)} bytes of parts`);
+        return { destroyed: world.destroy(args.destroy ?? []), notCreated: { d1: { type: "tooLarge" } } };
+      }
       const created = content && !world.refuses() ? { d1: { id: world.store(content) } } : undefined;
       if (created) world.shown.set(created.d1.id, shown);
       // As the real server: a refused create does not keep it from destroying.
@@ -195,7 +208,12 @@ function fakeClient(world: World, encrypting: () => boolean) {
     if (encrypting()) world.failures.push(`${what} of an encrypted message in the clear`);
   };
   return {
-    upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => (inTheClear("upload"), world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal)),
+    upload: (blob: Blob, _type: string, options: { signal?: AbortSignal }) => {
+      inTheClear("upload");
+      // Rule 10: a part larger than one upload is refused before it is uploaded.
+      if (blob.size > DEFAULT_MAX_UPLOAD) world.failures.push(`an upload of ${blob.size} bytes`);
+      return world.request("upload", () => ({ blobId: `B${blob.size}`, size: blob.size }), options.signal);
+    },
     call: (name: string, args: Parameters<typeof emailSet>[0] & { ids: string[] | null; ifInState?: string }) => {
       if (name === "Email/get") return world.request("find", () => ({ state: world.mailState, list: args.ids!.filter((id) => world.drafts.has(id)).map((id) => ({ id, mailboxIds: { Mdrafts: true } })) }));
       if (name === "EmailSubmission/get") return world.request("look", () => ({ state: world.state, list: args.ids ? [] : [...world.submissions] }));
@@ -281,12 +299,16 @@ async function run(seed: number, stats: Record<string, number>) {
   const world = new World(content, () => !healthy && rng.chance(0.15), () => !healthy && !calm && rng.chance(0.15));
   let timer: (() => void) | null = null;
   const reopened = rng.chance(0.4);
-  const forwarded = !reopened && rng.chance(0.3);
+  const forwarded = !reopened && rng.chance(0.5);
   if (reopened || forwarded) {
     text = "text 0";
     files = ["carried.pdf"];
     images = [{ cid: "carried@rustpost", src: "blob:x/carried" }];
   }
+  /** What forwarded parts said they were: one can turn out larger, or smaller, when its bytes arrive. */
+  const announced = new Map<string, number>();
+  /** The size of the bytes of the forwarded parts that arrived. */
+  const downloaded = new Map<string, number>();
   const original = reopened ? world.store(content()) : null;
   // A message that was sent can be put back into Drafts; others were sent too.
   world.submitted("D99");
@@ -297,6 +319,7 @@ async function run(seed: number, stats: Record<string, number>) {
       accountId: "A1",
       mailbox: (role) => `M${role}`,
       identities: () => identities(),
+      maxAttachmentsBytes: LIMIT,
       protected: fakeProtected(world),
       timers: {
         setTimeout: (fn) => ((timer = fn), 1),
@@ -306,11 +329,29 @@ async function run(seed: number, stats: Record<string, number>) {
     { to: [recipient({ name: null, email: "ana@example.org" })], html: htmlNow(), draftId: original, encrypt: rng.chance(0.2) },
   );
   if (reopened || forwarded) {
-    const bytes = (name: string) => world.request(`download ${name}`, () => new Blob(["x"]));
+    // A forwarded message can carry more than one message may hold; a reopened draft cannot.
+    const sizes = forwarded && !calm && rng.chance(0.7) ? [45_000_000, 45_000_000] : [1, 1];
+    // The size a part says is not always the size of its bytes.
+    // The second one, which waits for room, more often turns out smaller: then it fits after all.
+    const actual = (size: number, waits = false) =>
+      size === 1 ? 1 : size + rng.pick(waits ? [0, -30_000_000, -30_000_000, 20_000_000] : [0, -20_000_000, -30_000_000, 20_000_000]);
+    const bytes = (name: string, size: number) => {
+      const real = actual(size, name === "carried.png");
+      const download = world.request(`download ${name}`, () => (real === 1 ? new Blob(["x"]) : fakeBlob(real)));
+      // Once its bytes are here, they say how large the part is (rule 10).
+      download.then(
+        (blob) => downloaded.set(name, blob.size),
+        () => {},
+      );
+      return download;
+    };
+    announced.set("carried.pdf", sizes[0]!).set("carried.png", sizes[1]!);
     controller.addPending([
-      { name: "carried.pdf", type: "application/pdf", size: 1, bytes: bytes("carried.pdf") },
-      { name: "carried.png", type: "image/png", size: 1, inline: true, cid: "carried@rustpost", previewUrl: "blob:x/carried", bytes: bytes("carried.png") },
+      { name: "carried.pdf", type: "application/pdf", size: sizes[0]!, bytes: bytes("carried.pdf", sizes[0]!) },
+      { name: "carried.png", type: "image/png", size: sizes[1]!, inline: true, cid: "carried@rustpost", previewUrl: "blob:x/carried", bytes: bytes("carried.png", sizes[1]!) },
     ]);
+    const refused = controller.getState().attachments.filter((attachment) => attachment.error === "overTotal").length;
+    if (refused !== (sizes[0] === 1 ? 0 : 1)) throw new Error(`seed ${seed}: ${refused} carried parts refused, of sizes ${sizes.join(", ")}`);
   }
 
   let touched = false;
@@ -324,6 +365,18 @@ async function run(seed: number, stats: Record<string, number>) {
   /** Where a version is: in Drafts, or in Sent when the answer to sending it was lost. */
   const versionOf = (id: string | null) => world.drafts.get(id ?? "") ?? world.sent.find((message) => message.id === id)?.content;
   const list = () => controller.getState().attachments;
+  /** The parts that came in at some point, and the ones that waited, as of the last check. */
+  const cameIn = new Set<string>();
+  let waiting = new Set<string>();
+  /** The parts may be over the limit: the person brought an image back. */
+  let overAllowed = false;
+  /** Whether a part goes out with the message as the person sees it: a file, or an image in the body. */
+  const goesOut = (part: DraftAttachment) => !part.inline || images.some(({ cid }) => cid === part.cid);
+  /** Rule 10, worked out here: what came in and goes out. */
+  const counted = () =>
+    list()
+      .filter((part) => part.status !== "error" && goesOut(part))
+      .reduce((sum, part) => sum + part.size, 0);
 
   const type = () => {
     text = `text ${++texts}`;
@@ -333,7 +386,13 @@ async function run(seed: number, stats: Record<string, number>) {
   const add = (inline: boolean, size = 1) => {
     touched = true;
     const name = `f${list().length}-${++texts}.png`;
-    const [added] = controller.addFiles([{ blob: size === 1 ? new Blob(["x"], { type: "image/png" }) : ({ size, type: "image/png" } as Blob), name, type: "image/png" }], inline);
+    const before = counted();
+    const [added] = controller.addFiles([{ blob: size === 1 ? new Blob(["x"], { type: "image/png" }) : fakeBlob(size, "image/png"), name, type: "image/png" }], inline);
+    // Rule 10: refused when it is added, exactly when it would take the parts over the limit.
+    const over = size <= controller.maxUploadBytes && before + size > LIMIT;
+    if (over) stats.overTotal = (stats.overTotal ?? 0) + 1;
+    // Once discarded, the controller hears no more of the body: there is nothing to decide against.
+    if (!discarded && (added!.error === "overTotal") !== over) failures.push(`${name} of ${size} bytes after ${before}: ${added!.error ?? added!.status}, over the limit: ${over}`);
     if (added!.inline) {
       // The composer puts it into the body, which reports the new HTML.
       images.push({ cid: added!.cid!, src: `blob:x/${added!.key}` });
@@ -352,6 +411,7 @@ async function run(seed: number, stats: Record<string, number>) {
     const [back] = deleted.filter(({ cid }) => list().some((attachment) => attachment.cid === cid));
     if (!back) return;
     touched = true;
+    overAllowed = true;
     deleted = deleted.filter((image) => image !== back);
     images.push(back);
     world.bringBack(back.cid);
@@ -404,6 +464,7 @@ async function run(seed: number, stats: Record<string, number>) {
     void controller.send().then((outcome) => {
       if (outcome.ok) gone = true;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
+      if ("problem" in outcome && outcome.problem === "tooLarge") stats.refusedTooLarge = (stats.refusedTooLarge ?? 0) + 1;
       const went = outcome.ok ? world.sent.findLast(({ id }) => id === outcome.emailId) : undefined;
       if (outcome.ok && !discarded && !same(went!.content, content())) failures.push(`the composer closes with ${JSON.stringify(content())}, sent ${JSON.stringify(went!.content)}`);
       // Sent now, as it was shown, or without knowing it before, and not changed since.
@@ -425,6 +486,40 @@ async function run(seed: number, stats: Record<string, number>) {
     for (const { content: went, expected } of world.sent) {
       if (!same(went, expected)) failures.push(`sent ${JSON.stringify(went)}, shown ${JSON.stringify(expected)}`);
     }
+    // Rule 10: what is over the limit is not sent or closed, and says why.
+    // Rule 10. A part that came in stays in; one that waited and comes in is counted.
+    for (const part of list()) {
+      if (part.error === "overTotal" && part.status !== "error") failures.push(`${part.name} waits for room and is ${part.status}`);
+      if (part.error === "overTotal" && cameIn.has(part.key)) failures.push(`${part.name} came in, and waits again`);
+      if (part.error !== "overTotal" && waiting.has(part.key)) stats.admitted = (stats.admitted ?? 0) + 1;
+      if (part.error !== "overTotal" && waiting.has(part.key) && (downloaded.get(part.name) ?? Infinity) < announced.get(part.name)!) stats.shrunkIn = (stats.shrunkIn ?? 0) + 1;
+      if (part.status !== "error") cameIn.add(part.key);
+    }
+    waiting = new Set(list().filter((part) => part.error === "overTotal").map((part) => part.key));
+    // Whatever goes out and fits came in, in order: nothing waits that there is room for. Once the composer
+    // is over (closed, sent, discarded), it decides nothing more.
+    let held = counted();
+    for (const part of closed || gone || discarded ? [] : list()) {
+      // A part whose bytes are here is as large as they are, whatever it said.
+      const size = downloaded.get(part.name) ?? part.size;
+      if (part.error !== "overTotal" || !goesOut(part) || held + size > LIMIT) continue;
+      failures.push(`${part.name} waits, although its ${size} bytes fit after ${held}`);
+      held += size;
+    }
+    // The total the composer shows is the one worked out here.
+    // Once it is over (discarded, sent), the controller's state stays as it was.
+    if (!discarded && !gone && controller.getState().attachedBytes !== counted()) failures.push(`the composer shows ${controller.getState().attachedBytes} bytes of parts, they add up to ${counted()}`);
+    // Nothing comes in that there is no room for. Only bringing an image back, or a part larger than it said
+    // (by as much as it grew), can take the parts over.
+    const grown = list()
+      .filter((part) => part.status !== "error" && goesOut(part) && part.size > (announced.get(part.name) ?? part.size))
+      .reduce((sum, part) => sum + part.size - announced.get(part.name)!, 0);
+    if (counted() <= LIMIT) overAllowed = false;
+    else if (!overAllowed && counted() - grown > LIMIT) failures.push(`the parts add up to ${counted()} bytes`);
+    // A part that waits and goes out holds the message back.
+    if (list().some((part) => part.error === "overTotal" && goesOut(part)) && controller.unfinished() === null) failures.push("a part waits and nothing holds the message back");
+    if (counted() > LIMIT) stats.heldBack = (stats.heldBack ?? 0) + 1;
+    if (counted() > LIMIT && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
     failures.push(...world.failures);
     if (failures.length > 0) throw new Error(`seed ${seed}: ${failures[0]}\n  ${world.trace.join("\n  ")}`);
   };
@@ -469,6 +564,19 @@ async function run(seed: number, stats: Record<string, number>) {
 
   if (!calm) {
     person.push(["paste huge image", () => add(true, 60_000_000)]);
+    person.push(["attach big file", () => add(false, BIG)]);
+    person.push(["paste big image", () => add(true, BIG)]);
+    // An image taken out of the body frees its room; bringing it back can take the parts over the limit.
+    person.push([
+      "make room, then undo",
+      () => {
+        const big = images.find(({ cid }) => list().some((part) => part.cid === cid && part.size === BIG));
+        if (!big) return add(true, BIG);
+        deleteImage(big.cid);
+        add(false, BIG);
+        undo();
+      },
+    ]);
     // Undo can put an image back whose attachment is gone.
     person.push(["remove attachment, keep image", () => list().length > 0 && remove(rng.pick(list()), false)]);
   }
@@ -545,6 +653,12 @@ async function run(seed: number, stats: Record<string, number>) {
     if (late(attachment) && (!attachment.inline || images.some(({ cid }) => cid === attachment.cid))) remove(attachment, true);
   }
   for (const { cid } of [...images]) if (!list().some((attachment) => attachment.cid === cid)) deleteImage(cid);
+  // Rule 3 for rule 10: parts over the limit, and those waiting for room, are taken out until the rest fit.
+  for (let round = 0; round < 20 && list().some((part) => part.error === "overTotal" || counted() > LIMIT); round++) {
+    const part = list().find((candidate) => candidate.error === "overTotal") ?? [...list()].reverse().find((candidate) => candidate.status !== "error" && candidate.size > 1);
+    if (!part) break;
+    remove(part, true);
+  }
   close();
   for (let round = 0; round < 50 && !closed && !gone; round++) {
     for (const flight of world.flights.splice(0)) {
@@ -565,6 +679,8 @@ describe("DraftController (model)", () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "admitted"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
+    expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(0);
   }, 120_000);
 });

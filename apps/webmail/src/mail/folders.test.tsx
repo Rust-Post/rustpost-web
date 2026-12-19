@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAILBOX } from "../test/mockClient.ts";
 import { renderApp } from "../test/renderApp.tsx";
+import { folders } from "../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -18,7 +19,7 @@ describe("folders", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     await screen.findByRole("tree", { name: "Folders" });
-    await user.click(screen.getByRole("button", { name: "New folder" }));
+    await user.click(folders().getByRole("button", { name: "New folder" }));
     let dialog = await screen.findByRole("dialog", { name: "New folder" });
     await user.click(within(dialog).getByRole("button", { name: "Create" }));
     expect(within(dialog).getByText("Enter a folder name.")).toBeInTheDocument();

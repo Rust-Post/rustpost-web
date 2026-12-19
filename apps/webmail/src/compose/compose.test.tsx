@@ -2,13 +2,14 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { JmapClient } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../test/deferred.ts";
 import { MAILBOX } from "../test/mockClient.ts";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { announceIdentity } from "../shell/identityEvents.ts";
 import { AUTOSAVE_MS } from "./draft.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
+import { folders, header } from "../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,7 +18,7 @@ const editorOf = (root: HTMLElement) => (within(root).getByRole("textbox", { nam
 
 async function openNew(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "New message" }));
+  await user.click(folders().getByRole("button", { name: "New message" }));
   await waitFor(() => expect(composer()).toBeTruthy());
   return composer();
 }
@@ -431,6 +432,32 @@ describe("composer", () => {
     expect(tiles()).toEqual(["plan.pdf", "map.pdf"]);
   });
 
+  it("refuses a file over the limit of the whole message where it is listed, and keeps the list from covering the message", async () => {
+    const user = userEvent.setup();
+    renderApp({ signedIn: true });
+    const root = await openNew(user);
+    // Files that say they are large, without the bytes; their uploads answer with the size they say, as a real one would.
+    const file = (name: string, size: number) => Object.defineProperty(new File(["x"], name, { type: "application/zip" }), "size", { value: size });
+    const upload = vi.spyOn(JmapClient.prototype, "upload").mockImplementation(async (body, type) => ({ accountId: ACCOUNT_ID, blobId: `Bbig${body.size}`, type, size: body.size }));
+    onTestFinished(() => upload.mockRestore());
+    const input = within(root).getByTestId("compose-file-input");
+    fireEvent.change(input, { target: { files: [file("T31.zip", 40_000_000)] } });
+    fireEvent.change(input, { target: { files: [file("Dual colour.3mf", 37_000_000)] } });
+    const list = within(root).getByRole("list", { name: "Attachments" });
+    expect(within(list).getByRole("listitem", { name: "Dual colour.3mf, Waiting: the message would pass 48 MB" })).toBeInTheDocument();
+    // Told, not only drawn in red.
+    expect(list).toHaveAccessibleDescription("38 MB of 48 MB per message · 1 file waits for room: remove another one");
+    // Many files scroll inside the list instead of growing over the fields and the body.
+    expect(getComputedStyle(list).maxHeight).toBe("128px");
+    expect(getComputedStyle(list).overflowY).toBe("auto");
+    await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+    await user.click(within(root).getByRole("button", { name: "Send" }));
+    expect(await within(root).findByText("Some attachments or images do not fit in the 48 MB limit per message. Remove some of them.")).toBeInTheDocument();
+    // Removing the first file makes room: the one that waited comes in.
+    await user.click(within(list).getByRole("button", { name: "Remove T31.zip" }));
+    await waitFor(() => expect(within(list).getByRole("listitem", { name: /^Dual colour\.3mf, / })).not.toHaveAccessibleName(/Waiting/));
+  });
+
   it("sends once when Ctrl+Enter is pressed twice", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
@@ -782,7 +809,7 @@ describe("composer", () => {
       });
       const all = () => [...document.querySelectorAll<HTMLElement>("[data-composer]")];
       for (const count of [2, 3, 4]) {
-        await user.click(screen.getByRole("button", { name: "New message" }));
+        await user.click(folders().getByRole("button", { name: "New message" }));
         await waitFor(() => expect(all()).toHaveLength(count));
       }
       const one = all().find((candidate) => candidate.querySelector("h2")!.textContent === "One")!;
@@ -816,7 +843,7 @@ describe("composer", () => {
       await user.type(within(root).getByRole("textbox", { name: "Subject" }), "Plan");
       expect(leaving()).toBe(true);
       const signOut = async () => {
-        await user.click(screen.getByRole("button", { name: /^Account:/ }));
+        await user.click(header().getByRole("button", { name: /^Account:/ }));
         await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
       };
       await signOut();
@@ -843,7 +870,7 @@ describe("composer", () => {
       const user = userEvent.setup();
       renderApp({ signedIn: true });
       await openNew(user);
-      await user.click(screen.getByRole("button", { name: /^Account:/ }));
+      await user.click(header().getByRole("button", { name: /^Account:/ }));
       await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
       expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
     });
@@ -853,7 +880,7 @@ describe("composer", () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true, locale: "es" });
     await screen.findByRole("listbox", { name: /Mensajes en Bandeja de entrada/ });
-    await user.click(screen.getByRole("button", { name: "Nuevo mensaje" }));
+    await user.click(folders({ name: "Carpetas" }).getByRole("button", { name: "Nuevo mensaje" }));
     await waitFor(() => expect(composer()).toBeTruthy());
     const root = composer();
     expect(within(root).getByRole("combobox", { name: "Para" })).toBeInTheDocument();

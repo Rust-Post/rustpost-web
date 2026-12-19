@@ -20,6 +20,7 @@ import type { Identity } from "@rustpost/jmap-client";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
+import { fileSize } from "../mail/format.ts";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
 import { draftErrorMessage, sendErrorText, sendRequestErrorMessage } from "../mail/errors.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
@@ -54,6 +55,9 @@ export interface ComposerProps {
   /** Replying to or forwarding an encrypted message (Encrypt starts on, crypto.md 7.2). */
   repliesToEncrypted?: boolean;
 }
+
+/** What the body keeps, toolbar included, however many files are listed under it. */
+const EDITOR_MIN_HEIGHT = 112;
 
 /** One message being written: header fields, the editor, attachments and send. */
 export function Composer({ titleId, controller, initialHtml, identities, book, mode, minimized, focus, onToggleMinimized, onToggleMaximized, onClosed, onSent, repliesToEncrypted = false }: ComposerProps) {
@@ -93,6 +97,10 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return t`Wait until the attachments finish uploading.`;
       case "attachmentFailed":
         return t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
+      case "tooLarge": {
+        const limit = fileSize(controller.maxAttachmentsBytes, intlLocale(locale));
+        return t`Some attachments or images do not fit in the ${limit} limit per message. Remove some of them.`;
+      }
       case "alreadySent":
         return t`This message was already sent, without your last changes. To send it again with them, press Send.`;
       case "noIdentity":
@@ -114,7 +122,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     security.handleProblem(state.notice.crypto);
   });
   // What an upload caused is over when the upload is.
-  const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" ? controller.unfinished() !== problem.kind : false;
+  const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" || problem?.kind === "tooLarge" ? controller.unfinished() !== problem.kind : false;
   useEffect(() => {
     // For good: the next upload does not bring it back.
     if (overtaken) controller.setNotice(null);
@@ -326,6 +334,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
       {header}
       {!minimized && (
         <>
+          {/* Between the title and Send, which stay in view: too short for the fields, the body and the files (a phone on its side), this part scrolls, and nothing is drawn over anything. */}
+          <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}>
           {identities.length > 1 && (
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, minHeight: 44, borderBottom: 1, borderColor: "divider" }}>
               <Typography variant="body2" color="text.secondary" sx={{ minWidth: 40 }} id={`${titleId}-from`}>
@@ -370,7 +380,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
               sx={{ fontSize: 14, fontWeight: 600 }}
             />
           </Box>
-          <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          {/* The body keeps its toolbar and a few lines; the list of files gives way first. */}
+          <Box sx={{ flex: 1, minHeight: EDITOR_MIN_HEIGHT, display: "flex", flexDirection: "column" }}>
             <RichEditor
               initialHtml={initialHtml}
               label={t`Message body`}
@@ -391,13 +402,21 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
               onFiles={addFiles}
             />
           </Box>
-          <AttachmentList attachments={state.attachments} maxBytes={controller.maxUploadBytes} onRemove={removeAttachment} />
+          <AttachmentList
+            attachments={state.attachments}
+            maxBytes={controller.maxUploadBytes}
+            totalBytes={state.attachedBytes}
+            waiting={state.waiting}
+            maxTotalBytes={controller.maxAttachmentsBytes}
+            onRemove={removeAttachment}
+          />
           {security.notes}
           {problem && !overtaken && (
             <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1, "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" } }}>
               {problem.text}
             </Alert>
           )}
+          </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.25, borderTop: 1, borderColor: "divider", flexShrink: 0 }}>
             <Button variant="contained" startIcon={<SendIcon sx={theme.direction === "rtl" ? { transform: "scaleX(-1)" } : undefined} />} disabled={busy} onClick={() => void send()}>
               {busy ? t`Sending…` : t`Send`}
@@ -421,7 +440,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
                 event.target.value = "";
               }}
             />
-            <Typography role="status" aria-live="polite" variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
+            {/* An error is read whole: it wraps instead of being cut short. */}
+            <Typography role="status" variant="caption" noWrap={state.saveStatus !== "error"} sx={{ flex: 1, minWidth: 0, color: state.saveStatus === "error" ? c.error : "text.secondary" }}>
               {savedText}
             </Typography>
             <Tooltip title={busy ? "" : t`Discard draft`}>

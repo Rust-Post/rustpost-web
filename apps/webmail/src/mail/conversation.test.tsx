@@ -6,6 +6,7 @@ import { MAILBOX, mockClient } from "../test/mockClient.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import { MailStore } from "./store.ts";
 import { threadRows } from "./threads.ts";
+import { header } from "../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -74,7 +75,7 @@ describe("conversation view", () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("button", { name: "Layout" }));
     await user.click(await within(dialog).findByRole("switch", { name: "Conversation view" }));
@@ -85,7 +86,7 @@ describe("conversation view", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
     const editor = (await within(dialog).findByRole("textbox", { name: "Signature for demo@rustpost.test" })) as HTMLElement & {
@@ -103,7 +104,7 @@ describe("conversation view", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
     const field = await within(dialog).findByRole("textbox", { name: "Name for demo@rustpost.test" });
@@ -137,7 +138,7 @@ describe("conversation view", () => {
       if (String(init?.body ?? "").includes("Identity/set")) await new Promise<void>((release) => held.push(release));
       return handle(input, init);
     });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
     const field = await within(dialog).findByRole("textbox", { name: "Name for demo@rustpost.test" });
@@ -164,7 +165,7 @@ describe("conversation view", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await user.click(within(dialog).getByRole("button", { name: "Name and signature" }));
     const field = await within(dialog).findByRole("textbox", { name: "Name for demo@rustpost.test" });
