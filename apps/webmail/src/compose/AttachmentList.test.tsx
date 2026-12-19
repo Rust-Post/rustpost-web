@@ -5,15 +5,23 @@ import { describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n/i18n.tsx";
 import { ThemeRoot } from "../theme/ThemeRoot.tsx";
 import { AttachmentList } from "./AttachmentList.tsx";
-import type { DraftAttachment } from "./draft.ts";
+import type { DraftAttachment, Measure } from "./draft.ts";
 
 const part = (name: string, size: number, extra: Partial<DraftAttachment> = {}): DraftAttachment => ({ key: name, name, type: "application/pdf", size, status: "ready", loaded: size, inline: false, ...extra });
+
+/** What the controller tells when both limits are 50 MB, as in these tests. */
+const measureOf = (total: number, waiting = 0, sealed: { encrypt: boolean } | null = null): Measure => ({
+  total,
+  limit: 50_000_000,
+  of: sealed ? (sealed.encrypt ? "encrypted" : "signed") : "message",
+  over: total > 50_000_000 || waiting > 0,
+});
 
 async function renderList(attachments: DraftAttachment[], totalBytes: number, waiting = 0, onRetry: (key: string) => void = () => {}, sealed: { encrypt: boolean } | null = null) {
   render(
     <LocaleProvider>
       <ThemeRoot>
-        <AttachmentList attachments={attachments} maxBytes={50_000_000} totalBytes={totalBytes} maxTotalBytes={50_000_000} waiting={waiting} sealed={sealed} onRemove={() => {}} onRetry={onRetry} />
+        <AttachmentList attachments={attachments} maxBytes={50_000_000} measure={measureOf(totalBytes, waiting, sealed)} maxTotalBytes={50_000_000} waiting={waiting} onRemove={() => {}} onRetry={onRetry} />
       </ThemeRoot>
     </LocaleProvider>,
   );
@@ -74,7 +82,7 @@ it("keeps the focus in the list when the part tried again leaves it (an image th
   function Live() {
     const [parts, setParts] = useState([part("pic.png", 10, { type: "image/png", inline: true, cid: "pic@rustpost", status: "error", error: "failed", retry: true })]);
     return (
-      <AttachmentList attachments={parts} maxBytes={50_000_000} totalBytes={0} maxTotalBytes={50_000_000} waiting={0} onRemove={() => {}} onRetry={() => setParts([{ ...parts[0]!, status: "ready", error: undefined, retry: undefined }])} />
+      <AttachmentList attachments={parts} maxBytes={50_000_000} measure={measureOf(0)} maxTotalBytes={50_000_000} waiting={0} onRemove={() => {}} onRetry={() => setParts([{ ...parts[0]!, status: "ready", error: undefined, retry: undefined }])} />
     );
   }
   render(
@@ -109,6 +117,38 @@ it("says which limit a waiting file waits for (second review of #27)", async () 
   ]);
 });
 
+it("tells the size as the controller measures it, against the limit it names (third review of #27)", async () => {
+  render(
+    <LocaleProvider>
+      <ThemeRoot>
+        <AttachmentList
+          attachments={[part("a.bin", 6_000_000), part("b.bin", 6_000_000, { status: "error", error: "overTotal", waitsFor: "message", loaded: 0 }), part("i.png", 3_000_000, { status: "error", error: "overTotal", waitsFor: "body", inline: true, loaded: 0 })]}
+          maxBytes={50_000_000}
+          measure={{ total: 6_000_000, limit: 10_000_000, of: "message", over: true }}
+          maxTotalBytes={10_000_000}
+          waiting={1}
+          onRemove={() => {}}
+          onRetry={() => {}}
+        />
+      </ThemeRoot>
+    </LocaleProvider>,
+  );
+  const list = await screen.findByRole("list", { name: "Attachments" });
+  expect(list).toHaveAccessibleDescription("5.7 MB of 9.5 MB per message · 1 file waits for room: remove another one");
+  expect(within(list).getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual(["a.bin, 5.7 MB", "b.bin, Waiting: the message would pass 9.5 MB", "i.png, Waiting: not in the message"]);
+});
+
+it("tells an encrypted message against the limit the controller names, not the limit of the message (third review of #27)", async () => {
+  render(
+    <LocaleProvider>
+      <ThemeRoot>
+        <AttachmentList attachments={[part("plan.pdf", 20_000_000)]} maxBytes={50_000_000} measure={{ total: 39_000_000, limit: 50_000_000, of: "encrypted", over: false }} maxTotalBytes={100_000_000} waiting={0} onRemove={() => {}} onRetry={() => {}} />
+      </ThemeRoot>
+    </LocaleProvider>,
+  );
+  expect(await screen.findByRole("list", { name: "Attachments" })).toHaveAccessibleDescription("About 37 MB of 48 MB once encrypted");
+});
+
 it("says it of a signed message too", async () => {
   const list = await renderList([part("plan.pdf", 20_000_000)], 27_000_000, 0, () => {}, { encrypt: false });
   expect(list).toHaveAccessibleDescription("About 26 MB of 48 MB once signed");
@@ -124,7 +164,7 @@ describe("an image tried again that comes in later (second review of #32)", () =
       return (
         <>
           <input aria-label="Subject" />
-          <AttachmentList attachments={parts} maxBytes={50_000_000} totalBytes={0} maxTotalBytes={50_000_000} waiting={0} onRemove={() => {}} onRetry={() => setParts((now) => [{ ...now[0]!, status: "uploading", error: undefined, retry: undefined }, ...now.slice(1)])} />
+          <AttachmentList attachments={parts} maxBytes={50_000_000} measure={measureOf(0)} maxTotalBytes={50_000_000} waiting={0} onRemove={() => {}} onRetry={() => setParts((now) => [{ ...now[0]!, status: "uploading", error: undefined, retry: undefined }, ...now.slice(1)])} />
         </>
       );
     }

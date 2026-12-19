@@ -785,6 +785,62 @@ describe("DraftController", () => {
       expect(controller.passes()).toBeNull();
     });
 
+    describe("what the list tells of the size (third review of #27)", () => {
+      it("tells the parts against the limit of the message when that one holds an encrypted message back", () => {
+        // 6 MB came in, 6 MB more would pass 10 MB; encrypted, 12 MB would be about 23 MB, under 50 MB.
+        const { controller } = protectedSetup({ encrypt: true }, 10_000_000);
+        controller.addFiles([sized(6_000_000), sized(6_000_000, "second")]);
+        expect(controller.measure()).toEqual({ total: 6_000_000, limit: 10_000_000, of: "message", over: true });
+      });
+
+      it("tells the parts against the limit of the message when an image brought back takes a signed message over it", () => {
+        const { controller } = protectedSetup({ sign: true }, 10_000_000);
+        const [image] = controller.addFiles([sized(5_000_000, "i.png")], true);
+        const withImage = `<p>x<img src="blob:x/i" data-cid="${image!.cid}"></p>`;
+        controller.update({ html: withImage });
+        controller.update({ html: "<p>x</p>" });
+        controller.addFiles([sized(6_000_000)]);
+        controller.update({ html: withImage });
+        expect(controller.passes()).toBe("message");
+        expect(controller.measure()).toEqual({ total: 11_000_000, limit: 10_000_000, of: "message", over: true });
+      });
+
+      it("tells the encrypted message against the limit of one upload when nothing is over and it is nearer to that one", () => {
+        const { controller } = protectedSetup({ encrypt: true });
+        controller.addFiles([sized(20_000_000)]);
+        const measure = controller.measure();
+        expect(measure).toMatchObject({ limit: 50_000_000, of: "encrypted", over: false });
+        expect(measure.total).toBe(controller.getState().protectedBytes);
+      });
+
+      it("says a waiting image out of the body waits only to be back, signed only, though signed it would not fit", () => {
+        const { controller } = protectedSetup({ sign: true });
+        controller.update({ html: '<p>x<img src="blob:x/i" data-cid="img@x"></p>' });
+        const [file] = controller.addFiles([sized(25_000_000)]);
+        controller.addPending([{ name: "img.png", type: "image/png", size: 30_000_000, inline: true, cid: "img@x", bytes: Promise.resolve(sized(30_000_000).blob) }]);
+        expect(controller.getState().attachments[1]).toMatchObject({ error: "overTotal", waitsFor: "message" });
+        controller.update({ html: "<p>x</p>" });
+        controller.removeAttachment(file!.key);
+        controller.addFiles([sized(10_000_000)]);
+        // 40 MB of parts fit the draft; signed, about 55 MB would not: the draft decides, so it waits only to be back.
+        expect(controller.getState().attachments.find((part) => part.name === "img.png")).toMatchObject({ error: "overTotal", waitsFor: "body" });
+      });
+
+      it("says a waiting image out of the body waits only to be back once it would fit, Encrypt off", () => {
+        const { controller } = protectedSetup({ encrypt: true });
+        controller.update({ html: '<p>x<img src="blob:x/i" data-cid="img@x"></p>' });
+        controller.addFiles([sized(25_000_000)]);
+        controller.addPending([{ name: "img.png", type: "image/png", size: 10_000_000, inline: true, cid: "img@x", bytes: Promise.resolve(sized(10_000_000).blob) }]);
+        expect(controller.getState().attachments[1]).toMatchObject({ error: "overTotal", waitsFor: "upload" });
+        controller.update({ html: "<p>x</p>" });
+        // Out of the body, encrypted it would still not fit.
+        expect(controller.getState().attachments[1]!.waitsFor).toBe("upload");
+        controller.setSecurity({ encrypt: false });
+        expect(controller.getState().attachments[1]).toMatchObject({ error: "overTotal", waitsFor: "body" });
+        expect(controller.passes()).toBeNull();
+      });
+    });
+
     it("decides again when OpenPGP turns to S/MIME, whose encrypted message is a little smaller (review of #27)", () => {
       const { controller } = protectedSetup({ encrypt: true });
       controller.setSecurity({ cryptoType: "openpgp" });

@@ -512,6 +512,8 @@ async function run(seed: number, stats: Record<string, number>) {
       stats.refused = (stats.refused ?? 0) + 1;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
       if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
+      // Signed only, the draft is stored unsigned: closing is refused as too large only when the draft cannot hold it.
+      if ("problem" in outcome && outcome.problem === "tooLarge" && !list().some((part) => part.error === "overTotal" && goesOut(part)) && !tooMuchToHold(sizesOut())) failures.push("closing is refused as too large although the draft holds everything");
       return;
     }
     if (outcome.untold) {
@@ -588,12 +590,32 @@ async function run(seed: number, stats: Record<string, number>) {
       // A part whose bytes are here is as large as they are, whatever it said.
       const size = downloaded.get(part.name) ?? part.size;
       if (part.error !== "overTotal" || !goesOut(part)) continue;
-      // It says which limit it waits for.
-      const why = raw([...held, { size, name: part.name }]) > LIMIT ? "message" : "upload";
-      if (part.waitsFor !== why) failures.push(`${part.name} waits for the limit of the ${part.waitsFor ?? "?"}, not of the ${why}`);
       if (tooMuchToHold([...held, { size, name: part.name }])) continue;
       failures.push(`${part.name} waits, although its ${size} bytes fit after ${held.map((out) => out.size).join(" + ")}`);
       held.push({ size, name: part.name });
+    }
+    // Each waiting part says which limit it would pass after what came in, as the draft holds it; an image out
+    // of the body that would fit waits only to be back. What the composer tells of the size, and which limit
+    // holds the message back, are the ones worked out here.
+    if (!closed && !gone && !discarded) {
+      const sizesIn = sizesOut();
+      const whyOf = (part: DraftAttachment) => {
+        const after = [...sizesIn, { size: part.size, name: part.name }];
+        if (raw(after) > LIMIT) return "message";
+        if ((sealedOf(after, holding()) ?? 0) > DEFAULT_MAX_UPLOAD) return "upload";
+        return goesOut(part) ? "message" : "body";
+      };
+      for (const part of list()) {
+        if (part.error === "overTotal" && part.waitsFor !== whyOf(part)) failures.push(`${part.name} waits for the limit of the ${part.waitsFor ?? "?"}, not of the ${whyOf(part)}`);
+      }
+      const first = list().find((part) => part.error === "overTotal" && goesOut(part));
+      const passes = first ? (whyOf(first) === "upload" ? "upload" : "message") : raw(sizesIn) > LIMIT ? "message" : tooMuch(sizesIn) ? "upload" : null;
+      if (controller.passes() !== passes) failures.push(`the composer says the ${controller.passes()} limit holds the message back, not the ${passes}`);
+      const measure = controller.measure();
+      if (measure.over !== (passes !== null)) failures.push(`the composer says the parts are${measure.over ? "" : " not"} over, the limit passed is ${passes}`);
+      if (passes !== null && (measure.of === "message") !== (passes === "message")) failures.push(`the composer tells the size of the ${measure.of}, while the ${passes} limit holds it back`);
+      if (passes === "upload") stats.passesUpload = (stats.passesUpload ?? 0) + 1;
+      if (list().some((part) => part.waitsFor === "body" && part.error === "overTotal")) stats.waitsForBody = (stats.waitsForBody ?? 0) + 1;
     }
     // The total the composer shows is the one worked out here.
     // Once it is over (discarded, sent), the controller's state stays as it was.
@@ -815,7 +837,7 @@ describe("DraftController (model)", () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge", "passesUpload"]) expect(stats[ending], ending).toBeGreaterThan(10);
     // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
     expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(0);
   }, 120_000);

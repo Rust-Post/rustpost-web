@@ -5345,7 +5345,7 @@ msgstr ""
 msgid "Signed on"
 msgstr ""
 
-#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/notices.ts
 #: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
 msgid "Signed or encrypted, the message would be larger than {limit}. Remove some attachments or images."
 msgstr ""
@@ -5411,7 +5411,7 @@ msgstr ""
 msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
 msgstr ""
 
-#: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/compose/notices.ts
 msgid "Some attachments or images do not fit in the {limit} limit per message. Remove some of them."
 msgstr ""
 
@@ -6862,6 +6862,10 @@ msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Waiting: encrypted, the message would pass {limit}"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting: not in the message"
 msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx

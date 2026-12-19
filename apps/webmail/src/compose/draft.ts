@@ -26,8 +26,21 @@ export interface DraftAttachment {
   queued?: boolean;
   /** It failed and its bytes are still here: `retryAttachment` tries it again (rule 11). */
   retry?: boolean;
-  /** Why it waits (`overTotal`): the limit of the message, or, encrypted, that of the one upload it is part of (rule 10). */
-  waitsFor?: "message" | "upload";
+  /**
+   * Why it waits (`overTotal`): the limit of the message, or, encrypted, that
+   * of the one upload it is part of; or, an image that would fit, only to be
+   * back in the body (rule 10).
+   */
+  waitsFor?: "message" | "upload" | "body";
+}
+
+/** What the list of parts says of their size: a total, its limit, and whether something holds the message back. */
+export interface Measure {
+  total: number;
+  limit: number;
+  /** The plain parts against the limit of the message, or the one upload of a signed or encrypted message. */
+  of: "message" | "signed" | "encrypted";
+  over: boolean;
 }
 
 export interface DraftFields {
@@ -827,10 +840,25 @@ export class DraftController {
   passes(): "message" | "upload" | null {
     const shown = shownCids(this.#state.html);
     const waiting = this.#parts(shown).find((attachment) => attachment.error === "overTotal");
-    if (waiting) return waiting.waitsFor ?? "message";
+    // One that goes out is in the body: it waits for a limit.
+    if (waiting) return waiting.waitsFor === "upload" ? "upload" : "message";
     const load = this.#load(shown);
     if (load.bytes > this.maxAttachmentsBytes) return "message";
     return this.#tooLarge(load) ? "upload" : null;
+  }
+
+  /**
+   * What the parts add up to, told against the limit that matters (rule 10):
+   * the one that holds the message back, else, signed or encrypted, the one
+   * it is nearer to. `over` when something holds it back.
+   */
+  measure(): Measure {
+    const { attachedBytes, protectedBytes, encrypt } = this.#state;
+    const passes = this.passes();
+    const sealed = protectedBytes !== null && (passes === "upload" || (passes === null && protectedBytes / this.maxUploadBytes >= attachedBytes / this.maxAttachmentsBytes));
+    return sealed
+      ? { total: protectedBytes, limit: this.maxUploadBytes, of: encrypt ? "encrypted" : "signed", over: passes !== null }
+      : { total: attachedBytes, limit: this.maxAttachmentsBytes, of: "message", over: passes !== null };
   }
 
   /**
@@ -1229,10 +1257,14 @@ export class DraftController {
 
   #recount(shown = shownCids(this.#state.html)) {
     const load = loadOf(this.#state.attachments, shown);
-    // Each waiting part that goes out waits for the limit it would pass after the parts that came in.
+    // Each waiting part waits for the limit it would pass after the parts that came in, as the draft holds them;
+    // an image out of the body that would fit waits only to be back.
     const waitsFor = (attachment: DraftAttachment): DraftAttachment["waitsFor"] => {
-      if (attachment.error !== "overTotal" || (attachment.inline && !shown.has(attachment.cid ?? ""))) return attachment.waitsFor;
-      return withPart(load, attachment.size, attachment.name).bytes > this.maxAttachmentsBytes ? "message" : "upload";
+      if (attachment.error !== "overTotal") return attachment.waitsFor;
+      const after = withPart(load, attachment.size, attachment.name);
+      if (after.bytes > this.maxAttachmentsBytes) return "message";
+      if (this.#tooLarge(after, true)) return "upload";
+      return attachment.inline && !shown.has(attachment.cid ?? "") ? "body" : "message";
     };
     if (this.#state.attachments.some((attachment) => waitsFor(attachment) !== attachment.waitsFor)) {
       this.#quietly(this.#state.attachments.map((attachment) => (waitsFor(attachment) === attachment.waitsFor ? attachment : { ...attachment, waitsFor: waitsFor(attachment) })));

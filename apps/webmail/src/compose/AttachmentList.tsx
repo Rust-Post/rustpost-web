@@ -15,16 +15,13 @@ import { useTheme } from "@mui/material/styles";
 import { useId, useLayoutEffect, useRef } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
-import type { DraftAttachment } from "./draft.ts";
+import type { DraftAttachment, Measure } from "./draft.ts";
 
 function iconFor(type: string) {
   if (type === "application/pdf") return PictureAsPdfOutlinedIcon;
   if (type.startsWith("image/")) return ImageOutlinedIcon;
   return InsertDriveFileOutlinedIcon;
 }
-
-/** How the message goes out, when it is built from the parts (signed, and maybe encrypted): the list then counts it. */
-export type Sealed = { encrypt: boolean } | null;
 
 /** About two rows of files: more scroll inside the list, so the fields and the body stay in view. */
 export const LIST_MAX_HEIGHT = 128;
@@ -42,22 +39,20 @@ const LIST_MIN_HEIGHT = 56;
 export function AttachmentList({
   attachments,
   maxBytes,
-  totalBytes,
+  measure,
   maxTotalBytes,
   waiting,
-  sealed = null,
   onRemove,
   onRetry,
 }: {
   attachments: DraftAttachment[];
   /** The limit of one file. */
   maxBytes: number;
-  /** What the parts of the message add up to (signed or encrypted, the message built from them), the limit of the message, and how many that would go out wait for room. */
-  totalBytes: number;
+  /** What the parts add up to, against the limit that matters, as the controller tells it (rule 10). */
+  measure: Measure;
+  /** The limit of the message, and how many parts that would go out wait for room. */
   maxTotalBytes: number;
   waiting: number;
-  /** Signed or encrypted: then the total is about how large the message built from the parts is, against the limit of one upload. */
-  sealed?: Sealed;
   onRemove: (key: string) => void;
   onRetry: (key: string) => void;
 }) {
@@ -77,12 +72,12 @@ export function AttachmentList({
   });
   const limit = fileSize(maxBytes, intlLocale(locale));
   const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
-  // Signed or encrypted, the message is one upload: the total is told against that limit.
-  const summaryLimit = sealed ? limit : totalLimit;
-  const total = fileSize(totalBytes, intlLocale(locale));
-  const over = totalBytes > (sealed ? maxBytes : maxTotalBytes) || waiting > 0;
+  // The controller says which total, against which limit, and whether it holds the message back.
+  const summaryLimit = fileSize(measure.limit, intlLocale(locale));
+  const total = fileSize(measure.total, intlLocale(locale));
+  const { over } = measure;
   // Signed or encrypted, even one file can take the message near its limit.
-  const summarized = listed.length > 1 || over || (sealed !== null && listed.length > 0);
+  const summarized = listed.length > 1 || over || (measure.of !== "message" && listed.length > 0);
   return (
     // The summary over a list that gives way down to one row. A grid, because its smallest height is then
     // the summary, however many lines it takes, and one row: a flex column would not shrink below the list's content.
@@ -99,7 +94,7 @@ export function AttachmentList({
       <Typography id={summaryId} role="status" variant="caption" component="div" sx={{ px: 2, pt: summarized ? 0.75 : 0, color: over ? c.error : "text.secondary" }}>
         {summarized && (
           <>
-            {sealed?.encrypt ? t`About ${total} of ${summaryLimit} once encrypted` : sealed ? t`About ${total} of ${summaryLimit} once signed` : t`${total} of ${totalLimit} per message`}
+            {measure.of === "encrypted" ? t`About ${total} of ${summaryLimit} once encrypted` : measure.of === "signed" ? t`About ${total} of ${summaryLimit} once signed` : t`${total} of ${totalLimit} per message`}
             {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
           </>
         )}
@@ -123,7 +118,9 @@ export function AttachmentList({
                   : attachment.error === "overTotal"
                     ? attachment.waitsFor === "upload"
                       ? t`Waiting: encrypted, the message would pass ${limit}`
-                      : t`Waiting: the message would pass ${totalLimit}`
+                      : attachment.waitsFor === "body"
+                        ? t`Waiting: not in the message`
+                        : t`Waiting: the message would pass ${totalLimit}`
                     : attachment.status === "error"
                       ? t`Upload failed`
                       : size;
