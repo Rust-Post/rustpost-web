@@ -10,6 +10,7 @@ import { ThemeRoot } from "../theme/ThemeRoot.tsx";
 import { SecurityBanner } from "./reading/SecurityBanner.tsx";
 import type { BannerKind, BannerModel } from "./reading/banner.ts";
 import { exportSecret, generateKey } from "./openpgp/index.ts";
+import { folders, header } from "../test/shell.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,7 +26,7 @@ async function openMessage(user: ReturnType<typeof userEvent.setup>, name: RegEx
 
 async function openEncryptionPage(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(header().getByRole("button", { name: "Settings" }));
   await user.click(await within(await screen.findByRole("navigation", { name: "Settings sections" })).findByRole("button", { name: "Encryption" }));
   const page = await screen.findByRole("region", { name: "Encryption" });
   await within(page).findByRole("heading", { name: "My OpenPGP keys" }, { timeout: 20_000 });
@@ -195,7 +196,7 @@ describe("composing protected mail against the mock", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "New message" }));
+    await user.click(folders().getByRole("button", { name: "New message" }));
     await waitFor(() => expect(composer()).toBeTruthy());
     const root = composer();
     await user.type(within(root).getByRole("combobox", { name: "To" }), "bo@remote.test, eva@other.test, ");
@@ -225,7 +226,7 @@ describe("composing protected mail against the mock", () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "New message" }));
+    await user.click(folders().getByRole("button", { name: "New message" }));
     await waitFor(() => expect(composer()).toBeTruthy());
     const root = composer();
     await user.click(await within(root).findByRole("button", { name: "Encrypt" }, { timeout: 20_000 }));
