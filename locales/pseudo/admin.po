@@ -2417,7 +2417,7 @@ msgid "Mail to any of these addresses arrives in this mailbox."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused too. The sender gets the refusal; nothing is delivered."
+msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too, as long as the list isn't empty or password-protected archives are blocked. The sender gets the refusal; nothing is delivered."
 msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -5661,7 +5661,7 @@ msgid "Why this entry exists, for whoever reads the list later."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
-msgid "With blocking off, mail with programs, scripts and other dangerous files is delivered and sent. The lists below are kept."
+msgid "With blocking off, this policy no longer refuses mail with programs, scripts and other dangerous files (another domain's policy can still refuse what it receives). The lists below are kept."
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx

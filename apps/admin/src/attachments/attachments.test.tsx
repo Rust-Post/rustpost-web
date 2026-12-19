@@ -147,7 +147,7 @@ describe("blocked attachments", () => {
 
     await user.click(section.getByLabelText("The default list", { selector: "input" }));
     await user.click(section.getByLabelText("Block dangerous attachment types"));
-    expect(section.getByText(/With blocking off/)).toBeInTheDocument();
+    expect(section.getByText(/With blocking off, this policy no longer refuses mail with programs/)).toBeInTheDocument();
     await user.click(saveOf(section));
     await screen.findByText("Blocked attachment types of acme.example saved.");
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toEqual([
@@ -357,6 +357,7 @@ describe("blocked attachments", () => {
   it("checks a 409 before calling it a conflict: a lost save that went through is just saved (review: the false alert)", async () => {
     let server: MockAdminServer | null = null;
     let step = 0;
+    let answerRead: (() => void) | null = null;
     const rendered = renderApp({
       signedInAs: ADMIN,
       path: "/domains/example.org",
@@ -374,8 +375,10 @@ describe("blocked attachments", () => {
           return problem(503, "server.error");
         }
         if (method === "GET" && step === 3) {
-          // The read that decides the 409, late.
-          return new Promise<Response>((resolve) => setTimeout(() => void server!.handle(url, init).then((answer) => resolve(answer!)), 300)) as unknown as Response;
+          // The read that decides the 409, released by the test once it has looked (CodeRabbit 4985911366).
+          return new Promise<Response>((resolve) => {
+            answerRead = () => void server!.handle(url, init).then((answer) => resolve(answer!));
+          }) as unknown as Response;
         }
         if (method === "PUT") step = 3;
         return null;
@@ -400,6 +403,7 @@ describe("blocked attachments", () => {
       expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toBeChecked();
       expect(section.getByLabelText("Block password-protected archives (ZIP, RAR, 7z)")).toHaveAttribute("aria-disabled", "true");
       expect(saveOf(section)).toHaveFocus();
+      act(() => answerRead!());
       expect(await screen.findByText("Blocked attachment types of example.org saved.")).toBeInTheDocument();
       expect(section.queryByText("Checking what is saved…")).not.toBeInTheDocument();
       expect(saveOf(section)).toHaveFocus();
@@ -751,7 +755,7 @@ describe("blocked attachments", () => {
     server.attachments.changeAs("acme.example", { extensions: [], blockEncrypted: false });
     const section = await card();
     expect(
-      section.getByText(/While blocking is on and the list isn't empty, or password-protected archives are blocked, attachments that can't be checked/),
+      section.getByText(/While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too, as long as the list isn't empty or password-protected archives are blocked\./),
     ).toBeInTheDocument();
     expect(
       section.getByText(
@@ -930,6 +934,50 @@ describe("blocked attachments", () => {
     await user.click(section.getByLabelText("Block dangerous attachment types"));
     expect(section.queryByText("Your changes may have been saved, but we couldn't confirm it.")).not.toBeInTheDocument();
     expect(await section.findByText("Couldn't check what is saved. The server had a problem. Try again later.")).toBeInTheDocument();
+  });
+
+  it("keeps a paste that would make the list too long out of it, on Add and on Save (CodeRabbit 4985911380)", async () => {
+    const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const list = section.getByLabelText("Blocked types");
+    expect(chips(list)).toHaveLength(9);
+    // 9 types and 492 new ones: one more than a list may hold.
+    const field = section.getByLabelText("Add types");
+    await user.click(field);
+    await user.paste(Array.from({ length: 492 }, (_, index) => `x${index}`).join(" "));
+    await user.keyboard("{Enter}");
+    expect(section.getByText("A list can have at most 500 types.")).toBeInTheDocument();
+    expect(chips(list)).toHaveLength(9);
+    expect((field as HTMLInputElement).value).toMatch(/^x0 x1 /);
+    await user.click(saveOf(section));
+    expect(chips(list)).toHaveLength(9);
+    expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toEqual([]);
+    expect(field).toHaveFocus();
+  });
+
+  it("gives focus back to Try again when its read fails too (CodeRabbit 4985911391)", async () => {
+    let answerRead: (() => void) | null = null;
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/example.org",
+      intercept: (url, init) => {
+        if ((init.method ?? "GET") !== "GET" || !url.endsWith("/attachments")) return null;
+        // Every read fails; the second one waits to be released.
+        if (answerRead === null) {
+          answerRead = () => {};
+          return problem(503, "server.error");
+        }
+        return new Promise<Response>((resolve) => {
+          answerRead = () => resolve(problem(503, "server.error"));
+        }) as unknown as Response;
+      },
+    });
+    const section = within(await sectionOf());
+    await user.click((await section.findByText("Try again")).closest("button")!);
+    expect(document.activeElement).toBe(section.getByRole("status", { name: "Loading blocked attachment types…" }));
+    act(() => answerRead!());
+    const again = (await section.findByText("Try again")).closest("button")!;
+    expect(again).toHaveFocus();
   });
 
   it("keeps focus in the card when Try again starts its read, and shows no stale failure meanwhile (review D1)", async () => {
@@ -1414,6 +1462,8 @@ describe("blocked attachments: the mock contract", () => {
     expect(saved.body).toMatchObject({ useDefaults: false, extensions: ["exe", "js"], blockEncrypted: true, revision: 3, saveId: "s1" });
     expect((await call(server, "GET", path)).body).toMatchObject({ revision: 3, saveId: "s1" });
     expect(await put({ useDefaults: true, extensions: [], saveId: "s2" })).toMatchObject({ status: 409, body: { code: "attachments.changed" } });
+    // JSON that is no object is no policy: 400, as the server answers (CodeRabbit 4985911412).
+    for (const bare of [null, [], 3]) expect(await call(server, "PUT", path, bare)).toMatchObject({ status: 400, body: { code: "request.invalid" } });
     // With the defaults the list is ignored, but its shape is still checked, as the server reads it (review 10).
     for (const extensions of ["exe", [1], { exe: true }]) {
       expect((await put({ useDefaults: true, extensions, expectedRevision: 3, saveId: "s4" })).body?.errors).toEqual([{ field: "extensions", code: "value.invalid" }]);

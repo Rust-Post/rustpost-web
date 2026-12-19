@@ -249,6 +249,10 @@ export class MockAdminServer {
         if (!actor.manages(key.toLowerCase())) return this.#forbidden();
         const target = this.#domain(key);
         if (!target) return problem(404, "not_found", "Unknown domain");
+        // As the server: a body that is JSON but no object (null, a list, a number) is no policy at all.
+        if (method === "PUT" && (body === null || typeof body !== "object" || Array.isArray(body))) {
+          return problem(400, "request.invalid", "Expected a JSON object");
+        }
         return this.#answer(this.#attachments.handle(method, target.name, body));
       }
       if (key && (sub === "dns" || sub === "dkim")) {

@@ -28,8 +28,8 @@ export type FocusTarget = { kind: "save" } | { kind: "remove"; index: number };
  *    the card (`data-focus-fallback`): a control with a name a screen reader reads and a focus ring.
  * 3. An action asks for a target only when it changed the state, and the target counts for the render
  *    of that change only (every render forgets it): an action refused, or long past, never moves focus.
- * 4. Focus that left the card for a control outside it is left alone, even when that control goes away,
- *    and so is focus that something else took meanwhile.
+ * 4. Focus that left the card for a control outside it, or for the page by a press outside the card, is
+ *    left alone, even when that control goes away; and so is focus that something else took meanwhile.
  * 5. An element that appears and asks for focus (`claim`, a conflict) gets it only when focus is in the
  *    card or fell to the page: never from a control outside the card. `claim` says whether it did, so
  *    that what appeared can be announced another way.
@@ -55,11 +55,18 @@ export function useFocusKeeper<S>(current: () => S) {
       const next = event.relatedTarget as Node | null;
       if (next && !card.contains(next)) last.current = null;
     };
+    // A press on the page outside the card moves focus to <body> with no related target, as a removal does:
+    // forget the card's control then (rule 4).
+    const onPress = (event: PointerEvent) => {
+      if (!card.contains(event.target as Node)) last.current = null;
+    };
     card.addEventListener("focusin", onIn);
     card.addEventListener("focusout", onOut);
+    document.addEventListener("pointerdown", onPress, true);
     return () => {
       card.removeEventListener("focusin", onIn);
       card.removeEventListener("focusout", onOut);
+      document.removeEventListener("pointerdown", onPress, true);
     };
   }, []);
   useEffect(() => {

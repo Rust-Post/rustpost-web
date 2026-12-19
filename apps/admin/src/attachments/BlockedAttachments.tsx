@@ -272,20 +272,27 @@ function AttachmentsForm({
       ? t`One of the types isn't valid. Use 1 to 32 letters, digits, - or _.`
       : t`"${extension}" isn't a valid type. Use 1 to 32 letters, digits, - or _.`;
   const maxTypes = ATTACHMENT_LIMITS.maxExtensions;
+  const rangeText = t`A list can have at most ${maxTypes} types.`;
   const count = saved.defaults.length;
   const changedAt = saved.updatedAt === null ? null : formatDateTime(saved.updatedAt, intl);
   const fieldError =
     typedError ??
     listError(view, {
       invalid: invalidText,
-      range: t`A list can have at most ${maxTypes} types.`,
+      range: rangeText,
       other: t`The list isn't valid.`,
     });
 
+  /** More types than a list may hold once these join it: they stay typed, and never reach the draft (rule 8). */
+  const overflows = (extensions: readonly string[]) => new Set([...draft.custom, ...extensions]).size > maxTypes;
   const addTyped = () => {
     const { extensions, invalid } = parseExtensions(text);
     if (invalid !== null) {
       setTypedError(invalidText(invalid));
+      return;
+    }
+    if (overflows(extensions)) {
+      setTypedError(rangeText);
       return;
     }
     setTypedError(null);
@@ -300,8 +307,9 @@ function AttachmentsForm({
     if (!canSave) return;
     // Typed but not added yet: add it first, as the administrator meant to.
     if (typed && text.trim()) {
-      if (typed.invalid !== null) {
-        setTypedError(invalidText(typed.invalid));
+      const problem = typed.invalid !== null ? invalidText(typed.invalid) : overflows(typed.extensions) ? rangeText : null;
+      if (problem !== null) {
+        setTypedError(problem);
         document.getElementById(`attachments-add-${name}`)?.focus();
         return;
       }
@@ -328,7 +336,10 @@ function AttachmentsForm({
       />
       {!draft.enabled && (
         <Alert severity="warning" role="status" sx={{ mt: 1, mb: 2 }}>
-          <Trans>With blocking off, mail with programs, scripts and other dangerous files is delivered and sent. The lists below are kept.</Trans>
+          <Trans>
+            With blocking off, this policy no longer refuses mail with programs, scripts and other dangerous files (another domain's
+            policy can still refuse what it receives). The lists below are kept.
+          </Trans>
         </Alert>
       )}
 
@@ -565,9 +576,9 @@ export function BlockedAttachments({ name }: { name: string }) {
       description={
         <Trans>
           Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside
-          ZIP archives are checked too. While blocking is on and the list isn't empty, or password-protected
-          archives are blocked, attachments that can't be checked, such as damaged or unusual archives, are refused
-          too. The sender gets the refusal; nothing is delivered.
+          ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or
+          unusual archives, are refused too, as long as the list isn't empty or password-protected archives are
+          blocked. The sender gets the refusal; nothing is delivered.
         </Trans>
       }
       padded
@@ -590,8 +601,8 @@ export function BlockedAttachments({ name }: { name: string }) {
               role="none"
               action={
                 // Shown only with no read or save on its way; it goes away as its read starts (the focus keeper
-                // moves focus on).
-                <Button color="inherit" size="small" onClick={() => controller.refresh()}>
+                // moves focus on), and comes back when that read fails too: a fallback of the focus keeper then.
+                <Button color="inherit" size="small" data-focus-fallback="" onClick={() => controller.refresh()}>
                   <Trans>Try again</Trans>
                 </Button>
               }

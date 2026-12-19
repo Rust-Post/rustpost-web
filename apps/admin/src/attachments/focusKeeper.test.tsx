@@ -148,6 +148,16 @@ describe("focus keeper", () => {
     expect(first).toHaveFocus();
   });
 
+  it("leaves focus on the page after a press outside the card, even when the control it left goes away (rule 4, CodeRabbit 4985911401)", async () => {
+    const { data, user, button } = setup();
+    button("b").focus();
+    // A press on page space that takes no focus: focus goes to <body>.
+    await user.click(document.body);
+    expect(document.activeElement).toBe(document.body);
+    act(() => data.set({ items: ["a", "c"] }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("leaves alone focus that left the card, even when its control goes away (rule 4)", () => {
     const { data, button } = setup();
     button("b").focus();

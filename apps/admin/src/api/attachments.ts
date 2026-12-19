@@ -54,7 +54,8 @@ export function cleanExtension(raw: string): string | null {
  * the valid extensions, without duplicates, and the first invalid one.
  */
 export function parseExtensions(text: string): { extensions: string[]; invalid: string | null } {
-  const extensions: string[] = [];
+  // A set keeps the order of first appearance and finds a duplicate at once: a long paste stays linear.
+  const extensions = new Set<string>();
   let invalid: string | null = null;
   for (const part of text.split(/[\s,;]+/)) {
     if (!part) continue;
@@ -63,9 +64,9 @@ export function parseExtensions(text: string): { extensions: string[]; invalid: 
       invalid ??= part;
       continue;
     }
-    if (!extensions.includes(extension)) extensions.push(extension);
+    extensions.add(extension);
   }
-  return { extensions, invalid };
+  return { extensions: [...extensions], invalid };
 }
 
 const enc = encodeURIComponent;
