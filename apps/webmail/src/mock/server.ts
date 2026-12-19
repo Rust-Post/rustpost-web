@@ -136,9 +136,11 @@ const extensionOf = (name: string) => {
  * The server's refusal of a file (docs/attachments.md section 3): the text
  * and the data that names the file. By name, since the mock opens no
  * archive: "locked…" archives have a password, "damaged…" archives can't be
- * read, and "photos-with-run.js.zip" holds "run.js". An archive refused for
- * itself is refused before anything inside it is looked at: a locked or
- * damaged archive shows no entries.
+ * read, and "photos-with-run.js.zip" holds "run.js". As on the server, the
+ * names of a ZIP's entries are read before its encryption is looked at (a
+ * password hides contents, not names): "locked-with-run.js.zip" is refused
+ * for "run.js". A damaged archive shows no entries: it is refused for
+ * itself.
  */
 export function attachmentRefusalOf(name: string): SetError | null {
   const TEXTS = { type: "attachment type not allowed", encrypted: "password-protected archive not allowed", unchecked: "attachment could not be checked" } as const;
@@ -150,7 +152,8 @@ export function attachmentRefusalOf(name: string): SetError | null {
   // The text cuts each name to 64 characters, ending with "..."; the data keeps them whole.
   const cut = (file: string) => (file.length > 64 ? `${file.slice(0, 61)}...` : file);
   const reason = own(name);
-  if (reason) return { type: "forbiddenToSend", description: `${TEXTS[reason]}: ${cut(name)}`, attachmentRefusal: { reason, path: [name] } };
+  const refuse = (why: keyof typeof TEXTS): SetError => ({ type: "forbiddenToSend", description: `${TEXTS[why]}: ${cut(name)}`, attachmentRefusal: { reason: why, path: [name] } });
+  if (reason === "unchecked") return refuse(reason);
   const inside = /^.+-with-(.+)\.zip$/i.exec(name);
   const entryReason = inside ? own(inside[1]!) : null;
   if (inside && entryReason) {
@@ -161,7 +164,7 @@ export function attachmentRefusalOf(name: string): SetError | null {
       attachmentRefusal: { reason: entryReason, path: [name, entry] },
     };
   }
-  return null;
+  return reason ? refuse(reason) : null;
 }
 
 const fail = (type: string, properties?: string[], description?: string): never => {
