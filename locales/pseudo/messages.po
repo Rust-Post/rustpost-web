@@ -5383,6 +5383,10 @@ msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images are too large for the server. Remove them."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
 msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
 msgstr ""
 
@@ -6497,6 +6501,10 @@ msgstr ""
 msgid "Too large"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Too large for the server"
+msgstr ""
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Too large to decrypt in the browser (over 64 MB)"
 msgstr ""
@@ -6541,6 +6549,10 @@ msgstr ""
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Trusted root"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Try {name} again"
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
@@ -6821,6 +6833,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Waiting to start…"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting to upload"
 msgstr ""
 
 #: apps/webmail/src/compose/AttachmentList.tsx

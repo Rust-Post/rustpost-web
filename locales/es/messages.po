@@ -5383,6 +5383,10 @@ msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr "Algunas direcciones no son válidas. Corrige o quita las que aparecen en rojo."
 
 #: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images are too large for the server. Remove them."
+msgstr "Algunos adjuntos o imágenes son demasiado grandes para el servidor. Quítalos."
+
+#: apps/webmail/src/compose/Composer.tsx
 msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
 msgstr "No se pudieron subir algunos adjuntos o imágenes. Quítalos o vuelve a añadirlos."
 
@@ -6497,6 +6501,10 @@ msgstr "Hoy"
 msgid "Too large"
 msgstr "Demasiado grande"
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Too large for the server"
+msgstr "Demasiado grande para el servidor"
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Too large to decrypt in the browser (over 64 MB)"
 msgstr "Demasiado grande para descifrarlo en el navegador (más de 64 MB)"
@@ -6542,6 +6550,10 @@ msgstr "Confiar en este certificado para {0}"
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Trusted root"
 msgstr "Raíz de confianza"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Try {name} again"
+msgstr "Volver a intentar {name}"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
@@ -6822,6 +6834,10 @@ msgstr "Espera a que terminen de subirse los adjuntos."
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Waiting to start…"
 msgstr "Esperando para empezar…"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting to upload"
+msgstr "Esperando para subir"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Waiting: the message would pass {totalLimit}"
