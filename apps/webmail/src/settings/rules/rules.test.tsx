@@ -5,6 +5,7 @@ import type { MockServerOptions } from "../../mock/server.ts";
 import { HAND_WRITTEN } from "../../mock/sieve.ts";
 import { jmapCalls, renderApp } from "../../test/renderApp.tsx";
 import { readBack } from "./sieve.ts";
+import { header } from "../../test/shell.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -14,7 +15,7 @@ async function openRules(sieve: MockServerOptions["sieve"] = {}) {
   const user = userEvent.setup();
   const view = renderApp({ signedIn: true, server: { sieve } });
   await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(header().getByRole("button", { name: "Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
   await user.click(await within(dialog).findByRole("button", { name: "Rules" }));
   return { user, dialog, ...view };
@@ -175,7 +176,7 @@ describe("rules page", () => {
     const user = userEvent.setup();
     renderApp({ signedIn: true, server: { sieve: { filters: false, vacation: false } } });
     await screen.findByRole("listbox", { name: /Messages in Inbox/ });
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(header().getByRole("button", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     await within(dialog).findByRole("button", { name: "Name and signature" });
     expect(within(dialog).queryByRole("button", { name: "Rules" })).toBeNull();
