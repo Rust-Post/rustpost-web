@@ -30,6 +30,7 @@ export type FocusTarget = { kind: "save" } | { kind: "remove"; index: number };
  *    of that change only (every render forgets it): an action refused, or long past, never moves focus.
  * 4. Focus that left the card for a control outside it, or for the page by a press outside the card, is
  *    left alone, even when that control goes away; and so is focus that something else took meanwhile.
+ *    Only focus leaving counts: a press outside that moves no focus (a swipe to scroll) forgets nothing.
  * 5. An element that appears and asks for focus (`claim`, a conflict) gets it only when focus is in the
  *    card or fell to the page: never from a control outside the card. `claim` says whether it did, so
  *    that what appeared can be announced another way.
@@ -51,22 +52,30 @@ export function useFocusKeeper<S>(current: () => S) {
     const onIn = (event: FocusEvent) => {
       last.current = event.target as Element;
     };
+    /** A press outside the card is going on: focus leaving now, with no related target, went to the page. */
+    let pressedOutside = false;
     const onOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Node | null;
-      if (next && !card.contains(next)) last.current = null;
+      // To a control outside, or to the page by a press outside (a removal has no press going on).
+      if ((next && !card.contains(next)) || (!next && pressedOutside)) last.current = null;
     };
-    // A press on the page outside the card moves focus to <body> with no related target, as a removal does:
-    // forget the card's control then (rule 4).
     const onPress = (event: PointerEvent) => {
-      if (!card.contains(event.target as Node)) last.current = null;
+      pressedOutside = !card.contains(event.target as Node);
+    };
+    const onRelease = () => {
+      pressedOutside = false;
     };
     card.addEventListener("focusin", onIn);
     card.addEventListener("focusout", onOut);
     document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("pointerup", onRelease, true);
+    document.addEventListener("pointercancel", onRelease, true);
     return () => {
       card.removeEventListener("focusin", onIn);
       card.removeEventListener("focusout", onOut);
       document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("pointerup", onRelease, true);
+      document.removeEventListener("pointercancel", onRelease, true);
     };
   }, []);
   useEffect(() => {

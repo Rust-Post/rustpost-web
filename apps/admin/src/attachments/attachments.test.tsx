@@ -235,7 +235,7 @@ describe("blocked attachments", () => {
     await user.click(saveOf(section));
     expect(await section.findByText('"bat" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.')).toBeInTheDocument();
     // Said under the field, in a polite live region that was there before; nothing above the button.
-    expect(section.getByText(/"bat" isn't a valid type/)).toHaveAttribute("aria-live", "polite");
+    expect(section.getByText(/"bat" isn't a valid type/).closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
     expect(section.getAllByRole("alert").map((region: HTMLElement) => region.textContent)).toEqual(["", ""]);
 
     answer = problem(422, "request.invalid", { errors: [{ field: "extensions", code: "value.range" }] });
@@ -265,7 +265,7 @@ describe("blocked attachments", () => {
     await user.clear(section.getByLabelText("Add types"));
     await user.type(section.getByLabelText("Add types"), "a/b");
     await user.click(saveOf(section));
-    expect(section.getByText(/"a\/b" isn't a valid type/)).toHaveAttribute("aria-live", "polite");
+    expect(section.getByText(/"a\/b" isn't a valid type/).closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
     expect(section.getByLabelText("Add types")).toHaveFocus();
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toHaveLength(1);
   });
@@ -953,6 +953,33 @@ describe("blocked attachments", () => {
     expect(chips(list)).toHaveLength(9);
     expect(sent(fetchMock, "PUT", "/api/admin/domains/acme.example/attachments")).toEqual([]);
     expect(field).toHaveFocus();
+  });
+
+  it("counts distinct types against the limit, and says the same error again when it is hit again (review 13)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const list = section.getByLabelText("Blocked types");
+    const field = section.getByLabelText("Add types");
+    const fresh = Array.from({ length: 491 }, (_, index) => `x${index}`);
+    // 9 in the list, 491 new ones, the same 491 in upper case, and the 9 again in upper case with dots: 500 types.
+    const exactly = [...fresh, ...fresh.map((type) => type.toUpperCase()), ...chips(list).map((chip) => chip.toUpperCase())].join(" ");
+    // One more is one too many, as often as it is tried.
+    await user.click(field);
+    await user.paste(`${exactly} x491`);
+    await user.keyboard("{Enter}");
+    const said = section.getByText("A list can have at most 500 types.");
+    await user.keyboard("{Enter}");
+    const again = section.getByText("A list can have at most 500 types.");
+    // A new text in the polite live region, so it is announced again.
+    expect(again).not.toBe(said);
+    expect(said.isConnected).toBe(false);
+    expect(chips(list)).toHaveLength(9);
+    await user.clear(field);
+    await user.paste(exactly);
+    await user.keyboard("{Enter}");
+    expect(section.queryByText("A list can have at most 500 types.")).toBeNull();
+    expect(field).toHaveValue("");
+    expect(list.children).toHaveLength(500);
   });
 
   it("gives focus back to Try again when its read fails too (CodeRabbit 4985911391)", async () => {

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { describe, expect, it } from "vitest";
@@ -156,6 +156,28 @@ describe("focus keeper", () => {
     expect(document.activeElement).toBe(document.body);
     act(() => data.set({ items: ["a", "c"] }));
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("still keeps focus after a press outside that moved none, when Enter removes the focused button (rule 1, review 13)", async () => {
+    const { user, button } = setup();
+    button("b").focus();
+    // A swipe outside the card to scroll: no focus moves.
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerCancel(document.body);
+    expect(button("b")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(button("c")).toHaveFocus();
+  });
+
+  it("still keeps focus after a press outside that moved none, when a change removes the focused control (rule 1, review 13)", () => {
+    const { data, first, button } = setup();
+    button("b").focus();
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerCancel(document.body);
+    // Some browsers say focus left a control as it is removed, with no related target: no press is going on then.
+    fireEvent.focusOut(button("b"), { relatedTarget: null });
+    act(() => data.set({ items: ["a", "c"] }));
+    expect(first).toHaveFocus();
   });
 
   it("leaves alone focus that left the card, even when its control goes away (rule 4)", () => {

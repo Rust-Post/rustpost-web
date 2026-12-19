@@ -220,6 +220,8 @@ interface Typing {
   text: string;
   setText: (text: string) => void;
   typedError: string | null;
+  /** Counts each time an error is said: the same error said again is a new text, so it is announced again. */
+  typedErrorCount: number;
   setTypedError: (error: string | null) => void;
 }
 
@@ -251,7 +253,7 @@ function AttachmentsForm({
   const { intl } = useLocale();
   const outcomeText = useOutcomeText();
   const labelId = useId();
-  const { text, setText, typedError, setTypedError } = typing;
+  const { text, setText, typedError, typedErrorCount, setTypedError } = typing;
   const { draft, saved, saving, conflict } = state;
   const view = outcomeView(state);
   const said = outcomeText(view);
@@ -433,7 +435,10 @@ function AttachmentsForm({
                 edit.run(addTyped)();
               }}
               error={fieldError !== null}
-              helperText={fieldError ?? t`Such as exe or .js. Separate several with commas or spaces.`}
+              // A new node each time a typed error is said, the same one again included: the live region announces it.
+              helperText={
+                fieldError === null ? t`Such as exe or .js. Separate several with commas or spaces.` : <span key={typedError === null ? "list" : typedErrorCount}>{fieldError}</span>
+              }
               size="small"
               sx={{ flex: "1 1 260px", maxWidth: 420 }}
               // A polite live region that is there before its text changes: an error under the field is announced.
@@ -542,7 +547,12 @@ export function BlockedAttachments({ name }: { name: string }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const { cardRef, saveRef, act, claim } = useFocusKeeper(controller.getState);
   const [text, setText] = useState("");
-  const [typedError, setTypedError] = useState<string | null>(null);
+  const [typedError, setTypedErrorText] = useState<string | null>(null);
+  const [typedErrorCount, setTypedErrorCount] = useState(0);
+  const setTypedError = (error: string | null) => {
+    setTypedErrorText(error);
+    if (error !== null) setTypedErrorCount((count) => count + 1);
+  };
   /** A conflict that opened while focus was elsewhere on the page: said in the form's alert region. */
   const [unseen, setUnseen] = useState<Conflict | null>(null);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
@@ -652,7 +662,7 @@ export function BlockedAttachments({ name }: { name: string }) {
             state={state}
             controller={controller}
             saveRef={saveRef}
-            typing={{ text, setText, typedError, setTypedError }}
+            typing={{ text, setText, typedError, typedErrorCount, setTypedError }}
             notice={
               // What the conflict box says, for a conflict that opened without focus.
               state.conflict && state.conflict === unseen
