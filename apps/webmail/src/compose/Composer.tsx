@@ -101,9 +101,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           ? t`Some attachments or images are too large for the server. Remove them.`
           : t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
       case "tooLarge": {
-        // Signed or encrypted, the message is one upload: that limit is the one it passes.
-        const sealed = controller.getState().protectedBytes;
-        if (sealed !== null && (sealed > controller.maxUploadBytes || controller.getState().attachedBytes <= controller.maxAttachmentsBytes)) {
+        // The controller knows which limit holds the message back: that of the message, or that of its one upload.
+        if (controller.passes() === "upload") {
           const limit = fileSize(controller.maxUploadBytes, intlLocale(locale));
           return t`Signed or encrypted, the message would be larger than ${limit}. Remove some attachments or images.`;
         }
@@ -418,7 +417,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             maxBytes={controller.maxUploadBytes}
             totalBytes={state.protectedBytes ?? state.attachedBytes}
             waiting={state.waiting}
-            maxTotalBytes={state.protectedBytes === null ? controller.maxAttachmentsBytes : controller.maxUploadBytes}
+            maxTotalBytes={controller.maxAttachmentsBytes}
             sealed={sealedAs(state)}
             onRemove={removeAttachment}
             onRetry={controller.retryAttachment.bind(controller)}

@@ -653,14 +653,14 @@ describe("DraftController", () => {
   describe("the limit of one upload for a signed or encrypted message (rule 10)", () => {
     /** A file that says it is `size` bytes, without holding them. */
     const sized = (size: number, name = `f${size}.bin`) => ({ blob: Object.defineProperty(new Blob(["x"]), "size", { value: size }), name, type: "application/octet-stream" });
-    function protectedSetup(fields: { encrypt?: boolean; sign?: boolean } = {}) {
+    function protectedSetup(fields: { encrypt?: boolean; sign?: boolean } = {}, maxAttachmentsBytes?: number) {
       const { client, clock } = setup();
       // The server answers with the size it was told.
       const upload = client.upload.bind(client);
       vi.spyOn(client, "upload").mockImplementation(async (blob, type, options) => ({ ...(await upload(blob, type, options)), size: blob.size }));
       const hooks = { save: vi.fn(async () => ({ ok: true as const, draftId: "Dsealed" })), send: vi.fn() };
       const controller = new DraftController(
-        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: hooks },
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), timers: clock.timers, protected: hooks, maxAttachmentsBytes },
         { identityId: "I1", html: "<p>Plan</p>", ...fields },
       );
       const settled = () => vi.waitFor(() => expect(controller.getState().attachments.some((part) => part.status === "uploading")).toBe(false));
@@ -729,6 +729,60 @@ describe("DraftController", () => {
       expect(controller.unfinished()).toBe("tooLarge");
       expect(await controller.save()).toBe(true);
       expect(await controller.close()).toEqual({ ok: true });
+    });
+
+    it("lets a file in, signed only, whether Sign came before or after it, and closes (second review of #27)", async () => {
+      for (const signFirst of [true, false]) {
+        const { controller, settled } = protectedSetup();
+        if (signFirst) controller.setSecurity({ sign: true });
+        // 40 MB fits the plain draft; signed, the message is about 55 MB.
+        const [part] = controller.addFiles([sized(40_000_000)]);
+        expect(part!.error, `Sign ${signFirst ? "before" : "after"}`).toBeUndefined();
+        await settled();
+        if (!signFirst) controller.setSecurity({ sign: true });
+        expect(controller.getState().attachments[0]!.status).toBe("ready");
+        // Sending says it: the signed message is too large for one upload.
+        expect(controller.unfinished()).toBe("tooLarge");
+        expect(controller.passes()).toBe("upload");
+        expect(await controller.save()).toBe(true);
+        expect(await controller.close()).toEqual({ ok: true });
+      }
+    });
+
+    it("says which limit a waiting file waits for (second review of #27)", () => {
+      // The limit of the message: 12 MB of parts pass 10 MB, while the encrypted message, about 23 MB, fits one upload.
+      const small = protectedSetup({ encrypt: true }, 10_000_000).controller;
+      small.addFiles([sized(6_000_000), sized(6_000_000, "second")]);
+      expect(small.getState().attachments[1]).toMatchObject({ error: "overTotal", waitsFor: "message" });
+      expect(small.passes()).toBe("message");
+      // The limit of one upload: 35 MB of parts fit 50 MB, the encrypted message does not.
+      const large = protectedSetup({ encrypt: true }).controller;
+      large.addFiles([sized(25_000_000), sized(10_000_000, "second")]);
+      expect(large.getState().attachments[1]).toMatchObject({ error: "overTotal", waitsFor: "upload" });
+      expect(large.passes()).toBe("upload");
+      // Encrypt off: the second one comes in, and nothing is passed.
+      large.setSecurity({ encrypt: false });
+      expect(large.passes()).toBeNull();
+    });
+
+    it("says the limit of the message when an image brought back takes the parts over it (second review of #27)", () => {
+      const { controller } = setup({ maxAttachmentsBytes: 4 });
+      const [image] = controller.addFiles([{ blob: new Blob([new Uint8Array(3)]), name: "a.png", type: "image/png" }], true);
+      const withImage = `<p>x<img src="${image!.previewUrl}" data-cid="${image!.cid}"></p>`;
+      controller.update({ html: withImage });
+      controller.update({ html: "<p>x</p>" });
+      expect(controller.addFiles([{ blob: new Blob([new Uint8Array(3)]), name: "b.bin", type: "application/octet-stream" }])[0]!.error).toBeUndefined();
+      controller.update({ html: withImage });
+      // Nothing waits, and what came in passes the limit of the message: no protection to blame.
+      expect(controller.passes()).toBe("message");
+    });
+
+    it("says no limit for a waiting image that is not in the body (second review of #27)", () => {
+      const { controller } = setup({ maxAttachmentsBytes: 4 });
+      controller.addFiles([{ blob: new Blob([new Uint8Array(3)]), name: "a.bin", type: "application/octet-stream" }]);
+      controller.addPending([{ name: "out.png", type: "image/png", size: 3, inline: true, cid: "out@rustpost", bytes: Promise.resolve(new Blob([new Uint8Array(3)])) }]);
+      expect(controller.getState().attachments[1]).toMatchObject({ error: "overTotal", inline: true });
+      expect(controller.passes()).toBeNull();
     });
 
     it("decides again when OpenPGP turns to S/MIME, whose encrypted message is a little smaller (review of #27)", () => {

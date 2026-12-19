@@ -52,7 +52,7 @@ export function AttachmentList({
   attachments: DraftAttachment[];
   /** The limit of one file. */
   maxBytes: number;
-  /** What the parts of the message add up to, their limit, and how many that would go out wait for room. */
+  /** What the parts of the message add up to (signed or encrypted, the message built from them), the limit of the message, and how many that would go out wait for room. */
   totalBytes: number;
   maxTotalBytes: number;
   waiting: number;
@@ -77,8 +77,10 @@ export function AttachmentList({
   });
   const limit = fileSize(maxBytes, intlLocale(locale));
   const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
+  // Signed or encrypted, the message is one upload: the total is told against that limit.
+  const summaryLimit = sealed ? limit : totalLimit;
   const total = fileSize(totalBytes, intlLocale(locale));
-  const over = totalBytes > maxTotalBytes || waiting > 0;
+  const over = totalBytes > (sealed ? maxBytes : maxTotalBytes) || waiting > 0;
   // Signed or encrypted, even one file can take the message near its limit.
   const summarized = listed.length > 1 || over || (sealed !== null && listed.length > 0);
   return (
@@ -97,7 +99,7 @@ export function AttachmentList({
       <Typography id={summaryId} role="status" variant="caption" component="div" sx={{ px: 2, pt: summarized ? 0.75 : 0, color: over ? c.error : "text.secondary" }}>
         {summarized && (
           <>
-            {sealed?.encrypt ? t`About ${total} of ${totalLimit} once encrypted` : sealed ? t`About ${total} of ${totalLimit} once signed` : t`${total} of ${totalLimit} per message`}
+            {sealed?.encrypt ? t`About ${total} of ${summaryLimit} once encrypted` : sealed ? t`About ${total} of ${summaryLimit} once signed` : t`${total} of ${totalLimit} per message`}
             {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
           </>
         )}
@@ -119,7 +121,9 @@ export function AttachmentList({
                     ? t`Larger than the ${limit} limit`
                     : t`Too large for the server`
                   : attachment.error === "overTotal"
-                    ? t`Waiting: the message would pass ${totalLimit}`
+                    ? attachment.waitsFor === "upload"
+                      ? t`Waiting: encrypted, the message would pass ${limit}`
+                      : t`Waiting: the message would pass ${totalLimit}`
                     : attachment.status === "error"
                       ? t`Upload failed`
                       : size;

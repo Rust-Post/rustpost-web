@@ -94,6 +94,21 @@ it("says about how large the encrypted message is, even with one file", async ()
   expect(list).toHaveAccessibleDescription("About 37 MB of 48 MB once encrypted");
 });
 
+it("says which limit a waiting file waits for (second review of #27)", async () => {
+  const list = await renderList(
+    [part("plan.pdf", 20_000_000), part("more.pdf", 6_000_000, { status: "error", error: "overTotal", waitsFor: "message", loaded: 0 }), part("scan.pdf", 6_000_000, { status: "error", error: "overTotal", waitsFor: "upload", loaded: 0 })],
+    39_000_000,
+    2,
+    () => {},
+    { encrypt: true },
+  );
+  expect(within(list!).getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual([
+    "plan.pdf, 19 MB",
+    "more.pdf, Waiting: the message would pass 48 MB",
+    "scan.pdf, Waiting: encrypted, the message would pass 48 MB",
+  ]);
+});
+
 it("says it of a signed message too", async () => {
   const list = await renderList([part("plan.pdf", 20_000_000)], 27_000_000, 0, () => {}, { encrypt: false });
   expect(list).toHaveAccessibleDescription("About 26 MB of 48 MB once signed");

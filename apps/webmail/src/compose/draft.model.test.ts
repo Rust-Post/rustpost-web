@@ -445,12 +445,18 @@ async function run(seed: number, stats: Record<string, number>) {
     const { sign, encrypt, cryptoType } = controller.getState();
     return sign || encrypt ? { encrypt, type: cryptoType } : null;
   };
-  const sealedOf = (parts: Out[]) => {
-    const how = protection();
-    return how ? protectedSize(parts.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0), how) : null;
-  };
+  const sealedOf = (parts: Out[], how = protection()) =>
+    how ? protectedSize(parts.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0), how) : null;
+  const raw = (parts: Out[]) => parts.reduce((sum, part) => sum + part.size, 0);
   /** Rule 10: these parts are more than the server takes, by themselves or in the one upload of a protected message. */
-  const tooMuch = (parts: Out[]) => parts.reduce((sum, part) => sum + part.size, 0) > LIMIT || (sealedOf(parts) ?? 0) > DEFAULT_MAX_UPLOAD;
+  const tooMuch = (parts: Out[]) => raw(parts) > LIMIT || (sealedOf(parts) ?? 0) > DEFAULT_MAX_UPLOAD;
+  /** What the draft holds: signed only, it is stored unsigned; encrypted, it is one upload too. */
+  const holding = () => {
+    const { encrypt, cryptoType } = controller.getState();
+    return encrypt ? { encrypt, type: cryptoType } : null;
+  };
+  /** Rule 10: these parts are more than the draft can hold: then a part that would take them over waits. */
+  const tooMuchToHold = (parts: Out[]) => raw(parts) > LIMIT || (sealedOf(parts, holding()) ?? 0) > DEFAULT_MAX_UPLOAD;
 
   const type = () => {
     text = `text ${++texts}`;
@@ -466,7 +472,7 @@ async function run(seed: number, stats: Record<string, number>) {
     world.names.set(blob, name);
     const [added] = controller.addFiles([{ blob, name, type: "image/png" }], inline);
     // Rule 10: refused when it is added, exactly when it would take the parts over the limit.
-    const over = size <= controller.maxUploadBytes && tooMuch([...out, { size, name }]);
+    const over = size <= controller.maxUploadBytes && tooMuchToHold([...out, { size, name }]);
     if (over) stats.overTotal = (stats.overTotal ?? 0) + 1;
     // Once discarded, the controller hears no more of the body: there is nothing to decide against.
     if (!discarded && (added!.error === "overTotal") !== over) failures.push(`${name} of ${size} bytes after ${before}: ${added!.error ?? added!.status}, over the limit: ${over}`);
@@ -581,7 +587,11 @@ async function run(seed: number, stats: Record<string, number>) {
     for (const part of closed || gone || discarded ? [] : list()) {
       // A part whose bytes are here is as large as they are, whatever it said.
       const size = downloaded.get(part.name) ?? part.size;
-      if (part.error !== "overTotal" || !goesOut(part) || tooMuch([...held, { size, name: part.name }])) continue;
+      if (part.error !== "overTotal" || !goesOut(part)) continue;
+      // It says which limit it waits for.
+      const why = raw([...held, { size, name: part.name }]) > LIMIT ? "message" : "upload";
+      if (part.waitsFor !== why) failures.push(`${part.name} waits for the limit of the ${part.waitsFor ?? "?"}, not of the ${why}`);
+      if (tooMuchToHold([...held, { size, name: part.name }])) continue;
       failures.push(`${part.name} waits, although its ${size} bytes fit after ${held.map((out) => out.size).join(" + ")}`);
       held.push({ size, name: part.name });
     }
@@ -592,11 +602,11 @@ async function run(seed: number, stats: Record<string, number>) {
     // Nothing comes in that there is no room for. Only bringing an image back, or a part larger than it said
     // (by as much as it grew), can take the parts over.
     // Sign or Encrypt turned on, by the person or by default once the message was no longer on its way, can too.
-    const how = JSON.stringify(protection());
+    const how = JSON.stringify(holding());
     if (how !== protectedAs) overAllowed = true;
     protectedAs = how;
-    if (!tooMuch(sizesOut())) overAllowed = false;
-    else if (!overAllowed && tooMuch(sizesOut(true))) failures.push(`the parts add up to ${counted()} bytes${protection() ? `, about ${sealedOf(sizesOut())} protected` : ""}`);
+    if (!tooMuchToHold(sizesOut())) overAllowed = false;
+    else if (!overAllowed && tooMuchToHold(sizesOut(true))) failures.push(`the parts add up to ${counted()} bytes${protection() ? `, about ${sealedOf(sizesOut())} protected` : ""}`);
     // A part that waits and goes out holds the message back.
     if (list().some((part) => part.error === "overTotal" && goesOut(part)) && controller.unfinished() === null) failures.push("a part waits and nothing holds the message back");
     if (tooMuch(sizesOut())) stats.heldBack = (stats.heldBack ?? 0) + 1;

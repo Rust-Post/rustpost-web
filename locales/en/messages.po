@@ -648,12 +648,20 @@ msgid "A user of this server"
 msgstr "A user of this server"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
-msgid "About {total} of {totalLimit} once encrypted"
-msgstr "About {total} of {totalLimit} once encrypted"
+msgid "About {total} of {summaryLimit} once encrypted"
+msgstr "About {total} of {summaryLimit} once encrypted"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
-msgid "About {total} of {totalLimit} once signed"
-msgstr "About {total} of {totalLimit} once signed"
+msgid "About {total} of {summaryLimit} once signed"
+msgstr "About {total} of {summaryLimit} once signed"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "About {total} of {totalLimit} once encrypted"
+#~ msgstr "About {total} of {totalLimit} once encrypted"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "About {total} of {totalLimit} once signed"
+#~ msgstr "About {total} of {totalLimit} once signed"
 
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/mail/InvitationBanner.tsx
@@ -6851,6 +6859,10 @@ msgstr "Waiting to start…"
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Waiting to upload"
 msgstr "Waiting to upload"
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting: encrypted, the message would pass {limit}"
+msgstr "Waiting: encrypted, the message would pass {limit}"
 
 #: apps/webmail/src/compose/AttachmentList.tsx
 msgid "Waiting: the message would pass {totalLimit}"
