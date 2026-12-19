@@ -22,6 +22,10 @@ msgstr "---------- Mensaje reenviado ----------"
 msgid "“{0}” is not a valid address"
 msgstr "«{0}» no es una dirección válida"
 
+#: apps/webmail/src/mail/errors.ts
+msgid "\"{isolated}\""
+msgstr "«{isolated}»"
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactList.tsx
 msgid "(no name)"
@@ -349,6 +353,10 @@ msgstr "{hidden, plural, one {# evento más} other {# eventos más}}"
 msgid "{hidden, plural, one {+# more} other {+# more}}"
 msgstr "{hidden, plural, one {+# más} other {+# más}}"
 
+#: apps/webmail/src/mail/errors.ts
+msgid "{inner}, inside {outer}"
+msgstr "{inner}, dentro de {outer}"
+
 #: apps/webmail/src/calendar/recurrence.ts
 msgid "{interval, plural, one {Every day} other {Every # days}}"
 msgstr "{interval, plural, one {Cada día} other {Cada # días}}"
@@ -594,6 +602,10 @@ msgstr "Ya existe un contacto con el mismo identificador."
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "A copy of your key is on the server, protected by your passphrase."
 msgstr "Hay una copia de tu clave en el servidor, protegida con tu frase de contraseña."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "a file without a name"
+msgstr "un archivo sin nombre"
 
 #: apps/webmail/src/mail/errors.ts
 msgid "A folder with this name already exists here."
@@ -947,8 +959,16 @@ msgid "An app is asking for access to your mailbox on this server. Check who is 
 msgstr "Una aplicación pide acceso a tu buzón en este servidor. Comprueba quién lo pide antes de decidir."
 
 #: apps/webmail/src/mail/errors.ts
+msgid "an archive without a name"
+msgstr "un archivo comprimido sin nombre"
+
+#: apps/webmail/src/mail/errors.ts
 msgid "An attachment is no longer available. Remove it and attach it again."
 msgstr "Un adjunto ya no está disponible. Quítalo y vuelve a adjuntarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "an attachment without a name"
+msgstr "un adjunto sin nombre"
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "An extension is used without “require”"
@@ -5649,6 +5669,10 @@ msgstr "La aprobación fue para <0>{0}</0>, pero tienes la sesión iniciada como
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr "La aprobación fue para otra cuenta distinta de <0>{0}</0>, con la que tienes la sesión iniciada. La lista de abajo es solo de esta cuenta: para ver si la aplicación tiene acceso, inicia sesión con la cuenta que la aprobó."
 
+#: apps/webmail/src/mail/errors.ts
+msgid "the attachment without a name"
+msgstr "el adjunto sin nombre"
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr "Se eliminan el calendario y todos sus eventos, aquí y en tus dispositivos. No se avisa a nadie."
@@ -5868,6 +5892,38 @@ msgstr "El mensaje es demasiado grande para enviarlo."
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "The message is too long."
 msgstr "El mensaje es demasiado largo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent because of one of its attachments: a type of file that isn't allowed, a password-protected archive, or a file that couldn't be checked. Remove the attachment and send again."
+msgstr "El mensaje no se envió por uno de sus adjuntos: un tipo de archivo que no está permitido, un archivo comprimido protegido con contraseña o un archivo que no se pudo comprobar. Quita el adjunto y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: {entry}, inside {archive}, couldn't be checked for dangerous files, for example because it is damaged or an unusual kind of archive. Remove {toRemove}, or attach the files another way, and send again."
+msgstr "El mensaje no se envió: no se pudo comprobar si {entry}, dentro de {archive}, tiene archivos peligrosos, por ejemplo porque está dañado o es un tipo de archivo comprimido poco habitual. Quita {toRemove}, o adjunta los archivos de otra forma, y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: {entry}, inside {archive}, is a password-protected archive, which isn't allowed because its contents can't be checked. Remove {toRemove}, or attach the files without a password, and send again."
+msgstr "El mensaje no se envió: {entry}, dentro de {archive}, es un archivo comprimido protegido con contraseña, que no está permitido porque su contenido no se puede comprobar. Quita {toRemove}, o adjunta los archivos sin contraseña, y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: {entry}, inside {archive}, is a type of file that isn't allowed, such as a program or a script. Remove {toRemove} and send again."
+msgstr "El mensaje no se envió: {entry}, dentro de {archive}, es un tipo de archivo que no está permitido, como un programa o un script. Quita {toRemove} y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: {file} couldn't be checked for dangerous files, for example because it is a damaged or unusual archive. Remove it, or attach the files another way, and send again."
+msgstr "El mensaje no se envió: no se pudo comprobar si {file} tiene archivos peligrosos, por ejemplo porque es un archivo comprimido dañado o poco habitual. Quítalo, o adjunta los archivos de otra forma, y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: {file} is a password-protected archive, which isn't allowed because its contents can't be checked. Remove it, or attach the files without a password, and send again."
+msgstr "El mensaje no se envió: {file} es un archivo comprimido protegido con contraseña, que no está permitido porque su contenido no se puede comprobar. Quítalo, o adjunta los archivos sin contraseña, y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: {file} is a type of file that isn't allowed, such as a program or a script. Remove it and send again."
+msgstr "El mensaje no se envió: {file} es un tipo de archivo que no está permitido, como un programa o un script. Quítalo y vuelve a enviarlo."
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The message was not sent: it couldn't be checked for dangerous files, for example because it has too many parts. Remove some attachments and send again."
+msgstr "El mensaje no se envió: no se pudo comprobar si tiene archivos peligrosos, por ejemplo porque tiene demasiadas partes. Quita algunos adjuntos y vuelve a enviarlo."
 
 #: apps/webmail/src/compose/ComposeProvider.tsx
 msgid "The message was sent, but it is still in Drafts."

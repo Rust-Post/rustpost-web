@@ -100,7 +100,13 @@ const MAX_KEYWORDS = 30;
 const SESSION_STATE = "1-1-1";
 
 type Json = Record<string, unknown>;
-type SetError = { type: string; description?: string; properties?: string[]; notFound?: string[] };
+type SetError = {
+  type: string;
+  description?: string;
+  properties?: string[];
+  notFound?: string[];
+  attachmentRefusal?: { reason: "type" | "encrypted" | "unchecked"; path: string[] };
+};
 
 class SetFailure extends Error {
   readonly error: SetError;
@@ -108,6 +114,51 @@ class SetFailure extends Error {
     super(error.type);
     this.error = error;
   }
+}
+
+/** The built-in list of blocked attachment types (server docs/attachments.md section 2). */
+const BLOCKED_EXTENSIONS = new Set(
+  (
+    "ade adp apk appref-ms application appx appxbundle bat cab chm cmd com cpl diagcab diagcfg diagpack dll dmg ex_ exe " +
+    "gadget hta img inf ins iso isp jar jnlp js jse lib lnk mde mjs msc msi msix msixbundle msp mst nsh pif ps1 psm1 reg " +
+    "scf scr sct settingcontent-ms shb sys url vb vbe vbs vhd vhdx vxd wsc wsf wsh xll"
+  ).split(" "),
+);
+
+/** What follows the last dot, lower case, without trailing dots and spaces (rule 1). */
+const extensionOf = (name: string) => {
+  const trimmed = name.replace(/[.\s]+$/, "");
+  const dot = trimmed.lastIndexOf(".");
+  return dot < 0 ? "" : trimmed.slice(dot + 1).toLowerCase();
+};
+
+/**
+ * The server's refusal of a file (docs/attachments.md section 3): the text
+ * and the data that names the file. By name, since the mock opens no
+ * archive: "locked…" archives have a password, "damaged…" archives can't be
+ * read, and "photos-with-run.js.zip" holds "run.js".
+ */
+function attachmentRefusalOf(name: string): SetError | null {
+  const TEXTS = { type: "attachment type not allowed", encrypted: "password-protected archive not allowed", unchecked: "attachment could not be checked" } as const;
+  const own = (file: string): keyof typeof TEXTS | null => {
+    if (/^locked.*\.(zip|rar|7z)$/i.test(file)) return "encrypted";
+    if (/^damaged.*\.(zip|rar|7z)$/i.test(file)) return "unchecked";
+    return BLOCKED_EXTENSIONS.has(extensionOf(file)) ? "type" : null;
+  };
+  // The text cuts each name to 64 characters, ending with "..."; the data keeps them whole.
+  const cut = (file: string) => (file.length > 64 ? `${file.slice(0, 61)}...` : file);
+  const inside = /^.+-with-(.+)\.zip$/i.exec(name);
+  const entryReason = inside ? own(inside[1]!) : null;
+  if (inside && entryReason) {
+    const entry = inside[1]!;
+    return {
+      type: "forbiddenToSend",
+      description: `${TEXTS[entryReason]}: ${cut(name)} (contains ${cut(entry)})`,
+      attachmentRefusal: { reason: entryReason, path: [name, entry] },
+    };
+  }
+  const reason = own(name);
+  return reason ? { type: "forbiddenToSend", description: `${TEXTS[reason]}: ${cut(name)}`, attachmentRefusal: { reason, path: [name] } } : null;
 }
 
 const fail = (type: string, properties?: string[], description?: string): never => {
@@ -1400,6 +1451,11 @@ class MailAccount {
         const email = this.emails.find((candidate) => candidate.id === emailId) ?? fail("invalidProperties", ["emailId"]);
         const identity = this.identities.find((candidate) => candidate.id === object.identityId) ?? fail("invalidProperties", ["identityId"]);
         if (this.#host.canSend === false) fail("forbiddenToSend", undefined, "This account may not send");
+        // The sender's domain blocks dangerous attachment types (server docs/attachments.md rule 6).
+        for (const part of email.attachments) {
+          const refusal = part.name ? attachmentRefusalOf(part.name) : null;
+          if (refusal) throw new SetFailure(refusal);
+        }
         if (email.from?.[0]?.email.toLowerCase() !== identity.email.toLowerCase()) fail("forbiddenFrom");
         const envelope = object.envelope as { rcptTo?: { email: string }[] } | null | undefined;
         const recipients = envelope?.rcptTo
