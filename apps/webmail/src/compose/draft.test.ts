@@ -648,6 +648,122 @@ describe("DraftController", () => {
       controller.retryAttachment(part!.key);
       expect(controller.getState().attachments[0]!.status).toBe("ready");
     });
+
+    it("keeps here at once the parts waiting their turn when Encrypt is turned on, not behind a slow upload (prereview of #32)", async () => {
+      const { client } = setup();
+      const calls = heldUploads(client);
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), maxConcurrentUploads: 1, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p></p>" },
+      );
+      controller.addFiles([file("slow"), file("queued")]);
+      expect(states(controller)).toEqual(["slow:uploading", "queued:queued"]);
+      controller.setSecurity({ encrypt: true });
+      // Nothing has to be uploaded any more: the part that waited its turn holds nothing back.
+      expect(controller.getState().attachments[1]).toMatchObject({ status: "ready", queued: undefined });
+      expect(controller.getState().attachments[1]!.local).toBeInstanceOf(Blob);
+      expect(states(controller)).toEqual(["slow:uploading", "queued:ready"]);
+      // Nor is it uploaded once the slow one ends.
+      calls[0]!.answer.resolve({ blobId: "Bs", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(calls).toHaveLength(1);
+    });
+
+    describe("a notice about the parts (rule 12, CodeRabbit 4991514519)", () => {
+      const refused = () => new ProblemError(413, {}, null);
+      const offlineNow = () => new NetworkError(new Error("offline"));
+
+      it("tells the reason that is left when the one it told ends, until nothing holds the message back", async () => {
+        const { client, controller } = setup({ maxAttachmentsBytes: 5 });
+        const calls = heldUploads(client);
+        controller.addFiles([file("a"), file("b"), file("late", 3)]);
+        controller.setNotice({ problem: "uploading" });
+        calls[0]!.answer.reject(offlineNow());
+        // One failed and gave its room to the one that waited: two are on their way.
+        await vi.waitFor(() => expect(states(controller)).toEqual(["a:failed", "b:uploading", "late:uploading"]));
+        expect(controller.getState().notice).toEqual({ problem: "uploading" });
+        calls[1]!.answer.resolve({ blobId: "Bb", size: 2 });
+        calls[2]!.answer.resolve({ blobId: "Bl", size: 3 });
+        await vi.waitFor(() => expect(controller.getState().notice).toEqual({ problem: "attachmentFailed" }));
+        controller.addFiles([file("more")]);
+        expect(states(controller)).toEqual(["a:failed", "b:ready", "late:ready", "more:overTotal"]);
+        controller.removeAttachment(controller.getState().attachments[0]!.key);
+        // The failure is gone; a part still waits for room.
+        expect(controller.getState().notice).toEqual({ problem: "tooLarge" });
+        controller.removeAttachment(controller.getState().attachments[2]!.key);
+        expect(controller.getState().notice).toBeNull();
+      });
+
+      it("still goes by closing after it tells another reason", async () => {
+        const { client, controller } = setup();
+        const calls = heldUploads(client);
+        controller.addFiles([file("a")]);
+        controller.setNotice({ problem: "uploading", closing: true });
+        calls[0]!.answer.reject(offlineNow());
+        await vi.waitFor(() => expect(controller.getState().notice).toEqual({ problem: "attachmentFailed", closing: true }));
+      });
+
+      it("does not come back with a later upload once it is over", async () => {
+        const { client, controller } = setup();
+        const calls = heldUploads(client);
+        controller.addFiles([file("a")]);
+        controller.setNotice({ problem: "uploading" });
+        calls[0]!.answer.resolve({ blobId: "Ba", size: 2 });
+        await vi.waitFor(() => expect(controller.getState().notice).toBeNull());
+        controller.addFiles([file("b")]);
+        expect(controller.unfinished()).toBe("uploading");
+        expect(controller.getState().notice).toBeNull();
+      });
+
+      it("is over at once when nothing holds the message back by the time it is told", () => {
+        const { controller } = setup();
+        controller.setNotice({ problem: "uploading" });
+        expect(controller.getState().notice).toBeNull();
+      });
+
+      it("leaves the other notices as they are", async () => {
+        const { client, controller } = setup();
+        const calls = heldUploads(client);
+        for (const notice of [{ text: "The server did not answer." }, { problem: "noRecipients" as const }]) {
+          controller.setNotice(notice);
+          controller.addFiles([file("a")]);
+          calls.at(-1)!.answer.reject(refused());
+          await vi.waitFor(() => expect(controller.unfinished()).toBe("attachmentFailed"));
+          expect(controller.getState().notice).toEqual(notice);
+          controller.removeAttachment(controller.getState().attachments[0]!.key);
+        }
+      });
+    });
+
+    describe("the download of a carried part (prereview of #32)", () => {
+      const carried = () => {
+        let cancelled = 0;
+        const bytes = deferred<Blob>();
+        return { entry: { name: "report.pdf", type: "application/pdf", size: 2, bytes: bytes.promise, cancel: () => void cancelled++ }, bytes, cancelled: () => cancelled };
+      };
+
+      it("is given up when the part is removed before its bytes came", () => {
+        const { controller } = setup();
+        const part = carried();
+        controller.addPending([part.entry]);
+        controller.removeAttachment(controller.getState().attachments[0]!.key);
+        expect(part.cancelled()).toBe(1);
+      });
+
+      it("is given up when the composer is gone before its bytes came, and not once they came", async () => {
+        const { controller } = setup();
+        const waiting = carried();
+        const done = carried();
+        controller.addPending([waiting.entry, done.entry]);
+        done.bytes.resolve(new Blob([new Uint8Array(2)]));
+        // Its bytes came: nothing is left to give up for it.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        controller.dispose();
+        expect(waiting.cancelled()).toBe(1);
+        expect(done.cancelled()).toBe(0);
+      });
+    });
   });
 
   describe("the limit of one upload for a signed or encrypted message (rule 10)", () => {
@@ -676,6 +792,19 @@ describe("DraftController", () => {
       expect(controller.getState().protectedBytes).toBeGreaterThan(45_000_000);
       expect(controller.getState().protectedBytes).toBeLessThan(50_000_000);
       expect(controller.unfinished()).toBe("tooLarge");
+    });
+
+    it("uploads a part once, however often Encrypt goes on and off", async () => {
+      const { controller, client, settled } = protectedSetup({ encrypt: true });
+      controller.addFiles([sized(1_000)]);
+      expect(client.upload).not.toHaveBeenCalled();
+      for (const encrypt of [false, true, false]) {
+        controller.setSecurity({ encrypt });
+        await settled();
+      }
+      // The server has it since the first time.
+      expect(client.upload).toHaveBeenCalledTimes(1);
+      expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
     });
 
     it("lets the waiting file in when Encrypt is turned off", async () => {
@@ -879,6 +1008,30 @@ describe("DraftController", () => {
         await settled();
         expect(controller.unfinished()).toBe("tooLarge");
         expect(controller.passes()).toBe("upload");
+      });
+
+      it("takes back a notice from closing once the draft can be stored, though it is still too large to send (rule 12)", async () => {
+        const { controller, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.addPending([kept(26_300_000, "plan.pdf")], "openpgp");
+        await settled();
+        const [added] = controller.addFiles([sized(1_000, "late.txt")]);
+        controller.setNotice({ problem: "tooLarge", closing: true });
+        expect(controller.getState().notice).toEqual({ problem: "tooLarge", closing: true });
+        controller.removeAttachment(added!.key);
+        expect(controller.unfinished()).toBe("tooLarge");
+        expect(controller.getState().notice).toBeNull();
+      });
+
+      it("tells to wait for the uploads that turning Encrypt off starts, in place of the limit (rule 12, review of #44)", async () => {
+        const { controller, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.addPending([kept(26_300_000, "plan.pdf")], "openpgp");
+        await settled();
+        controller.setNotice({ problem: "tooLarge" });
+        controller.setSecurity({ encrypt: false });
+        expect(controller.unfinished()).toBe("uploading");
+        expect(controller.getState().notice).toEqual({ problem: "uploading" });
+        await settled();
+        expect(controller.getState().notice).toBeNull();
       });
 
       it("measures a part added since by the estimate, with the others", async () => {

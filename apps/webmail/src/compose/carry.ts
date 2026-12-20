@@ -1,3 +1,5 @@
+import { NetworkError } from "@rustpost/jmap-client";
+
 /**
  * The parts a forwarded or reopened message carries, in the order of the
  * message: its attachments as they come, each image the body shows in its
@@ -32,12 +34,63 @@ export function inMessageOrder<P, T>(attachments: readonly P[], referenced: read
   return ordered;
 }
 
+/** A download that gets no bytes for this long is given up (rule 11 of the draft). */
+export const DOWNLOAD_IDLE_MS = 60_000;
+
 /**
- * How long the bytes of a carried part may take to arrive: a minute, and a
- * second more for each 100 kB, so that a slow line is not cut short (rule 11
- * of the draft). Without it, a download that stalls would hold the message
- * back for good.
+ * Downloads the bytes of a carried part. It is given up when no bytes arrive
+ * for `idleMs` (counted from the request until the first ones), however long the whole takes: the parts of a forward download
+ * together and share the line, so a time limit for the whole would cut short a
+ * download that is slow but moving (rule 11 of the draft). Without a limit, one
+ * that stalls would hold the message back for good. `signal` gives it up at
+ * once: the part was removed, or the composer is gone. Either way it ends
+ * then, whether or not the transport gives up.
  */
-export function downloadTimeLimit(size: number): number {
-  return 60_000 + Math.ceil(size / 100_000) * 1000;
+export async function downloadPart(url: string, init: RequestInit, signal?: AbortSignal, idleMs = DOWNLOAD_IDLE_MS): Promise<Blob> {
+  const controller = new AbortController();
+  const stop = () => controller.abort(signal?.reason);
+  if (signal?.aborted) stop();
+  else signal?.addEventListener("abort", stop, { once: true });
+  const given = new Promise<never>((_resolve, reject) => {
+    if (controller.signal.aborted) reject(controller.signal.reason);
+    controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
+  });
+  given.catch(() => {});
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const wait = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => controller.abort(new NetworkError(new Error("no bytes in time"))), idleMs);
+  };
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let finished = false;
+  try {
+    wait();
+    const response = await Promise.race([fetch(url, { ...init, signal: controller.signal }), given]);
+    if (!response.ok) throw new Error(`download failed: ${response.status}`);
+    const type = response.headers.get("content-type") ?? "";
+    if (!response.body) {
+      const blob = await Promise.race([response.blob(), given]);
+      finished = true;
+      return blob;
+    }
+    reader = response.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), given]);
+      if (done) break;
+      chunks.push(value as Uint8Array<ArrayBuffer>);
+      // Only bytes start the limit again: the headers alone do not.
+      wait();
+    }
+    finished = true;
+    return new Blob(chunks, { type });
+  } finally {
+    clearTimeout(idle);
+    signal?.removeEventListener("abort", stop);
+    // Given up, or an error answer: the rest of its bytes are not wanted, and nothing else would end it.
+    if (!finished) {
+      controller.abort();
+      void reader?.cancel().catch(() => {});
+    }
+  }
 }

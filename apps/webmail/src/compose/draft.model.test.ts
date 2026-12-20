@@ -15,7 +15,7 @@ import { encodedPart, protectedSize } from "../crypto/sendLimits.ts";
 import { DEFAULT_MAX_UPLOAD, DraftController, PROGRESS_MS, UPLOAD_IDLE_MS, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
 import { inlineCids, prepareEmailHtml } from "./html.ts";
 
-const SEEDS = 300;
+const SEEDS = 500;
 const STEPS = 40;
 /** What the parts of one message may add up to (rule 10), and the size of a big file. */
 const LIMIT = 70_000_000;
@@ -559,8 +559,23 @@ async function run(seed: number, stats: Record<string, number>) {
     world.takeOut(attachment.inline ? attachment.cid! : attachment.name);
     controller.removeAttachment(attachment.key);
   };
+  /** Rule 12: what the person was told about the parts, until nothing holds the message (or closing it) back. */
+  let telling: { closing: boolean } | null = null;
+  let lastTold: string | null = null;
+  /** While the person does one thing, only how it ends counts: it must not seem over halfway. */
+  let acting = false;
+  const judge = () => {
+    if (!acting && telling && controller.unfinished(telling.closing) === null) telling = null;
+  };
+  controller.subscribe(judge);
+  const tell = (problem: string | null, closing: boolean) => {
+    if (problem !== "uploading" && problem !== "attachmentFailed" && problem !== "tooLarge") return;
+    telling = { closing };
+    controller.setNotice({ problem, closing });
+  };
   const checkClosed = (outcome: CloseOutcome) => {
     if (!outcome.ok) {
+      if ("problem" in outcome) tell(outcome.problem, true);
       stats.refused = (stats.refused ?? 0) + 1;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
       if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
@@ -601,6 +616,7 @@ async function run(seed: number, stats: Record<string, number>) {
     void controller.send().then((outcome) => {
       if (outcome.ok) gone = true;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
+      if ("problem" in outcome) tell(outcome.problem, false);
       if ("problem" in outcome && outcome.problem === "tooLarge") stats.refusedTooLarge = (stats.refusedTooLarge ?? 0) + 1;
       const went = outcome.ok ? world.sent.findLast(({ id }) => id === outcome.emailId) : undefined;
       if (outcome.ok && !discarded && !same(went!.content, content())) failures.push(`the composer closes with ${JSON.stringify(content())}, sent ${JSON.stringify(went!.content)}`);
@@ -687,6 +703,16 @@ async function run(seed: number, stats: Record<string, number>) {
     if (tooMuch(sizesOut()) && protection()) stats.sealedOver = (stats.sealedOver ?? 0) + 1;
     if (wasHeld(sizesOut()) && (sealedOf(sizesOut(), holding()) ?? 0) > DEFAULT_MAX_UPLOAD) stats.heldOver = (stats.heldOver ?? 0) + 1;
     if (tooMuch(sizesOut()) && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
+    // Rule 12. The notice says what holds the message back now, and is over for good once nothing does.
+    if (!discarded && !gone && !closed) {
+      const { notice } = controller.getState();
+      const expected = telling && controller.unfinished(telling.closing);
+      const shown = notice && "problem" in notice ? notice.problem : null;
+      if (shown !== expected) failures.push(`the composer says ${shown}, what holds the message back is ${expected}`);
+      if (shown && lastTold && shown !== lastTold) stats.toldAnother = (stats.toldAnother ?? 0) + 1;
+      if (lastTold && !shown) stats.toldOver = (stats.toldOver ?? 0) + 1;
+      lastTold = shown;
+    }
     // Rule 11. Few uploads at once, and none waits its turn while a slot is free. Each one on its way has a
     // time limit. What waits its turn is listed as uploading.
     if (!discarded && !gone && !closed) {
@@ -709,7 +735,8 @@ async function run(seed: number, stats: Record<string, number>) {
       if (part.retry && part.error !== "failed") failures.push(`${part.name} can be tried again and is ${part.error ?? part.status}`);
     }
     // Rule 4: only the person changes the type of a reopened encrypted draft.
-    if (world.held && controller.getState().cryptoType !== chosenType) failures.push(`the type of the reopened draft is ${controller.getState().cryptoType}, the person chose ${chosenType}`);
+    // Once discarded, the controller hears no more of what the person chooses.
+    if (!discarded && world.held && controller.getState().cryptoType !== chosenType) failures.push(`the type of the reopened draft is ${controller.getState().cryptoType}, the person chose ${chosenType}`);
     failures.push(...world.failures);
     if (failures.length > 0) throw new Error(`seed ${seed}: ${failures[0]}\n  ${world.trace.join("\n  ")}`);
   };
@@ -772,8 +799,16 @@ async function run(seed: number, stats: Record<string, number>) {
       controller.setSecurity({ cryptoType: chosenType });
     }]);
     // A body that outgrows what the estimate allows for it: the draft, once built, can be too large after all.
-    person.push(["write a long text", () => ((world.bodyBytes += 400_000), type())]);
+    const long: [string, () => void] = ["write a long text", () => ((world.bodyBytes += 400_000), type())];
+    person.push(long, long);
   }
+  // Told what holds the message back, the person turns Encrypt off: what was kept here starts to upload.
+  person.push(["send, then Encrypt off", () => {
+    if (!controller.getState().encrypt) return;
+    touched = true;
+    tell(controller.unfinished(), false);
+    controller.setSecurity({ encrypt: false });
+  }]);
   if (!calm) {
     person.push(["paste huge image", () => add(true, 60_000_000)]);
     // Where big uploads are refused, Encrypt goes on and off more often: a refused part must stay refused either way.
@@ -790,6 +825,10 @@ async function run(seed: number, stats: Record<string, number>) {
         const big = images.find(({ cid }) => list().some((part) => part.cid === cid && part.size === BIG));
         if (!big) return add(true, BIG);
         deleteImage(big.cid);
+        // Three things in a row: the notice can be over after the first.
+        acting = false;
+        judge();
+        acting = true;
         add(false, BIG);
         undo();
       },
@@ -863,7 +902,10 @@ async function run(seed: number, stats: Record<string, number>) {
     } else {
       const [name, act] = rng.pick(person);
       note(name);
+      acting = true;
       act();
+      acting = false;
+      judge();
     }
     await drain();
     check();
@@ -893,6 +935,13 @@ async function run(seed: number, stats: Record<string, number>) {
     }
     await drain();
     check();
+    // The draft, once built, is too large for its long text: shortening that is the way out.
+    if (!closed && world.bodyBytes > 0 && controller.getState().saveError?.type === "tooLarge") {
+      note("the person shortens the text");
+      stats.shortened = (stats.shortened ?? 0) + 1;
+      world.bodyBytes = 0;
+      type();
+    }
     if (world.flights.length === 0 && !closed) close();
   }
   check();
@@ -907,7 +956,7 @@ describe("DraftController (model)", () => {
     stats.heldSaved = heldSaved;
     stats.builtTooLarge = builtTooLarge;
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge", "passesUpload", "heldOver", "heldSaved", "builtTooLarge"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge", "passesUpload", "heldOver", "heldSaved", "builtTooLarge", "toldAnother", "toldOver"]) expect(stats[ending], ending).toBeGreaterThan(10);
     // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
     expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(0);
   }, 120_000);
