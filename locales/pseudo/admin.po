@@ -2242,7 +2242,7 @@ msgstr ""
 msgid "Every message of the folder: a Junk folder that a user keeps clean is good spam, an Archive good mail. The user's domain learns it too."
 msgstr ""
 
-#. placeholder {0}: result?.key
+#. placeholder {0}: resetTarget?.key
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Every organization forgets what it learned about <0>{0}</0>. Address books and correspondents are not affected."
 msgstr ""
@@ -4838,7 +4838,7 @@ msgstr ""
 msgid "Reputation of {0}"
 msgstr ""
 
-#. placeholder {0}: result.key
+#. placeholder {0}: target.key
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Reputation of {0} reset ({removed} counters removed)."
 msgstr ""

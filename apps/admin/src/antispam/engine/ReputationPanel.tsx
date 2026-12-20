@@ -140,6 +140,9 @@ function ReputationLookup() {
   const [result, setResult] = useState<SenderReputation | null>(null);
   const [error, setError] = useState<MessageDescriptor | null>(null);
   const [resetting, setResetting] = useState(false);
+  // The sender the dialog was opened for: a lookup that answers while it
+  // is open changes what the page shows, never what the dialog resets.
+  const [resetTarget, setResetTarget] = useState<{ kind: ReputationKind; key: string } | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<MessageDescriptor | null>(null);
   // Only the latest lookup's answer is shown.
@@ -172,15 +175,16 @@ function ReputationLookup() {
     void show(kind, value);
   };
   const reset = async () => {
-    if (!result) return;
+    const target = resetTarget;
+    if (!target) return;
     setResetBusy(true);
     setResetError(null);
     try {
-      const { removed } = await timed((signal) => engineApi.resetReputation(result.kind as ReputationKind, result.key, signal));
-      toast(t`Reputation of ${result.key} reset (${removed} counters removed).`);
+      const { removed } = await timed((signal) => engineApi.resetReputation(target.kind, target.key, signal));
+      toast(t`Reputation of ${target.key} reset (${removed} counters removed).`);
       setResetting(false);
       // Show the sender that was reset, whatever the field holds now.
-      await show(result.kind as ReputationKind, result.key);
+      await show(target.kind, target.key);
     } catch (failure) {
       if (!authLost(failure)) setResetError(engineProblem(failure));
     } finally {
@@ -231,7 +235,12 @@ function ReputationLookup() {
             <Typography sx={{ fontWeight: 700, flex: "1 1 auto" }}>
               <span dir="ltr">{result.key}</span>
             </Typography>
-            <Button color="error" variant="outlined" onClick={() => setResetting(true)} disabled={result.items.length === 0}>
+            <Button color="error" variant="outlined" onClick={() => {
+                setResetTarget({ kind: result.kind as ReputationKind, key: result.key });
+                setResetting(true);
+              }}
+              disabled={result.items.length === 0}
+            >
               <Trans>Reset reputation</Trans>
             </Button>
           </Box>
@@ -309,7 +318,7 @@ function ReputationLookup() {
         onConfirm={() => void reset()}
       >
         <Trans>
-          Every organization forgets what it learned about <span dir="ltr">{result?.key}</span>. Address books and correspondents are not affected.
+          Every organization forgets what it learned about <span dir="ltr">{resetTarget?.key}</span>. Address books and correspondents are not affected.
         </Trans>
       </ConfirmDialog>
     </Surface>

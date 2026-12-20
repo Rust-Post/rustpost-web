@@ -400,6 +400,41 @@ describe("reputation", () => {
   });
 });
 
+describe("reputation reset target", () => {
+  it("resets the sender the dialog was opened for when another lookup answers", async () => {
+    const slow = deferred<Response>();
+    const { user, fetchMock } = renderApp({
+      signedInAs: ADMIN,
+      path: "/antispam/reputation",
+      intercept: (url) => (url.includes("/reputation?") && url.includes("partner.example") ? (slow.promise as unknown as Response) : null),
+    });
+    await user.type(await screen.findByRole("textbox", { name: "Sender" }), "bo@partner.test");
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    const result = await screen.findByRole("region", { name: "Reputation of bo@partner.test" });
+    await user.click(screen.getByRole("combobox", { name: "Kind" }));
+    await user.click(await screen.findByRole("option", { name: "Domain" }));
+    await user.clear(screen.getByRole("textbox", { name: "Sender" }));
+    await user.type(screen.getByRole("textbox", { name: "Sender" }), "partner.example");
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    await user.click(within(result).getByRole("button", { name: "Reset reputation" }));
+    const dialog = await screen.findByRole("dialog");
+    // The domain's answer arrives while the dialog is open.
+    slow.resolve(
+      jsonAnswer({
+        kind: "domain",
+        key: "partner.example",
+        items: [{ org: null, messages: 4, spamReports: 3, hamReports: 0, bad: true, good: false, updatedAt: null }],
+      }),
+    );
+    await screen.findByRole("region", { name: "Reputation of partner.example", hidden: true });
+    expect(within(dialog).getByText("bo@partner.test")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(calls(fetchMock, "DELETE", `${API}/reputation`)).toHaveLength(1));
+    const [, init] = calls(fetchMock, "DELETE", `${API}/reputation`)[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({ kind: "address", key: "bo@partner.test" });
+  });
+});
+
 describe("statistics", () => {
   it("says a read took too long", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

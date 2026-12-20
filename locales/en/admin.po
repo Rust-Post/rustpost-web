@@ -2241,7 +2241,7 @@ msgstr "Every message from another server is checked against the sender's SPF, D
 msgid "Every message of the folder: a Junk folder that a user keeps clean is good spam, an Archive good mail. The user's domain learns it too."
 msgstr "Every message of the folder: a Junk folder that a user keeps clean is good spam, an Archive good mail. The user's domain learns it too."
 
-#. placeholder {0}: result?.key
+#. placeholder {0}: resetTarget?.key
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Every organization forgets what it learned about <0>{0}</0>. Address books and correspondents are not affected."
 msgstr "Every organization forgets what it learned about <0>{0}</0>. Address books and correspondents are not affected."
@@ -4837,7 +4837,7 @@ msgstr "Reputation by organization"
 msgid "Reputation of {0}"
 msgstr "Reputation of {0}"
 
-#. placeholder {0}: result.key
+#. placeholder {0}: target.key
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Reputation of {0} reset ({removed} counters removed)."
 msgstr "Reputation of {0} reset ({removed} counters removed)."
