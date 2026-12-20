@@ -5745,6 +5745,10 @@ msgid "Your changes are kept over the settings saved now. Review them, then save
 msgstr "Tus cambios se conservan sobre los ajustes guardados ahora. Revísalos y vuelve a guardar."
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes are not in what is stored: another administrator changed these settings."
+msgstr "Tus cambios no están en lo guardado: otro administrador cambió esta configuración."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Your changes may have been saved, but we couldn't confirm it."
 msgstr "Puede que tus cambios se hayan guardado, pero no pudimos confirmarlo."
 

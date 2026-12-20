@@ -17,7 +17,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type RefObject } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type RefObject } from "react";
 import { ATTACHMENT_LIMITS, attachmentsApi, parseExtensions } from "../api/attachments.ts";
 import { problemMessage } from "../api/problems.ts";
 import { useAuthLost } from "../auth/session.tsx";
@@ -60,6 +60,52 @@ function ExtensionList({ extensions, label }: { extensions: readonly string[]; l
     </Box>
   );
 }
+
+/**
+ * The custom list, one chip with a remove button per type. Rendered again only when the list, its
+ * usability or the language changes, not on every key typed in the field: a list may hold 500 types.
+ */
+const RemovableTypes = memo(function RemovableTypes({
+  extensions,
+  unusable,
+  onRemove,
+}: {
+  extensions: string[];
+  unusable: boolean;
+  onRemove: (extension: string, index: number) => void;
+}) {
+  const { t } = useLingui();
+  const remove = gate(unusable);
+  return (
+    <Box component="ul" aria-label={t`Blocked types`} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, listStyle: "none", p: 0, m: 0 }}>
+      {extensions.map((extension, index) => (
+        <li key={extension}>
+          {/* A plain chip with a real button in it: one focusable control per type. */}
+          <Chip
+            size="small"
+            dir="ltr"
+            sx={{ pr: 0 }}
+            label={
+              <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
+                .{extension}
+                <IconButton
+                  size="small"
+                  aria-label={t`Remove .${extension}`}
+                  data-remove=""
+                  {...remove.aria}
+                  onClick={remove.run(() => onRemove(extension, index))}
+                  sx={{ p: 0.25, marginInlineStart: 0.25 }}
+                >
+                  <CloseIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+              </Box>
+            }
+          />
+        </li>
+      ))}
+    </Box>
+  );
+});
 
 /**
  * What the administrator changed before another administrator's save got in (rule 4 of the controller):
@@ -219,11 +265,15 @@ function useLoadFailureText(): (error: unknown) => string {
 interface Typing {
   text: string;
   setText: (text: string) => void;
-  typedError: string | null;
+  /** What is wrong, not its words: they are written at render time, in the language of the moment. */
+  typedError: TypedError | null;
   /** Counts each time an error is said: the same error said again is a new text, so it is announced again. */
   typedErrorCount: number;
-  setTypedError: (error: string | null) => void;
+  setTypedError: (error: TypedError | null) => void;
 }
+
+/** What is wrong with what is typed: a type that can't be one (the first such), or too many types. */
+type TypedError = { kind: "invalid"; token: string } | { kind: "range" };
 
 /**
  * The form of one domain. What is typed in the field to add types is kept by the card (`typing`), which
@@ -277,8 +327,9 @@ function AttachmentsForm({
   const rangeText = t`A list can have at most ${maxTypes} types.`;
   const count = saved.defaults.length;
   const changedAt = saved.updatedAt === null ? null : formatDateTime(saved.updatedAt, intl);
+  const typedErrorText = typedError === null ? null : typedError.kind === "invalid" ? invalidText(typedError.token) : rangeText;
   const fieldError =
-    typedError ??
+    typedErrorText ??
     listError(view, {
       invalid: invalidText,
       range: rangeText,
@@ -290,11 +341,11 @@ function AttachmentsForm({
   const addTyped = () => {
     const { extensions, invalid } = parseExtensions(text);
     if (invalid !== null) {
-      setTypedError(invalidText(invalid));
+      setTypedError({ kind: "invalid", token: invalid });
       return;
     }
     if (overflows(extensions)) {
-      setTypedError(rangeText);
+      setTypedError({ kind: "range" });
       return;
     }
     setTypedError(null);
@@ -303,13 +354,23 @@ function AttachmentsForm({
     setText("");
   };
 
+  /** The built-in types join the list, unless the list would then be too long (rule 8): it stays as it is. */
+  const addDefaults = () => {
+    if (overflows(saved.defaults)) {
+      setTypedError({ kind: "range" });
+      return;
+    }
+    setTypedError(null);
+    controller.addDefaults();
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // Save stays focusable while it can't be used (aria-disabled): a click then does nothing.
     if (!canSave) return;
     // Typed but not added yet: add it first, as the administrator meant to.
     if (typed && text.trim()) {
-      const problem = typed.invalid !== null ? invalidText(typed.invalid) : overflows(typed.extensions) ? rangeText : null;
+      const problem: TypedError | null = typed.invalid !== null ? { kind: "invalid", token: typed.invalid } : overflows(typed.extensions) ? { kind: "range" } : null;
       if (problem !== null) {
         setTypedError(problem);
         document.getElementById(`attachments-add-${name}`)?.focus();
@@ -378,37 +439,7 @@ function AttachmentsForm({
             <Trans>A custom list doesn't change when RustPost is upgraded.</Trans>
           </Typography>
           {draft.custom.length > 0 ? (
-            <Box
-              component="ul"
-              aria-label={t`Blocked types`}
-              sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, listStyle: "none", p: 0, m: 0 }}
-            >
-              {draft.custom.map((extension, index) => (
-                <li key={extension}>
-                  {/* A plain chip with a real button in it: one focusable control per type. */}
-                  <Chip
-                    size="small"
-                    dir="ltr"
-                    sx={{ pr: 0 }}
-                    label={
-                      <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
-                        .{extension}
-                        <IconButton
-                          size="small"
-                          aria-label={t`Remove .${extension}`}
-                          data-remove=""
-                          {...edit.aria}
-                          onClick={edit.run(() => onRemove(extension, index))}
-                          sx={{ p: 0.25, marginInlineStart: 0.25 }}
-                        >
-                          <CloseIcon sx={{ fontSize: 14 }} />
-                        </IconButton>
-                      </Box>
-                    }
-                  />
-                </li>
-              ))}
-            </Box>
+            <RemovableTypes extensions={draft.custom} unusable={busy} onRemove={onRemove} />
           ) : draft.enabled ? (
             // With blocking off nothing is refused, as the warning above says.
             <Alert severity="info" variant="outlined">
@@ -451,7 +482,7 @@ function AttachmentsForm({
               <Trans>Add</Trans>
             </Button>
             {/* The built-in types join the administrator's own: nothing typed or added is lost. */}
-            <Button onClick={edit.run(() => controller.addDefaults())} {...edit.aria} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
+            <Button onClick={edit.run(addDefaults)} {...edit.aria} sx={{ mt: 0.25, "&[aria-disabled='true']": { opacity: 0.5, cursor: "default" } }}>
               <Trans>Add the default types</Trans>
             </Button>
           </Box>
@@ -547,10 +578,12 @@ export function BlockedAttachments({ name }: { name: string }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const { cardRef, saveRef, act, claim } = useFocusKeeper(controller.getState);
   const [text, setText] = useState("");
-  const [typedError, setTypedErrorText] = useState<string | null>(null);
+  /** Stable, so the list of remove buttons renders only when it changes. */
+  const onRemove = useCallback((extension: string, index: number) => act({ kind: "remove", index }, () => controller.remove(extension)), [act, controller]);
+  const [typedError, setTypedErrorValue] = useState<TypedError | null>(null);
   const [typedErrorCount, setTypedErrorCount] = useState(0);
-  const setTypedError = (error: string | null) => {
-    setTypedErrorText(error);
+  const setTypedError = (error: TypedError | null) => {
+    setTypedErrorValue(error);
     if (error !== null) setTypedErrorCount((count) => count + 1);
   };
   /** A conflict that opened while focus was elsewhere on the page: said in the form's alert region. */
@@ -668,10 +701,13 @@ export function BlockedAttachments({ name }: { name: string }) {
               state.conflict && state.conflict === unseen
                 ? noChanges(conflictChanges(state)!)
                   ? t`Another administrator changed these settings. What is stored already has your changes.`
-                  : t`Not saved: another administrator changed these settings.`
+                  : // A 409 refused the save; a lost save another save passed may have been saved before it.
+                    state.conflict.cause === "refused"
+                    ? t`Not saved: another administrator changed these settings.`
+                    : t`Your changes are not in what is stored: another administrator changed these settings.`
                 : null
             }
-            onRemove={(extension, index) => act({ kind: "remove", index }, () => controller.remove(extension))}
+            onRemove={onRemove}
           />
         )}
       </Box>

@@ -611,7 +611,7 @@ describe("attachments controller", () => {
     await flush();
     calls[2]!.resolve(policy("example.org", 0));
     await flush();
-    expect(state().attempts.at(-1)?.outcome).toBe("neverLanded");
+    expect(state().attempts.at(-1)?.outcome).toBe("notCurrent");
     // The domain was created again: a conflict with what it holds now.
     expect(state().conflict?.mine).toMatchObject({ enabled: false });
     expect(state().saved?.revision).toBe(0);
@@ -698,17 +698,17 @@ describe("attachments controller", () => {
     expect(await controller.save()).toBe("refused");
   });
 
-  it("stores a save a read names after it was taken as never landed, as after a domain created again (review D4)", async () => {
+  it("stores a save a read names after it was taken as not current, as after a domain created again (review D4)", async () => {
     const { calls, controller, expire, state } = await opened("example.org", policy("example.org", 0));
     controller.setBlockEncrypted(true);
     void controller.save();
     const put = calls[1]!;
     expire();
     await flush();
-    // Another administrator saved r7 meanwhile: taken as never landed, and the conflict opens.
+    // Another administrator saved r7 meanwhile: taken as not current, and the conflict opens.
     calls[2]!.resolve(policy("example.org", 7, { enabled: false, saveId: "other-1" }));
     await flush();
-    expect(state().attempts[0]!.outcome).toBe("neverLanded");
+    expect(state().attempts[0]!.outcome).toBe("notCurrent");
     // The domain is created again (r0), and the late save lands on it.
     controller.refresh();
     calls[3]!.resolve(policy("example.org", 8, { blockEncrypted: true, saveId: put.body!.saveId }));

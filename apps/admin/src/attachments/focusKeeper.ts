@@ -115,12 +115,15 @@ export function useFocusKeeper<S>(current: () => S) {
     (target ?? card?.querySelector<HTMLElement>("[data-focus-fallback]"))?.focus();
   });
   /** Runs an action; if it changed the state and removes the focused control, focus goes to `target` (rules 2 and 3). */
-  const act = (target: FocusTarget, action: () => void) => {
-    const before = current();
-    action();
-    const after = current();
-    intent.current = after === before ? null : target;
-  };
+  const act = useCallback(
+    (target: FocusTarget, action: () => void) => {
+      const before = current();
+      action();
+      const after = current();
+      intent.current = after === before ? null : target;
+    },
+    [current],
+  );
   /** Rule 5: focus for an element that appears, unless focus is on a control outside the card; says whether it got it. */
   const claim = useCallback((element: HTMLElement | null): boolean => {
     const active = document.activeElement;

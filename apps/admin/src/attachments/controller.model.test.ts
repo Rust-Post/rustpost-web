@@ -287,7 +287,7 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
   /** The last policy the controller was given (a read or a save's answer), for the open domain. */
   let lastRead: AttachmentPolicy | null = null;
   /** The conflict the administrator must be offering, from the model's own record (rule 4). */
-  let modelConflict: { fromRevision: number; mine: Draft } | null = null;
+  let modelConflict: { fromRevision: number; mine: Draft; cause: "refused" | "passed" } | null = null;
   /** Until which step each domain changes no more from outside (`Profile.quietSteps`). */
   const quietUntil = new Map<string, number>(DOMAINS.map((name) => [name, 0]));
   /** The domains deleted and created again (their revision went back to 0). */
@@ -358,8 +358,10 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
     // Rule 4 (review D3): a read showing another save past the base of a lost save whose edits the form
     // holds opens the conflict, unless what is stored is those edits.
     if (latest && latest.answer === "unknown" && !passedBefore && passed(latest) && !ours && held && sameDraft(held, draftOf(latest.flight.body!)) && !sameDraft(toDraft(value), draftOf(latest.flight.body!))) {
-      modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!) };
+      modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!), cause: "passed" };
       passedConflict = true;
+      // Ground truth: the save went through, and another replaced it. The page can't tell (rule 10).
+      if (everStored(latest)) reached.add("a lost save that was saved, then passed, opens a conflict");
       reached.add("lost save passed by another save: conflict");
     }
     if (latestTruth && passedBefore && storedSeen(latestTruth)) reached.add("a read names a save a read had passed");
@@ -369,7 +371,7 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
       latest.heldAtDecision = Boolean(held && sameDraft(held, draftOf(latest.flight.body!)));
       if (held && sameDraft(held, draftOf(latest.flight.body!))) {
         decision = ours ? "mine" : "conflict";
-        if (!ours) modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!) };
+        if (!ours) modelConflict = { fromRevision: latest.flight.body!.expectedRevision, mine: draftOf(latest.flight.body!), cause: "refused" };
         if (ours && sameDraft(toDraft(value), draftOf(latest.flight.body!))) {
           latest.outcome = "stored";
           latest.storedByEarlier = true;
@@ -617,6 +619,8 @@ async function runModel(seed: number, steps: number, profile: Profile = CALM): P
     if (state.conflict && modelConflict) {
       if (state.conflict.from.revision !== modelConflict.fromRevision) fail("rule 4", `the conflict is from r${state.conflict.from.revision}, its edits from r${modelConflict.fromRevision}`);
       if (!sameDraft(state.conflict.mine, modelConflict.mine)) fail("rule 4", "the conflict offers other edits than the save that got the 409");
+      // Rule 10: a conflict says how it came: refused by a 409 (not saved), or passed (saved or not).
+      if (state.conflict.cause !== modelConflict.cause) fail("rule 10", `a conflict ${modelConflict.cause} says it was ${state.conflict.cause}`);
       // The changes listed are the administrator's own: from the policy their edits were made from, as the server had it.
       const was = historical(domain, modelConflict.fromRevision)!;
       const from = { ...state.conflict.from, enabled: was.enabled, useDefaults: was.useDefaults, blockEncrypted: was.blockEncrypted, extensions: was.useDefaults ? [...DEFAULTS] : [...was.extensions] };
@@ -1206,26 +1210,30 @@ function explain(error: unknown): string {
 }
 
 describe("attachments controller: model", () => {
-  it("keeps every rule under random interleavings", { timeout: 120_000 }, async () => {
+  /** The campaigns, each run once: by its own test, or by the coverage test when run on its own. */
+  const CAMPAIGNS: [string, number, Profile][] = [
+    ["calm", 200, CALM],
+    ["recreated", 400, RECREATED],
+    ["flaky", 400, FLAKY],
+  ];
+  const ran = new Set<string>();
+  const campaign = async (name: string) => {
+    const [, steps, profile] = CAMPAIGNS.find(([candidate]) => candidate === name)!;
     const base = Number(process.env.MODEL_SEED ?? 1);
     const runs = Number(process.env.MODEL_RUNS ?? 300);
-    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 200);
-  });
+    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, steps, profile);
+    ran.add(name);
+  };
 
-  it("keeps every rule while domains are created again under late saves", { timeout: 120_000 }, async () => {
-    const base = Number(process.env.MODEL_SEED ?? 1);
-    const runs = Number(process.env.MODEL_RUNS ?? 300);
-    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 400, RECREATED);
-  });
+  it("keeps every rule under random interleavings", { timeout: 120_000 }, () => campaign("calm"));
 
-  it("keeps every rule on a flaky network", { timeout: 120_000 }, async () => {
-    const base = Number(process.env.MODEL_SEED ?? 1);
-    const runs = Number(process.env.MODEL_RUNS ?? 300);
-    for (let seed = base; seed < base + runs; seed += 1) await runModel(seed, 400, FLAKY);
-  });
+  it("keeps every rule while domains are created again under late saves", { timeout: 120_000 }, () => campaign("recreated"));
 
-  // The model is only as good as what it reaches: each of these must happen in the runs above.
-  it("reaches conflicts, adoptions, failures and abandoned saves", () => {
+  it("keeps every rule on a flaky network", { timeout: 120_000 }, () => campaign("flaky"));
+
+  it("reaches conflicts, adoptions, failures and abandoned saves", { timeout: 360_000 }, async () => {
+    // Run on its own, it runs the campaigns it is about (CodeRabbit 4990393253).
+    for (const [name] of CAMPAIGNS) if (!ran.has(name)) await campaign(name);
     for (const event of [
       "read",
       "read failed",
@@ -1269,6 +1277,7 @@ describe("attachments controller: model", () => {
       "409 decided by a read naming an earlier save, after an edit",
       "inactive custom list kept by a read",
       "inactive custom list kept by a read naming a save of this page",
+      "a lost save that was saved, then passed, opens a conflict",
       "reapply checked",
       "reapply keeps the default list",
       "reapply lists the custom list it makes",

@@ -156,6 +156,9 @@ export class MockAdminServer {
     // Setup mode has its own token instead of sessions (docs/setup.md).
     if (pathname.startsWith("/api/setup/")) return this.#setup.handle(method, pathname, headers, init.body);
     let body: Json = {};
+    /** A policy's body is read after its domain is checked, as the server does: its error waits here. */
+    let bodyError: Response | null = null;
+    const policyPut = method === "PUT" && /^\/api\/admin\/domains\/[^/]+\/attachments$/.test(pathname);
     if (method !== "GET") {
       if (headers.get("X-RustPost-Request") !== "1") {
         return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
@@ -163,7 +166,17 @@ export class MockAdminServer {
       // `activate` may come without a body; everything else needs JSON.
       const bodiless = init.body == null && /\/dkim\/[^/]+\/activate$/.test(pathname);
       const withBody = (method === "PUT" || method === "DELETE") && init.body != null;
-      if ((method === "POST" || method === "PATCH" || withBody) && !bodiless) {
+      if (policyPut) {
+        // Required, even empty: no body is no policy.
+        if (!headers.get("Content-Type")?.startsWith("application/json")) bodyError = problem(400, "request.invalid", "Expected a JSON body");
+        else {
+          try {
+            body = JSON.parse(String(init.body ?? "")) as Json;
+          } catch {
+            bodyError = problem(400, "request.invalid", "Expected a JSON body");
+          }
+        }
+      } else if ((method === "POST" || method === "PATCH" || withBody) && !bodiless) {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
           return problem(400, "request.invalid", "Expected a JSON body");
         }
@@ -246,10 +259,14 @@ export class MockAdminServer {
         // Server admins and the domain's own admins read and change it (docs/attachments.md rule 10).
         // The role is checked first: a domain the caller doesn't administer gets 403 even when it doesn't exist.
         if (segments.length > 3) return problem(404, "not_found", "Not found");
-        if (!actor.manages(key.toLowerCase())) return this.#forbidden();
-        const target = this.#domain(key);
+        // As the server: the name lower-cased, without a trailing dot, for the role and the lookup alike.
+        const name = key.trim().toLowerCase().replace(/\.$/, "");
+        if (!actor.manages(name)) return this.#forbidden();
+        const target = this.#domain(name);
         if (!target) return problem(404, "not_found", "Unknown domain");
-        // As the server: a body that is JSON but no object (null, a list, a number) is no policy at all.
+        // The body only now, after the domain: a missing domain is 404 whatever the body holds.
+        if (bodyError) return bodyError;
+        // A body that is JSON but no object (null, a list, a number) is no policy at all.
         if (method === "PUT" && (body === null || typeof body !== "object" || Array.isArray(body))) {
           return problem(400, "request.invalid", "Expected a JSON object");
         }

@@ -687,6 +687,28 @@ describe("blocked attachments", () => {
     }
   });
 
+  it("does not say a lost save was not saved when another save passed it: it may have been (CodeRabbit 4990393254)", async () => {
+    // The save gets no answer that says what happened; another administrator saves before the read.
+    const { user, server, answer } = waitingReads(async () => problem(500, "server.error"));
+    const section = await card();
+    await user.click(removeOf(section, "vbs"));
+    await user.click(saveOf(section));
+    await section.findByText("Checking what is saved…");
+    server.attachments.changeAs("acme.example", { blockEncrypted: false });
+    const outside = document.createElement("input");
+    outside.setAttribute("aria-label", "outside");
+    document.body.appendChild(outside);
+    try {
+      await user.click(outside);
+      answer();
+      await section.findByText("Another administrator changed these settings");
+      expect(section.getByText("Your changes are not in what is stored: another administrator changed these settings.").closest("[role=alert]")).not.toBeNull();
+      expect(section.queryByText("Not saved: another administrator changed these settings.")).toBeNull();
+    } finally {
+      outside.remove();
+    }
+  });
+
   it("drops a typed entry's error with Discard (review 11)", async () => {
     // The save gets no answer that says what happened: the read after it waits, and the form stays editable.
     const { user, server, answer } = waitingReads(async () => problem(500, "server.error"));
@@ -980,6 +1002,31 @@ describe("blocked attachments", () => {
     expect(section.queryByText("A list can have at most 500 types.")).toBeNull();
     expect(field).toHaveValue("");
     expect(list.children).toHaveLength(500);
+  });
+
+  it("writes the field's error in the language of the moment (CodeRabbit 4990393252)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    await user.type(section.getByLabelText("Add types"), "bad!{Enter}");
+    expect(section.getByText('"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.')).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/Language/));
+    const menu = await waitFor(() => document.querySelector<HTMLElement>("[role=menu]") ?? Promise.reject(new Error("no menu")));
+    await user.click(within(menu).getByRole("menuitem", { name: "Español" }));
+    const spanish = within(await sectionOf("Adjuntos bloqueados"));
+    expect(spanish.getByText("«bad!» no es un tipo válido. Usa de 1 a 32 letras, dígitos, - o _.")).toBeInTheDocument();
+  });
+
+  it("adds no default type when the list would then be too long (CodeRabbit 4990393249)", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    // 445 types of its own: with the defaults the list would pass 500.
+    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 445 }, (_, index) => `x${index}`) });
+    const section = await card();
+    const list = section.getByLabelText("Blocked types");
+    expect(list.children).toHaveLength(445);
+    await user.click(section.getByText("Add the default types").closest("button")!);
+    expect(section.getByText("A list can have at most 500 types.")).toBeInTheDocument();
+    expect(list.children).toHaveLength(445);
+    expect(saveOf(section)).toHaveAttribute(...usable(false));
   });
 
   it("gives focus back to Try again when its read fails too (CodeRabbit 4985911391)", async () => {
@@ -1512,6 +1559,11 @@ describe("blocked attachments: the mock contract", () => {
     // The save id is optional: without one, the policy names none.
     expect(await put({ useDefaults: true, expectedRevision: 3, saveId: undefined })).toMatchObject({ status: 200, body: { saveId: null } });
 
+    // null is no save id and no list, as left out (CodeRabbit 4990393262).
+    const now = ((await call(server, "GET", path)).body as { revision: number }).revision;
+    expect(await put({ useDefaults: true, expectedRevision: now, saveId: null })).toMatchObject({ status: 200, body: { saveId: null } });
+    expect((await put({ extensions: null, expectedRevision: now + 1 })).body?.errors).toEqual([{ field: "extensions", code: "value.required" }]);
+
     // A server admin learns that a domain doesn't exist.
     expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(404);
     server.signInAs(DOMAIN_ADMIN);
@@ -1521,5 +1573,25 @@ describe("blocked attachments: the mock contract", () => {
     // A domain admin gets 403 before 404 for a domain they don't administer, existing or not (contract section 6).
     expect((await call(server, "GET", "/api/admin/domains/nowhere.example/attachments")).status).toBe(403);
     expect((await call(server, "PUT", "/api/admin/domains/nowhere.example/attachments", other)).status).toBe(403);
+  });
+
+  it("reads the domain as the server does, and the body only after it (CodeRabbit 4990393257, 4990393259)", async () => {
+    const server = new MockAdminServer();
+    const raw = async (path: string, body: string | undefined, json = true) =>
+      (await server.handle(path, {
+        method: "PUT",
+        headers: { "X-RustPost-Request": "1", ...(json ? { "Content-Type": "application/json" } : {}) },
+        body,
+      }))!.status;
+    // A trailing dot and upper case name the same domain, for its own administrator too.
+    server.signInAs(DOMAIN_ADMIN);
+    expect((await call(server, "GET", "/api/admin/domains/Example.ORG./attachments")).status).toBe(200);
+    server.signInAs(ADMIN);
+    expect((await call(server, "GET", "/api/admin/domains/example.org./attachments")).body).toMatchObject({ domain: "example.org" });
+    // The body is read after the domain: a missing domain is 404 whatever the body; a body that isn't JSON is 400.
+    expect(await raw("/api/admin/domains/nowhere.example/attachments", "{not json")).toBe(404);
+    expect(await raw("/api/admin/domains/example.org/attachments", "{not json")).toBe(400);
+    expect(await raw("/api/admin/domains/example.org/attachments", undefined)).toBe(400);
+    expect(await raw("/api/admin/domains/example.org/attachments", "{}", false)).toBe(400);
   });
 });

@@ -83,22 +83,28 @@ import { applyChanges, changesOf, missingChanges, sameDraft, toDraft, toUpdate, 
  *    stored; 409: conflict; 422 or another 4xx: refused; none, a server
  *    error, a time limit or a cancel: unknown); a read naming its `saveId`:
  *    stored; a read at another revision than its `expectedRevision` that
- *    doesn't name it: never landed (compare-and-set; also when the domain
- *    was created again). A read at its `expectedRevision` leaves it unknown,
+ *    doesn't name it: not current. A read names only the save that gave the
+ *    revision read, so the attempt either never landed (compare-and-set;
+ *    also when the domain was created again) or landed and another save
+ *    replaced it: the page can't tell, and never says which. A read at its
+ *    `expectedRevision` leaves it unknown,
  *    and a failed read changes nothing. Content never decides: another
  *    administrator may have saved the same. A read naming a save of this
  *    page moves `base` to it, with the edits made since on top. The ledger
  *    starts afresh when another domain opens. A read naming an attempt makes
- *    it stored even after it was taken as never landed: "stored" is a fact,
- *    "never landed" an inference (a domain created again can overturn it).
+ *    it stored even after it was taken as not current: "stored" is a fact,
+ *    "not current" what the latest read shows (a domain created again can
+ *    overturn it). A conflict says how it came: a 409 (the server refused
+ *    the save: not saved), or a lost save another save passed (not in what
+ *    is stored, saved or not).
  * 11. What the form says about saving is a pure function (`outcomeView`) of
  *    the latest attempt's record, whether a read is on its way, who saved
  *    what is stored now, and the draft; it speaks only while the form holds
  *    that attempt's edits. "Saved" once (`confirmed` counts up) when the
  *    latest attempt is stored and the form holds its edits; a 409 whose
  *    deciding read shows an earlier save of this page with exactly those
- *    edits counts as stored. Not stored after a conflict or a save that
- *    never landed, saying who: an earlier save of yours when one of this
+ *    edits counts as stored. Not stored after a conflict or a save that is
+ *    not current, saying who: an earlier save of yours when one of this
  *    page's saves produced what is stored now, else another administrator
  *    may have saved. Unknown: "checking" while a read is on its way, else
  *    "may have been saved, couldn't confirm" with Check again. A 409 whose
@@ -146,7 +152,7 @@ export function randomSaveId(): string {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export type AttemptOutcome = "pending" | "stored" | "unknown" | "refused" | "conflict" | "neverLanded";
+export type AttemptOutcome = "pending" | "stored" | "unknown" | "refused" | "conflict" | "notCurrent";
 
 /** A save attempt in the ledger (rule 10). */
 export interface Attempt {
@@ -167,8 +173,13 @@ export interface Attempt {
 export interface Conflict {
   /** The policy the administrator's edits were made from. */
   from: AttachmentPolicy;
-  /** The draft that got the 409. */
+  /** The draft that got the 409, or the lost save's. */
   mine: Draft;
+  /**
+   * How it came (rule 10): "refused", a 409 (not saved); "passed", a lost save another save passed (not
+   * in what is stored, but it may have been saved before that other save).
+   */
+  cause: "refused" | "passed";
 }
 
 export interface AttachmentsState {
@@ -253,7 +264,7 @@ export function outcomeView(state: AttachmentsState): OutcomeView {
       return state.loading ? { kind: "checking" } : { kind: "unconfirmed" };
     case "refused":
       return { kind: "refused", error: held.error, invalid: held.invalid };
-    case "neverLanded":
+    case "notCurrent":
       // Another save past it opens the conflict (rule 4), and the form then has no unsaved edits; else one
       // of this page's is what is stored.
       return !isDirty(state) ? NONE : { kind: "notStored", by };
@@ -270,9 +281,9 @@ export function outcomeView(state: AttachmentsState): OutcomeView {
 /** Rule 10: what a policy read (or a save's own answer) tells about each attempt. */
 function settleLedger(attempts: readonly Attempt[], policy: AttachmentPolicy): Attempt[] {
   return attempts.map((attempt) => {
-    // Named by a read: stored, a fact, even over "never landed", an inference a domain created again can overturn.
+    // Named by a read: stored, a fact, even over "not current", what a read showed (a domain created again can overturn it).
     if (attempt.saveId === policy.saveId) return attempt.outcome === "stored" ? attempt : { ...attempt, outcome: "stored" };
-    if (attempt.outcome === "unknown" && policy.revision !== attempt.expectedRevision) return { ...attempt, outcome: "neverLanded" };
+    if (attempt.outcome === "unknown" && policy.revision !== attempt.expectedRevision) return { ...attempt, outcome: "notCurrent" };
     return attempt;
   });
 }
@@ -486,7 +497,7 @@ export class AttachmentsController {
           if (sameDraft(fresh, latest.edits)) decided = { ...decided, outcome: "stored" };
           base = policy;
         } else {
-          conflict = { from: latest.from, mine: latest.edits };
+          conflict = { from: latest.from, mine: latest.edits, cause: "refused" };
           draft = follow(draft);
           base = policy;
         }
@@ -496,10 +507,10 @@ export class AttachmentsController {
         draft = kept ?? follow(draft);
       }
       attempts[attempts.length - 1] = decided;
-    } else if (latest && latestBefore?.outcome === "unknown" && latest.outcome === "neverLanded" && !named && draft && sameDraft(draft, latest.edits) && !sameDraft(fresh, latest.edits)) {
+    } else if (latest && latestBefore?.outcome === "unknown" && latest.outcome === "notCurrent" && !named && draft && sameDraft(draft, latest.edits) && !sameDraft(fresh, latest.edits)) {
       // Another save is in, past the base of the edits the form holds, and it isn't those edits: saving them
       // again could only get a 409, so the conflict opens now, as after one (rule 4).
-      conflict = { from: latest.from, mine: latest.edits };
+      conflict = { from: latest.from, mine: latest.edits, cause: "passed" };
       draft = follow(draft);
       base = policy;
     } else if (!draft || named) {

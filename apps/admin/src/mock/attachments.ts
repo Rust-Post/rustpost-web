@@ -101,7 +101,8 @@ export class MockAttachments {
     if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) errors.push({ field: "expectedRevision", code: "value.invalid" });
     // Optional; when sent, the server names it in the policy it produces.
     const saveId = body.saveId;
-    if (saveId !== undefined && (typeof saveId !== "string" || !SAVE_ID.test(saveId))) errors.push({ field: "saveId", code: "value.invalid" });
+    // null is no save id, as left out (serde reads both as none).
+    if (saveId !== undefined && saveId !== null && (typeof saveId !== "string" || !SAVE_ID.test(saveId))) errors.push({ field: "saveId", code: "value.invalid" });
     const raw = body.extensions;
     let extensions: string[] = [];
     if (body.useDefaults === true) {
@@ -109,7 +110,8 @@ export class MockAttachments {
       if (raw !== undefined && raw !== null && (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string"))) {
         errors.push({ field: "extensions", code: "value.invalid" });
       }
-    } else if (raw === undefined) {
+    } else if (raw === undefined || raw === null) {
+      // null is no list, as left out.
       errors.push({ field: "extensions", code: "value.required" });
     } else if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string")) {
       errors.push({ field: "extensions", code: "value.invalid" });
