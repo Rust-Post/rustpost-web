@@ -34,6 +34,7 @@ msgstr ""
 #: apps/webmail/src/mail/MessageRow.tsx
 #: apps/webmail/src/mail/NoteParts.tsx
 #: apps/webmail/src/mail/ReadingPane.tsx
+#: apps/webmail/src/shell/NewMailNotifier.tsx
 msgid "(no subject)"
 msgstr ""
 
@@ -110,6 +111,11 @@ msgstr ""
 #. placeholder {0}: -minutes
 #: apps/webmail/src/calendar/labels.ts
 msgid "{0, plural, one {# minute after the start} other {# minutes after the start}}"
+msgstr ""
+
+#. placeholder {0}: arrivals.length
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "{0, plural, one {# new message} other {# new messages}}"
 msgstr ""
 
 #. placeholder {0}: busyNow.length
@@ -219,6 +225,10 @@ msgstr ""
 msgid "{count, plural, one {{text}, once} other {{text}, # times}}"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "{count, plural, one {# attachment} other {# attachments}}"
+#~ msgstr ""
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "{count, plural, one {# contact added to {groupName}} other {# contacts added to {groupName}}}"
 msgstr ""
@@ -282,6 +292,10 @@ msgstr ""
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "{count, plural, one {Send an update to # attendee?} other {Send an update to # attendees?}}"
 msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "{count} attachments, {total} of {totalLimit}"
+#~ msgstr ""
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "{count} recipients have no encryption key: {list}"
@@ -520,6 +534,14 @@ msgstr ""
 msgid "{title} moved to {day}, {time}"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "{total} of {totalLimit}"
+#~ msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{total} of {totalLimit} per message"
+msgstr ""
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "{unknown, plural, one {# has no information} other {# have no information}}"
 msgstr ""
@@ -530,6 +552,10 @@ msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "{viewName}: {rangeLabel}"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "{waiting, plural, one {# file waits for room: remove another one} other {# files wait for room: remove others}}"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -624,6 +650,22 @@ msgstr ""
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "A user of this server"
 msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "About {total} of {summaryLimit} once encrypted"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "About {total} of {summaryLimit} once signed"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "About {total} of {totalLimit} once encrypted"
+#~ msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "About {total} of {totalLimit} once signed"
+#~ msgstr ""
 
 #: apps/webmail/src/calendar/EventPopover.tsx
 #: apps/webmail/src/mail/InvitationBanner.tsx
@@ -1047,8 +1089,8 @@ msgid "Attachments"
 msgstr ""
 
 #: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
-msgid "Attachments over 50 MB can't be sent encrypted."
-msgstr ""
+#~ msgid "Attachments over 50 MB can't be sent encrypted."
+#~ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Attendees"
@@ -1994,6 +2036,14 @@ msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Description"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Desktop notifications are blocked for this site. Allow them in your browser's site settings, then turn them on."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Desktop notifications need the webmail to be open over a secure (HTTPS) connection."
 msgstr ""
 
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
@@ -3757,6 +3807,10 @@ msgstr ""
 msgid "New key"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "New mail notifications"
+#~ msgstr ""
+
 #: apps/webmail/src/compose/Composer.tsx
 #: apps/webmail/src/mail/AddressChip.tsx
 #: apps/webmail/src/mail/FolderPane.tsx
@@ -3764,6 +3818,12 @@ msgstr ""
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "New message"
+msgstr ""
+
+#. placeholder {0}: sender(first)
+#. placeholder {1}: subject(first)
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "New message from {0}: {1}"
 msgstr ""
 
 #: apps/webmail/src/people/ContactDetail.tsx
@@ -4019,6 +4079,22 @@ msgstr ""
 msgid "Nothing was shared. This page now shows the account signed in to this browser; check it before you decide."
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "Notifications are blocked for this site. Allow them in your browser's site settings, then turn this on."
+#~ msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Notifications are on"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "Notifications need the webmail to be open over a secure (HTTPS) connection."
+#~ msgstr ""
+
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Numbered list"
 msgstr ""
@@ -4252,6 +4328,10 @@ msgstr ""
 msgid "Outlook and Apple Mail then show only “[...]” as the subject."
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+#~ msgid "Over the {totalLimit} limit per message"
+#~ msgstr ""
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Pager"
@@ -4336,6 +4416,10 @@ msgstr ""
 msgid "Pink"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Play a sound"
+msgstr ""
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Position the photo"
 msgstr ""
@@ -4353,7 +4437,11 @@ msgid "Prefix"
 msgstr ""
 
 #: apps/webmail/src/people/ContactEditor.tsx
-msgid "Press Enter after each label."
+#~ msgid "Press Enter after each label."
+#~ msgstr ""
+
+#: apps/webmail/src/people/ContactEditor.tsx
+msgid "Press Enter or type a comma after each label."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
@@ -5210,12 +5298,20 @@ msgstr ""
 msgid "Show {name}"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "Show a notification on this computer when new mail comes into your Inbox, while the webmail is open in a tab. This setting applies to this browser only."
+#~ msgstr ""
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "Show all"
 msgstr ""
 
 #: apps/webmail/src/calendar/EventEditor.tsx
 msgid "Show as"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "Show desktop notifications"
 msgstr ""
 
 #: apps/webmail/src/people/PeopleDialogs.tsx
@@ -5359,6 +5455,11 @@ msgstr ""
 msgid "Signed on"
 msgstr ""
 
+#: apps/webmail/src/compose/notices.ts
+#: apps/webmail/src/crypto/compose/useComposerSecurity.tsx
+msgid "Signed or encrypted, the message would be larger than {limit}. Remove some attachments or images."
+msgstr ""
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Signed with a certificate that is not trusted"
 msgstr ""
@@ -5413,7 +5514,15 @@ msgid "Some addresses are not valid. Correct or remove the ones in red."
 msgstr ""
 
 #: apps/webmail/src/compose/Composer.tsx
+msgid "Some attachments or images are too large for the server. Remove them."
+msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
 msgid "Some attachments or images could not be uploaded. Remove them, or add them again."
+msgstr ""
+
+#: apps/webmail/src/compose/notices.ts
+msgid "Some attachments or images do not fit in the {limit} limit per message. Remove some of them."
 msgstr ""
 
 #: apps/webmail/src/calendar/CalendarModule.tsx
@@ -5707,6 +5816,14 @@ msgstr ""
 msgid "The approval was for another account than <0>{0}</0>, which you are signed in as. The list below is only for this account: to see whether the app has access, sign in as the account that approved it."
 msgstr ""
 
+#: apps/webmail/src/compose/Composer.tsx
+#~ msgid "The attachments add up to more than {limit}. Remove some of them."
+#~ msgstr ""
+
+#: apps/webmail/src/compose/Composer.tsx
+#~ msgid "The attachments and images add up to more than {limit}. Remove some of them."
+#~ msgstr ""
+
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "The calendar and all its events are deleted, here and on your devices. Nobody is notified."
 msgstr ""
@@ -5784,6 +5901,10 @@ msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
 msgid "The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key."
+msgstr ""
+
+#: apps/webmail/src/mail/errors.ts
+msgid "The draft could not be saved: the attachments are over the size limit. Remove some of them."
 msgstr ""
 
 #: apps/webmail/src/mail/errors.ts
@@ -6170,6 +6291,22 @@ msgstr ""
 msgid "This browser"
 msgstr ""
 
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "This browser cannot show desktop notifications."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "This browser cannot show notifications."
+#~ msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "This browser does not show desktop notifications from a web page."
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+#~ msgid "This browser does not show notifications from a web page."
+#~ msgstr ""
+
 #: apps/webmail/src/calendar/CalendarModule.tsx
 msgid "This calendar is full."
 msgstr ""
@@ -6499,6 +6636,10 @@ msgstr ""
 msgid "Too large"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Too large for the server"
+msgstr ""
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Too large to decrypt in the browser (over 64 MB)"
 msgstr ""
@@ -6548,6 +6689,10 @@ msgstr ""
 
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Trusted root"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Try {name} again"
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
@@ -6635,6 +6780,10 @@ msgstr ""
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Unknown key"
+msgstr ""
+
+#: apps/webmail/src/shell/NewMailNotifier.tsx
+msgid "Unknown sender"
 msgstr ""
 
 #: apps/webmail/src/settings/rules/labels.ts
@@ -6827,6 +6976,22 @@ msgstr ""
 msgid "Waiting to start…"
 msgstr ""
 
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting to upload"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting: encrypted, the message would pass {limit}"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting: not in the message"
+msgstr ""
+
+#: apps/webmail/src/compose/AttachmentList.tsx
+msgid "Waiting: the message would pass {totalLimit}"
+msgstr ""
+
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Warning:"
 msgstr ""
@@ -6882,6 +7047,10 @@ msgstr ""
 
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 msgid "When a message arrives that matches all of these"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "When new mail comes into your Inbox while the webmail is open in a tab. These settings apply to this browser only."
 msgstr ""
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
@@ -7037,6 +7206,10 @@ msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "You will return to"
+msgstr ""
+
+#: apps/webmail/src/settings/mail/MailPage.tsx
+msgid "You will see one here when new mail comes into your Inbox."
 msgstr ""
 
 #: apps/webmail/src/oauth/ConsentPage.tsx

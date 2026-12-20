@@ -49,6 +49,10 @@ export interface Settings {
   peopleHiddenBooks: string[];
   peopleSort: PeopleSort;
   peopleNameOrder: PeopleNameOrder;
+  /** A desktop notification when new mail comes into the Inbox, in this browser (it also needs the browser's permission). */
+  newMailNotifications: boolean;
+  /** A chime when new mail comes into the Inbox, in this browser. */
+  newMailSound: boolean;
 }
 
 const STORAGE_KEY = "rustpost.settings";
@@ -78,6 +82,8 @@ export const DEFAULT_SETTINGS: Settings = {
   peopleHiddenBooks: [],
   peopleSort: "auto",
   peopleNameOrder: "auto",
+  newMailNotifications: false,
+  newMailSound: true,
 };
 
 function load(): Settings {
@@ -115,6 +121,14 @@ export function reloadSettings(): void {
   current = load();
   for (const listener of listeners) listener();
 }
+
+// Another tab of this app changed the settings: this one follows, so that a
+// choice such as turning notifications off holds in every tab.
+globalThis.addEventListener?.("storage", (event: StorageEvent) => {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  current = load();
+  for (const listener of listeners) listener();
+});
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);

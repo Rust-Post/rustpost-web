@@ -191,6 +191,10 @@ msgstr "{aliases, plural, one {# alias} other {# alias}}"
 msgid "{count, plural, one {# unsaved change in the content filter} other {# unsaved changes in the content filter}}"
 msgstr "{count, plural, one {# cambio sin guardar en el filtro de contenido} other {# cambios sin guardar en el filtro de contenido}}"
 
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "{days, plural, one {The server's certificate expires in # day, on {date}.} other {The server's certificate expires in # days, on {date}.}}"
+msgstr "{days, plural, one {El certificado del servidor caduca dentro de # día, el {date}.} other {El certificado del servidor caduca dentro de # días, el {date}.}}"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "{deleted} deleted."
 msgstr "{deleted} eliminado."
@@ -219,6 +223,22 @@ msgstr "{first}–{last} de {all}"
 msgid "{forcingSelector} isn't in DNS yet"
 msgstr "{forcingSelector} todavía no está en el DNS"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "{hostname} doesn't resolve to an address yet, so Let's Encrypt can't reach it. Add its A or AAAA record; you can still finish setup now."
+msgstr "{hostname} todavía no se resuelve a ninguna dirección, así que Let's Encrypt no puede llegar a él. Añade su registro A o AAAA; aun así, puedes terminar la configuración ahora."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "{hostname} doesn't resolve to an address, so no certificate can be ordered. Add its A or AAAA record first."
+msgstr "{hostname} no se resuelve a ninguna dirección, así que no se puede pedir ningún certificado. Añade primero su registro A o AAAA."
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "{hostname} resolves to {addresses}. Make sure that is this server's public address."
+msgstr "{hostname} se resuelve a {addresses}. Comprueba que es la dirección pública de este servidor."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "{hostname} resolves to <0>{hostnameAddresses}</0>. Names marked \"Points here\" resolve to the same addresses."
+msgstr "{hostname} se resuelve a <0>{hostnameAddresses}</0>. Los nombres marcados con «Apunta aquí» se resuelven a las mismas direcciones."
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "{name} deleted."
 msgstr "{name} eliminado."
@@ -230,6 +250,10 @@ msgstr "{name} no está vacío"
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "{others, plural, one {# stored, not active} other {# stored, not active}}"
 msgstr "{others, plural, one {# guardado, no activo} other {# guardados, no activos}}"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "{pointingCount} names point here, more than the 99 a certificate holds besides the host name, so none was ticked. Tick the ones to include."
+msgstr "{pointingCount} nombres apuntan aquí, más de los 99 que admite un certificado además del nombre de host, así que no se ha marcado ninguno. Marca los que quieras incluir."
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "{removingValue} removed."
@@ -307,6 +331,10 @@ msgstr "Una lista de bloqueo responde con una dirección dentro de 127.0.0.0/8 q
 msgid "A brand's name in a sender or a link counts against a message unless it comes from one of the brand's domains."
 msgstr "El nombre de una marca en un remitente o un enlace cuenta en contra del mensaje, salvo que venga de uno de los dominios de la marca."
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "A certificate you got elsewhere, with its private key. The server checks that they match and name this server before it uses them."
+msgstr "Un certificado que hayas obtenido en otro sitio, con su clave privada. Antes de usarlos, el servidor comprueba que se corresponden y que nombran a este servidor."
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "A directory on this server (simplest, for one server)"
 msgstr "Un directorio en este servidor (lo más sencillo, para un solo servidor)"
@@ -323,9 +351,17 @@ msgstr "Un dominio, como example.org. Incluye sus subdominios."
 msgid "A folder the filter names doesn't exist, so the message went to the default folder."
 msgstr "Una carpeta que nombra el filtro no existe, así que el mensaje fue a la carpeta predeterminada."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "A key for external account binding (EAB) is stored. Enter one only to replace it."
+msgstr "Hay guardada una clave de vinculación de cuenta externa (EAB). Escribe otra solo si quieres sustituirla."
+
 #: apps/admin/src/antispam/text.tsx
 msgid "A key is 10 to 63 letters and digits, without dots or spaces."
 msgstr "Una clave tiene de 10 a 63 letras y dígitos, sin puntos ni espacios."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, then wait at least the TTL the old TLSA records had before switching or restarting; restarting first makes DANE senders hold back mail until DNS catches up. Keep both records until the certificate with the new key is served."
+msgstr "Una clave que el servidor usará pero que aún no sirve: preparada o elegida en la página Certificados, o en el archivo del certificado para su próximo reinicio. Publica este registro junto al actual y espera al menos el TTL que tenían los registros TLSA antiguos antes de cambiar o reiniciar; si reinicias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice. Conserva ambos registros hasta que se sirva el certificado con la clave nueva."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
@@ -343,6 +379,18 @@ msgstr "Un mensaje que alcanza esta puntuación se acepta y se entrega en la car
 msgid "A message that reaches this score is refused: nothing is delivered and the sending server is told so, which lets a real sender find out. It can't be lower than the score for Junk."
 msgstr "Un mensaje que alcanza esta puntuación se rechaza: no se entrega nada y se le comunica al servidor que lo envía, lo que permite a un remitente real enterarse. No puede ser menor que la puntuación para Correo no deseado."
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "A new {nextType} key was made on {nextMade}. Add this record next to the current one; don't remove the current one yet."
+msgstr "Se creó una clave {nextType} nueva el {nextMade}. Añade este registro junto al actual; no quites todavía el actual."
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "A new certificate is being loaded. Until it is, the server presents the one below."
+msgstr "Se está cargando un certificado nuevo. Hasta entonces, el servidor presenta el de abajo."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "A new key staged earlier"
+msgstr "Una clave nueva preparada antes"
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "A password is saved. It is never shown; type a new one to replace it."
 msgstr "Hay una contraseña guardada. Nunca se muestra; escribe una nueva para sustituirla."
@@ -354,6 +402,10 @@ msgstr "Un detector de phishing y estafas que se ejecuta en este servidor. Desac
 #: apps/admin/src/api/problems.ts
 msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
 msgstr "Un número de teléfono solo puede tener dígitos, espacios y + ( ) - . /, con 40 caracteres como máximo."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "A renewal was asked for and starts as soon as the limits allow."
+msgstr "Se ha pedido una renovación, que empezará en cuanto lo permitan los límites."
 
 #: apps/admin/src/api/problems.ts
 msgid "A security check blocked the request. Reload the page and try again."
@@ -386,6 +438,16 @@ msgstr "Absoluta, la misma en todos los servidores."
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Accept a certificate that doesn't verify"
 msgstr "Aceptar un certificado que no se puede verificar"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Accept Let's Encrypt's subscriber agreement to get a certificate from it."
+msgstr "Acepta el acuerdo de suscriptor de Let's Encrypt para obtener un certificado suyo."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/setup/messages.ts
+msgid "Accept the authority's terms of service to go on."
+msgstr "Acepta las condiciones de servicio de la autoridad para continuar."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Access key ID"
@@ -592,6 +654,10 @@ msgstr "Administrador"
 msgid "Administrator training (all)"
 msgstr "Entrenamiento de los administradores (todo)"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Advanced"
+msgstr "Avanzado"
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "After that many failures Rspamd is left alone for the pause; then one message tries it again."
 msgstr "Tras ese número de fallos, se deja de usar Rspamd durante la pausa; después, un mensaje vuelve a probarlo."
@@ -739,6 +805,30 @@ msgstr "Tiempos de los analizadores"
 msgid "Analyzers"
 msgstr "Analizadores"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another ACME authority"
+msgstr "Otra autoridad ACME"
+
+#: apps/admin/src/api/problems.ts
+msgid "Another administrator changed these settings meanwhile, so nothing was saved."
+msgstr "Otro administrador cambió estos ajustes mientras tanto, así que no se guardó nada."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved, and the settings saved now couldn't be read."
+msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada, y no se pudieron leer los ajustes guardados ahora."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved. Reading what is saved now…"
+msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Leyendo lo que está guardado ahora…"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
+msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Guardado ahora: directorio {savedDirectory}, contacto {savedContact}, {savedNames} nombres opcionales, {savedKey}."
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Another kind of key"
+msgstr "Otro tipo de clave"
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
 msgstr "La respuesta no cuenta"
@@ -812,13 +902,13 @@ msgstr "Como el servidor (permitido)"
 msgid "Ask the sender to try again later"
 msgstr "Pedir al remitente que lo intente más tarde"
 
+#: apps/admin/src/certificates/text.ts
+msgid "Asking the authority to issue the certificate"
+msgstr "Pidiendo a la autoridad que emita el certificado"
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Asks DNS lists about the domains of links. The only check that waits on the network."
 msgstr "Pregunta a listas DNS por los dominios de los enlaces. Es la única comprobación que espera a la red."
-
-#: apps/admin/src/setup/SetupWizard.tsx
-#~ msgid "At least {0} characters."
-#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "At least {minimum} characters."
@@ -850,9 +940,25 @@ msgstr "Adjuntos"
 msgid "Autoconfig and autodiscover let mail apps such as Thunderbird and Outlook find the server settings from just an address."
 msgstr "Autoconfig y autodiscover permiten que aplicaciones como Thunderbird y Outlook encuentren la configuración del servidor solo con la dirección."
 
+#: apps/admin/src/certificates/text.ts
+msgid "Automatic (ACME)"
+msgstr "Automático (ACME)"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Automatic certificate (ACME)"
+msgstr "Certificado automático (ACME)"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Automatic certificate settings"
+msgstr "Ajustes del certificado automático"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now."
 msgstr "Los certificados automáticos (ACME, como Let's Encrypt) aún no están disponibles. Usa un certificado que ya tengas o, de momento, uno autofirmado."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Automatic renewal should have replaced it by now: see what went wrong."
+msgstr "La renovación automática ya debería haberlo sustituido: mira qué ha fallado."
 
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Automatic replies"
@@ -873,6 +979,10 @@ msgstr "Mala"
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Bad from a spam report share of"
 msgstr "Mala a partir de una proporción de informes de spam de"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Base64url, as the authority gave it."
+msgstr "En base64url, tal como te la dio la autoridad."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Bayes"
@@ -1054,6 +1164,11 @@ msgstr "Clasificador de categorías"
 msgid "Certificate"
 msgstr "Certificado"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Certificate authority"
+msgstr "Autoridad de certificación"
+
+#: apps/admin/src/certificates/UploadSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate chain (PEM)"
 msgstr "Cadena de certificados (PEM)"
@@ -1066,6 +1181,19 @@ msgstr "Archivos de certificado en este servidor"
 msgid "Certificate for {hostname}"
 msgstr "Certificado para {hostname}"
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Certificate stored. The section above says when the server presents it."
+msgstr "Certificado guardado. La sección de arriba indica cuándo lo presenta el servidor."
+
+#: apps/admin/src/certificates/CertificatesPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Certificates"
+msgstr "Certificados"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Changing the key is part of automatic certificates. An uploaded certificate brings its own key: upload one with the new key instead."
+msgstr "Cambiar la clave forma parte de los certificados automáticos. Un certificado subido trae su propia clave: en su lugar, sube uno con la clave nueva."
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Check again"
 msgstr "Comprobar de nuevo"
@@ -1073,6 +1201,11 @@ msgstr "Comprobar de nuevo"
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Check certificate"
 msgstr "Comprobar el certificado"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Check DNS"
+msgstr "Comprobar el DNS"
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Checked <0>{relative}</0>"
@@ -1089,6 +1222,10 @@ msgstr "Comprobando los registros DNS…"
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Checking…"
 msgstr "Comprobando…"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Choose a certificate authority."
+msgstr "Elige una autoridad de certificación."
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "Choose a file"
@@ -1174,6 +1311,11 @@ msgstr "Conectado, y las tablas están al día. Esta base de datos ya tiene {dom
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Connection"
 msgstr "Conexión"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Contact address (optional)"
+msgstr "Dirección de contacto (opcional)"
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Content"
@@ -1275,6 +1417,30 @@ msgstr "Copiar script"
 msgid "Copy the line \"{message}\" of {time}"
 msgstr "Copiar la línea «{message}» de las {time}"
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Copy the name of the current key's TLSA record"
+msgstr "Copiar el nombre del registro TLSA de la clave actual"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Copy the name of the new key's TLSA record"
+msgstr "Copiar el nombre del registro TLSA de la clave nueva"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Copy the name of the TLSA record"
+msgstr "Copiar el nombre del registro TLSA"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Copy the value of the current key's TLSA record"
+msgstr "Copiar el valor del registro TLSA de la clave actual"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Copy the value of the new key's TLSA record"
+msgstr "Copiar el valor del registro TLSA de la clave nueva"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Copy the value of the TLSA record"
+msgstr "Copiar el valor del registro TLSA"
+
 #. placeholder {0}: record.type
 #. placeholder {1}: record.name
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -1295,6 +1461,14 @@ msgstr "No se pudo comprobar"
 #: apps/admin/src/setup/Done.tsx
 msgid "Couldn't copy. Select the text and copy it by hand."
 msgstr "No se pudo copiar. Selecciona el texto y cópialo a mano."
+
+#: apps/admin/src/certificates/CertificatesPage.tsx
+msgid "Couldn't get the latest state. The page shows what was known before."
+msgstr "No se pudo obtener el estado más reciente. La página muestra lo que se sabía antes."
+
+#: apps/admin/src/api/problems.ts
+msgid "Couldn't look up the TLSA records; nothing was staged. Try again."
+msgstr "No se pudieron consultar los registros TLSA; no se preparó nada. Vuelve a intentarlo."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Couldn't store the message for <0>{recipient}</0>, and asked the sending server to try again later."
@@ -1341,6 +1515,10 @@ msgstr "Creada el {created}, aún sin activar."
 msgid "Created with the webmail rules"
 msgstr "Creado con las reglas del correo web"
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Current key ({currentType}, made {currentMade})"
+msgstr "Clave actual ({currentType}, creada el {currentMade})"
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Custom blocklist…"
 msgstr "Lista de bloqueo personalizada…"
@@ -1360,6 +1538,10 @@ msgstr "DANE"
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "DANE (TLSA)"
 msgstr "DANE (TLSA)"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "DANE record of this key"
+msgstr "Registro DANE de esta clave"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "DANE, encryption only"
@@ -1562,9 +1744,9 @@ msgstr "Sentido"
 msgid "Directory"
 msgstr "Directorio"
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Directory details saved."
-#~ msgstr "Datos del directorio guardados."
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Directory address"
+msgstr "Dirección del directorio"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
@@ -1597,11 +1779,28 @@ msgstr "Discrepancias en modo sombra"
 msgid "Discard changes"
 msgstr "Descartar cambios"
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Discard key"
+msgstr "Descartar la clave"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Discard my changes"
+msgstr "Descartar mis cambios"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Discard the new key"
+msgstr "Descartar la clave nueva"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Discard the new key?"
+msgstr "¿Descartar la clave nueva?"
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Discarded by filter"
 msgstr "Descartado por un filtro"
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
+#: apps/admin/src/certificates/parts.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/shell/toasts.tsx
 msgid "Dismiss"
@@ -1611,10 +1810,6 @@ msgstr "Descartar"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Display name"
 msgstr "Nombre visible"
-
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Display name saved."
-#~ msgstr "Nombre visible guardado."
 
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "DKIM"
@@ -1746,6 +1941,18 @@ msgstr "Descargar como .eml"
 msgid "Download the configuration"
 msgstr "Descargar la configuración"
 
+#: apps/admin/src/certificates/text.ts
+msgid "Downloading the new certificate"
+msgstr "Descargando el certificado nuevo"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "EAB HMAC key"
+msgstr "Clave HMAC de EAB"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "EAB key ID"
+msgstr "ID de clave de EAB"
+
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "Each analyzer reports rules; a rule's weight times the analyzer's multiplier is what it adds to the score. An analyzer that only observes is recorded in the trace but counts nothing."
 msgstr "Cada analizador informa de reglas; el peso de una regla por el multiplicador del analizador es lo que suma a la puntuación. Un analizador que solo observa queda registrado en el seguimiento, pero no cuenta nada."
@@ -1753,6 +1960,18 @@ msgstr "Cada analizador informa de reglas; el peso de una regla por el multiplic
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Each signal that applies to a message adds its weight to the message's score. These two numbers say what happens at which score."
 msgstr "Cada señal que se aplica a un mensaje suma su peso a la puntuación del mensaje. Estos dos números dicen qué ocurre con qué puntuación."
+
+#: apps/admin/src/certificates/text.ts
+msgid "ECDSA P-256"
+msgstr "ECDSA P-256"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "ECDSA P-256 (recommended)"
+msgstr "ECDSA P-256 (recomendada)"
+
+#: apps/admin/src/certificates/text.ts
+msgid "ECDSA P-384"
+msgstr "ECDSA P-384"
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Ed25519"
@@ -1954,6 +2173,14 @@ msgstr "Introduce una dirección entre 127.0.0.1 y 127.255.254.255."
 msgid "Enter an address such as 127.0.0.2, or remove this row."
 msgstr "Introduce una dirección como 127.0.0.2 o quita esta fila."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Enter an address such as postmaster@example.org, or leave it empty."
+msgstr "Escribe una dirección como postmaster@example.org o déjalo vacío."
+
+#: apps/admin/src/api/problems.ts
+msgid "Enter an address that starts with https://."
+msgstr "Escribe una dirección que empiece por https://."
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Enter an http or https address without a user name, password or query, such as http://127.0.0.1:11333."
 msgstr "Introduce una dirección http o https sin nombre de usuario, contraseña ni consulta, como http://127.0.0.1:11333."
@@ -1970,9 +2197,17 @@ msgstr "Introduce una dirección IP, un dominio o una dirección de correo."
 msgid "Enter an IP address, such as 192.0.2.7."
 msgstr "Introduce una dirección IP, como 192.0.2.7."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Enter both the key ID and the HMAC key, or neither."
+msgstr "Escribe el ID de clave y la clave HMAC, o ninguno de los dos."
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Enter domain names such as example.org."
 msgstr "Introduce nombres de dominio como example.org."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Enter the authority's directory address, starting with https://"
+msgstr "Escribe la dirección del directorio de la autoridad, que empieza por https://"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/antispam/text.tsx
@@ -2044,6 +2279,22 @@ msgstr "Todo lo aprendido"
 msgid "Expected"
 msgstr "Esperado"
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Expired"
+msgstr "Caducado"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Expires"
+msgstr "Caduca"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Expires soon"
+msgstr "Caduca pronto"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Expires very soon"
+msgstr "Caduca muy pronto"
+
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
 msgid "Export"
 msgstr "Exportar"
@@ -2088,6 +2339,10 @@ msgstr "Aprendizaje de los demás componentes"
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "File format"
 msgstr "Formato del archivo"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Files named in the configuration file"
+msgstr "Archivos indicados en el archivo de configuración"
 
 #: apps/admin/src/api/problems.ts
 msgid "Fill in the required fields."
@@ -2181,6 +2436,10 @@ msgstr "Para el aprendizaje, como http://127.0.0.1:11334."
 msgid "For this server (DANE)"
 msgstr "Para este servidor (DANE)"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "For trying the setup out: higher limits, but its certificates are not trusted by anyone."
+msgstr "Para probar la configuración: límites más amplios, pero nadie confía en sus certificados."
+
 #. placeholder {0}: s(recipient.positive)
 #. placeholder {1}: s(recipient.negative)
 #: apps/admin/src/antispam/engine/EngineTraceView.tsx
@@ -2223,9 +2482,9 @@ msgstr "Encontrado en el DNS"
 msgid "Free mail providers"
 msgstr "Proveedores de correo gratuito"
 
-#: apps/admin/src/auth/LoginPage.tsx
-#~ msgid "Free software under the GNU AGPL."
-#~ msgstr "Software libre bajo la licencia GNU AGPL."
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Free, trusted everywhere. Certificates last 90 days and are renewed automatically."
+msgstr "Gratuita y de confianza en todas partes. Los certificados duran 90 días y se renuevan automáticamente."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
@@ -2295,6 +2554,14 @@ msgstr "Desde un archivo"
 msgid "From a mailbox"
 msgstr "Desde un buzón"
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "From Let's Encrypt, ordered when the server starts"
+msgstr "De Let's Encrypt, pedido cuando arranque el servidor"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "From Let's Encrypt's staging service, ordered when the server starts"
+msgstr "Del servicio de pruebas de Let's Encrypt, pedido cuando arranque el servidor"
+
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "From this score up to the refusal threshold, messages are held instead of going to Junk."
 msgstr "Desde esta puntuación hasta el umbral de rechazo, los mensajes se retienen en lugar de ir a Correo no deseado."
@@ -2318,6 +2585,10 @@ msgstr "General"
 #: apps/admin/src/users/fields.tsx
 msgid "Generate"
 msgstr "Generar"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Get a certificate from Let's Encrypt"
+msgstr "Obtener un certificado de Let's Encrypt"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Give the blocklist a name."
@@ -2451,6 +2722,10 @@ msgstr "Cuántas veces su ritmo habitual debe enviar un remitente conocido para 
 msgid "How repeated messages are recognized."
 msgstr "Cómo se reconocen los mensajes repetidos."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "How the authority checks the names"
+msgstr "Cómo comprueba la autoridad los nombres"
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "How the blocklist is called in this console."
 msgstr "Cómo se llama la lista de bloqueo en esta consola."
@@ -2479,6 +2754,23 @@ msgstr "Cómo aparece el nombre de este usuario en el correo que envía, y qué 
 msgid "However many rules of a category fire, together they add at most this much, and take off at most that much. This keeps one kind of evidence from deciding alone."
 msgstr "Por muchas reglas de una categoría que se activen, juntas suman como máximo esta cantidad y restan como máximo aquella. Así ningún tipo de indicio decide por sí solo."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "HTTP-01 on port 80"
+msgstr "HTTP-01 en el puerto 80"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "I accept Let's Encrypt's subscriber agreement"
+msgstr "Acepto el acuerdo de suscriptor de Let's Encrypt"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "I accept the terms of service of this certificate authority"
+msgstr "Acepto las condiciones de servicio de esta autoridad de certificación"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "If the server's name is signed with DNSSEC, publish this TLSA record, so that mail servers that use DANE always encrypt mail to this one. It names the key, so it stays the same when the certificate is renewed."
+msgstr "Si el nombre del servidor está firmado con DNSSEC, publica este registro TLSA para que los servidores de correo que usan DANE cifren siempre el correo que envían a este. Nombra la clave, así que no cambia cuando se renueva el certificado."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr "Si la activas de todos modos, el correo se firmará con una clave que los servidores de destino no pueden consultar, y podría rechazarse o acabar en spam hasta que se publique el registro."
@@ -2499,10 +2791,6 @@ msgstr "¿Importar esta configuración?"
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
 msgid "Imported: the settings and {0} domain policies."
 msgstr "Importado: los ajustes y {0} políticas de dominio."
-
-#: apps/admin/src/setup/SetupWizard.tsx
-#~ msgid "In {0}."
-#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "In {domain}."
@@ -2532,6 +2820,10 @@ msgstr "Bandeja de entrada"
 msgid "Info and more severe"
 msgstr "Información y más graves"
 
+#: apps/admin/src/certificates/text.ts
+msgid "Installing the new certificate"
+msgstr "Instalando el certificado nuevo"
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "IP address or network"
@@ -2549,10 +2841,30 @@ msgstr "Direcciones IP: se consulta la dirección del servidor que entrega el co
 msgid "IPv4 only"
 msgstr "Solo IPv4"
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Issuer"
+msgstr "Emisor"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "It can't be switched to while the certificate isn't automatic. Discard it, and remove its TLSA record from DNS if you published it."
+msgstr "No se puede cambiar a ella mientras el certificado no sea automático. Descártala y, si publicaste su registro TLSA, quítalo del DNS."
+
+#: apps/admin/src/certificates/text.ts
+msgid "It doesn't exist in DNS."
+msgstr "No existe en el DNS."
+
 #. placeholder {0}: pending.entry.rcpt
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 msgid "It is delivered to the inbox of <0>{0}</0> as it arrived. Release only messages you checked."
 msgstr "Se entrega en la bandeja de entrada de <0>{0}</0> tal como llegó. Libera solo los mensajes que hayas revisado."
+
+#: apps/admin/src/api/problems.ts
+msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns \"Switch now\" on once it has."
+msgstr "Todavía es pronto para cambiar a la clave nueva: su registro TLSA aún no lleva en el DNS el tiempo de su TTL. La página vuelve a preguntar al servidor cada minuto y activa «Cambiar ahora» cuando lo lleve."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "It is tried again after {until}."
+msgstr "Se vuelve a intentar después del {until}."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "It isn't delivered until an administrator releases it from the Quarantine page; otherwise it is deleted when it expires."
@@ -2584,6 +2896,14 @@ msgstr "Habría elegido {0}, con un total de <0>{1}</0> (contenido <1>{2}</1>)."
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "It would set no category keyword."
 msgstr "No asignaría ninguna palabra clave de categoría."
+
+#: apps/admin/src/certificates/text.ts
+msgid "Its DNS lookup failed."
+msgstr "Falló su consulta DNS."
+
+#: apps/admin/src/certificates/text.ts
+msgid "Its DNS points to another server."
+msgstr "Su DNS apunta a otro servidor."
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Its domains"
@@ -2637,6 +2957,10 @@ msgstr "KB"
 msgid "Keep answers for (seconds)"
 msgstr "Guardar las respuestas durante (segundos)"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Keep editing"
+msgstr "Seguir editando"
+
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "Keep held messages for (days)"
 msgstr "Guardar los mensajes retenidos durante (días)"
@@ -2645,9 +2969,17 @@ msgstr "Guardar los mensajes retenidos durante (días)"
 msgid "Keep the saved password"
 msgstr "Conservar la contraseña guardada"
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Key"
+msgstr "Clave"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Key prefix"
 msgstr "Prefijo de las claves"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Key rotation"
+msgstr "Cambio de clave"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Keyword"
@@ -2671,6 +3003,7 @@ msgstr "Tipo"
 msgid "Kind of entry"
 msgstr "Tipo de entrada"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Kind of key"
 msgstr "Tipo de clave"
@@ -2814,6 +3147,10 @@ msgstr "Déjalo vacío para AWS. Para otros servicios, su dirección, como https
 msgid "Leave empty for unlimited."
 msgstr "Déjalo vacío para que sea ilimitada."
 
+#: apps/admin/src/certificates/text.ts
+msgid "Left out for a reason this version of the console doesn't know."
+msgstr "Se dejó fuera por un motivo que esta versión de la consola no conoce."
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Lessons per user and day"
 msgstr "Lecciones por usuario y día"
@@ -2827,6 +3164,10 @@ msgstr "Lecciones: {0}"
 msgid "Let the content score refuse mail"
 msgstr "Dejar que la puntuación de contenido rechace correo"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Let the server get a free certificate from Let's Encrypt or another ACME authority and renew it by itself. No certbot, no restart."
+msgstr "Deja que el servidor obtenga un certificado gratuito de Let's Encrypt u otra autoridad ACME y lo renueve por sí mismo. Sin certbot y sin reinicios."
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Let users manage their filters from Sieve apps"
 msgstr "Permitir que los usuarios gestionen sus filtros desde aplicaciones Sieve"
@@ -2834,6 +3175,18 @@ msgstr "Permitir que los usuarios gestionen sus filtros desde aplicaciones Sieve
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Let users' moves teach the whole server too"
 msgstr "Dejar que los movimientos de los usuarios enseñen también a todo el servidor"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Let's Encrypt"
+msgstr "Let's Encrypt"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Let's Encrypt may write here about the account, for example when its terms change."
+msgstr "Let's Encrypt puede escribir aquí sobre la cuenta, por ejemplo cuando cambien sus condiciones."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Let's Encrypt staging"
+msgstr "Let's Encrypt de pruebas (staging)"
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Level"
@@ -2920,6 +3273,7 @@ msgstr "Cargado"
 
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/shell/Loading.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -2978,10 +3332,18 @@ msgstr "Consultar una dirección"
 msgid "Lookalikes of your own domains are a common trick against your users."
 msgstr "Las imitaciones de tus propios dominios son un truco habitual contra tus usuarios."
 
+#: apps/admin/src/setup/messages.ts
+msgid "Looking the host name up in DNS failed. Try again in a moment."
+msgstr "No se pudo consultar el nombre del servidor en el DNS. Vuelve a intentarlo en un momento."
+
 #. placeholder {0}: attachment.sniffed
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "looks like {0}"
 msgstr "se parece a {0}"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Lookup failed"
+msgstr "Falló la consulta"
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Lookup results"
@@ -3065,6 +3427,10 @@ msgstr "El correo enviado a cualquiera de estas direcciones llega a este buzón.
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
 msgstr "El correo funciona, pero los registros señalados abajo podrían proteger mejor el dominio."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Make a new key"
+msgstr "Crear una clave nueva"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Make a self-signed certificate now"
@@ -3256,6 +3622,7 @@ msgid "MX tells other mail servers where to deliver mail for the domain. Without
 msgstr "MX indica a otros servidores de correo dónde entregar el correo del dominio. Sin él, nadie puede enviarte correo."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/certificates/parts.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DnsCheck.tsx
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -3278,13 +3645,37 @@ msgstr "Nombre y datos del directorio guardados."
 msgid "Name it introduced itself with (HELO)"
 msgstr "Nombre con el que se presentó (HELO)"
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Names"
+msgstr "Nombres"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Names concerned:"
+msgstr "Nombres afectados:"
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Names end with a dot: they are complete names, so don't add the domain again if your provider asks only for the part before it."
 msgstr "Los nombres terminan en punto porque son nombres completos: si tu proveedor solo pide la parte anterior al dominio, no vuelvas a añadirlo."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Names left out"
+msgstr "Nombres que se dejaron fuera"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Names left out of the certificate"
+msgstr "Nombres que se dejaron fuera del certificado"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Names on the certificate"
+msgstr "Nombres del certificado"
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Needs attention"
 msgstr "Requiere atención"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Needs nothing more than the HTTPS port. It doesn't work behind a proxy that decrypts HTTPS in front of this server."
+msgstr "Solo necesita el puerto HTTPS. No funciona detrás de un proxy que descifre el HTTPS delante de este servidor."
 
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Needs the controller address, and the password if Rspamd has one."
@@ -3311,6 +3702,14 @@ msgstr "Neutral"
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Never"
 msgstr "Nunca"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "New key discarded. Remove its TLSA record from DNS if you published it."
+msgstr "Clave nueva descartada. Si publicaste su registro TLSA, quítalo del DNS."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "New key made. Publish its TLSA record next."
+msgstr "Clave nueva creada. Ahora publica su registro TLSA."
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "new list"
@@ -3348,6 +3747,10 @@ msgstr "Próximo intento: <0>{when}</0> ({relative})"
 #: apps/admin/src/components/Pager.tsx
 msgid "Next page"
 msgstr "Página siguiente"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Next renewal"
+msgstr "Próxima renovación"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
@@ -3387,6 +3790,10 @@ msgstr "Ninguna lista de bloqueo puede incluir esta entrada."
 msgid "No blocklists yet"
 msgstr "Aún no hay listas de bloqueo"
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "No certificate is served. Mail apps and other servers can't connect securely until one is set up below."
+msgstr "No se sirve ningún certificado. Las aplicaciones de correo y otros servidores no pueden conectarse de forma segura hasta que configures uno más abajo."
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "No disagreement recorded."
 msgstr "No hay ninguna discrepancia registrada."
@@ -3406,6 +3813,10 @@ msgstr "No se ha elegido ningún archivo. Un mensaje (.eml) o un archivo de buz�
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "No lines match"
 msgstr "Ninguna línea coincide"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "No longer on the list: <0>{droppedNames}</0>. They belong to domains this server no longer hosts, so saving removes them from the certificate."
+msgstr "Ya no están en la lista: <0>{droppedNames}</0>. Pertenecen a dominios que este servidor ya no aloja, así que al guardar se quitan del certificado."
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "No longer signs mail. Keep its record for about a week so mail already sent still verifies, then delete the key and the record."
@@ -3427,6 +3838,18 @@ msgstr "No se recibió ningún mensaje: antes se rechazó al destinatario."
 msgid "No messages match"
 msgstr "Ningún mensaje coincide"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "No new order before"
+msgstr "Ningún pedido nuevo antes del"
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "No published TLSA record accepts this certificate (or the server couldn't look them up). DANE senders may defer mail until the records are updated."
+msgstr "Ningún registro TLSA publicado acepta este certificado (o el servidor no pudo consultarlos). Los remitentes que usan DANE pueden retener el correo hasta que se actualicen los registros."
+
+#: apps/admin/src/api/problems.ts
+msgid "No published TLSA record accepts this certificate. DANE senders may defer mail until the records are updated."
+msgstr "Ningún registro TLSA publicado acepta este certificado. Los remitentes que usan DANE pueden retener el correo hasta que se actualicen los registros."
+
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "No quarantine: to Junk instead"
 msgstr "Sin cuarentena: a Correo no deseado"
@@ -3447,6 +3870,10 @@ msgstr "Sin asunto"
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "No test of the spam filter fired."
 msgstr "No se activó ninguna prueba del filtro antispam."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "No TLSA record is published for this server, so there is nothing to wait for. You can switch now."
+msgstr "No hay ningún registro TLSA publicado para este servidor, así que no hay nada que esperar. Ya puedes cambiar."
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "No training has run yet."
@@ -3472,7 +3899,12 @@ msgstr "Aún no se ha entrenado ninguna versión."
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
 msgstr "Nadie ha probado todavía esta lista de bloqueo. Pruébala antes de activarla."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "none"
+msgstr "ninguno"
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
+#: apps/admin/src/certificates/text.ts
 #: apps/admin/src/tracking/status.tsx
 msgid "None"
 msgstr "Ninguno"
@@ -3501,6 +3933,10 @@ msgstr "No es una lista de bloqueo"
 msgid "Not allowed"
 msgstr "No permitido"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Not available: set acme_listen in the [http] section of the configuration file and publish port 80 first."
+msgstr "No disponible: primero define acme_listen en la sección [http] del archivo de configuración y publica el puerto 80."
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Not counted: a stronger signal of the same kind counts instead."
 msgstr "No cuenta: en su lugar cuenta una señal más fuerte del mismo tipo."
@@ -3508,6 +3944,10 @@ msgstr "No cuenta: en su lugar cuenta una señal más fuerte del mismo tipo."
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Not counted: observation only."
 msgstr "No cuenta: solo observación."
+
+#: apps/admin/src/certificates/text.ts
+msgid "Not in DNS"
+msgstr "No está en el DNS"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Not in use"
@@ -3520,6 +3960,10 @@ msgstr "No listado"
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Not loaded"
 msgstr "No cargado"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Not planned yet"
+msgstr "Aún sin planificar"
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Not sent: automatic replies are turned off for this domain or the server."
@@ -3549,6 +3993,10 @@ msgstr "Nota (opcional)"
 msgid "Nothing"
 msgstr "Nada"
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Nothing changes until you switch: the new key waits, unused."
+msgstr "Nada cambia hasta que hagas el cambio: la clave nueva espera sin usarse."
+
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Nothing ever visits a link. DNS lists are asked about the link's domain or address only, never its path."
 msgstr "Nunca se visita ningún enlace. A las listas DNS solo se les pregunta por el dominio o la dirección del enlace, nunca por su ruta."
@@ -3568,6 +4016,10 @@ msgstr "Aún no hay nada que comprobar: DNSSEC se comprueba en el registro de di
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Nothing to judge yet: DNSSEC is checked on the domain's MX records, and there are none. Add the MX record first."
 msgstr "Aún no hay nada que comprobar: DNSSEC se comprueba en los registros MX del dominio, y no hay ninguno. Añade primero el registro MX."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Now"
+msgstr "Ahora"
 
 #. placeholder {0}: stats.node
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
@@ -3670,6 +4122,14 @@ msgstr "Un mensaje (EML)"
 msgid "One of the admin roles isn't valid."
 msgstr "Uno de los roles de administración no es válido."
 
+#: apps/admin/src/api/problems.ts
+msgid "One of the names isn't a valid host name."
+msgstr "Uno de los nombres no es un nombre de host válido."
+
+#: apps/admin/src/api/problems.ts
+msgid "One of the names isn't in a domain this server hosts."
+msgstr "Uno de los nombres no pertenece a ningún dominio que aloje este servidor."
+
 #: apps/admin/src/antispam/engine/fields.tsx
 msgid "One per line."
 msgstr "Uno por línea."
@@ -3706,6 +4166,10 @@ msgstr "Solo reglas personalizadas"
 msgid "Only for an https Rspamd with a self-signed certificate on a network you trust."
 msgstr "Solo para un Rspamd https con un certificado autofirmado en una red de confianza."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Only for very old mail servers that don't support ECDSA."
+msgstr "Solo para servidores de correo muy antiguos que no admiten ECDSA."
+
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Only its start was analyzed."
 msgstr "Solo se analizó su comienzo."
@@ -3725,6 +4189,10 @@ msgstr "Solo se analizó el comienzo del mensaje: supera el límite."
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Open an .eml file"
 msgstr "Abrir un archivo .eml"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Open Certificates"
+msgstr "Abrir Certificados"
 
 #: apps/admin/src/setup/Done.tsx
 msgid "Open it at this address"
@@ -3782,6 +4250,10 @@ msgstr "Ordenar por"
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Organization"
 msgstr "Organización"
+
+#: apps/admin/src/api/problems.ts
+msgid "Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again."
+msgstr "Seguían llegando otros certificados mientras el servidor intentaba instalar este, así que no se cambió nada. Vuelve a intentarlo."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Other mail servers can deliver to this domain and trust the mail it sends."
@@ -3850,6 +4322,14 @@ msgstr "Repite la contraseña"
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Paste a message or choose a file."
 msgstr "Pega un mensaje o elige un archivo."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Paste the certificate chain in PEM form, starting with -----BEGIN CERTIFICATE-----."
+msgstr "Pega la cadena de certificados en formato PEM, que empieza por -----BEGIN CERTIFICATE-----."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Paste the private key in PEM form, starting with -----BEGIN PRIVATE KEY----- or similar."
+msgstr "Pega la clave privada en formato PEM, que empieza por -----BEGIN PRIVATE KEY----- o algo parecido."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Pause"
@@ -3926,6 +4406,18 @@ msgstr "Protección contra phishing"
 msgid "Placed in the outbound queue as <0>{id}</0>."
 msgstr "Puesto en la cola de salida como <0>{id}</0>."
 
+#: apps/admin/src/certificates/text.ts
+msgid "Placing an order with the authority"
+msgstr "Haciendo un pedido a la autoridad"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Points elsewhere"
+msgstr "Apunta a otro sitio"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Points here"
+msgstr "Apunta aquí"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "PostgreSQL address"
 msgstr "Dirección de PostgreSQL"
@@ -3942,6 +4434,7 @@ msgstr "Principal"
 msgid "Primary address, can't be removed"
 msgstr "Dirección principal, no se puede quitar"
 
+#: apps/admin/src/certificates/UploadSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Private key (PEM)"
 msgstr "Clave privada (PEM)"
@@ -3949,10 +4442,6 @@ msgstr "Clave privada (PEM)"
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Probability"
 msgstr "Probabilidad"
-
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Profile"
-#~ msgstr "Perfil"
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "Progress of {name}"
@@ -3975,9 +4464,17 @@ msgstr "Proteger todos los dominios que aloja este servidor"
 msgid "Proven to come from <0>{0}</0>."
 msgstr "Está demostrado que viene de <0>{0}</0>."
 
+#: apps/admin/src/certificates/text.ts
+msgid "Proving to the authority that the names point here"
+msgstr "Demostrando a la autoridad que los nombres apuntan aquí"
+
 #: apps/admin/src/shell/LanguageMenu.tsx
 msgid "Pseudo-locale (testing)"
 msgstr "Pseudoidioma (pruebas)"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Publish the new key's TLSA record"
+msgstr "Publica el registro TLSA de la clave nueva"
 
 #: apps/admin/src/setup/Done.tsx
 msgid "Publish these DNS records"
@@ -4047,9 +4544,25 @@ msgstr "Se quedó sin tiempo"
 msgid "Raw message"
 msgstr "Mensaje sin procesar"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Read Let's Encrypt's subscriber agreement"
+msgstr "Leer el acuerdo de suscriptor de Let's Encrypt"
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Read only: the user changes their filters in the webmail or in a Sieve app."
 msgstr "Solo lectura: el usuario cambia sus filtros en el correo web o en una aplicación Sieve."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Read the certificate from a file"
+msgstr "Leer el certificado de un archivo"
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Read the key from a file"
+msgstr "Leer la clave de un archivo"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Read the subscriber agreement"
+msgstr "Leer el acuerdo de suscriptor"
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Reason, shown to the user"
@@ -4102,6 +4615,7 @@ msgstr "Valor recomendado"
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+#: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Refresh"
 msgstr "Actualizar"
@@ -4267,6 +4781,26 @@ msgstr "Quitar la contraseña"
 msgid "Remove X-Spam and X-Rspamd fields that come with the message"
 msgstr "Quitar los campos X-Spam y X-Rspamd que traiga el mensaje"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Renew now"
+msgstr "Renovar ahora"
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "Renew or replace it before then."
+msgstr "Renuévalo o sustitúyelo antes."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Renewal asked for. The page follows its progress."
+msgstr "Renovación pedida. La página sigue su progreso."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Renewal is automatic. Renew by hand only after changing something the authority checks, such as DNS."
+msgstr "La renovación es automática. Renueva a mano solo después de cambiar algo que comprueba la autoridad, como el DNS."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Renewals keep the certificate's key, so a TLSA record keeps matching. To change the key, stage a new one, publish its TLSA record next to the current one, and switch once DNS has it."
+msgstr "Las renovaciones conservan la clave del certificado, así que un registro TLSA sigue coincidiendo. Para cambiar la clave, prepara una nueva, publica su registro TLSA junto al actual y cambia cuando el DNS ya lo tenga."
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Repeated messages"
 msgstr "Mensajes repetidos"
@@ -4417,6 +4951,19 @@ msgstr "Filas por página"
 msgid "RSA"
 msgstr "RSA"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/certificates/text.ts
+msgid "RSA 2048"
+msgstr "RSA 2048"
+
+#: apps/admin/src/certificates/text.ts
+msgid "RSA 3072"
+msgstr "RSA 3072"
+
+#: apps/admin/src/certificates/text.ts
+msgid "RSA 4096"
+msgstr "RSA 4096"
+
 #: apps/admin/src/antispam/AntispamPage.tsx
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
@@ -4553,10 +5100,6 @@ msgstr "Guardar"
 msgid "Save changes"
 msgstr "Guardar cambios"
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Save directory details"
-#~ msgstr "Guardar datos del directorio"
-
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Save mail filter settings"
 msgstr "Guardar la configuración de los filtros de correo"
@@ -4573,9 +5116,21 @@ msgstr "Guardar cuota"
 msgid "Save roles"
 msgstr "Guardar roles"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Save settings"
+msgstr "Guardar los ajustes"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Saved in a file of its own next to the configuration, readable only by the server."
 msgstr "Se guarda en un archivo propio junto a la configuración, que solo puede leer el servidor."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Saved. The server applies the new settings now."
+msgstr "Guardado. El servidor aplica ahora los ajustes nuevos."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Saved. The server orders its certificate now; the page follows the order."
+msgstr "Guardado. El servidor pide ahora su certificado; la página sigue el pedido."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Scope"
@@ -4667,6 +5222,10 @@ msgstr "Mira cuáles de tus listas de bloqueo activadas tienen una dirección IP
 msgid "Seen"
 msgstr "Visto"
 
+#: apps/admin/src/certificates/text.ts
+msgid "Self-signed"
+msgstr "Autofirmado"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Self-signed, made now"
 msgstr "Autofirmado, creado ahora"
@@ -4748,6 +5307,11 @@ msgstr "Se envió la respuesta de fuera de la oficina de <0>{recipient}</0> a <1
 msgid "Sent to Junk"
 msgstr "Enviado a Correo no deseado"
 
+#: apps/admin/src/certificates/CertificatesPage.tsx
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Served certificate"
+msgstr "Certificado en uso"
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Server"
 msgstr "Servidor"
@@ -4793,8 +5357,12 @@ msgid "Server log"
 msgstr "Registro del servidor"
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the server's configuration file for now. They will be editable here in a later version."
-msgstr "Por ahora, ajustes como el nombre del host, los certificados TLS, las claves DKIM y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
+msgid "Server settings such as the hostname and limits are configured in the server's configuration file for now. They will be editable here in a later version."
+msgstr "Por ahora, ajustes como el nombre del host y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
+
+#: apps/admin/src/shell/SimplePages.tsx
+#~ msgid "Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the server's configuration file for now. They will be editable here in a later version."
+#~ msgstr "Por ahora, ajustes como el nombre del host, los certificados TLS, las claves DKIM y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
 
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Server-wide settings will live here."
@@ -4890,10 +5458,6 @@ msgstr "Visible en el directorio"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Shown in the global address list, and next to the address on the mail this user sends unless they set their own sender name."
 msgstr "Se muestra en la lista global de direcciones y junto a la dirección en el correo que envía este usuario, salvo que haya elegido su propio nombre de remitente."
-
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Shown to recipients next to the address."
-#~ msgstr "Se muestra a los destinatarios junto a la dirección."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Shown to recipients, for example \"Ana Souza\"."
@@ -4993,6 +5557,10 @@ msgstr "Tamaño"
 msgid "Skipped"
 msgstr "Omitido"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Small and fast; every current mail server and app supports it."
+msgstr "Pequeña y rápida; la admiten todos los servidores y aplicaciones de correo actuales."
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "SMTP"
 msgstr "SMTP"
@@ -5000,6 +5568,10 @@ msgstr "SMTP"
 #: apps/admin/src/tracking/status.tsx
 msgid "Soft fail"
 msgstr "Falla leve"
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Some authorities require external account binding (EAB): enter the key ID and HMAC key they gave you. Leave both empty otherwise."
+msgstr "Algunas autoridades exigen vinculación de cuenta externa (EAB): escribe el ID de clave y la clave HMAC que te dieron. Si no, deja ambos vacíos."
 
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 msgid "Some fields don't hold a number yet. Fix them to save."
@@ -5021,11 +5593,6 @@ msgstr "Algunos valores no son válidos. Revisa el formulario y vuelve a intenta
 msgid "Some records couldn't be checked. Check again in a moment."
 msgstr "Algunos registros no se pudieron comprobar. Vuelve a comprobarlos en un momento."
 
-#. placeholder {0}: lost.join(", ")
-#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
-#~ msgid "Some user feedback never reached {0}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
-#~ msgstr "Parte de lo que hicieron los usuarios nunca llegó a {0}: falló demasiadas veces o ya no se pudo leer su mensaje. Esos movimientos sí enseñaron al clasificador bayesiano."
-
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Some user feedback never reached {lostList}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
 msgstr "Parte de lo que hicieron los usuarios nunca llegó a {lostList}: falló demasiadas veces o ya no se pudo leer su mensaje. Esos movimientos sí enseñaron al clasificador bayesiano."
@@ -5046,6 +5613,10 @@ msgstr "Algo salió mal. Vuelve a intentarlo."
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Soon"
 msgstr "Pronto"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Source"
+msgstr "Origen"
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
@@ -5139,6 +5710,10 @@ msgstr "Paso {number} de {total}: {title}"
 msgid "Steps the filter took: {steps}"
 msgstr "Pasos que dio el filtro: {steps}"
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Steps to change the key"
+msgstr "Pasos para cambiar la clave"
+
 #: apps/admin/src/auth/Unreachable.tsx
 msgid "Still no answer about this account. Try again later. If this keeps happening, check your connection, or ask whoever runs the proxy or firewall in front of the server."
 msgstr "Sigue sin haber respuesta sobre esta cuenta. Vuelve a intentarlo más tarde. Si sigue pasando, revisa tu conexión o pregunta a quien administra el proxy o el cortafuegos que hay delante del servidor."
@@ -5220,6 +5795,10 @@ msgstr "Como bo@partner.test, partner.test o 198.51.100.7."
 msgid "Such as http://127.0.0.1:11333."
 msgstr "Como http://127.0.0.1:11333."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Such as ZeroSSL, Google Trust Services or a private step-ca."
+msgstr "Como ZeroSSL, Google Trust Services o un step-ca privado."
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Sudden burst factor"
 msgstr "Factor de pico repentino"
@@ -5227,6 +5806,18 @@ msgstr "Factor de pico repentino"
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Surname"
 msgstr "Apellidos"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Switch now"
+msgstr "Cambiar ahora"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Switch to the new key"
+msgstr "Cambia a la clave nueva"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Switched. The server gets a certificate with the new key now."
+msgstr "Cambiado. El servidor obtiene ahora un certificado con la clave nueva."
 
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Symbols to ignore (hybrid mode)"
@@ -5322,6 +5913,58 @@ msgstr "La dirección del servidor que entrega, o una red en notación CIDR como
 msgid "The administrator account existed already, from an earlier attempt; its password was kept."
 msgstr "La cuenta de administrador ya existía, de un intento anterior; se ha mantenido su contraseña."
 
+#: apps/admin/src/certificates/text.ts
+msgid "The authority couldn't be reached. Check the directory address and that this server can open HTTPS connections to the internet."
+msgstr "No se pudo contactar con la autoridad. Comprueba la dirección del directorio y que este servidor puede abrir conexiones HTTPS a internet."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority couldn't confirm that the names point to this server. Check that their DNS records point here and that port 443 (or 80 for HTTP-01) is reachable from the internet."
+msgstr "La autoridad no pudo confirmar que los nombres apuntan a este servidor. Comprueba que sus registros DNS apuntan aquí y que el puerto 443 (o el 80 para HTTP-01) es accesible desde internet."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority couldn't validate it."
+msgstr "La autoridad no pudo validarlo."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority doesn't issue certificates for one of these names."
+msgstr "La autoridad no emite certificados para uno de estos nombres."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority had a problem of its own. The server tries again later."
+msgstr "La autoridad tuvo un problema propio. El servidor lo vuelve a intentar más tarde."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The authority may write here about the account, for example when its terms change."
+msgstr "La autoridad puede escribir aquí sobre la cuenta, por ejemplo cuando cambien sus condiciones."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority refused because of its rate limits. The server waits until it is allowed to try again."
+msgstr "La autoridad se negó por sus límites de frecuencia. El servidor espera hasta que se le permita volver a intentarlo."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority refused to issue for these names, for example because of a CAA record that names another authority."
+msgstr "La autoridad se negó a emitir para estos nombres, por ejemplo por un registro CAA que nombra a otra autoridad."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority refuses to issue a certificate for it."
+msgstr "La autoridad se niega a emitir un certificado para él."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority requires an external account binding (EAB). Enter the key ID and HMAC key it gave you."
+msgstr "La autoridad exige vinculación de cuenta externa (EAB). Escribe el ID de clave y la clave HMAC que te dio."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority took too long to answer. The server tries again later."
+msgstr "La autoridad tardó demasiado en responder. El servidor lo vuelve a intentar más tarde."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The authority's ACME directory URL, such as https://acme.example.com/directory."
+msgstr "La URL del directorio ACME de la autoridad, como https://acme.example.com/directory."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The authority's terms of service changed and must be accepted again. Accept them in the form below and save."
+msgstr "Las condiciones de servicio de la autoridad han cambiado y hay que aceptarlas de nuevo. Acéptalas en el formulario de abajo y guarda."
+
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "The blocklist answered {answers}, but none of its return-code rules covers that answer, so it doesn't count as a listing."
 msgstr "La lista de bloqueo respondió {answers}, pero ninguna de sus reglas de códigos de respuesta cubre esa respuesta, así que no cuenta como un listado."
@@ -5379,12 +6022,24 @@ msgid "The certificate and key load. The certificate names {names}."
 msgstr "El certificado y la clave se cargan. El certificado nombra {names}."
 
 #: apps/admin/src/domains/dnsStatus.tsx
-msgid "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
-msgstr "El archivo del certificado tiene ahora una clave nueva, que el servidor empezará a usar en su próximo reinicio. Publica este registro junto al actual, espera al menos el TTL del registro y después reinicia; si reinicias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice."
+#~ msgid "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
+#~ msgstr "El archivo del certificado tiene ahora una clave nueva, que el servidor empezará a usar en su próximo reinicio. Publica este registro junto al actual, espera al menos el TTL del registro y después reinicia; si reinicias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice."
+
+#: apps/admin/src/api/problems.ts
+msgid "The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates: set them up first."
+msgstr "Ahora el certificado no es automático. Renovarlo y cambiar su clave forman parte de los certificados automáticos: configúralos primero."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The certificate keeps its current key. If you already published the new key's TLSA record, remove it from DNS."
+msgstr "El certificado conserva su clave actual. Si ya publicaste el registro TLSA de la clave nueva, quítalo del DNS."
 
 #: apps/admin/src/setup/messages.ts
 msgid "The certificate or its key couldn't be loaded."
 msgstr "No se pudo cargar el certificado o su clave."
+
+#: apps/admin/src/certificates/CertificatesPage.tsx
+msgid "The certificate this server presents to mail apps, browsers and other mail servers, for every protocol."
+msgstr "El certificado que este servidor presenta a las aplicaciones de correo, a los navegadores y a otros servidores de correo, en todos los protocolos."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "The classifier forgot what it learned for this scope."
@@ -5393,6 +6048,10 @@ msgstr "El clasificador olvidó lo que aprendió para este ámbito."
 #: apps/admin/src/setup/messages.ts
 msgid "The configuration file couldn't be written."
 msgstr "No se pudo escribir el archivo de configuración."
+
+#: apps/admin/src/api/problems.ts
+msgid "The configuration file names the certificate files, so the certificate can't be changed here. To manage it here, replace the cert and key lines of the [tls] section with managed = true and restart the server."
+msgstr "El archivo de configuración indica los archivos del certificado, así que el certificado no se puede cambiar aquí. Para gestionarlo aquí, sustituye las líneas cert y key de la sección [tls] por managed = true y reinicia el servidor."
 
 #: apps/admin/src/setup/Done.tsx
 msgid "The configuration was written to <0>{configPath}</0> and the mail server is starting with it. This page's temporary certificate goes away with the setup mode."
@@ -5514,6 +6173,10 @@ msgstr "Los motores discrepan."
 msgid "The error"
 msgstr "El error"
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "The file couldn't be read."
+msgstr "No se pudo leer el archivo."
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The file is empty."
 msgstr "El archivo está vacío."
@@ -5543,10 +6206,6 @@ msgstr "El filtro no puede crear más carpetas, así que el mensaje fue a la car
 msgid "The full chain, server certificate first, such as fullchain.pem."
 msgstr "La cadena completa, con el certificado del servidor primero, como fullchain.pem."
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "The global address list: what other users of the organization see when they look this user up."
-#~ msgstr "La lista global de direcciones: lo que ven los demás usuarios de la organización al buscar a este usuario."
-
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The job had already ended."
 msgstr "La tarea ya había terminado."
@@ -5554,6 +6213,26 @@ msgstr "La tarea ya había terminado."
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
 msgstr "El registro de la clave todavía no está en el DNS, así que no se puede activar."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The kind of key applies to the next key: the current key, and its TLSA record, stay as they are. To move to the new kind, make a new key with the key rotation steps below once this is saved."
+msgstr "El tipo de clave se aplica a la próxima clave: la clave actual y su registro TLSA se quedan como están. Para pasar al nuevo tipo, crea una clave nueva con los pasos de cambio de clave de más abajo una vez guardado esto."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The last attempt failed ({failedAt})."
+msgstr "El último intento falló ({failedAt})."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The last attempt failed. The details below say why."
+msgstr "El último intento falló. Los detalles de abajo explican por qué."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "The latest check of the certificate failed: this is what was known at {readTime}."
+msgstr "La última comprobación del certificado falló: esto es lo que se sabía el {readTime}."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
+msgstr "Los límites permiten el próximo pedido {allowedIn}; «Renovar ahora» vuelve a estar disponible entonces."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The list can't be empty."
@@ -5767,9 +6446,21 @@ msgstr "El nombre con el que se presentó el servidor que envía no existe en DN
 msgid "The name the sending server introduced itself with doesn't exist in DNS."
 msgstr "El nombre con el que se presentó el servidor emisor no existe en DNS."
 
+#: apps/admin/src/api/problems.ts
+msgid "The new key changed meanwhile (another one was staged, or it was switched to or discarded), so nothing was done. The page now shows the current state."
+msgstr "Mientras tanto, la clave nueva cambió (se preparó otra, o se cambió a ella o se descartó), así que no se hizo nada. La página muestra ahora el estado actual."
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "The new key starts as pending: nothing is signed with it until you publish its record and activate it."
 msgstr "La clave nueva empieza como pendiente: no se firma nada con ella hasta que publiques su registro y la actives."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The new key with this TLSA record:"
+msgstr "La clave nueva con este registro TLSA:"
+
+#: apps/admin/src/certificates/text.ts
+msgid "The order took too long and expired. The server starts a new one."
+msgstr "El pedido tardó demasiado y caducó. El servidor empieza otro."
 
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "The other engine's verdict is only recorded, and differences are listed under Rspamd."
@@ -5804,10 +6495,6 @@ msgid "The receiving servers accepted the message for every recipient."
 msgstr "Los servidores receptores aceptaron el mensaje para todos los destinatarios."
 
 #: apps/admin/src/tracking/Timeline.tsx
-#~ msgid "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
-#~ msgstr "El dominio del destinatario no usa DANE, así que la conexión solo se cifra si el servidor receptor lo ofrece, y nada impide que alguien por el camino quite el cifrado."
-
-#: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate."
 msgstr "El dominio del destinatario publica una política que exige una conexión cifrada con un certificado válido."
 
@@ -5822,6 +6509,10 @@ msgstr "El dominio del destinatario publica en el DNS, firmado con DNSSEC, el ce
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's domain requires encryption through DNSSEC-signed TLSA records, but none of them can be used to check a certificate, so the connection was encrypted without knowing who was on the other end."
 msgstr "El dominio del destinatario exige cifrado mediante registros TLSA firmados con DNSSEC, pero ninguno sirve para comprobar un certificado, así que la conexión se cifró sin saber quién estaba al otro lado."
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The recipient's mailbox is full: the sending server will try again later."
+msgstr "El buzón del destinatario está lleno: el servidor remitente lo volverá a intentar más tarde."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's mailbox is on this server."
@@ -5867,6 +6558,14 @@ msgstr "El registro no tiene dirección \"rua\", así que nadie recibe los infor
 msgid "The record holds a different key from the one this server signs with, so receivers reject the signatures. Replace its value with the one shown here."
 msgstr "El registro contiene una clave distinta de la que usa este servidor para firmar, así que los servidores de destino rechazan las firmas. Sustituye su valor por el que se muestra aquí."
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once it has been there for a day and for its TTL; this page asks the server again every minute."
+msgstr "El registro apareció en el DNS el {seen} ({since}). Se podrá cambiar cuando lleve ahí un día y el tiempo de su TTL; esta página vuelve a preguntar al servidor cada minuto."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The record was found in DNS on {seen} and has been there long enough. You can switch now."
+msgstr "El registro apareció en el DNS el {seen} y lleva ahí el tiempo suficiente. Ya puedes cambiar."
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
 msgstr "El registro funciona, pero podría ser mejor. Compara lo que respondió el DNS con el valor recomendado."
@@ -5878,6 +6577,10 @@ msgstr "El modo Rspamd necesita la dirección de Rspamd."
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "The rules users set for their incoming mail, and their automatic replies. Domains can override some of these values. Changes apply right away, without a restart."
 msgstr "Las reglas que los usuarios ponen a su correo entrante y sus respuestas automáticas. Los dominios pueden cambiar algunos de estos valores. Los cambios se aplican al momento, sin reiniciar."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "The safe order: publish a TLSA record that accepts the new certificate (for a new key, its 3 1 1 record) next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
+msgstr "El orden seguro: publica un registro TLSA que acepte el certificado nuevo (para una clave nueva, su registro 3 1 1) junto al actual, espera tanto como fuera el TTL de los registros TLSA antiguos antes de añadirlo (bajar el TTL solo cuenta cuando haya pasado el valor antiguo) y después sube el certificado. Quita el registro antiguo solo cuando el certificado nuevo se sirva aquí, y pasado su TTL. Todavía no se ha cambiado nada."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "The score for refusing can't be lower than the score for Junk."
@@ -5968,9 +6671,9 @@ msgstr "La dirección del servidor emisor no tiene nombre DNS inverso."
 msgid "The sending server's address is on a blocklist."
 msgstr "La dirección del servidor emisor está en una lista de bloqueo."
 
-#: apps/admin/src/setup/SetupWizard.tsx
-#~ msgid "The server can't write its configuration file <0>{0}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
-#~ msgstr ""
+#: apps/admin/src/certificates/parts.tsx
+msgid "The server can't tell this key's TLSA record yet. Reload the page later."
+msgstr "El servidor aún no puede indicar el registro TLSA de esta clave. Vuelve a cargar la página más tarde."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The server can't write its configuration file <0>{configPath}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
@@ -5983,6 +6686,11 @@ msgstr "El servidor no puede escribir su archivo de configuración <0>{configPat
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "The server could not read how users' moves into and out of Junk reached the other learners, so whether each of them was told is unknown. Check the server log."
 msgstr "El servidor no pudo leer cómo llegó a los demás componentes lo que los usuarios mueven a Correo no deseado o sacan de allí, así que no se sabe si a cada uno se le comunicó. Revisa el registro del servidor."
+
+#: apps/admin/src/api/problems.ts
+#: apps/admin/src/setup/messages.ts
+msgid "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
+msgstr "El servidor no pudo leer el directorio de la autoridad. Comprueba la dirección y que el servidor puede llegar a ella."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The server doesn't know this analyzer."
@@ -6000,6 +6708,14 @@ msgstr "El servidor no conoce esta regla."
 msgid "The server doesn't know this signal."
 msgstr "El servidor no conoce esta señal."
 
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "The server gets a free certificate for {hostname} as it starts, and renews it by itself. Let's Encrypt checks that the name points to this server by connecting to it on port 443, so its DNS record must already point here. Until the certificate arrives, the server uses a self-signed one."
+msgstr "Al arrancar, el servidor obtiene un certificado gratuito para {hostname} y lo renueva por sí mismo. Let's Encrypt comprueba que el nombre apunta a este servidor conectándose a él por el puerto 443, así que su registro DNS ya debe apuntar aquí. Hasta que llegue el certificado, el servidor usa uno autofirmado."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The server gets its certificate from the authority below and renews it by itself, well before it expires."
+msgstr "El servidor obtiene su certificado de la autoridad de abajo y lo renueva por sí mismo, mucho antes de que caduque."
+
 #: apps/admin/src/api/problems.ts
 msgid "The server had a problem. Try again later."
 msgstr "El servidor tuvo un problema. Vuelve a intentarlo más tarde."
@@ -6007,6 +6723,10 @@ msgstr "El servidor tuvo un problema. Vuelve a intentarlo más tarde."
 #: apps/admin/src/setup/messages.ts
 msgid "The server had a problem. Try again; the details below may say why."
 msgstr "El servidor tuvo un problema. Inténtalo de nuevo; los detalles de abajo pueden decir por qué."
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The server is getting a certificate with the new key, and still serves the one with the old key. Keep the TLSA records of both keys until the new certificate is served here, and remove the old one only a TTL after that."
+msgstr "El servidor está obteniendo un certificado con la clave nueva y aún sirve el de la clave antigua. Conserva los registros TLSA de ambas claves hasta que el certificado nuevo se sirva aquí, y quita el antiguo solo pasado un TTL desde entonces."
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "The server keeps these records for a limited time (30 days unless its configuration says otherwise) and writes them in the background. Under heavy load or after a crash a record can be missing or incomplete even though the mail itself is safe."
@@ -6027,6 +6747,10 @@ msgstr "El servidor registra la cuota pero todavía no la aplica: el correo sigu
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 msgid "The server refused some values. They are marked at their fields:"
 msgstr "El servidor rechazó algunos valores. Están marcados en sus campos:"
+
+#: apps/admin/src/api/problems.ts
+msgid "The server refused the certificate."
+msgstr "El servidor rechazó el certificado."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "The server refused the request for the log, so the lines shown so far were cleared. Try again to start over from the newest lines."
@@ -6053,6 +6777,18 @@ msgstr "El servidor se reinició, respondió otro nodo o el registro avanzó má
 msgid "The server stops asking this blocklist at once. You can add it again later."
 msgstr "El servidor deja de consultar esta lista de bloqueo al momento. Puedes volver a añadirla más adelante."
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "The server then gets a certificate with the new key. Keep the old TLSA record until this page shows that certificate as served, and for its TTL after that."
+msgstr "Después el servidor obtiene un certificado con la clave nueva. Conserva el registro TLSA antiguo hasta que esta página muestre ese certificado en uso, y durante su TTL después."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The server took too long to answer. It may still have done it: the page now shows the latest state."
+msgstr "El servidor tardó demasiado en responder. Puede que aun así lo haya hecho: la página muestra ahora el estado más reciente."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The server took too long to answer. Try again in a moment."
+msgstr "El servidor tardó demasiado en responder. Vuelve a intentarlo dentro de un momento."
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The server took too long to answer. Try again."
 msgstr "El servidor tardó demasiado en responder. Vuelve a intentarlo."
@@ -6064,6 +6800,26 @@ msgstr "El servidor aceptará correo para este dominio. Después, publica los re
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 msgid "The server will stop accepting mail for this domain. Its DNS records can then be removed."
 msgstr "El servidor dejará de aceptar correo para este dominio. Después podrás quitar sus registros DNS."
+
+#: apps/admin/src/overview/OverviewPage.tsx
+msgid "The server's certificate expired on {date}. Mail apps and other mail servers can't connect to it securely."
+msgstr "El certificado del servidor caducó el {date}. Las aplicaciones de correo y otros servidores de correo no pueden conectarse a él de forma segura."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "The server's certificate first, then the intermediate ones, as in fullchain.pem."
+msgstr "Primero el certificado del servidor y después los intermedios, como en fullchain.pem."
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "The server's configuration file names this certificate's files (the cert and key lines of its [tls] section), so it is managed there, for example by certbot, and can't be changed here. To let the server get and renew its certificate itself, replace those two lines with managed = true and restart the server."
+msgstr "El archivo de configuración del servidor indica los archivos de este certificado (las líneas cert y key de su sección [tls]), así que se gestiona allí, por ejemplo con certbot, y no se puede cambiar aquí. Para que el servidor obtenga y renueve su certificado por sí mismo, sustituye esas dos líneas por managed = true y reinicia el servidor."
+
+#: apps/admin/src/certificates/text.ts
+msgid "The server's host name doesn't resolve to this server's address, so nothing could be ordered. Fix its A or AAAA record."
+msgstr "El nombre de host del servidor no se resuelve a la dirección de este servidor, así que no se pudo pedir nada. Corrige su registro A o AAAA."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "The server's host name is always on it. Add the names mail apps look up for each domain whose DNS points to this server; a name that doesn't is left out of the order, so it can't make the whole certificate fail."
+msgstr "El nombre de host del servidor siempre está incluido. Añade los nombres que buscan las aplicaciones de correo para cada dominio cuyo DNS apunte a este servidor; un nombre que no apunte aquí se deja fuera del pedido, así que no puede hacer fallar todo el certificado."
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server."
@@ -6331,6 +7087,10 @@ msgstr "Esta dirección se resuelve a un nombre distinto. Muchos servidores de d
 msgid "This admin role isn't valid for that scope."
 msgstr "Este rol de administración no es válido para ese ámbito."
 
+#: apps/admin/src/setup/messages.ts
+msgid "This authority needs an external account key. Finish with a self-signed certificate and choose it in the admin console."
+msgstr "Esta autoridad necesita una clave de cuenta externa. Termina con un certificado autofirmado y elígela después en la consola de administración."
+
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "This blocklist doesn't list it."
 msgstr "Esta lista de bloqueo no lo lista."
@@ -6351,6 +7111,10 @@ msgstr "Esta lista de bloqueo lo lista como {meanings} (respondió {answers})."
 msgid "This can't be undone. Until the classifier learns enough again, it adds nothing to the score of mail for this scope. Scope: <0>{scope}</0>"
 msgstr "No se puede deshacer. Hasta que el clasificador vuelva a aprender lo suficiente, no suma nada a la puntuación del correo de este ámbito. Ámbito: <0>{scope}</0>"
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "This certificate is self-signed: browsers and mail apps warn about it, and other servers may refuse it. Replace it with one from a certificate authority."
+msgstr "Este certificado es autofirmado: los navegadores y las aplicaciones de correo avisan de ello, y otros servidores pueden rechazarlo. Sustitúyelo por uno de una autoridad de certificación."
+
 #: apps/admin/src/api/problems.ts
 msgid "This domain has already been added."
 msgstr "Este dominio ya se ha añadido."
@@ -6360,6 +7124,10 @@ msgstr "Este dominio ya se ha añadido."
 #: apps/admin/src/setup/messages.ts
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "This file is too large to be a PEM file."
+msgstr "Este archivo es demasiado grande para ser un archivo PEM."
 
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "This is a primary address"
@@ -6416,6 +7184,10 @@ msgstr "Este mensaje ya no está retenido: otra persona lo liberó o lo eliminó
 #: apps/admin/src/setup/messages.ts
 msgid "This page needs the setup link from the server's log. Open that link, or paste its token below."
 msgstr "Esta página necesita el enlace de configuración del registro del servidor. Abre ese enlace o pega su token abajo."
+
+#: apps/admin/src/domains/dnsStatus.tsx
+msgid "This record names the key the server serves now, and another key is on its way. It is still in use: keep it until the new certificate is served everywhere, and remove it only a TTL after that."
+msgstr "Este registro nombra la clave que el servidor sirve ahora, y hay otra clave en camino. Sigue en uso: consérvalo hasta que el certificado nuevo se sirva en todas partes, y quítalo solo pasado un TTL desde entonces."
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "This sender already got a reply in the current period."
@@ -6546,6 +7318,10 @@ msgid "This version was trained with a different number of features than the set
 msgstr "Esta versión se entrenó con un número de características distinto del que usan los ajustes. Vuelve a cambiar \"Bits de características\" o entrena una versión nueva."
 
 #: apps/admin/src/api/problems.ts
+msgid "This way of checking isn't available on this server."
+msgstr "Esta forma de comprobación no está disponible en este servidor."
+
+#: apps/admin/src/api/problems.ts
 msgid "This would leave you or the server without a server administrator. Ask another server administrator to do it."
 msgstr "Esto te dejaría a ti o al servidor sin administrador del servidor. Pídeselo a otro administrador del servidor."
 
@@ -6603,6 +7379,10 @@ msgstr "Política TLS: DANE falló. El dominio del destinatario exige, mediante 
 msgid "TLS policy: MTA-STS failed. The recipient's domain publishes a policy that allows only the mail servers it names, over an encrypted connection with a valid certificate, and this server didn't qualify, so nothing was sent to it. The message waits and is tried again; if it keeps failing, the recipient's administrator has to fix their policy, mail servers or certificate."
 msgstr "Política TLS: MTA-STS falló. El dominio del destinatario publica una política que solo admite los servidores de correo que nombra, con una conexión cifrada y un certificado válido, y este servidor no cumplió, así que no se le envió nada. El mensaje espera y se vuelve a intentar; si sigue fallando, el administrador del destinatario tiene que corregir su política, sus servidores de correo o su certificado."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "TLS-ALPN-01 on port 443 (recommended)"
+msgstr "TLS-ALPN-01 en el puerto 443 (recomendado)"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "To"
 msgstr "Para"
@@ -6636,8 +7416,20 @@ msgid "Too long for a password."
 msgstr "Demasiado larga para una contraseña."
 
 #: apps/admin/src/api/problems.ts
+msgid "Too many attempts: the limits of the server and of the authority allow no new order now."
+msgstr "Demasiados intentos: los límites del servidor y de la autoridad no permiten ahora ningún pedido nuevo."
+
+#: apps/admin/src/api/problems.ts
 msgid "Too many attempts. Wait a few minutes and try again."
 msgstr "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+
+#: apps/admin/src/api/problems.ts
+msgid "Too many names: a certificate holds at most 100, the host name included."
+msgstr "Demasiados nombres: un certificado admite como máximo 100, incluido el nombre de host."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Too many names: a certificate holds at most 99 besides the host name. Untick some."
+msgstr "Demasiados nombres: un certificado admite como máximo 99 además del nombre de host. Desmarca algunos."
 
 #: apps/admin/src/setup/messages.ts
 msgid "Too many wrong setup tokens came from this address. Wait a few minutes and try again."
@@ -6715,10 +7507,16 @@ msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y dest
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/auth/Unreachable.tsx
+#: apps/admin/src/certificates/AcmeSection.tsx
+#: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/components/LoadError.tsx
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Try again"
 msgstr "Reintentar"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Try again after {when}."
+msgstr "Vuelve a intentarlo después del {when}."
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Try again to fetch the log from its newest lines."
@@ -6760,6 +7558,10 @@ msgstr "Escribe RESET para confirmar."
 msgid "Unauthenticated senders in a day for a burst"
 msgstr "Remitentes sin autenticar en un día para considerarlo un pico"
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Unencrypted, as in privkey.pem. It is stored in the server's database."
+msgstr "Sin cifrar, como en privkey.pem. Se guarda en la base de datos del servidor."
+
 #: apps/admin/src/users/fields.tsx
 msgid "Unit"
 msgstr "Unidad"
@@ -6785,6 +7587,22 @@ msgstr "Hasta"
 msgid "Updated"
 msgstr "Actualizado"
 
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Upload a certificate"
+msgstr "Subir un certificado"
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Upload certificate"
+msgstr "Subir el certificado"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Uploaded in the console"
+msgstr "Subido en la consola"
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Uploading a certificate stops the automatic renewals: you then have to upload the next one before this one expires."
+msgstr "Subir un certificado detiene las renovaciones automáticas: después tendrás que subir el siguiente antes de que caduque este."
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "us-east-1 when empty; Cloudflare R2 uses auto."
 msgstr "us-east-1 si está vacío; Cloudflare R2 usa auto."
@@ -6797,6 +7615,10 @@ msgstr "Usar {0}"
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Use {zone}"
 msgstr "Usar {zone}"
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use a certificate no TLSA record accepts?"
+msgstr "¿Usar un certificado que ningún registro TLSA acepta?"
 
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
@@ -6814,6 +7636,10 @@ msgstr "Usa al menos 10 caracteres para la contraseña."
 msgid "Use at most 200 characters, on one line."
 msgstr "Usa como mucho 200 caracteres, en una sola línea."
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Use automatic certificates"
+msgstr "Usar certificados automáticos"
+
 #: apps/admin/src/api/problems.ts
 msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
 msgstr "Usa solo dígitos, espacios y + ( ) - . /, con 40 caracteres como máximo."
@@ -6821,6 +7647,14 @@ msgstr "Usa solo dígitos, espacios y + ( ) - . /, con 40 caracteres como máxim
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Use it"
 msgstr "Usarlo"
+
+#: apps/admin/src/certificates/UploadSection.tsx
+msgid "Use it anyway"
+msgstr "Usarlo de todos modos"
+
+#: apps/admin/src/setup/SetupWizard.tsx
+msgid "Use Let's Encrypt's staging service, to try the setup out. Its certificates are not trusted by anyone."
+msgstr "Usar el servicio de pruebas (staging) de Let's Encrypt, para probar la configuración. Nadie confía en sus certificados."
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Use letters, digits, dots, hyphens, underscores or plus signs."
@@ -6917,6 +7751,14 @@ msgstr "Las direcciones principales de los usuarios no aparecen aquí y no se pu
 msgid "Uses a Data Query Service key."
 msgstr "Usa una clave de Data Query Service."
 
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Valid"
+msgstr "Válido"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Valid from"
+msgstr "Válido desde"
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Validation"
 msgstr "Validación"
@@ -6929,6 +7771,10 @@ msgstr "Valor"
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Value ({0} record)"
 msgstr "Valor (registro {0})"
+
+#: apps/admin/src/certificates/parts.tsx
+msgid "Value (TLSA record)"
+msgstr "Valor (registro TLSA)"
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Verdict"
@@ -6973,9 +7819,29 @@ msgstr "Ver script"
 msgid "View the message as text"
 msgstr "Ver el mensaje como texto"
 
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Wait until DNS has it"
+msgstr "Espera a que el DNS lo tenga"
+
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "Waiting"
 msgstr "En espera"
+
+#: apps/admin/src/certificates/text.ts
+msgid "Waiting before trying again"
+msgstr "Esperando antes de volver a intentarlo"
+
+#: apps/admin/src/certificates/ServedCertificate.tsx
+msgid "Waiting for the first certificate from the authority. Until it arrives, the server presents a self-signed one."
+msgstr "Esperando el primer certificado de la autoridad. Hasta que llegue, el servidor presenta uno autofirmado."
+
+#: apps/admin/src/certificates/text.ts
+msgid "Waiting for the next renewal"
+msgstr "Esperando la próxima renovación"
+
+#: apps/admin/src/certificates/KeyRotation.tsx
+msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been there for a day and for its TTL, the switch is allowed."
+msgstr "Esperando a que el registro aparezca en el DNS. Cada minuto esta página pregunta al servidor, que entonces busca el registro con DNSSEC; cuando lleve ahí un día y el tiempo de su TTL, se podrá cambiar."
 
 #. placeholder {0}: n(status.queue.pending)
 #. placeholder {1}: n(status.queue.done)
@@ -7185,6 +8051,10 @@ msgstr "Funcionando"
 msgid "Works"
 msgstr "Funciona"
 
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Works behind a proxy that passes port 80 through."
+msgstr "Funciona detrás de un proxy que deja pasar el puerto 80."
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Written by hand"
 msgstr "Escrito a mano"
@@ -7261,6 +8131,10 @@ msgstr "Tus remitentes bloqueados incluyen {value}: su correo va a Correo no des
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Your blocked senders include {value}: its mail is refused."
 msgstr "Tus remitentes bloqueados incluyen {value}: su correo se rechaza."
+
+#: apps/admin/src/certificates/AcmeSection.tsx
+msgid "Your changes are kept over the settings saved now. Review them, then save again."
+msgstr "Tus cambios se conservan sobre los ajustes guardados ahora. Revísalos y vuelve a guardar."
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Your domains"

@@ -9,6 +9,8 @@ import { SettingsSheet, type SettingsRequest } from "../settings/SettingsSheet.t
 import { RunWatcher } from "../settings/rules/RunWatcher.tsx";
 import { isTyping } from "../mail/shortcuts.ts";
 import { MailProvider } from "../mail/MailProvider.tsx";
+import type { Id } from "@rustpost/jmap-client";
+import { NewMailNotifier } from "./NewMailNotifier.tsx";
 import { MODULES } from "./modules.ts";
 import { Rail } from "./Rail.tsx";
 import { CryptoHost } from "../crypto/CryptoHost.tsx";
@@ -47,6 +49,15 @@ export default function AppShell() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const pendingCompose = useRef<ComposeDraft | null>(null);
   const [composeIntent, setComposeIntent] = useState(0);
+  const pendingMessage = useRef<{ id: Id | null } | null>(null);
+  const [messageIntent, setMessageIntent] = useState(0);
+  const [closeSettings, setCloseSettings] = useState(0);
+  /** A message that waits for the settings to close (they may ask about unsaved changes first); Mail does not see it until then. */
+  const afterSettings = useRef<{ id: Id | null } | null>(null);
+  const settingsOpen = useRef(false);
+  useEffect(() => {
+    settingsOpen.current = settings !== null;
+  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -85,9 +96,27 @@ export default function AppShell() {
         pendingCompose.current = null;
         return draft;
       },
+      openMessage: (id) => {
+        setActive(MAIL);
+        if (!settingsOpen.current) {
+          pendingMessage.current = { id };
+          setMessageIntent((count) => count + 1);
+          return;
+        }
+        // The message shows in Mail, not under the settings: it opens once they have closed, the user's
+        // answer about unsaved changes included (a click on that answer must not cancel it).
+        afterSettings.current = { id };
+        setCloseSettings((count) => count + 1);
+      },
+      messageIntent,
+      takeMessageIntent: () => {
+        const intent = pendingMessage.current;
+        pendingMessage.current = null;
+        return intent;
+      },
       openSettings,
     }),
-    [searchText, searchPlaceholder, active, composeIntent, openSettings],
+    [searchText, searchPlaceholder, active, composeIntent, messageIntent, openSettings],
   );
 
   const activeModule = MODULES.find((module) => module.id === active);
@@ -106,9 +135,22 @@ export default function AppShell() {
           </Box>
         </Box>
         <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-        <SettingsSheet request={settings} onClose={() => setSettings(null)} onPageShown={rememberPage} />
+        <SettingsSheet
+          request={settings}
+          closeRequest={closeSettings}
+          onClose={() => {
+            setSettings(null);
+            if (afterSettings.current) {
+              pendingMessage.current = afterSettings.current;
+              afterSettings.current = null;
+              setMessageIntent((count) => count + 1);
+            }
+          }}
+          onPageShown={rememberPage}
+        />
         <RunWatcher />
         <CryptoHost />
+        <NewMailNotifier />
       </MailProvider>
     </ShellContext>
   );

@@ -345,6 +345,8 @@ function daneChecks(domain: string, round: number): DnsRecordCheck[] {
       [out("mismatch", ["bogus"], "dnssec.bogus"), out("mismatch", [], "dnssec.bogus")],
       [SECURE, out("mismatch", [TLSA_PKIX], "dane.unusable")],
       [SECURE, out("missing")],
+      // The served key's record while another key is on its way.
+      [SECURE, out("warning", [TLSA_SERVED, TLSA_NEXT], "dane.in_use")],
     ];
     const [host, tlsa] = rounds[round % rounds.length]!;
     return [

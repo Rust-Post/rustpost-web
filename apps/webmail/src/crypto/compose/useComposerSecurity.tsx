@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent }
 import type { DraftController } from "../../compose/draft.ts";
 import { ConfirmDialog } from "../../mail/Dialogs.tsx";
 import { useToast } from "../../shell/toasts.tsx";
+import { intlLocale, useLocale } from "../../i18n/i18n.tsx";
+import { fileSize } from "../../mail/format.ts";
 import { cryptoErrorMessage } from "../errors.ts";
 import { requestEncryptionPage } from "../hooks.ts";
 import type { RecipientKey } from "../lookup.ts";
@@ -27,6 +29,7 @@ import { useComposeSecurity } from "./useComposeSecurity.ts";
  */
 export function useComposerSecurity(controller: DraftController, options: { narrow: boolean; repliesToEncrypted: boolean; onRetrySend: () => void }) {
   const { t, i18n } = useLingui();
+  const { locale } = useLocale();
   const toast = useToast();
   const security = useComposeSecurity(controller);
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
@@ -123,9 +126,11 @@ export function useComposerSecurity(controller: DraftController, options: { narr
       case "keyChanged":
         setChanged(problem.keys);
         break;
-      case "tooLarge":
-        toast(t`Attachments over 50 MB can't be sent encrypted.`);
+      case "tooLarge": {
+        const limit = fileSize(problem.limit, intlLocale(locale));
+        toast(t`Signed or encrypted, the message would be larger than ${limit}. Remove some attachments or images.`);
         break;
+      }
     }
   };
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAILBOX } from "../test/mockClient.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
+import { folders } from "../test/shell.ts";
 
 /** Following links between notes and messages, and what commands do with notes. */
 
@@ -229,7 +230,7 @@ describe("following a link", () => {
     const list = await listOf("Inbox");
     const release = holdLinks(fetchMock);
     await followCard(user, list);
-    fireEvent.click(screen.getByRole("button", { name: "New message" }));
+    fireEvent.click(folders().getByRole("button", { name: "New message" }));
     await release();
     expect(screen.getByRole("treeitem", { name: /^Inbox/ })).toHaveAttribute("aria-selected", "true");
   });

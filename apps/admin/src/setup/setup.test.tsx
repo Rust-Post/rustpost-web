@@ -4,6 +4,7 @@ import { PSEUDO_RTL_LOCALE } from "../i18n/i18n.tsx";
 import { MOCK_SETUP_TOKEN } from "../mock/setup.ts";
 import { renderApp } from "../test/renderApp.tsx";
 import type { SetupState } from "./api.ts";
+import { initialForm, tlsAnswer } from "./form.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -93,9 +94,10 @@ describe("setup wizard", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Test passed: a test message was written to s3://rustpost-mail");
     await next(user);
 
-    // 4. TLS: no ACME yet, said plainly; a certificate for another name warns.
+    // 4. TLS: Let's Encrypt is offered; a certificate for another name warns.
     expect(await screen.findByRole("heading", { name: "Step 4 of 6: Certificate" })).toBeInTheDocument();
-    expect(screen.getByText(/Automatic certificates \(ACME, such as Let's Encrypt\) are not available yet/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" })).toBeInTheDocument();
+    expect(screen.queryByText(/are not available yet/)).not.toBeInTheDocument();
     const cert = screen.getByLabelText("Certificate chain (PEM)");
     await user.clear(cert);
     await user.type(cert, "/etc/rustpost/other.pem");
@@ -171,7 +173,12 @@ describe("setup wizard", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     for (const title of ["Server and domain", "Message storage", "Certificate"]) {
       await screen.findByRole("heading", { name: new RegExp(title) });
-      if (title === "Certificate") await user.click(screen.getByRole("radio", { name: "Make a self-signed certificate now" }));
+      if (title === "Certificate") {
+        // A server without ACME says so, and doesn't offer it.
+        expect(screen.getByText(/Automatic certificates \(ACME, such as Let's Encrypt\) are not available yet/)).toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: "Get a certificate from Let's Encrypt" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("radio", { name: "Make a self-signed certificate now" }));
+      }
       await user.click(screen.getByRole("button", { name: "Next" }));
     }
     await screen.findByRole("heading", { name: /Administrator/ });
@@ -179,6 +186,179 @@ describe("setup wizard", () => {
     await user.type(screen.getByLabelText("Password again"), "correct horse battery");
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByRole("button", { name: "Finish setup" })).toBeDisabled();
+  });
+
+  it("gets the certificate from Let's Encrypt, with the terms, the contact and staging", async () => {
+    const { user, server, requests } = renderApp({ path: LINK });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 2 of 6: Server and domain" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 3 of 6: Message storage" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 4 of 6: Certificate" });
+    await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
+    expect(screen.queryByLabelText("Certificate chain (PEM)")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read the subscriber agreement" })).toHaveAttribute("href", "https://letsencrypt.org/repository/");
+
+    // The terms come first: nothing is sent without them.
+    const before = setupCalls(requests).length;
+    await next(user);
+    expect(await screen.findByText("Accept Let's Encrypt's subscriber agreement to get a certificate from it.")).toBeInTheDocument();
+    expect(setupCalls(requests)).toHaveLength(before);
+
+    // A contact the server refuses is marked at its field.
+    await user.type(screen.getByLabelText("Contact address (optional)"), "not an address");
+    await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
+    await user.click(screen.getByRole("button", { name: "Check DNS" }));
+    expect(await screen.findByText("Enter a valid address, such as admin@example.org.")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Contact address (optional)"));
+    await user.type(screen.getByLabelText("Contact address (optional)"), "postmaster@example.org");
+    await user.click(screen.getByRole("checkbox", { name: /staging service/ }));
+    await user.click(screen.getByRole("button", { name: "Check DNS" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("mail.example.org resolves to 192.0.2.10.");
+    await next(user);
+
+    await screen.findByRole("heading", { name: "Step 5 of 6: Administrator" });
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.type(screen.getByLabelText("Password again"), "correct horse battery");
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 6 of 6: Review" });
+    expect(screen.getByText("From Let's Encrypt's staging service, ordered when the server starts")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Finish setup" }));
+    await screen.findByRole("heading", { name: "RustPost is set up" });
+    expect(server.setup.finished?.tls).toEqual({
+      mode: "acme",
+      contact: "postmaster@example.org",
+      agreeTerms: true,
+      directory: "https://acme-staging-v02.api.letsencrypt.org/directory",
+    });
+  });
+
+  it("sends no directory and no contact for plain Let's Encrypt, and warns when the host name doesn't resolve", async () => {
+    const { user, server } = renderApp({ path: LINK });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    await next(user);
+    const hostname = await screen.findByLabelText("Server host name");
+    await user.clear(hostname);
+    await user.type(hostname, "nodns.example.org{Enter}");
+    await screen.findByRole("heading", { name: "Step 3 of 6: Message storage" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 4 of 6: Certificate" });
+    await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
+    await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
+    await user.click(screen.getByRole("button", { name: "Check DNS" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("nodns.example.org doesn't resolve to an address yet");
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 5 of 6: Administrator" });
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.type(screen.getByLabelText("Password again"), "correct horse battery");
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 6 of 6: Review" });
+    expect(screen.getByText("From Let's Encrypt, ordered when the server starts")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Finish setup" }));
+    await screen.findByRole("heading", { name: "RustPost is set up" });
+    expect(server.setup.finished?.tls).toEqual({ mode: "acme", contact: null, agreeTerms: true });
+  });
+
+  it("links the authority's own terms after a check, and checks again after switching to staging (review)", async () => {
+    const { user } = renderApp({ path: LINK });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 2 of 6: Server and domain" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 3 of 6: Message storage" });
+    await next(user);
+    await screen.findByRole("heading", { name: "Step 4 of 6: Certificate" });
+    await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
+    await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
+    await user.click(screen.getByRole("button", { name: "Check DNS" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("mail.example.org resolves to 192.0.2.10.");
+    expect(screen.getByRole("link", { name: "Read the subscriber agreement" })).toHaveAttribute(
+      "href",
+      "https://letsencrypt.org/documents/LE-SA-v1.5-February-24-2025.pdf",
+    );
+    await user.click(screen.getByRole("checkbox", { name: /staging service/ }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("keeps the TLS choice and the agreement fixed while their check runs (review S1, CodeRabbit 4897626126)", async () => {
+    let release: (() => void) | null = null;
+    let hold = false;
+    const { user, server } = renderApp({
+      path: LINK,
+      intercept: (url) => {
+        if (!hold || !url.endsWith("/api/setup/tls")) return null;
+        const answer = { selfSigned: false, names: ["mail.example.org"], coversHostname: true, expiresAt: null, addresses: ["192.0.2.10"] };
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(json(answer));
+        }) as unknown as Response;
+      },
+    });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    for (const step of ["Step 2 of 6: Server and domain", "Step 3 of 6: Message storage", "Step 4 of 6: Certificate"]) {
+      await next(user);
+      await screen.findByRole("heading", { name: step });
+    }
+    await user.click(screen.getByRole("radio", { name: "Get a certificate from Let's Encrypt" }));
+    await user.click(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" }));
+    hold = true;
+    await next(user);
+    // While the check runs, nothing it checks can change: not the agreement, not the service.
+    expect(screen.getByRole("checkbox", { name: "I accept Let's Encrypt's subscriber agreement" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /staging service/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Make a self-signed certificate now" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Certificate files on this server" })).toBeDisabled();
+    expect(screen.getByLabelText("Contact address (optional)")).toBeDisabled();
+    hold = false;
+    release!();
+    await screen.findByRole("heading", { name: "Step 5 of 6: Administrator" });
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.type(screen.getByLabelText("Password again"), "correct horse battery");
+    await next(user);
+    await user.click(await screen.findByRole("button", { name: "Finish setup" }));
+    await screen.findByRole("heading", { name: "RustPost is set up" });
+    expect(server.setup.finished?.tls).toEqual({ mode: "acme", contact: null, agreeTerms: true });
+  });
+
+  it("keeps the certificate files fixed while their check runs (review round 3)", async () => {
+    let release: (() => void) | null = null;
+    let hold = false;
+    const { user } = renderApp({
+      path: LINK,
+      intercept: (url) => {
+        if (!hold || !url.endsWith("/api/setup/tls")) return null;
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(json({ selfSigned: false, names: ["mail.example.org"], coversHostname: true, expiresAt: null }));
+        }) as unknown as Response;
+      },
+    });
+    await screen.findByRole("heading", { name: "Step 1 of 6: Database" });
+    for (const step of ["Step 2 of 6: Server and domain", "Step 3 of 6: Message storage", "Step 4 of 6: Certificate"]) {
+      await next(user);
+      await screen.findByRole("heading", { name: step });
+    }
+    hold = true;
+    await user.click(screen.getByRole("button", { name: "Check certificate" }));
+    expect(screen.getByLabelText("Certificate chain (PEM)")).toBeDisabled();
+    expect(screen.getByLabelText("Private key (PEM)")).toBeDisabled();
+    release!();
+    await waitFor(() => expect(screen.getByLabelText("Certificate chain (PEM)")).toBeEnabled());
+  });
+
+  it("sends the agreement as ticked, not as assumed (CodeRabbit 4897626126)", () => {
+    const state: SetupState = {
+      configPath: "/c",
+      configWritable: true,
+      layout: "container",
+      defaults: { storeUrl: "postgres://x@db/y", hostname: "mail.example.org", domain: "example.org", blobPath: "/b", tlsCert: "/c", tlsKey: "/k" },
+      acme: true,
+      pgPasswordFromEnv: false,
+      s3CredentialsFromEnv: false,
+      minPasswordLength: 10,
+    };
+    const form = { ...initialForm(state), tlsMode: "acme" as const, agreeTerms: false };
+    expect(tlsAnswer(form)).toMatchObject({ mode: "acme", agreeTerms: false });
   });
 
   it("is translated into Spanish", async () => {

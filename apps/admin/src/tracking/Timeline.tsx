@@ -45,6 +45,7 @@ const REJECT_REASONS: Record<string, MessageDescriptor> = {
   content: msg`The content filter scored what the message says as spam, and refusing because of content is on.`,
   dmarc: msg`The message fails the DMARC policy of the sender's domain.`,
   sieve: msg`The mail filters of the recipients refused the message.`,
+  mailbox_full: msg`The recipient's mailbox is full: the sending server will try again later.`,
 };
 
 /** The notes of a `sieve` event (docs/sieve.md 3.9). */

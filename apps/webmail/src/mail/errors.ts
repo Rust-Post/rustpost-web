@@ -71,6 +71,8 @@ export function draftErrorMessage(error: SetError): MessageDescriptor {
       return msg`The draft could not be saved: an attachment is no longer available.`;
     case "overQuota":
       return msg`The draft could not be saved: your mailbox is full.`;
+    case "tooLarge":
+      return msg`The draft could not be saved: the attachments are over the size limit. Remove some of them.`;
     case "crypto.noOwnKey":
       return msg`The draft could not be saved: an encrypted draft needs your own key. Turn off Encrypt, or add a key.`;
     default:

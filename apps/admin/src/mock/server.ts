@@ -14,6 +14,7 @@ import { MockEngine } from "./engine.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
+import { MockTls } from "./tls.ts";
 import { MockTracking } from "./tracking.ts";
 
 /**
@@ -88,6 +89,7 @@ export class MockAdminServer {
   #tracking: MockTracking;
   #sieve: MockSieve;
   #setup = new MockSetup();
+  #tls: MockTls;
 
   constructor(options: MockServerOptions = {}) {
     this.#options = options;
@@ -105,6 +107,7 @@ export class MockAdminServer {
       senders: () => this.#antispam.senderList(),
       traceIds: () => this.#tracking.traces.filter((trace) => trace.direction === "inbound").map((trace) => trace.id),
     });
+    this.#tls = new MockTls(() => this.#now(), () => this.#domains.map((domain) => domain.name));
   }
 
   #now(): number {
@@ -135,6 +138,11 @@ export class MockAdminServer {
     return this.#engine;
   }
 
+  /** The server's certificate, with its test helpers. */
+  get tls(): MockTls {
+    return this.#tls;
+  }
+
   /** The tracking center and the log, with their test helpers. */
   get tracking(): MockTracking {
     return this.#tracking;
@@ -163,7 +171,8 @@ export class MockAdminServer {
       // except a training file, which is the body itself.
       const bodiless = init.body == null && /\/dkim\/[^/]+\/activate$/.test(pathname);
       const file = method === "POST" && pathname === "/api/admin/antispam/engine/train";
-      if ((method === "POST" || method === "PATCH" || ((method === "PUT" || method === "DELETE") && init.body != null)) && !bodiless && !file) {
+      const withBody = (method === "PUT" || method === "DELETE") && init.body != null;
+      if ((method === "POST" || method === "PATCH" || withBody) && !bodiless && !file) {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
           return problem(400, "request.invalid", "Expected a JSON body");
         }
@@ -223,6 +232,16 @@ export class MockAdminServer {
       if (key !== "settings" || sub !== undefined) return problem(404, "not_found", "Not found");
       if (!actor.serverAdmin) return this.#forbidden();
       return this.#answer(this.#sieve.handleSettings(method, body));
+    }
+    if (collection === "tls") {
+      // The certificate is the server's.
+      if (!actor.serverAdmin) return this.#forbidden();
+      const answer = this.#tls.handle(method, segments.slice(1), body);
+      if ("body" in answer) return json(answer.body, answer.status);
+      const { status, code, detail, errors, headers } = answer;
+      const response = problem(status, code, code, { ...(detail ? { detail } : {}), ...(errors ? { errors } : {}) });
+      for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
+      return response;
     }
     if (collection === "tracking" || collection === "logs") return this.#tracking.handle(actor, method, segments, searchParams);
 

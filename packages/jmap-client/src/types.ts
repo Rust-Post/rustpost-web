@@ -236,6 +236,23 @@ export interface QueryResponse {
   total?: number;
 }
 
+/** `Foo/changes` (RFC 8620 §5.2). */
+export interface ChangesArgs {
+  accountId: Id;
+  sinceState: string;
+  maxChanges?: number;
+}
+
+export interface ChangesResponse {
+  accountId: Id;
+  oldState: string;
+  newState: string;
+  hasMoreChanges: boolean;
+  created: Id[];
+  updated: Id[];
+  destroyed: Id[];
+}
+
 /** `update` values are whole objects or patches such as `"keywords/$seen": true`. */
 export type PatchObject = Record<string, unknown>;
 
@@ -319,6 +336,7 @@ export interface MethodMap extends SieveMethods, CryptoMethodMap, NoteMethodMap 
   "Mailbox/get": { args: GetArgs<keyof Mailbox>; response: GetResponse<Mailbox> };
   "Email/query": { args: EmailQueryArgs; response: QueryResponse };
   "Email/get": { args: EmailGetArgs; response: GetResponse<Email> };
+  "Email/changes": { args: ChangesArgs; response: ChangesResponse };
   "Email/set": { args: SetArgs; response: SetResponse<Email> };
   "Thread/get": { args: GetArgs<keyof Thread>; response: GetResponse<Thread> };
   "Mailbox/set": { args: MailboxSetArgs; response: SetResponse<Mailbox> };
