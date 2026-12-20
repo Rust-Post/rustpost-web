@@ -379,17 +379,31 @@ describe("engine settings controller", () => {
     expect(controller.getState().overlap).toEqual([]);
   });
 
-  it("names fields only on the reload after a conflict, not on another load", async () => {
+  it("names a field another administrator changed when a background load answers", async () => {
     const { controller, loads } = setup();
     void controller.load();
     loads[0]!.resolve(view(doc(), 1));
     await tick();
     controller.set("limits.maxUrls", 300);
-    // A load while editing (as after an import), with the same field changed elsewhere.
+    // A load while editing (a revisit, an import), with the same field saved elsewhere.
     void controller.load();
     loads[1]!.resolve(view(doc({ limits: { maxUrls: 250 } }), 2));
     await tick();
+    expect(controller.getState().overlap).toEqual(["limits.maxUrls"]);
+    expect(draftOf(controller.getState())!.limits.maxUrls).toBe(300);
+  });
+
+  it("names nothing when a background load changes only fields not edited", async () => {
+    const { controller, loads } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(), 1));
+    await tick();
+    controller.set("limits.maxUrls", 300);
+    void controller.load();
+    loads[1]!.resolve(view(doc({ observe: true }), 2));
+    await tick();
     expect(controller.getState().overlap).toBeNull();
+    expect(draftOf(controller.getState())!.observe).toBe(true);
     expect(draftOf(controller.getState())!.limits.maxUrls).toBe(300);
   });
 

@@ -32,7 +32,10 @@ import { effectiveAt, getPath, isObject, sameJson, setPath } from "./document.ts
  *    stops further saves until the administrator reloads. Reloading shows
  *    the server's settings with the edits merged in and names the fields
  *    both changed differently (the administrator's value is kept there).
- *    Saving again is the administrator's decision.
+ *    Any other load that merges edits into changed settings (a background
+ *    reload, one after an import) names such fields too, added to those
+ *    already named: no save may replace another administrator's change
+ *    unannounced. Saving again is the administrator's decision.
  * 5. The settings shown never go back to an older version, and an answer to
  *    a request that is no longer the latest of its kind changes nothing.
  * 6. Field errors of a refused save stay at their fields until that field
@@ -293,8 +296,10 @@ export class EngineSettingsController {
     }
     const state = this.#state;
     const { conflicts, ...accepted } = this.#accept(result.value, state.edits as Record<string, unknown>);
-    // Fields the server changed that the administrator changed too.
-    const overlap = state.conflict && before ? conflicts : state.overlap;
+    // Fields the server changed that the administrator changed too: the
+    // reload after a conflict names exactly those, any other load adds
+    // the ones it found (rule 4).
+    const overlap = state.conflict && before ? conflicts : conflicts.length > 0 ? [...new Set([...(state.overlap ?? []), ...conflicts])] : state.overlap;
     this.#set({ ...accepted, busy: null, unavailable: false, conflict: false, overlap });
   }
 

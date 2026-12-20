@@ -259,6 +259,8 @@ async function run(seed: number, steps: number): Promise<void> {
   let lastSaved = 0;
   /** The fields a conflict reload must name, once it answered. */
   let expectedOverlap: string[] | null = null;
+  /** The fields any other load must name, once it answered. */
+  let expectedNamed: string[] | null = null;
   let expectFieldError = false;
   let frozen: unknown = null;
 
@@ -289,6 +291,12 @@ async function run(seed: number, steps: number): Promise<void> {
       for (const path of named)
         if (!expectedOverlap.some((leaf) => related(path, leaf))) failures.push(`overlap names ${path}, which only one side changed`);
       expectedOverlap = null;
+    }
+    if (expectedNamed) {
+      const named = state.overlap ?? [];
+      const related = (a: string, b: string) => under(a, b) || under(b, a);
+      for (const leaf of expectedNamed) if (!named.some((path) => related(path, leaf))) failures.push(`a load did not name ${leaf}: ${JSON.stringify(named)}`);
+      expectedNamed = null;
     }
     // Rule 6: a successful save leaves no field error; a refused one names its field.
     if (state.saved > lastSaved && Object.keys(state.fieldErrors).length > 0) failures.push("field errors left after a successful save");
@@ -335,8 +343,9 @@ async function run(seed: number, steps: number): Promise<void> {
     if (!result || request.signal.aborted) return;
     const code = !result.ok && result.error instanceof ProblemError ? result.error.code : null;
     if (request.kind !== "load" && code === "engine.settings_changed") conflict = true;
-    if (request.kind === "load" && result.ok && conflict) {
-      // Rule 4: the reload names exactly the fields both changed differently.
+    if (request.kind === "load" && result.ok) {
+      // Rule 4: the reload after a conflict names exactly the fields both
+      // changed differently; any other load names them too.
       const shown = controllerRef.current!.getState().base;
       if (shown) {
         const both = [...intent].filter(([leaf, meant]) => {
@@ -344,7 +353,8 @@ async function run(seed: number, steps: number): Promise<void> {
           const now = effectiveAt((result.value as EngineSettings).settings, leaf);
           return !sameJson(before, now) && !sameJson(meant, now);
         });
-        expectedOverlap = both.map(([leaf]) => leaf);
+        if (conflict) expectedOverlap = both.map(([leaf]) => leaf);
+        else expectedNamed = both.map(([leaf]) => leaf);
       }
     }
     if (request.kind === "load" && result.ok) conflict = false;
