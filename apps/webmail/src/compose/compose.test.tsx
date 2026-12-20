@@ -10,6 +10,8 @@ import { announceIdentity } from "../shell/identityEvents.ts";
 import { AUTOSAVE_MS } from "./draft.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 import { folders, header } from "../test/shell.ts";
+import { clearReadCache, storeRead } from "../crypto/reading/cache.ts";
+import type { ReadReport } from "../crypto/reading/pipeline.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -421,6 +423,31 @@ describe("composer", () => {
       draft.attachments = [sample];
       const root = await reopen(user, /Hidden/);
       expect(await within(root).findByRole("listitem", { name: new RegExp(sample.name!) })).toBeInTheDocument();
+    });
+
+    it("lets back in the parts of a reopened encrypted draft that only the estimate puts over the limit (issue #43)", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
+      const first = await openNew(user);
+      await user.type(within(first).getByRole("textbox", { name: "Subject" }), "Sealed");
+      await user.click(within(first).getByRole("button", { name: "Save and close" }));
+      await screen.findByText("Draft saved in Drafts");
+      // As it is once read here: stored encrypted, decrypted in this tab. About 50.4 MB by the estimate.
+      const draft = server.emails.find((email) => email.subject === "Sealed")!;
+      draft.security = "pgp-encrypted";
+      const part = { partId: "2", blobId: null, size: 26_300_000, name: "plan.pdf", type: "application/pdf", charset: null, disposition: "attachment", cid: null };
+      const marker = { key: "X-RustPost-Draft", value: "v=1; sign=0; encrypt=1; type=openpgp" };
+      const report: ReadReport = {
+        ...{ outcome: "ok", type: "openpgp", encrypted: true, signature: null, tampered: false, partial: false, unprotectedText: [], hpOuter: [], lockedKeys: [], foreignKeyIds: [], failure: null },
+        innerHeaders: [marker],
+        email: { ...draft },
+        parts: [{ part, data: new Uint8Array(part.size) }],
+      };
+      storeRead(draft.id, report);
+      onTestFinished(() => clearReadCache());
+      const root = await reopen(user, /Sealed/);
+      expect(await within(root).findByRole("button", { name: "Encrypt" }, { timeout: 20_000 })).toHaveAttribute("aria-pressed", "true");
+      expect(await within(root).findByRole("listitem", { name: /^plan\.pdf, / })).not.toHaveAccessibleName(/Waiting/);
     });
 
     it("leaves a draft nobody changed alone when messages are signed by default", async () => {

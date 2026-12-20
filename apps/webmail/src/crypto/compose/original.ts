@@ -25,6 +25,8 @@ export interface ProtectedOriginal {
   protection: Partial<Pick<DraftFields, "sign" | "encrypt" | "cryptoType">>;
   /** Inline images and attachments of the decrypted content, kept in the browser. */
   localParts?: { inline: Map<string, CarriedImage>; pending: Pending };
+  /** The stored message held all of `localParts` encrypted with this type, in one upload the server took. */
+  heldEncrypted?: KeyType;
   /** An encrypted draft that was not decrypted in this tab. */
   locked: boolean;
 }
@@ -54,5 +56,11 @@ export function protectedOriginal(email: Email, isDraft = false): ProtectedOrigi
       pending.push({ name: part.part.name ?? "attachment", type: part.part.type, size: blob.size, bytes: Promise.resolve(blob) });
     }
   }
-  return { email: { ...read.email, id: email.id, keywords: email.keywords, mailboxIds: email.mailboxIds }, protection, localParts: { inline, pending }, locked: false };
+  return {
+    email: { ...read.email, id: email.id, keywords: email.keywords, mailboxIds: email.mailboxIds },
+    protection,
+    localParts: { inline, pending },
+    heldEncrypted: read.encrypted ? type : undefined,
+    locked: false,
+  };
 }
