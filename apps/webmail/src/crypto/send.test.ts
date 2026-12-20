@@ -344,4 +344,44 @@ describe("sending protected messages (docs/crypto.md 4.4, 5.6)", () => {
     const sentHtml = Object.values(report.email!.bodyValues).map((value) => value.value).join("");
     expect(sentHtml).toContain('<p>Logo <img src="cid:used@rustpost"></p>');
   }, 60_000);
+
+  describe("the limit of one upload (issue #27)", () => {
+    const file = (size: number) => ({ name: "big.bin", type: "application/octet-stream", size, inline: false, bytes: async () => new Uint8Array(size) });
+
+    it("refuses, before building it, a message whose attachments would not fit once encrypted, and says the limit", async () => {
+      const { store, input } = await setup();
+      await store.unlock(DEMO_KEY_PASSPHRASE);
+      const upload = vi.spyOn(store.client, "upload");
+      // 1 MB of attachments, encrypted, is about 3 MB with what the message holds around them: over 2 MB.
+      const outcome = await sendProtected(store, input({ attachments: [file(1_000_000)], maxUploadBytes: 2_000_000 }));
+      expect(outcome).toEqual({ ok: false, problem: { kind: "tooLarge", limit: 2_000_000 } });
+      expect(upload).not.toHaveBeenCalled();
+    }, 60_000);
+
+    it("refuses, once it is built, a message larger than estimated (a long body), before uploading it", async () => {
+      const { store, input } = await setup();
+      await store.unlock(DEMO_KEY_PASSPHRASE);
+      const upload = vi.spyOn(store.client, "upload");
+      const html = `<p>${"long text ".repeat(300_000)}</p>`;
+      const estimateOnly = 1_600_000; // above the estimate without attachments, below the 3 MB body built and armored
+      const outcome = await sendProtected(store, input({ html, maxUploadBytes: estimateOnly }));
+      expect(outcome).toEqual({ ok: false, problem: { kind: "tooLarge", limit: estimateOnly } });
+      expect(upload).not.toHaveBeenCalled();
+    }, 60_000);
+
+    it("does not count an inline image the body no longer shows (review of #27)", async () => {
+      const { store, input } = await setup();
+      await store.unlock(DEMO_KEY_PASSPHRASE);
+      const hidden = { name: "photo.png", type: "image/png", size: 1_000_000, inline: true, cid: "gone@rustpost", bytes: async () => new Uint8Array(1_000_000) };
+      const outcome = await sendProtected(store, input({ html: "<p>No image</p>", attachments: [hidden], maxUploadBytes: 2_000_000 }));
+      expect(outcome).not.toMatchObject({ ok: false, problem: { kind: "tooLarge" } });
+    }, 60_000);
+
+    it("refuses to save an encrypted draft larger than one upload", async () => {
+      const { store, input } = await setup();
+      const upload = vi.spyOn(store.client, "upload");
+      expect(await saveEncryptedDraft(store, input({ sign: false, attachments: [file(1_000_000)], maxUploadBytes: 1_000_000 }))).toEqual({ ok: false, problem: { kind: "tooLarge", limit: 1_000_000 } });
+      expect(upload).not.toHaveBeenCalled();
+    }, 60_000);
+  });
 });

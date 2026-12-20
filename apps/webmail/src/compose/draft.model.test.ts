@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { inputFor } from "../crypto/compose/protectedHooks.ts";
 import { identities } from "../mock/data.ts";
 import { recipient } from "./addresses.ts";
+import { encodedPart, protectedSize } from "../crypto/sendLimits.ts";
 import { DEFAULT_MAX_UPLOAD, DraftController, PROGRESS_MS, UPLOAD_IDLE_MS, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
 import { inlineCids, prepareEmailHtml } from "./html.ts";
 
@@ -283,14 +284,24 @@ function fakeProtected(world: World): ProtectedHooks {
     const input = inputFor(controller, () => "Mdrafts");
     return contentOf(prepareEmailHtml(input.html, inlineCids(input.attachments)).html, input.attachments);
   };
+  /** Rule 10: a signed or encrypted message is one upload, and the server takes none larger than its limit. */
+  const fits = (controller: DraftController, encrypt: boolean) => {
+    const input = inputFor(controller, () => "Mdrafts");
+    const { cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
+    const encoded = input.attachments.filter((part) => !part.inline || cids.has(part.cid ?? "")).reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
+    const size = protectedSize(encoded, { encrypt, type: input.type });
+    if (size > DEFAULT_MAX_UPLOAD) world.failures.push(`the server was asked to take a ${encrypt ? "n encrypted" : " signed"} message of about ${size} bytes`);
+  };
   return {
     save: (controller) => {
+      fits(controller, true);
       const content = snapshot(controller);
       return world.request("encrypted save", () =>
         world.refuses() ? { ok: false as const, error: { type: "overQuota" } } : { ok: true as const, draftId: world.store(content) },
       );
     },
     send: (controller, _signal, asked) => {
+      fits(controller, controller.getState().encrypt);
       // Imported already: what remains is to submit it.
       const id = world.newId();
       world.drafts.set(id, snapshot(controller));
@@ -387,7 +398,15 @@ async function run(seed: number, stats: Record<string, number>) {
       { name: "carried.png", type: "image/png", size: sizes[1]!, inline: true, cid: "carried@rustpost", previewUrl: "blob:x/carried", bytes: bytes("carried.png", sizes[1]!) },
     ]);
     const refused = controller.getState().attachments.filter((attachment) => attachment.error === "overTotal").length;
-    if (refused !== (sizes[0] === 1 ? 0 : 1)) throw new Error(`seed ${seed}: ${refused} carried parts refused, of sizes ${sizes.join(", ")}`);
+    // In order, each one that fits after the ones before it (rule 10); encrypted, the message is about twice its parts.
+    const { encrypt, sign, cryptoType } = controller.getState();
+    const kept: { size: number; name: string }[] = [];
+    sizes.forEach((size, index) => {
+      const next = [...kept, { size, name: ["carried.pdf", "carried.png"][index]! }];
+      const encoded = next.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
+      if (next.reduce((sum, part) => sum + part.size, 0) <= LIMIT && (!(sign || encrypt) || protectedSize(encoded, { encrypt, type: cryptoType }) <= DEFAULT_MAX_UPLOAD)) kept.push(next.at(-1)!);
+    });
+    if (refused !== sizes.length - kept.length) throw new Error(`seed ${seed}: ${refused} carried parts refused, of sizes ${sizes.join(", ")}`);
   }
 
   let touched = false;
@@ -406,6 +425,8 @@ async function run(seed: number, stats: Record<string, number>) {
   let waiting = new Set<string>();
   /** The parts may be over the limit: the person brought an image back. */
   let overAllowed = false;
+  /** Sign and Encrypt as of the last check. */
+  let protectedAs = "";
   /** Whether a part goes out with the message as the person sees it: a file, or an image in the body. */
   const goesOut = (part: DraftAttachment) => !part.inline || images.some(({ cid }) => cid === part.cid);
   /** Rule 10, worked out here: what came in and goes out. */
@@ -413,6 +434,29 @@ async function run(seed: number, stats: Record<string, number>) {
     list()
       .filter((part) => part.status !== "error" && goesOut(part))
       .reduce((sum, part) => sum + part.size, 0);
+  /** What came in and goes out; with `said`, a part larger than it said at the size it said. */
+  type Out = { size: number; name: string };
+  const sizesOut = (said = false): Out[] =>
+    list()
+      .filter((part) => part.status !== "error" && goesOut(part))
+      .map((part) => ({ name: part.name, size: said ? Math.min(part.size, announced.get(part.name) ?? part.size) : part.size }));
+  /** Signed or encrypted, the message is one upload built from the parts. */
+  const protection = () => {
+    const { sign, encrypt, cryptoType } = controller.getState();
+    return sign || encrypt ? { encrypt, type: cryptoType } : null;
+  };
+  const sealedOf = (parts: Out[], how = protection()) =>
+    how ? protectedSize(parts.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0), how) : null;
+  const raw = (parts: Out[]) => parts.reduce((sum, part) => sum + part.size, 0);
+  /** Rule 10: these parts are more than the server takes, by themselves or in the one upload of a protected message. */
+  const tooMuch = (parts: Out[]) => raw(parts) > LIMIT || (sealedOf(parts) ?? 0) > DEFAULT_MAX_UPLOAD;
+  /** What the draft holds: signed only, it is stored unsigned; encrypted, it is one upload too. */
+  const holding = () => {
+    const { encrypt, cryptoType } = controller.getState();
+    return encrypt ? { encrypt, type: cryptoType } : null;
+  };
+  /** Rule 10: these parts are more than the draft can hold: then a part that would take them over waits. */
+  const tooMuchToHold = (parts: Out[]) => raw(parts) > LIMIT || (sealedOf(parts, holding()) ?? 0) > DEFAULT_MAX_UPLOAD;
 
   const type = () => {
     text = `text ${++texts}`;
@@ -423,11 +467,12 @@ async function run(seed: number, stats: Record<string, number>) {
     touched = true;
     const name = `f${list().length}-${++texts}.png`;
     const before = counted();
+    const out = sizesOut();
     const blob = size === 1 ? new Blob(["x"], { type: "image/png" }) : fakeBlob(size, "image/png");
     world.names.set(blob, name);
     const [added] = controller.addFiles([{ blob, name, type: "image/png" }], inline);
     // Rule 10: refused when it is added, exactly when it would take the parts over the limit.
-    const over = size <= controller.maxUploadBytes && before + size > LIMIT;
+    const over = size <= controller.maxUploadBytes && tooMuchToHold([...out, { size, name }]);
     if (over) stats.overTotal = (stats.overTotal ?? 0) + 1;
     // Once discarded, the controller hears no more of the body: there is nothing to decide against.
     if (!discarded && (added!.error === "overTotal") !== over) failures.push(`${name} of ${size} bytes after ${before}: ${added!.error ?? added!.status}, over the limit: ${over}`);
@@ -467,6 +512,8 @@ async function run(seed: number, stats: Record<string, number>) {
       stats.refused = (stats.refused ?? 0) + 1;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
       if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
+      // Signed only, the draft is stored unsigned: closing is refused as too large only when the draft cannot hold it.
+      if ("problem" in outcome && outcome.problem === "tooLarge" && !list().some((part) => part.error === "overTotal" && goesOut(part)) && !tooMuchToHold(sizesOut())) failures.push("closing is refused as too large although the draft holds everything");
       return;
     }
     if (outcome.untold) {
@@ -538,28 +585,55 @@ async function run(seed: number, stats: Record<string, number>) {
     waiting = new Set(list().filter((part) => part.error === "overTotal").map((part) => part.key));
     // Whatever goes out and fits came in, in order: nothing waits that there is room for. Once the composer
     // is over (closed, sent, discarded), it decides nothing more.
-    let held = counted();
+    const held = sizesOut();
     for (const part of closed || gone || discarded ? [] : list()) {
       // A part whose bytes are here is as large as they are, whatever it said.
       const size = downloaded.get(part.name) ?? part.size;
-      if (part.error !== "overTotal" || !goesOut(part) || held + size > LIMIT) continue;
-      failures.push(`${part.name} waits, although its ${size} bytes fit after ${held}`);
-      held += size;
+      if (part.error !== "overTotal" || !goesOut(part)) continue;
+      if (tooMuchToHold([...held, { size, name: part.name }])) continue;
+      failures.push(`${part.name} waits, although its ${size} bytes fit after ${held.map((out) => out.size).join(" + ")}`);
+      held.push({ size, name: part.name });
+    }
+    // Each waiting part says which limit it would pass after what came in, as the draft holds it; an image out
+    // of the body that would fit waits only to be back. What the composer tells of the size, and which limit
+    // holds the message back, are the ones worked out here.
+    if (!closed && !gone && !discarded) {
+      const sizesIn = sizesOut();
+      const whyOf = (part: DraftAttachment) => {
+        const after = [...sizesIn, { size: part.size, name: part.name }];
+        if (raw(after) > LIMIT) return "message";
+        if ((sealedOf(after, holding()) ?? 0) > DEFAULT_MAX_UPLOAD) return "upload";
+        return goesOut(part) ? "message" : "body";
+      };
+      for (const part of list()) {
+        if (part.error === "overTotal" && part.waitsFor !== whyOf(part)) failures.push(`${part.name} waits for the limit of the ${part.waitsFor ?? "?"}, not of the ${whyOf(part)}`);
+      }
+      const first = list().find((part) => part.error === "overTotal" && goesOut(part));
+      const passes = first ? (whyOf(first) === "upload" ? "upload" : "message") : raw(sizesIn) > LIMIT ? "message" : tooMuch(sizesIn) ? "upload" : null;
+      if (controller.passes() !== passes) failures.push(`the composer says the ${controller.passes()} limit holds the message back, not the ${passes}`);
+      const measure = controller.measure();
+      if (measure.over !== (passes !== null)) failures.push(`the composer says the parts are${measure.over ? "" : " not"} over, the limit passed is ${passes}`);
+      if (passes !== null && (measure.of === "message") !== (passes === "message")) failures.push(`the composer tells the size of the ${measure.of}, while the ${passes} limit holds it back`);
+      if (passes === "upload") stats.passesUpload = (stats.passesUpload ?? 0) + 1;
+      if (list().some((part) => part.waitsFor === "body" && part.error === "overTotal")) stats.waitsForBody = (stats.waitsForBody ?? 0) + 1;
     }
     // The total the composer shows is the one worked out here.
     // Once it is over (discarded, sent), the controller's state stays as it was.
     if (!discarded && !gone && controller.getState().attachedBytes !== counted()) failures.push(`the composer shows ${controller.getState().attachedBytes} bytes of parts, they add up to ${counted()}`);
+    if (!discarded && !gone && controller.getState().protectedBytes !== sealedOf(sizesOut())) failures.push(`the composer shows a protected message of ${controller.getState().protectedBytes} bytes, not ${sealedOf(sizesOut())}`);
     // Nothing comes in that there is no room for. Only bringing an image back, or a part larger than it said
     // (by as much as it grew), can take the parts over.
-    const grown = list()
-      .filter((part) => part.status !== "error" && goesOut(part) && part.size > (announced.get(part.name) ?? part.size))
-      .reduce((sum, part) => sum + part.size - announced.get(part.name)!, 0);
-    if (counted() <= LIMIT) overAllowed = false;
-    else if (!overAllowed && counted() - grown > LIMIT) failures.push(`the parts add up to ${counted()} bytes`);
+    // Sign or Encrypt turned on, by the person or by default once the message was no longer on its way, can too.
+    const how = JSON.stringify(holding());
+    if (how !== protectedAs) overAllowed = true;
+    protectedAs = how;
+    if (!tooMuchToHold(sizesOut())) overAllowed = false;
+    else if (!overAllowed && tooMuchToHold(sizesOut(true))) failures.push(`the parts add up to ${counted()} bytes${protection() ? `, about ${sealedOf(sizesOut())} protected` : ""}`);
     // A part that waits and goes out holds the message back.
     if (list().some((part) => part.error === "overTotal" && goesOut(part)) && controller.unfinished() === null) failures.push("a part waits and nothing holds the message back");
-    if (counted() > LIMIT) stats.heldBack = (stats.heldBack ?? 0) + 1;
-    if (counted() > LIMIT && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
+    if (tooMuch(sizesOut())) stats.heldBack = (stats.heldBack ?? 0) + 1;
+    if (tooMuch(sizesOut()) && protection()) stats.sealedOver = (stats.sealedOver ?? 0) + 1;
+    if (tooMuch(sizesOut()) && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
     // Rule 11. Few uploads at once, and none waits its turn while a slot is free. Each one on its way has a
     // time limit. What waits its turn is listed as uploading.
     if (!discarded && !gone && !closed) {
@@ -738,7 +812,7 @@ async function run(seed: number, stats: Record<string, number>) {
   }
   for (const { cid } of [...images]) if (!list().some((attachment) => attachment.cid === cid)) deleteImage(cid);
   // Rule 3 for rule 10: parts over the limit, and those waiting for room, are taken out until the rest fit.
-  for (let round = 0; round < 20 && list().some((part) => part.error === "overTotal" || counted() > LIMIT); round++) {
+  for (let round = 0; round < 20 && list().some((part) => part.error === "overTotal" || tooMuch(sizesOut())); round++) {
     const part = list().find((candidate) => candidate.error === "overTotal") ?? [...list()].reverse().find((candidate) => candidate.status !== "error" && candidate.size > 1);
     if (!part) break;
     remove(part, true);
@@ -763,7 +837,7 @@ describe("DraftController (model)", () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge", "passesUpload"]) expect(stats[ending], ending).toBeGreaterThan(10);
     // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
     expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(0);
   }, 120_000);

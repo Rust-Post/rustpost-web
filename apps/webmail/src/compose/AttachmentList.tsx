@@ -15,7 +15,7 @@ import { useTheme } from "@mui/material/styles";
 import { useId, useLayoutEffect, useRef } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
-import type { DraftAttachment } from "./draft.ts";
+import type { DraftAttachment, Measure } from "./draft.ts";
 
 function iconFor(type: string) {
   if (type === "application/pdf") return PictureAsPdfOutlinedIcon;
@@ -39,7 +39,7 @@ const LIST_MIN_HEIGHT = 56;
 export function AttachmentList({
   attachments,
   maxBytes,
-  totalBytes,
+  measure,
   maxTotalBytes,
   waiting,
   onRemove,
@@ -48,8 +48,9 @@ export function AttachmentList({
   attachments: DraftAttachment[];
   /** The limit of one file. */
   maxBytes: number;
-  /** What the parts of the message add up to, their limit, and how many that would go out wait for room. */
-  totalBytes: number;
+  /** What the parts add up to, against the limit that matters, as the controller tells it (rule 10). */
+  measure: Measure;
+  /** The limit of the message, and how many parts that would go out wait for room. */
   maxTotalBytes: number;
   waiting: number;
   onRemove: (key: string) => void;
@@ -71,9 +72,12 @@ export function AttachmentList({
   });
   const limit = fileSize(maxBytes, intlLocale(locale));
   const totalLimit = fileSize(maxTotalBytes, intlLocale(locale));
-  const total = fileSize(totalBytes, intlLocale(locale));
-  const over = totalBytes > maxTotalBytes || waiting > 0;
-  const summarized = listed.length > 1 || over;
+  // The controller says which total, against which limit, and whether it holds the message back.
+  const summaryLimit = fileSize(measure.limit, intlLocale(locale));
+  const total = fileSize(measure.total, intlLocale(locale));
+  const { over } = measure;
+  // Signed or encrypted, even one file can take the message near its limit.
+  const summarized = listed.length > 1 || over || (measure.of !== "message" && listed.length > 0);
   return (
     // The summary over a list that gives way down to one row. A grid, because its smallest height is then
     // the summary, however many lines it takes, and one row: a flex column would not shrink below the list's content.
@@ -90,7 +94,7 @@ export function AttachmentList({
       <Typography id={summaryId} role="status" variant="caption" component="div" sx={{ px: 2, pt: summarized ? 0.75 : 0, color: over ? c.error : "text.secondary" }}>
         {summarized && (
           <>
-            {t`${total} of ${totalLimit} per message`}
+            {measure.of === "encrypted" ? t`About ${total} of ${summaryLimit} once encrypted` : measure.of === "signed" ? t`About ${total} of ${summaryLimit} once signed` : t`${total} of ${totalLimit} per message`}
             {waiting > 0 && <> · {plural(waiting, { one: "# file waits for room: remove another one", other: "# files wait for room: remove others" })}</>}
           </>
         )}
@@ -112,7 +116,11 @@ export function AttachmentList({
                     ? t`Larger than the ${limit} limit`
                     : t`Too large for the server`
                   : attachment.error === "overTotal"
-                    ? t`Waiting: the message would pass ${totalLimit}`
+                    ? attachment.waitsFor === "upload"
+                      ? t`Waiting: encrypted, the message would pass ${limit}`
+                      : attachment.waitsFor === "body"
+                        ? t`Waiting: not in the message`
+                        : t`Waiting: the message would pass ${totalLimit}`
                     : attachment.status === "error"
                       ? t`Upload failed`
                       : size;

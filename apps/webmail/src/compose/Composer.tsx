@@ -27,6 +27,7 @@ import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
 import { AttachmentList } from "./AttachmentList.tsx";
+import { tooLargeNotice } from "./notices.ts";
 import type { DraftController, SendProblem } from "./draft.ts";
 import { RichEditor } from "./Editor.tsx";
 import { removeImage } from "./extensions.ts";
@@ -100,10 +101,9 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
         return controller.failedAsTooLarge()
           ? t`Some attachments or images are too large for the server. Remove them.`
           : t`Some attachments or images could not be uploaded. Remove them, or add them again.`;
-      case "tooLarge": {
-        const limit = fileSize(controller.maxAttachmentsBytes, intlLocale(locale));
-        return t`Some attachments or images do not fit in the ${limit} limit per message. Remove some of them.`;
-      }
+      case "tooLarge":
+        // The controller knows which limit holds the message back: that of the message, or that of its one upload.
+        return i18n._(tooLargeNotice(controller.passes(), { message: fileSize(controller.maxAttachmentsBytes, intlLocale(locale)), upload: fileSize(controller.maxUploadBytes, intlLocale(locale)) }));
       case "alreadySent":
         return t`This message was already sent, without your last changes. To send it again with them, press Send.`;
       case "noIdentity":
@@ -125,6 +125,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     security.handleProblem(state.notice.crypto);
   });
   // What an upload caused is over when the upload is.
+  /** Signed or encrypted, the list counts the message built from the parts (rule 10). */
   const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" || problem?.kind === "tooLarge" ? controller.unfinished() !== problem.kind : false;
   useEffect(() => {
     // For good: the next upload does not bring it back.
@@ -408,7 +409,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           <AttachmentList
             attachments={state.attachments}
             maxBytes={controller.maxUploadBytes}
-            totalBytes={state.attachedBytes}
+            measure={controller.measure()}
             waiting={state.waiting}
             maxTotalBytes={controller.maxAttachmentsBytes}
             onRemove={removeAttachment}
