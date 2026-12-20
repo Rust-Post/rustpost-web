@@ -6,7 +6,7 @@
  * The person's message is kept here, apart from the controller's state, so a
  * part the controller forgets is noticed.
  */
-import { MethodError, ProblemError, type JmapClient } from "@rustpost/jmap-client";
+import { MethodError, ProblemError, type JmapClient, type KeyType } from "@rustpost/jmap-client";
 import { describe, expect, it } from "vitest";
 import { inputFor } from "../crypto/compose/protectedHooks.ts";
 import { identities } from "../mock/data.ts";
@@ -15,13 +15,31 @@ import { encodedPart, protectedSize } from "../crypto/sendLimits.ts";
 import { DEFAULT_MAX_UPLOAD, DraftController, PROGRESS_MS, UPLOAD_IDLE_MS, type CloseOutcome, type DraftAttachment, type ProtectedHooks } from "./draft.ts";
 import { inlineCids, prepareEmailHtml } from "./html.ts";
 
-const SEEDS = 300;
+const SEEDS = 500;
 const STEPS = 40;
 /** What the parts of one message may add up to (rule 10), and the size of a big file. */
 const LIMIT = 70_000_000;
 /** Uploads at once: few, so that some wait their turn (rule 11). */
 const SLOTS = 2;
 const BIG = 30_000_000;
+/** Encrypted drafts the controller asked to save over the estimate, with the parts the reopened draft held. */
+let heldSaved = 0;
+/** Encrypted drafts refused once built, as too large. */
+let builtTooLarge = 0;
+
+/** A part that, with a one-byte image, makes an encrypted message of `type` just over the limit by the estimate. */
+function overEstimate(type: KeyType): number {
+  const size = (bytes: number) => protectedSize(encodedPart(bytes, "carried.pdf") + encodedPart(1, "carried.png"), { encrypt: true, type });
+  let low = 1;
+  let high = DEFAULT_MAX_UPLOAD;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (size(middle) <= DEFAULT_MAX_UPLOAD + 200_000) low = middle;
+    else high = middle - 1;
+  }
+  if (size(low) <= DEFAULT_MAX_UPLOAD) throw new Error("the part is not over the limit by the estimate");
+  return low;
+}
 /** A file that says it has `size` bytes, without them. */
 const fakeBlob = (size: number, type = "application/octet-stream") => Object.defineProperty(new Blob(["x"], { type }), "size", { value: size });
 /** What the blobs of a create add up to: the fake server names a blob after its size. */
@@ -82,6 +100,12 @@ class World {
   names = new WeakMap<Blob, string>();
   /** The parts whose upload the composer heard refused with a 413. */
   refusedLarge = new Set<string>();
+  /** How much smaller an encrypted message is than its estimate, which is never below it. */
+  slack = 0;
+  /** What the body grew beyond what the estimate allows for it (crypto/sendLimits.ts). */
+  bodyBytes = 0;
+  /** The reopened draft: stored encrypted with this type, it held these parts in one upload. */
+  held: { type: KeyType; names: Set<string> } | null = null;
   /** The server's record of what it sent. */
   submissions: { id: string; emailId: string }[] = [];
   drafts = new Map<string, Content>();
@@ -284,17 +308,29 @@ function fakeProtected(world: World): ProtectedHooks {
     const input = inputFor(controller, () => "Mdrafts");
     return contentOf(prepareEmailHtml(input.html, inlineCids(input.attachments)).html, input.attachments);
   };
-  /** Rule 10: a signed or encrypted message is one upload, and the server takes none larger than its limit. */
-  const fits = (controller: DraftController, encrypt: boolean) => {
+  /**
+   * Rule 10: a signed or encrypted message is one upload, and the server takes none larger than its limit. It is
+   * asked for by the estimate; a draft is asked for over it only with the parts the reopened draft held, encrypted
+   * the same way. Answers the real size.
+   */
+  const fits = (controller: DraftController, encrypt: boolean, draft = false) => {
     const input = inputFor(controller, () => "Mdrafts");
     const { cids } = prepareEmailHtml(input.html, inlineCids(input.attachments));
-    const encoded = input.attachments.filter((part) => !part.inline || cids.has(part.cid ?? "")).reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
+    const parts = input.attachments.filter((part) => !part.inline || cids.has(part.cid ?? ""));
+    const encoded = parts.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
     const size = protectedSize(encoded, { encrypt, type: input.type });
-    if (size > DEFAULT_MAX_UPLOAD) world.failures.push(`the server was asked to take a ${encrypt ? "n encrypted" : " signed"} message of about ${size} bytes`);
+    const held = draft && world.held?.type === input.type && parts.every((part) => world.held!.names.has(part.name));
+    if (size > DEFAULT_MAX_UPLOAD && held) heldSaved++;
+    if (size > DEFAULT_MAX_UPLOAD && !held) world.failures.push(`the server was asked to take a ${encrypt ? "n encrypted" : " signed"} message of about ${size} bytes`);
+    return encrypt ? size - world.slack + world.bodyBytes : size;
   };
   return {
     save: (controller) => {
-      fits(controller, true);
+      // Built, it is refused when it really is too large (crypto/send.ts): it is not uploaded then.
+      if (fits(controller, true, true) > DEFAULT_MAX_UPLOAD) {
+        builtTooLarge++;
+        return Promise.resolve({ ok: false as const, error: { type: "tooLarge" } });
+      }
       const content = snapshot(controller);
       return world.request("encrypted save", () =>
         world.refuses() ? { ok: false as const, error: { type: "overQuota" } } : { ok: true as const, draftId: world.store(content) },
@@ -342,6 +378,12 @@ async function run(seed: number, stats: Record<string, number>) {
   let handles = 0;
   const reopened = rng.chance(0.4);
   const forwarded = !reopened && rng.chance(0.5);
+  // A reopened draft that is encrypted was stored encrypted, with its type; often its parts are near the limit of
+  // one upload, over it by the estimate but not by their real size.
+  const encrypted = rng.chance(reopened ? 0.5 : 0.2);
+  const startType: KeyType = rng.pick(["openpgp", "smime"]);
+  const nearLimit = reopened && encrypted && rng.chance(0.8);
+  world.slack = nearLimit ? rng.pick([300_000, 900_000]) : rng.pick([0, 300_000, 900_000]);
   if (reopened || forwarded) {
     text = "text 0";
     files = ["carried.pdf"];
@@ -369,15 +411,15 @@ async function run(seed: number, stats: Record<string, number>) {
         clearTimeout: (handle) => void timers.delete(handle as number),
       },
     },
-    { to: [recipient({ name: null, email: "ana@example.org" })], html: htmlNow(), draftId: original, encrypt: rng.chance(0.2) },
+    { to: [recipient({ name: null, email: "ana@example.org" })], html: htmlNow(), draftId: original, encrypt: encrypted, cryptoType: startType },
   );
   if (reopened || forwarded) {
     // A forwarded message can carry more than one message may hold; a reopened draft cannot.
-    const sizes = forwarded && !calm && rng.chance(0.7) ? [45_000_000, 45_000_000] : [1, 1];
-    // The size a part says is not always the size of its bytes.
+    const sizes = forwarded && !calm && rng.chance(0.7) ? [45_000_000, 45_000_000] : nearLimit ? [overEstimate(startType), 1] : [1, 1];
+    // The size a part says is not always the size of its bytes; the parts of a decrypted draft are here already.
     // The second one, which waits for room, more often turns out smaller: then it fits after all.
     const actual = (size: number, waits = false) =>
-      size === 1 ? 1 : size + rng.pick(waits ? [0, -30_000_000, -30_000_000, 20_000_000] : [0, -20_000_000, -30_000_000, 20_000_000]);
+      size === 1 || reopened ? size : size + rng.pick(waits ? [0, -30_000_000, -30_000_000, 20_000_000] : [0, -20_000_000, -30_000_000, 20_000_000]);
     const bytes = (name: string, size: number) => {
       const real = actual(size, name === "carried.png");
       const download = world.request(`download ${name}`, () => {
@@ -393,23 +435,31 @@ async function run(seed: number, stats: Record<string, number>) {
       return download;
     };
     announced.set("carried.pdf", sizes[0]!).set("carried.png", sizes[1]!);
-    controller.addPending([
-      { name: "carried.pdf", type: "application/pdf", size: sizes[0]!, bytes: bytes("carried.pdf", sizes[0]!) },
-      { name: "carried.png", type: "image/png", size: sizes[1]!, inline: true, cid: "carried@rustpost", previewUrl: "blob:x/carried", bytes: bytes("carried.png", sizes[1]!) },
-    ]);
+    if (reopened && encrypted) world.held = { type: startType, names: new Set(["carried.pdf", "carried.png"]) };
+    controller.addPending(
+      [
+        { name: "carried.pdf", type: "application/pdf", size: sizes[0]!, bytes: bytes("carried.pdf", sizes[0]!) },
+        { name: "carried.png", type: "image/png", size: sizes[1]!, inline: true, cid: "carried@rustpost", previewUrl: "blob:x/carried", bytes: bytes("carried.png", sizes[1]!) },
+      ],
+      world.held?.type,
+    );
     const refused = controller.getState().attachments.filter((attachment) => attachment.error === "overTotal").length;
     // In order, each one that fits after the ones before it (rule 10); encrypted, the message is about twice its parts.
-    const { encrypt, sign, cryptoType } = controller.getState();
+    const { encrypt, cryptoType } = controller.getState();
     const kept: { size: number; name: string }[] = [];
     sizes.forEach((size, index) => {
       const next = [...kept, { size, name: ["carried.pdf", "carried.png"][index]! }];
       const encoded = next.reduce((sum, part) => sum + encodedPart(part.size, part.name), 0);
-      if (next.reduce((sum, part) => sum + part.size, 0) <= LIMIT && (!(sign || encrypt) || protectedSize(encoded, { encrypt, type: cryptoType }) <= DEFAULT_MAX_UPLOAD)) kept.push(next.at(-1)!);
+      // What the draft holds decides; the parts the reopened draft held, it holds (rule 10).
+      const estimated = encrypt && !world.held && protectedSize(encoded, { encrypt, type: cryptoType }) > DEFAULT_MAX_UPLOAD;
+      if (next.reduce((sum, part) => sum + part.size, 0) <= LIMIT && !estimated) kept.push(next.at(-1)!);
     });
     if (refused !== sizes.length - kept.length) throw new Error(`seed ${seed}: ${refused} carried parts refused, of sizes ${sizes.join(", ")}`);
   }
 
   let touched = false;
+  /** The type the person chose last: that of the reopened draft until they switch. */
+  let chosenType = startType;
   let gone = false; // sent or discarded: closing owes nothing
   let closed = false;
   let discarded = false;
@@ -455,8 +505,10 @@ async function run(seed: number, stats: Record<string, number>) {
     const { encrypt, cryptoType } = controller.getState();
     return encrypt ? { encrypt, type: cryptoType } : null;
   };
+  /** The reopened draft held all of these, encrypted as the draft is now, in one upload the server took. */
+  const wasHeld = (parts: Out[]) => world.held !== null && holding()?.type === world.held.type && parts.every((part) => world.held!.names.has(part.name));
   /** Rule 10: these parts are more than the draft can hold: then a part that would take them over waits. */
-  const tooMuchToHold = (parts: Out[]) => raw(parts) > LIMIT || (sealedOf(parts, holding()) ?? 0) > DEFAULT_MAX_UPLOAD;
+  const tooMuchToHold = (parts: Out[]) => raw(parts) > LIMIT || (!wasHeld(parts) && (sealedOf(parts, holding()) ?? 0) > DEFAULT_MAX_UPLOAD);
 
   const type = () => {
     text = `text ${++texts}`;
@@ -507,8 +559,23 @@ async function run(seed: number, stats: Record<string, number>) {
     world.takeOut(attachment.inline ? attachment.cid! : attachment.name);
     controller.removeAttachment(attachment.key);
   };
+  /** Rule 12: what the person was told about the parts, until nothing holds the message (or closing it) back. */
+  let telling: { closing: boolean } | null = null;
+  let lastTold: string | null = null;
+  /** While the person does one thing, only how it ends counts: it must not seem over halfway. */
+  let acting = false;
+  const judge = () => {
+    if (!acting && telling && controller.unfinished(telling.closing) === null) telling = null;
+  };
+  controller.subscribe(judge);
+  const tell = (problem: string | null, closing: boolean) => {
+    if (problem !== "uploading" && problem !== "attachmentFailed" && problem !== "tooLarge") return;
+    telling = { closing };
+    controller.setNotice({ problem, closing });
+  };
   const checkClosed = (outcome: CloseOutcome) => {
     if (!outcome.ok) {
+      if ("problem" in outcome) tell(outcome.problem, true);
       stats.refused = (stats.refused ?? 0) + 1;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
       if (!touched && !("problem" in outcome && outcome.problem === null)) failures.push("closing is refused although nobody changed anything");
@@ -549,6 +616,7 @@ async function run(seed: number, stats: Record<string, number>) {
     void controller.send().then((outcome) => {
       if (outcome.ok) gone = true;
       if ("problem" in outcome && outcome.problem === "alreadySent") told++;
+      if ("problem" in outcome) tell(outcome.problem, false);
       if ("problem" in outcome && outcome.problem === "tooLarge") stats.refusedTooLarge = (stats.refusedTooLarge ?? 0) + 1;
       const went = outcome.ok ? world.sent.findLast(({ id }) => id === outcome.emailId) : undefined;
       if (outcome.ok && !discarded && !same(went!.content, content())) failures.push(`the composer closes with ${JSON.stringify(content())}, sent ${JSON.stringify(went!.content)}`);
@@ -602,7 +670,7 @@ async function run(seed: number, stats: Record<string, number>) {
       const whyOf = (part: DraftAttachment) => {
         const after = [...sizesIn, { size: part.size, name: part.name }];
         if (raw(after) > LIMIT) return "message";
-        if ((sealedOf(after, holding()) ?? 0) > DEFAULT_MAX_UPLOAD) return "upload";
+        if (tooMuchToHold(after)) return "upload";
         return goesOut(part) ? "message" : "body";
       };
       for (const part of list()) {
@@ -633,7 +701,18 @@ async function run(seed: number, stats: Record<string, number>) {
     if (list().some((part) => part.error === "overTotal" && goesOut(part)) && controller.unfinished() === null) failures.push("a part waits and nothing holds the message back");
     if (tooMuch(sizesOut())) stats.heldBack = (stats.heldBack ?? 0) + 1;
     if (tooMuch(sizesOut()) && protection()) stats.sealedOver = (stats.sealedOver ?? 0) + 1;
+    if (wasHeld(sizesOut()) && (sealedOf(sizesOut(), holding()) ?? 0) > DEFAULT_MAX_UPLOAD) stats.heldOver = (stats.heldOver ?? 0) + 1;
     if (tooMuch(sizesOut()) && controller.unfinished() === null) failures.push(`the parts add up to ${counted()} and nothing holds the message back`);
+    // Rule 12. The notice says what holds the message back now, and is over for good once nothing does.
+    if (!discarded && !gone && !closed) {
+      const { notice } = controller.getState();
+      const expected = telling && controller.unfinished(telling.closing);
+      const shown = notice && "problem" in notice ? notice.problem : null;
+      if (shown !== expected) failures.push(`the composer says ${shown}, what holds the message back is ${expected}`);
+      if (shown && lastTold && shown !== lastTold) stats.toldAnother = (stats.toldAnother ?? 0) + 1;
+      if (lastTold && !shown) stats.toldOver = (stats.toldOver ?? 0) + 1;
+      lastTold = shown;
+    }
     // Rule 11. Few uploads at once, and none waits its turn while a slot is free. Each one on its way has a
     // time limit. What waits its turn is listed as uploading.
     if (!discarded && !gone && !closed) {
@@ -655,6 +734,9 @@ async function run(seed: number, stats: Record<string, number>) {
       if (part.queued && part.status !== "uploading") failures.push(`${part.name} waits its turn and is ${part.status}`);
       if (part.retry && part.error !== "failed") failures.push(`${part.name} can be tried again and is ${part.error ?? part.status}`);
     }
+    // Rule 4: only the person changes the type of a reopened encrypted draft.
+    // Once discarded, the controller hears no more of what the person chooses.
+    if (!discarded && world.held && controller.getState().cryptoType !== chosenType) failures.push(`the type of the reopened draft is ${controller.getState().cryptoType}, the person chose ${chosenType}`);
     failures.push(...world.failures);
     if (failures.length > 0) throw new Error(`seed ${seed}: ${failures[0]}\n  ${world.trace.join("\n  ")}`);
   };
@@ -706,6 +788,27 @@ async function run(seed: number, stats: Record<string, number>) {
     if (gone || discarded ? left > 0 : left > 1) throw new Error(`seed ${seed}: ${left} drafts are left\n  ${world.trace.join("\n  ")}`);
   };
 
+  const other = (type: KeyType): KeyType => (type === "openpgp" ? "smime" : "openpgp");
+  // The default type of the settings can be the other one: it does not change how a stored draft is encrypted (rule 4).
+  person.push(["default type", () => controller.setSecurity({ cryptoType: other(controller.getState().cryptoType) }, true)]);
+  // What the reopened draft held, it held with its type: encrypted with the other, the estimate decides again.
+  if (world.held) {
+    person.push(["switch type", () => {
+      touched = true;
+      chosenType = other(controller.getState().cryptoType);
+      controller.setSecurity({ cryptoType: chosenType });
+    }]);
+    // A body that outgrows what the estimate allows for it: the draft, once built, can be too large after all.
+    const long: [string, () => void] = ["write a long text", () => ((world.bodyBytes += 400_000), type())];
+    person.push(long, long);
+  }
+  // Told what holds the message back, the person turns Encrypt off: what was kept here starts to upload.
+  person.push(["send, then Encrypt off", () => {
+    if (!controller.getState().encrypt) return;
+    touched = true;
+    tell(controller.unfinished(), false);
+    controller.setSecurity({ encrypt: false });
+  }]);
   if (!calm) {
     person.push(["paste huge image", () => add(true, 60_000_000)]);
     // Where big uploads are refused, Encrypt goes on and off more often: a refused part must stay refused either way.
@@ -722,6 +825,10 @@ async function run(seed: number, stats: Record<string, number>) {
         const big = images.find(({ cid }) => list().some((part) => part.cid === cid && part.size === BIG));
         if (!big) return add(true, BIG);
         deleteImage(big.cid);
+        // Three things in a row: the notice can be over after the first.
+        acting = false;
+        judge();
+        acting = true;
         add(false, BIG);
         undo();
       },
@@ -795,7 +902,10 @@ async function run(seed: number, stats: Record<string, number>) {
     } else {
       const [name, act] = rng.pick(person);
       note(name);
+      acting = true;
       act();
+      acting = false;
+      judge();
     }
     await drain();
     check();
@@ -825,6 +935,13 @@ async function run(seed: number, stats: Record<string, number>) {
     }
     await drain();
     check();
+    // The draft, once built, is too large for its long text: shortening that is the way out.
+    if (!closed && world.bodyBytes > 0 && controller.getState().saveError?.type === "tooLarge") {
+      note("the person shortens the text");
+      stats.shortened = (stats.shortened ?? 0) + 1;
+      world.bodyBytes = 0;
+      type();
+    }
     if (world.flights.length === 0 && !closed) close();
   }
   check();
@@ -836,8 +953,10 @@ describe("DraftController (model)", () => {
   it("never sends, saves or closes without something the composer shows", async () => {
     const stats: Record<string, number> = {};
     for (let seed = 1; seed <= SEEDS; seed++) await run(seed, stats);
+    stats.heldSaved = heldSaved;
+    stats.builtTooLarge = builtTooLarge;
     // The stories reach every ending, so the rules above were really put to the test.
-    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge", "passesUpload"]) expect(stats[ending], ending).toBeGreaterThan(10);
+    for (const ending of ["sent", "notSent", "closed", "refused", "discarded", "overTotal", "heldBack", "sealedOver", "admitted", "queued", "progress", "retried", "stalled", "refusedLarge", "passesUpload", "heldOver", "heldSaved", "builtTooLarge", "toldAnother", "toldOver"]) expect(stats[ending], ending).toBeGreaterThan(10);
     // Rarer: a forwarded part that waited, came out smaller than it said, and came in for that.
     expect(stats.shrunkIn, "shrunkIn").toBeGreaterThan(0);
   }, 120_000);

@@ -17,6 +17,7 @@ import { useTheme } from "@mui/material/styles";
 import { CopyButton, PageHeader } from "@rustpost/ui";
 import { useState } from "react";
 import { adminApi } from "../api/admin.ts";
+import { BlockedAttachments } from "../attachments/BlockedAttachments.tsx";
 import { useSession } from "../auth/session.tsx";
 import { LoadError } from "../components/LoadError.tsx";
 import { Surface } from "../components/Surface.tsx";
@@ -187,6 +188,7 @@ export function DomainDetailPage({ name }: { name: string }) {
       {can.serverAdmin && <DkimKeys domain={name} checked={checked?.records ?? null} onChanged={check.reload} />}
       <DomainFilters name={name} />
       <DomainSpamPolicy name={name} />
+      <BlockedAttachments name={name} />
       {checked && checked.server.length > 0 && (
         <Surface
           title={t`The mail server itself`}

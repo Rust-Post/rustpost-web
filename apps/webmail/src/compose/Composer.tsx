@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { draftErrorMessage, sendErrorMessage, sendRequestErrorMessage } from "../mail/errors.ts";
+import { draftErrorMessage, sendErrorText, sendRequestErrorMessage } from "../mail/errors.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
@@ -113,24 +113,23 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     }
   };
 
-  const problem = state.notice && "text" in state.notice ? state.notice : null;
+  // A problem is worded each time it is shown: the controller keeps it to what holds the message back now (rule 12).
+  const { notice } = state;
+  const noticeText = !notice || "crypto" in notice ? null : "problem" in notice ? problemText(notice.problem) : notice.text;
   /** Says what went wrong in the composer, and in a toast when that would go unseen. */
-  const say = (text: string, kind?: SendProblem) => {
-    controller.setNotice({ text, kind });
+  const say = (text: string) => {
+    controller.setNotice({ text });
     if (hidden.current) toast(text);
+  };
+  const sayProblem = (value: SendProblem, closing = false) => {
+    controller.setNotice({ problem: value, closing });
+    if (hidden.current) toast(problemText(value));
   };
   useEffect(() => {
     if (!state.notice || !("crypto" in state.notice)) return;
     controller.setNotice(null);
     security.handleProblem(state.notice.crypto);
   });
-  // What an upload caused is over when the upload is.
-  /** Signed or encrypted, the list counts the message built from the parts (rule 10). */
-  const overtaken = problem?.kind === "uploading" || problem?.kind === "attachmentFailed" || problem?.kind === "tooLarge" ? controller.unfinished() !== problem.kind : false;
-  useEffect(() => {
-    // For good: the next upload does not bring it back.
-    if (overtaken) controller.setNotice(null);
-  }, [overtaken, controller]);
 
   const sayFailed = (failed: string[] | undefined) => {
     if (failed?.length) toast(t`The message was sent, but not to ${failed.join(", ")}.`);
@@ -140,7 +139,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     const check = controller.problem();
     // What is missing from the server is asked for again by `send`.
     if (check && check !== "noIdentity" && check !== "noDrafts") {
-      say(problemText(check), check);
+      sayProblem(check);
       return;
     }
     if (!skipSubjectCheck && !state.subject.trim()) {
@@ -157,9 +156,9 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     } else if ("problem" in outcome) {
       if (outcome.problem === "alreadySent") onSent(true);
       sayFailed(outcome.failed);
-      say(problemText(outcome.problem), outcome.problem);
+      sayProblem(outcome.problem);
     } else if ("setError" in outcome) {
-      say(i18n._(sendErrorMessage(outcome.setError)));
+      say(sendErrorText(outcome.setError, i18n));
     } else {
       say(i18n._(sendRequestErrorMessage(outcome.error)));
     }
@@ -177,7 +176,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
     if ("setError" in outcome) say(i18n._(draftErrorMessage(outcome.setError)));
     else if (outcome.problem) {
       if (outcome.problem === "alreadySent") onSent(true);
-      say(problemText(outcome.problem), outcome.problem);
+      sayProblem(outcome.problem, true);
     }
   };
 
@@ -416,9 +415,9 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
             onRetry={controller.retryAttachment.bind(controller)}
           />
           {security.notes}
-          {problem && !overtaken && (
-            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1 }}>
-              {problem.text}
+          {noticeText !== null && (
+            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1, "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" } }}>
+              {noticeText}
             </Alert>
           )}
           </Box>

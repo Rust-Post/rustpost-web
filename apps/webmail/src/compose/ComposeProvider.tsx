@@ -4,7 +4,7 @@ import Dialog from "@mui/material/Dialog";
 import Paper from "@mui/material/Paper";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import type { Email, EmailAddress, EmailBodyPart, Id, Identity } from "@rustpost/jmap-client";
+import type { Email, EmailAddress, EmailBodyPart, Id, Identity, KeyType } from "@rustpost/jmap-client";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { protectedHooks } from "../crypto/compose/protectedHooks.ts";
@@ -19,7 +19,7 @@ import { AddressBook, ContactsSource, SeenAddressSource, recipient, type Address
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
 import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, MAX_PARALLEL_UPLOADS, newContentId, serverLimit, type DraftAttachment, type DraftFields } from "./draft.ts";
-import { downloadTimeLimit, inMessageOrder } from "./carry.ts";
+import { downloadPart, inMessageOrder } from "./carry.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { shownCids } from "./html.ts";
 import { ComposeSessions, type Session } from "./sessions.ts";
@@ -29,13 +29,11 @@ const DOCKED_WIDTH = 560;
 /** How long opening a composer waits for the images to show in it. */
 const IMAGE_TIMEOUT_MS = 30_000;
 
-/** Downloads a part through the page (same origin, cookie included). */
+/** Downloads a part through the page (same origin, cookie included), given up when no bytes arrive for a while. */
 async function fetchPart(store: MailStore, part: EmailBodyPart, signal?: AbortSignal): Promise<Blob> {
   const url = part.blobId ? store.downloadUrl(part.blobId, part.name, part.type) : null;
   if (!url) throw new Error("no download url");
-  const response = await fetch(url, { credentials: "same-origin", signal });
-  if (!response.ok) throw new Error(`download failed: ${response.status}`);
-  const blob = await response.blob();
+  const blob = await downloadPart(url, { credentials: "same-origin" }, signal);
   return blob.type === part.type ? blob : new Blob([blob], { type: part.type });
 }
 
@@ -108,11 +106,19 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
   );
 
   const open = useCallback(
-    (fields: Partial<DraftFields> & { draftId?: Id | null }, html: string, focus: "to" | "body", original?: Session["original"], pending: Parameters<DraftController["addPending"]>[0] = []) => {
+    (
+      fields: Partial<DraftFields> & { draftId?: Id | null },
+      html: string,
+      focus: "to" | "body",
+      original?: Session["original"],
+      pending: Parameters<DraftController["addPending"]>[0] = [],
+      /** The parts are those of the reopened draft, which held them encrypted with this type. */
+      heldEncrypted?: KeyType,
+    ) => {
       const controller = new DraftController(environment(), { ...fields, html });
       // An inline image that the body does not show is listed, or nobody would know of it.
       const shown = shownCids(html);
-      if (pending.length > 0) controller.addPending(pending.map((part) => (part.inline && !shown.has(part.cid ?? "") ? { ...part, inline: false, cid: undefined } : part)));
+      if (pending.length > 0) controller.addPending(pending.map((part) => (part.inline && !shown.has(part.cid ?? "") ? { ...part, inline: false, cid: undefined } : part)), heldEncrypted);
       void composers.add({ controller, initialHtml: html, focus, original, encryptedOriginal: Boolean(fields.encrypt && original) }, () => toast(t`Draft saved in Drafts`));
     },
     [environment, composers, toast, t],
@@ -153,8 +159,16 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         }),
       );
       // Files and images together, in the order of the message: which of them fits depends on it.
-      const pending = inMessageOrder(email.attachments, referenced, images, (part) =>
-        includeAttachments ? { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part, AbortSignal.timeout(downloadTimeLimit(part.size))) } : null,
+      const pending = inMessageOrder(
+        email.attachments,
+        referenced,
+        images,
+        (part) => {
+          if (!includeAttachments) return null;
+          // Given up when the part is removed or the composer is gone: its bytes are not wanted then.
+          const download = new AbortController();
+          return { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part, download.signal), cancel: () => download.abort() };
+        },
         partKey,
       );
       return { inline, pending };
@@ -229,7 +243,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
           const [identitiesList, loaded] = await Promise.all([loadIdentities(), store.loadMessage(id)]);
           if (!loaded) return;
           // An encrypted draft is restored from its decrypted content (crypto.md 5.6).
-          const { email, protection, localParts, locked } = protectedOriginal(loaded, true);
+          const { email, protection, localParts, heldEncrypted, locked } = protectedOriginal(loaded, true);
           if (locked) {
             toast(t`Open the draft and unlock your key to edit it.`);
             return;
@@ -253,6 +267,7 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
             (email.to ?? []).length > 0 ? "body" : "to",
             undefined,
             pending,
+            heldEncrypted,
           );
         });
       },

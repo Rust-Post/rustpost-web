@@ -18,6 +18,10 @@ msgstr ""
 msgid " The sender was asked to try again later."
 msgstr " Se pidió al remitente que lo intente más tarde."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "\"{extension}\" isn't a valid type. Use 1 to 32 letters, digits, - or _."
+msgstr "«{extension}» no es un tipo válido. Usa de 1 a 32 letras, dígitos, - o _."
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "\"Told later\" and \"Given up\" count since the installation began."
 msgstr "«Comunicados más tarde» y «Abandonados» cuentan desde el inicio de la instalación."
@@ -335,6 +339,14 @@ msgstr "El nombre de una marca en un remitente o un enlace cuenta en contra del 
 msgid "A certificate you got elsewhere, with its private key. The server checks that they match and name this server before it uses them."
 msgstr "Un certificado que hayas obtenido en otro sitio, con su clave privada. Antes de usarlos, el servidor comprueba que se corresponden y que nombran a este servidor."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "A custom list"
+msgstr "Una lista personalizada"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "A custom list doesn't change when RustPost is upgraded."
+msgstr "Una lista personalizada no cambia cuando se actualiza RustPost."
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "A directory on this server (simplest, for one server)"
 msgstr "Un directorio en este servidor (lo más sencillo, para un solo servidor)"
@@ -366,6 +378,10 @@ msgstr "Una clave que el servidor usará pero que aún no sirve: preparada o ele
 #: apps/admin/src/antispam/engine/text.ts
 msgid "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
 msgstr "Una palabra clave solo lleva letras, dígitos y - _ ., hasta 64, y no puede empezar por $."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "A list can have at most {maxTypes} types."
+msgstr "Una lista puede tener como máximo {maxTypes} tipos."
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "A logistic regression trained in the background from the messages administrators trained and, if you allow it, users' moves. Each training is a version you can compare, use or roll back."
@@ -502,6 +518,7 @@ msgid "Active script"
 msgstr "Script activo"
 
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Add"
 msgstr "Añadir"
 
@@ -509,6 +526,10 @@ msgstr "Añadir"
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
 msgid "Add {0}"
 msgstr "Añadir {0}"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add {added}"
+msgstr "Añadir {added}"
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Add a brand"
@@ -573,6 +594,10 @@ msgstr "No sumar puntuación de contenido"
 msgid "Add one from the list of well-known blocklists, or enter the zone of another one. A new blocklist is off until you enable it."
 msgstr "Añade una de las listas de bloqueo conocidas o introduce la zona de otra. Una lista nueva está desactivada hasta que la actives."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add the default types"
+msgstr "Añadir los tipos predeterminados"
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add the first domain to start receiving mail for it."
 msgstr "Añade el primer dominio para empezar a recibir correo para él."
@@ -588,6 +613,10 @@ msgstr "Añádelos en tu proveedor de DNS. Hasta que estén publicados, otros se
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Add to the score"
 msgstr "Sumar a la puntuación"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Add types"
+msgstr "Añadir tipos"
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UsersPage.tsx
@@ -707,6 +736,10 @@ msgstr "Permitir un remitente"
 msgid "Allow automatic replies (out of office)"
 msgstr "Permitir respuestas automáticas (fuera de la oficina)"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Allow password-protected archives"
+msgstr "Permitir archivos comprimidos con contraseña"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Allow sender"
 msgstr "Permitir remitente"
@@ -809,6 +842,10 @@ msgstr "Analizadores"
 msgid "Another ACME authority"
 msgstr "Otra autoridad ACME"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Another administrator changed these settings"
+msgstr "Otro administrador cambió esta configuración"
+
 #: apps/admin/src/api/problems.ts
 msgid "Another administrator changed these settings meanwhile, so nothing was saved."
 msgstr "Otro administrador cambió estos ajustes mientras tanto, así que no se guardó nada."
@@ -824,6 +861,10 @@ msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Another administrator changed these settings while you edited them, so nothing was saved. Saved now: directory {savedDirectory}, contact {savedContact}, {savedNames} optional names, {savedKey}."
 msgstr "Otro administrador cambió estos ajustes mientras los editabas, así que no se guardó nada. Guardado ahora: directorio {savedDirectory}, contacto {savedContact}, {savedNames} nombres opcionales, {savedKey}."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Another administrator changed these settings. What is stored already has your changes."
+msgstr "Otro administrador cambió esta configuración. Lo que está guardado ya tiene tus cambios."
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
@@ -873,6 +914,10 @@ msgstr "Cualquiera puede tener una dirección ahí, así que nunca ganan buena r
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "Anybody can write these fields; keep this on so mail clients only see this server's."
 msgstr "Cualquiera puede escribir estos campos; déjalo activado para que los clientes de correo solo vean los de este servidor."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Applies only while blocking is on. Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
+msgstr "Solo se aplica con el bloqueo activado. Su contenido no se puede comprobar, por eso son una forma habitual de ocultar malware. Algunos remitentes legítimos también los usan, por ejemplo para facturas o nóminas."
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Arrived through"
@@ -1009,6 +1054,18 @@ msgstr "Entre la puntuación para Correo no deseado y la de rechazo."
 msgid "Block a sender"
 msgstr "Bloquear un remitente"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Block dangerous attachment types"
+msgstr "Bloquear tipos de adjuntos peligrosos"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Block password-protected archives"
+msgstr "Bloquear archivos comprimidos con contraseña"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Block password-protected archives (ZIP, RAR, 7z)"
+msgstr "Bloquear archivos comprimidos con contraseña (ZIP, RAR, 7z)"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Block sender"
 msgstr "Bloquear remitente"
@@ -1017,9 +1074,25 @@ msgstr "Bloquear remitente"
 msgid "Blocked"
 msgstr "Bloqueado"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked attachment types of {name} saved."
+msgstr "Se guardaron los tipos de adjuntos bloqueados de {name}."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked attachments"
+msgstr "Adjuntos bloqueados"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked attachments of {name}"
+msgstr "Adjuntos bloqueados de {name}"
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Blocked senders"
 msgstr "Remitentes bloqueados"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Blocked types"
+msgstr "Tipos bloqueados"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Blocklist"
@@ -1194,6 +1267,7 @@ msgstr "Certificados"
 msgid "Changing the key is part of automatic certificates. An uploaded certificate brings its own key: upload one with the new key instead."
 msgstr "Cambiar la clave forma parte de los certificados automáticos. Un certificado subido trae su propia clave: en su lugar, sube uno con la clave nueva."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Check again"
 msgstr "Comprobar de nuevo"
@@ -1218,6 +1292,10 @@ msgstr "Comprobado <0>ahora mismo</0>"
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Checking the DNS records…"
 msgstr "Comprobando los registros DNS…"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Checking what is saved…"
+msgstr "Comprobando lo que está guardado…"
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Checking…"
@@ -1455,6 +1533,10 @@ msgstr "Correcto"
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Couldn't check"
 msgstr "No se pudo comprobar"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Couldn't check what is saved. {reason}"
+msgstr "No se pudo comprobar lo que está guardado. {reason}"
 
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
@@ -1794,6 +1876,10 @@ msgstr "Descartar la clave nueva"
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "Discard the new key?"
 msgstr "¿Descartar la clave nueva?"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Discard them"
+msgstr "Descartarlos"
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Discarded by filter"
@@ -3041,6 +3127,10 @@ msgstr "Últimos 7 días"
 msgid "Last change"
 msgstr "Último cambio"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Last changed {changedAt}"
+msgstr "Último cambio: {changedAt}"
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Last hour"
 msgstr "Última hora"
@@ -3281,6 +3371,10 @@ msgstr "Cargado"
 msgid "Loading"
 msgstr "Cargando"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Loading blocked attachment types…"
+msgstr "Cargando los tipos de adjuntos bloqueados…"
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Loading mail filter settings…"
 msgstr "Cargando la configuración de los filtros de correo…"
@@ -3423,6 +3517,10 @@ msgstr "El correo firmado con esta clave dejará de verificarse cuando desaparez
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Mail to any of these addresses arrives in this mailbox."
 msgstr "El correo enviado a cualquiera de estas direcciones llega a este buzón."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Mail with files of these types is refused, both mail received by {name} and mail sent from it. Files inside ZIP archives are checked too. While blocking is on, attachments that can't be checked, such as damaged or unusual archives, are refused too, as long as the list isn't empty or password-protected archives are blocked. The sender gets the refusal; nothing is delivered."
+msgstr "Se rechaza el correo con archivos de estos tipos, tanto el que recibe {name} como el que se envía desde él. También se comprueban los archivos dentro de los ZIP. Con el bloqueo activado, también se rechazan los adjuntos que no se pueden comprobar, como archivos comprimidos dañados o poco habituales, siempre que la lista no esté vacía o los archivos comprimidos con contraseña estén bloqueados. El remitente recibe el rechazo; no se entrega nada."
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
@@ -3965,6 +4063,10 @@ msgstr "No cargado"
 msgid "Not planned yet"
 msgstr "Aún sin planificar"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Not saved: another administrator changed these settings."
+msgstr "No se guardó: otro administrador cambió esta configuración."
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Not sent: automatic replies are turned off for this domain or the server."
 msgstr "No se envía: las respuestas automáticas están desactivadas para este dominio o para el servidor."
@@ -4071,6 +4173,10 @@ msgstr "Desactivado: solo el entrenamiento de los administradores enseña a todo
 msgid "Off: the model learns only from administrators' training and imported files."
 msgstr "Desactivado: el modelo aprende solo del entrenamiento de los administradores y de los archivos importados."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "OK"
+msgstr "Aceptar"
+
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
@@ -4129,6 +4235,10 @@ msgstr "Uno de los nombres no es un nombre de host válido."
 #: apps/admin/src/api/problems.ts
 msgid "One of the names isn't in a domain this server hosts."
 msgstr "Uno de los nombres no pertenece a ningún dominio que aloje este servidor."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "One of the types isn't valid. Use 1 to 32 letters, digits, - or _."
+msgstr "Uno de los tipos no es válido. Usa de 1 a 32 letras, dígitos, - o _."
 
 #: apps/admin/src/antispam/engine/fields.tsx
 msgid "One per line."
@@ -4564,6 +4674,10 @@ msgstr "Leer la clave de un archivo"
 msgid "Read the subscriber agreement"
 msgstr "Leer el acuerdo de suscriptor"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Reapply my changes"
+msgstr "Volver a aplicar mis cambios"
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Reason, shown to the user"
 msgstr "Motivo, que verá el usuario"
@@ -4723,6 +4837,10 @@ msgstr "Recargar y conservar mis cambios"
 msgid "Remove"
 msgstr "Quitar"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Remove .{extension}"
+msgstr "Quitar .{extension}"
+
 #. placeholder {0}: alias.address
 #. placeholder {0}: entry.value
 #. placeholder {0}: list.name
@@ -4743,6 +4861,10 @@ msgstr "Quitar {alias}"
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Remove {deletingName}?"
 msgstr "¿Quitar {deletingName}?"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Remove {removed}"
+msgstr "Quitar {removed}"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Remove {removingValue}?"
@@ -5093,6 +5215,10 @@ msgstr "Muestras: {0} de spam y {1} de correo legítimo; para entrenar se necesi
 msgid "Save"
 msgstr "Guardar"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Save blocked types"
+msgstr "Guardar tipos bloqueados"
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
@@ -5131,6 +5257,10 @@ msgstr "Guardado. El servidor aplica ahora los ajustes nuevos."
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Saved. The server orders its certificate now; the page follows the order."
 msgstr "Guardado. El servidor pide ahora su certificado; la página sigue el pedido."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Saving…"
+msgstr "Guardando…"
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Scope"
@@ -5359,10 +5489,6 @@ msgstr "Registro del servidor"
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Server settings such as the hostname and limits are configured in the server's configuration file for now. They will be editable here in a later version."
 msgstr "Por ahora, ajustes como el nombre del host y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
-
-#: apps/admin/src/shell/SimplePages.tsx
-#~ msgid "Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the server's configuration file for now. They will be editable here in a later version."
-#~ msgstr "Por ahora, ajustes como el nombre del host, los certificados TLS, las claves DKIM y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
 
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Server-wide settings will live here."
@@ -5791,6 +5917,10 @@ msgstr "Enviado por <0>{account}</0>."
 msgid "Such as bo@partner.test, partner.test or 198.51.100.7."
 msgstr "Como bo@partner.test, partner.test o 198.51.100.7."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Such as exe or .js. Separate several with commas or spaces."
+msgstr "Por ejemplo, exe o .js. Separa varios con comas o espacios."
+
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Such as http://127.0.0.1:11333."
 msgstr "Como http://127.0.0.1:11333."
@@ -5884,6 +6014,10 @@ msgstr "Texto en la línea"
 #: apps/admin/src/api/problems.ts
 msgid "That user no longer exists."
 msgstr "Ese usuario ya no existe."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The {count} types RustPost blocks by default: programs, scripts, shortcuts and disk images. The list follows RustPost updates, so new dangerous types are blocked when the server is upgraded."
+msgstr "Los {count} tipos que RustPost bloquea de forma predeterminada: programas, scripts, accesos directos e imágenes de disco. La lista sigue las actualizaciones de RustPost, así que los nuevos tipos peligrosos se bloquean al actualizar el servidor."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The account has no folder with this name."
@@ -6021,10 +6155,6 @@ msgstr "El certificado y la clave se cargan. El certificado nombra {names} y cad
 msgid "The certificate and key load. The certificate names {names}."
 msgstr "El certificado y la clave se cargan. El certificado nombra {names}."
 
-#: apps/admin/src/domains/dnsStatus.tsx
-#~ msgid "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
-#~ msgstr "El archivo del certificado tiene ahora una clave nueva, que el servidor empezará a usar en su próximo reinicio. Publica este registro junto al actual, espera al menos el TTL del registro y después reinicia; si reinicias antes, los remitentes que usan DANE retendrán el correo hasta que el DNS se actualice."
-
 #: apps/admin/src/api/problems.ts
 msgid "The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates: set them up first."
 msgstr "Ahora el certificado no es automático. Renovarlo y cambiar su clave forman parte de los certificados automáticos: configúralos primero."
@@ -6096,6 +6226,10 @@ msgstr "El controlador aceptó la contraseña."
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The copy has its own outbound trace."
 msgstr "La copia tiene su propio seguimiento de salida."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The default list"
+msgstr "La lista predeterminada"
 
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "The disagreements could not be loaded:"
@@ -6241,6 +6375,14 @@ msgstr "La lista no puede estar vacía."
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "The list could not be refreshed, so it may be out of date:"
 msgstr "No se pudo actualizar la lista, así que puede estar desactualizada:"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is."
+msgstr "La lista está vacía: no se bloquea ningún tipo. Si los archivos comprimidos con contraseña están bloqueados, se siguen rechazando esos y los adjuntos que no se pueden comprobar; si no, no se rechaza nada."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The list isn't valid."
+msgstr "La lista no es válida."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The list of allowed and blocked senders is full."
@@ -6692,6 +6834,10 @@ msgstr "El servidor no pudo leer cómo llegó a los demás componentes lo que lo
 msgid "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 msgstr "El servidor no pudo leer el directorio de la autoridad. Comprueba la dirección y que el servidor puede llegar a ella."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "The server didn't answer in time."
+msgstr "El servidor no respondió a tiempo."
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The server doesn't know this analyzer."
 msgstr "El servidor no conoce este analizador."
@@ -7054,6 +7200,14 @@ msgstr "No se importan por sí solos: añade los que quieras. Un remitente que y
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "They can no longer sign in to the webmail, IMAP or SMTP, and their open web sessions end. Mail sent to them is still accepted and kept. You can enable the account again at any time."
 msgstr "Ya no podrá iniciar sesión en el correo web, IMAP ni SMTP, y sus sesiones web abiertas se cerrarán. El correo que se le envíe se seguirá aceptando y guardando. Puedes volver a activar la cuenta cuando quieras."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved their changes while you were editing. The form now shows what is stored, which doesn't have these changes of yours. Reapply or discard them before saving again:"
+msgstr "Guardó sus cambios mientras editabas. El formulario muestra ahora lo que está guardado, que no tiene estos cambios tuyos. Vuelve a aplicarlos o descártalos antes de guardar de nuevo:"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "They saved their changes while you were editing. What is stored now already has the changes you made, so there is nothing to reapply. The form shows what is stored."
+msgstr "Guardó sus cambios mientras editabas. Lo que está guardado ya tiene los cambios que hiciste, así que no hay nada que volver a aplicar. El formulario muestra lo que está guardado."
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "This account can manage the whole server. It can also receive mail."
@@ -7506,6 +7660,7 @@ msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y dest
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+#: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
@@ -7533,6 +7688,14 @@ msgstr "Probar los modelos"
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "Trying again"
 msgstr "Reintentando"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Turn blocking off"
+msgstr "Desactivar el bloqueo"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Turn blocking on"
+msgstr "Activar el bloqueo"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
@@ -7620,6 +7783,10 @@ msgstr "Usar {zone}"
 msgid "Use a certificate no TLSA record accepts?"
 msgstr "¿Usar un certificado que ningún registro TLSA acepta?"
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Use a custom list"
+msgstr "Usar una lista personalizada"
+
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
 msgstr "Usa una ruta completa que empiece por /."
@@ -7679,6 +7846,10 @@ msgstr "Usa la dirección y la contraseña de una cuenta con rol de administraci
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Use the built-in engine's score"
 msgstr "Usar la puntuación del motor integrado"
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Use the default list"
+msgstr "Usar la lista predeterminada"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Use the phishing and scam detector"
@@ -7910,6 +8081,14 @@ msgstr "Qué pasa con el correo de este dominio según la puntuación. Los campo
 msgid "What happens to this user's incoming mail. Only the user can change their filters."
 msgstr "Qué pasa con el correo entrante de este usuario. Solo el usuario puede cambiar sus filtros."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "What is stored now doesn't have your changes (another administrator may have saved after you). Save them again."
+msgstr "Lo guardado ahora no incluye tus cambios (puede que otro administrador haya guardado después que tú). Vuelve a guardarlos."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "What is stored now is an earlier save of yours, without these changes. Save them again."
+msgstr "Lo guardado ahora es una versión que guardaste antes, sin estos cambios. Vuelve a guardarlos."
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "What it learned"
 msgstr "Lo que aprendió"
@@ -7991,6 +8170,10 @@ msgstr "Si los usuarios pueden hacer su filtro más estricto o más permisivo en
 msgid "Whether users' filters run when mail arrives."
 msgstr "Si los filtros de los usuarios se ejecutan cuando llega el correo."
 
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Which types are blocked"
+msgstr "Qué tipos se bloquean"
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "Whole analysis"
 msgstr "Análisis completo"
@@ -8018,6 +8201,10 @@ msgstr "Por qué MTA-STS descartó el servidor"
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Why this entry exists, for whoever reads the list later."
 msgstr "Por qué existe esta entrada, para quien lea la lista más adelante."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "With blocking off, this policy no longer refuses mail with programs, scripts and other dangerous files (another domain's policy can still refuse what it receives). The lists below are kept."
+msgstr "Con el bloqueo desactivado, esta política ya no rechaza el correo con programas, scripts y otros archivos peligrosos (la política de otro dominio puede seguir rechazando lo que recibe). Las listas de abajo se conservan."
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "With filters off, all mail goes to the inbox (or Junk) and no automatic reply is sent. Every user's scripts are kept, and they run again when you turn filters back on."
@@ -8135,6 +8322,18 @@ msgstr "Tus remitentes bloqueados incluyen {value}: su correo se rechaza."
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Your changes are kept over the settings saved now. Review them, then save again."
 msgstr "Tus cambios se conservan sobre los ajustes guardados ahora. Revísalos y vuelve a guardar."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes are not in what is stored: another administrator changed these settings."
+msgstr "Tus cambios no están en lo guardado: otro administrador cambió esta configuración."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes may have been saved, but we couldn't confirm it."
+msgstr "Puede que tus cambios se hayan guardado, pero no pudimos confirmarlo."
+
+#: apps/admin/src/attachments/BlockedAttachments.tsx
+msgid "Your changes were not saved: the settings changed while you were editing, and we couldn't check what is stored now."
+msgstr "Tus cambios no se guardaron: la configuración cambió mientras editabas y no pudimos comprobar lo que está guardado ahora."
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Your domains"

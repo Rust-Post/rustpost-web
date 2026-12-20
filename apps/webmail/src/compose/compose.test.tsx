@@ -10,6 +10,9 @@ import { announceIdentity } from "../shell/identityEvents.ts";
 import { AUTOSAVE_MS } from "./draft.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 import { folders, header } from "../test/shell.ts";
+import { cryptoClient } from "../crypto/client.ts";
+import { clearReadCache, storeRead } from "../crypto/reading/cache.ts";
+import type { ReadReport } from "../crypto/reading/pipeline.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -170,6 +173,34 @@ describe("composer", () => {
     for (const part of create.d1!.attachments) expect(server.blob(part.blobId)).toBeTruthy();
   });
 
+  it("gives up the download of a forwarded part once it is removed, and the rest once the draft is discarded (prereview of #32)", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const answer = fetchMock.getMockImplementation()!;
+    const downloads = new Map<string, AbortSignal>();
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (!url.includes("/jmap/download/")) return answer(input, init);
+      downloads.set(decodeURIComponent(url.split("?")[0]!.split("/").at(-1)!), init!.signal!);
+      // A slow line: the bytes do not come while the test looks.
+      return new Promise<Response>(() => {});
+    });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("option", { name: /Q3 report/ }));
+    await screen.findByRole("heading", { name: "Q3 report: numbers for the board" });
+    await user.keyboard("f");
+    await waitFor(() => expect(composer()).toBeTruthy());
+    const root = composer();
+    await waitFor(() => expect([...downloads.keys()]).toEqual(["Q3-report.pdf", "traffic-chart.png"]));
+    await user.click(within(root).getByRole("button", { name: "Remove Q3-report.pdf" }));
+    expect(downloads.get("Q3-report.pdf")!.aborted).toBe(true);
+    expect(downloads.get("traffic-chart.png")!.aborted).toBe(false);
+    await user.click(within(root).getByRole("button", { name: "Discard draft" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Discard this draft?" })).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(composer()).toBeFalsy());
+    expect(downloads.get("traffic-chart.png")!.aborted).toBe(true);
+  });
+
   it("forwards inline images under new Content-IDs that the HTML and the parts share", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
@@ -245,6 +276,28 @@ describe("composer", () => {
     }
     const tiles = (root: HTMLElement) => within(root).queryAllByRole("listitem").map((item) => item.getAttribute("aria-label"));
 
+    it("tells what holds the message back as it is now, not as it was when Send was pressed (prereview of #32)", async () => {
+      const user = userEvent.setup();
+      const { fetchMock } = renderApp({ signedIn: true });
+      const root = await openNew(user);
+      const answer = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) => {
+        if (!String(input).includes("/jmap/upload/")) return answer(input, init);
+        // huge.pdf (3 bytes) is refused as too large; flaky.pdf meets a network error.
+        if ((init?.body as Blob).size === 3) return new Response(JSON.stringify({ title: "Payload Too Large", status: 413 }), { status: 413, headers: { "Content-Type": "application/problem+json" } });
+        throw new TypeError("offline");
+      });
+      await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+      await user.upload(root.querySelector<HTMLInputElement>("input[type=file]")!, [new File(["abc"], "huge.pdf", { type: "application/pdf" }), new File(["abcde"], "flaky.pdf", { type: "application/pdf" })]);
+      await waitFor(() => expect(tiles(root)).toEqual(["huge.pdf, Too large for the server", "flaky.pdf, Upload failed"]));
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+      await user.click(within(root).getByRole("button", { name: "Remove flaky.pdf" }));
+      // Only the part refused as too large is left: adding it again would bring the same answer.
+      expect(await within(root).findByText("Some attachments or images are too large for the server. Remove them.")).toBeInTheDocument();
+      expect(within(root).queryByText(/add them again/)).not.toBeInTheDocument();
+    });
+
     it("says a part the server refused as too large is too large, and not to add it again (review of #32)", async () => {
       const user = userEvent.setup();
       const { root, refuse } = await pasteImage(user);
@@ -296,6 +349,19 @@ describe("composer", () => {
       await user.upload(root.querySelector<HTMLInputElement>("input[type=file]")!, new File(["x"], "b.pdf", { type: "application/pdf" }));
       await within(root).findByText("b.pdf");
       expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull();
+    });
+
+    it("says that the upload failed once the one it told to wait for did (CodeRabbit 4991514519)", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await pasteImage(user);
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Wait until the attachments finish uploading.")).toBeInTheDocument();
+      fail();
+      // Without pressing Send again.
+      expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+      expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull();
+      await user.click(within(root).getByRole("button", { name: "Remove chart.png" }));
+      await waitFor(() => expect(within(root).queryByRole("alert")).toBeNull());
     });
 
     it("says why a folded composer does not close", async () => {
@@ -421,6 +487,44 @@ describe("composer", () => {
       draft.attachments = [sample];
       const root = await reopen(user, /Hidden/);
       expect(await within(root).findByRole("listitem", { name: new RegExp(sample.name!) })).toBeInTheDocument();
+    });
+
+    it("lets back in the parts of a reopened encrypted draft that only the estimate puts over the limit (issue #43)", async () => {
+      const user = userEvent.setup();
+      const { server } = renderApp({ signedIn: true, server: { crypto: {} } });
+      const first = await openNew(user);
+      await user.type(within(first).getByRole("textbox", { name: "Subject" }), "Sealed");
+      await user.click(within(first).getByRole("button", { name: "Save and close" }));
+      await screen.findByText("Draft saved in Drafts");
+      // As it is once read here: stored encrypted, decrypted in this tab. About 50.4 MB by the estimate.
+      const draft = server.emails.find((email) => email.subject === "Sealed")!;
+      draft.security = "pgp-encrypted";
+      const part = { partId: "2", blobId: null, size: 26_300_000, name: "plan.pdf", type: "application/pdf", charset: null, disposition: "attachment", cid: null };
+      const marker = { key: "X-RustPost-Draft", value: "v=1; sign=0; encrypt=1; type=openpgp" };
+      const report: ReadReport = {
+        ...{ outcome: "ok", type: "openpgp", encrypted: true, signature: null, tampered: false, partial: false, unprotectedText: [], hpOuter: [], lockedKeys: [], foreignKeyIds: [], failure: null },
+        innerHeaders: [marker],
+        email: { ...draft },
+        parts: [{ part, data: new Uint8Array(part.size) }],
+      };
+      // It was read with its key unlocked. Without one, the answer about the keys, whenever it comes, makes this tab forget it.
+      const status = vi.spyOn(cryptoClient(), "getStatus").mockReturnValue({ unlocked: ["K1"], locksAt: null });
+      storeRead(draft.id, report);
+      onTestFinished(() => {
+        status.mockRestore();
+        clearReadCache();
+      });
+      const root = await reopen(user, /Sealed/);
+      expect(await within(root).findByRole("button", { name: "Encrypt" }, { timeout: 20_000 })).toHaveAttribute("aria-pressed", "true");
+      expect(await within(root).findByRole("listitem", { name: /^plan\.pdf, / })).not.toHaveAccessibleName(/Waiting/);
+      // One more file is too much to close with. Without it the draft can be stored again, though not sent: the notice was about closing.
+      await user.upload(root.querySelector<HTMLInputElement>("input[type=file]")!, new File(["late"], "late.txt", { type: "text/plain" }));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      const notice = () => within(root).queryAllByRole("alert").filter((alert) => /Remove some/.test(alert.textContent!));
+      await waitFor(() => expect(notice()).toHaveLength(1));
+      await user.click(within(root).getByRole("button", { name: "Remove late.txt" }));
+      await waitFor(() => expect(notice()).toEqual([]));
+      expect(composer()).toBeTruthy();
     });
 
     it("leaves a draft nobody changed alone when messages are signed by default", async () => {
