@@ -1229,7 +1229,7 @@ export class MockEngine {
     const lookalike = /https?:\/\/([a-z0-9.-]*paypa1[a-z0-9.-]*)/.exec(text);
     if (lookalike) hit("URL_LOOKALIKE", 1, "a link goes to a domain that imitates paypal.com", [`https://${lookalike[1]}/…`]);
     // The link's text shows the real address; a pattern, not a substring test of a host.
-    if (/href="https?:\/\/[^"]*paypa1/.test(text) && />https:\/\/www\.paypal\.com</.test(text))
+    if (/href="https?:\/\/[^"]*paypa1/.test(text) && />https:\/\/www\.paypal\.com\/?</.test(text))
       hit("URL_HREF_MISMATCH", 1, "a link shows one address and goes to another", ["https://www.paypal.com/ → https://paypa1-secure.example/…"]);
     if (text.includes("bit.ly/")) hit("URL_SHORTENER", 1, "a link uses a shortener", ["https://bit.ly/…"]);
     if (/winner|lottery|loter[ií]a/.test(text)) hit("BAYES_SPAM", 0.9, "the Bayesian classifier rates it spam (97%)");
