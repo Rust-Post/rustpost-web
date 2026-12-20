@@ -19,7 +19,7 @@ import { AddressBook, ContactsSource, SeenAddressSource, recipient, type Address
 import { Composer } from "./Composer.tsx";
 import { ComposeContext, type ComposeApi } from "./context.ts";
 import { DEFAULT_MAX_ATTACHMENTS, DEFAULT_MAX_UPLOAD, DraftController, MAX_PARALLEL_UPLOADS, newContentId, serverLimit, type DraftAttachment, type DraftFields } from "./draft.ts";
-import { downloadTimeLimit, inMessageOrder } from "./carry.ts";
+import { downloadPart, inMessageOrder } from "./carry.ts";
 import { type CarriedImage, forwardQuoteHtml, forwardSubject, quotedBody, replyQuoteHtml, replyRecipients, replySubject, threadingHeaders } from "./quote.ts";
 import { shownCids } from "./html.ts";
 import { ComposeSessions, type Session } from "./sessions.ts";
@@ -29,13 +29,11 @@ const DOCKED_WIDTH = 560;
 /** How long opening a composer waits for the images to show in it. */
 const IMAGE_TIMEOUT_MS = 30_000;
 
-/** Downloads a part through the page (same origin, cookie included). */
+/** Downloads a part through the page (same origin, cookie included), given up when no bytes arrive for a while. */
 async function fetchPart(store: MailStore, part: EmailBodyPart, signal?: AbortSignal): Promise<Blob> {
   const url = part.blobId ? store.downloadUrl(part.blobId, part.name, part.type) : null;
   if (!url) throw new Error("no download url");
-  const response = await fetch(url, { credentials: "same-origin", signal });
-  if (!response.ok) throw new Error(`download failed: ${response.status}`);
-  const blob = await response.blob();
+  const blob = await downloadPart(url, { credentials: "same-origin" }, signal);
   return blob.type === part.type ? blob : new Blob([blob], { type: part.type });
 }
 
@@ -153,8 +151,16 @@ export function ComposeProvider({ store, children, extraSources = [] }: { store:
         }),
       );
       // Files and images together, in the order of the message: which of them fits depends on it.
-      const pending = inMessageOrder(email.attachments, referenced, images, (part) =>
-        includeAttachments ? { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part, AbortSignal.timeout(downloadTimeLimit(part.size))) } : null,
+      const pending = inMessageOrder(
+        email.attachments,
+        referenced,
+        images,
+        (part) => {
+          if (!includeAttachments) return null;
+          // Given up when the part is removed or the composer is gone: its bytes are not wanted then.
+          const download = new AbortController();
+          return { name: part.name ?? t`attachment`, type: part.type, size: part.size, bytes: fetchPart(store, part, download.signal), cancel: () => download.abort() };
+        },
         partKey,
       );
       return { inline, pending };

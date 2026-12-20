@@ -648,6 +648,56 @@ describe("DraftController", () => {
       controller.retryAttachment(part!.key);
       expect(controller.getState().attachments[0]!.status).toBe("ready");
     });
+
+    it("keeps here at once the parts waiting their turn when Encrypt is turned on, not behind a slow upload (prereview of #32)", async () => {
+      const { client } = setup();
+      const calls = heldUploads(client);
+      const controller = new DraftController(
+        { client, accountId: ACCOUNT_ID, mailbox: () => MAILBOX.drafts, identities: () => identities(), maxConcurrentUploads: 1, protected: { save: vi.fn(), send: vi.fn() } },
+        { identityId: "I1", html: "<p></p>" },
+      );
+      controller.addFiles([file("slow"), file("queued")]);
+      expect(states(controller)).toEqual(["slow:uploading", "queued:queued"]);
+      controller.setSecurity({ encrypt: true });
+      // Nothing has to be uploaded any more: the part that waited its turn holds nothing back.
+      expect(controller.getState().attachments[1]).toMatchObject({ status: "ready", queued: undefined });
+      expect(controller.getState().attachments[1]!.local).toBeInstanceOf(Blob);
+      expect(states(controller)).toEqual(["slow:uploading", "queued:ready"]);
+      // Nor is it uploaded once the slow one ends.
+      calls[0]!.answer.resolve({ blobId: "Bs", size: 2 });
+      await vi.waitFor(() => expect(controller.getState().attachments[0]!.status).toBe("ready"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(calls).toHaveLength(1);
+    });
+
+    describe("the download of a carried part (prereview of #32)", () => {
+      const carried = () => {
+        let cancelled = 0;
+        const bytes = deferred<Blob>();
+        return { entry: { name: "report.pdf", type: "application/pdf", size: 2, bytes: bytes.promise, cancel: () => void cancelled++ }, bytes, cancelled: () => cancelled };
+      };
+
+      it("is given up when the part is removed before its bytes came", () => {
+        const { controller } = setup();
+        const part = carried();
+        controller.addPending([part.entry]);
+        controller.removeAttachment(controller.getState().attachments[0]!.key);
+        expect(part.cancelled()).toBe(1);
+      });
+
+      it("is given up when the composer is gone before its bytes came, and not once they came", async () => {
+        const { controller } = setup();
+        const waiting = carried();
+        const done = carried();
+        controller.addPending([waiting.entry, done.entry]);
+        done.bytes.resolve(new Blob([new Uint8Array(2)]));
+        // Its bytes came: nothing is left to give up for it.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        controller.dispose();
+        expect(waiting.cancelled()).toBe(1);
+        expect(done.cancelled()).toBe(0);
+      });
+    });
   });
 
   describe("the limit of one upload for a signed or encrypted message (rule 10)", () => {

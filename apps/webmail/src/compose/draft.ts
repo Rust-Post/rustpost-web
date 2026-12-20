@@ -320,7 +320,11 @@ export function newContentId(): string {
  *    fails. A part that failed while its bytes are here can be tried again.
  *    A part the server refused as too large (413) stays refused, whether
  *    Encrypt was on before the answer or turned on after it: encrypted, the
- *    message only grows. It is not tried again.
+ *    message only grows. It is not tried again. Turning Encrypt on keeps here
+ *    at once the bytes of the parts waiting their turn: nothing holds them back.
+ *    The download of a carried part is given up when it gets no bytes for a
+ *    while (however long the whole takes, as the parts share the line), and
+ *    at once when the part is removed or the composer is gone.
  *    How far uploads got is shown at most every `PROGRESS_MS`, and changes
  *    nothing else.
  */
@@ -354,6 +358,8 @@ export class DraftController {
   #queue: { key: string; blob: Blob }[] = [];
   /** The bytes of the parts whose upload failed, for trying them again (rule 11). */
   readonly #retryBytes = new Map<string, Blob>();
+  /** Gives up the download of a carried part whose bytes are not here yet (rule 11). */
+  readonly #downloads = new Map<string, () => void>();
   /** How far each upload got since the progress was last shown. */
   #loaded = new Map<string, number>();
   #progressTimer: unknown = null;
@@ -465,6 +471,11 @@ export class DraftController {
     if (byDefault && this.#version === 0) this.#set(patch);
     else this.update(patch);
     if (this.#keepsLocal()) {
+      // Nothing has to be uploaded any more. Those waiting their turn keep their bytes here at once: waiting for a
+      // slot, they would hold the message back behind uploads that no longer matter (rule 11).
+      const queued = this.#queue;
+      this.#queue = [];
+      for (const { key, blob } of queued) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size, queued: undefined });
       // Their upload failed, but nothing has to be uploaded any more: they come in again like waiting files,
       // if there is room (rule 10). Counted again as they were, they could take the parts over the limit.
       for (const attachment of this.#state.attachments) {
@@ -1178,16 +1189,35 @@ export class DraftController {
    * reopening a draft): listed at once, uploaded when `bytes` resolves. They
    * come in like waiting files, in their order (rule 10).
    */
-  addPending(entries: { name: string; type: string; size: number; inline?: boolean; cid?: string; previewUrl?: string; bytes: Promise<Blob>; /** Its bytes could not be had: listed as failed, it does not count. */ failed?: boolean }[]): void {
+  addPending(
+    entries: {
+      name: string;
+      type: string;
+      size: number;
+      inline?: boolean;
+      cid?: string;
+      previewUrl?: string;
+      bytes: Promise<Blob>;
+      /** Its bytes could not be had: listed as failed, it does not count. */
+      failed?: boolean;
+      /** Gives up the download of `bytes`: called once the part is removed or the composer is gone before they came. */
+      cancel?: () => void;
+    }[],
+  ): void {
     const added = entries.map((entry): DraftAttachment => {
       const error = entry.failed ? "failed" : entry.size > this.maxUploadBytes ? "tooLarge" : "overTotal";
       // A waiting image stays in the body: removing its part takes it out (rule 3).
       return { key: nextKey(), name: entry.name, type: entry.type, size: entry.size, status: "error", error, loaded: 0, inline: Boolean(entry.inline), cid: entry.cid, previewUrl: entry.previewUrl };
     });
     added.forEach((attachment, index) => {
-      const bytes = entries[index]!.bytes;
+      const { bytes, cancel } = entries[index]!;
       // Fetched already, whether or not the part comes in.
       bytes.catch(() => {});
+      if (cancel) {
+        this.#downloads.set(attachment.key, cancel);
+        const settled = () => this.#downloads.delete(attachment.key);
+        bytes.then(settled, settled);
+      }
       if (attachment.error === "overTotal") this.#waiting.set(attachment.key, bytes);
       // Before anything else hears of them (#carry listens later): the size of the bytes decides from now on.
       bytes.then(
@@ -1366,9 +1396,8 @@ export class DraftController {
     while (!this.#disposed && this.#uploads.size < this.uploadSlots && this.#queue.length > 0) {
       // One removed while it waited its turn left the line then.
       const { key, blob } = this.#queue.shift()!;
-      // Encrypt was turned on while it waited: then its bytes stay here.
-      if (this.#keepsLocal()) this.#arrived(key, { local: blob, loaded: blob.size, size: blob.size });
-      else void this.#transfer(key, blob);
+      // None waits while Encrypt is on: turning it on kept their bytes here (setSecurity).
+      void this.#transfer(key, blob);
     }
     const queued = new Set(this.#queue.map((entry) => entry.key));
     if (this.#state.attachments.some((attachment) => Boolean(attachment.queued) !== queued.has(attachment.key))) {
@@ -1448,6 +1477,8 @@ export class DraftController {
 
   removeAttachment(key: string): void {
     this.#uploads.get(key)?.abort();
+    this.#downloads.get(key)?.();
+    this.#downloads.delete(key);
     const attachment = this.#state.attachments.find((candidate) => candidate.key === key);
     if (attachment?.previewUrl && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(attachment.previewUrl);
     // Its bytes are let go of (a forwarded part's are in memory) before the parts change.
@@ -1461,6 +1492,8 @@ export class DraftController {
   dispose(): void {
     this.#cancelTimer();
     for (const upload of this.#uploads.values()) upload.abort();
+    for (const cancel of this.#downloads.values()) cancel();
+    this.#downloads.clear();
     // The bytes of waiting parts (a forwarded part's are in memory) are let go of with the composer.
     this.#waiting.clear();
     this.#retryBytes.clear();

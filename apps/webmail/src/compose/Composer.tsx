@@ -418,7 +418,8 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           {security.notes}
           {problem && !overtaken && (
             <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1 }}>
-              {problem.text}
+              {/* A problem is told as it is now, not as it was when Send was pressed: the parts that cause it can change meanwhile. */}
+              {problem.kind ? problemText(problem.kind) : problem.text}
             </Alert>
           )}
           </Box>

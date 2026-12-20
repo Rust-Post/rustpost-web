@@ -170,6 +170,34 @@ describe("composer", () => {
     for (const part of create.d1!.attachments) expect(server.blob(part.blobId)).toBeTruthy();
   });
 
+  it("gives up the download of a forwarded part once it is removed, and the rest once the draft is discarded (prereview of #32)", async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderApp({ signedIn: true });
+    const answer = fetchMock.getMockImplementation()!;
+    const downloads = new Map<string, AbortSignal>();
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (!url.includes("/jmap/download/")) return answer(input, init);
+      downloads.set(decodeURIComponent(url.split("?")[0]!.split("/").at(-1)!), init!.signal!);
+      // A slow line: the bytes do not come while the test looks.
+      return new Promise<Response>(() => {});
+    });
+    await screen.findByRole("listbox", { name: /Messages in Inbox/ });
+    await user.click(screen.getByRole("option", { name: /Q3 report/ }));
+    await screen.findByRole("heading", { name: "Q3 report: numbers for the board" });
+    await user.keyboard("f");
+    await waitFor(() => expect(composer()).toBeTruthy());
+    const root = composer();
+    await waitFor(() => expect([...downloads.keys()]).toEqual(["Q3-report.pdf", "traffic-chart.png"]));
+    await user.click(within(root).getByRole("button", { name: "Remove Q3-report.pdf" }));
+    expect(downloads.get("Q3-report.pdf")!.aborted).toBe(true);
+    expect(downloads.get("traffic-chart.png")!.aborted).toBe(false);
+    await user.click(within(root).getByRole("button", { name: "Discard draft" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Discard this draft?" })).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(composer()).toBeFalsy());
+    expect(downloads.get("traffic-chart.png")!.aborted).toBe(true);
+  });
+
   it("forwards inline images under new Content-IDs that the HTML and the parts share", async () => {
     const user = userEvent.setup();
     const { server } = renderApp({ signedIn: true });
@@ -244,6 +272,28 @@ describe("composer", () => {
       return { root, body, server, fail: () => gate.reject(new TypeError("offline")), refuse, finish: () => gate.resolve() };
     }
     const tiles = (root: HTMLElement) => within(root).queryAllByRole("listitem").map((item) => item.getAttribute("aria-label"));
+
+    it("tells what holds the message back as it is now, not as it was when Send was pressed (prereview of #32)", async () => {
+      const user = userEvent.setup();
+      const { fetchMock } = renderApp({ signedIn: true });
+      const root = await openNew(user);
+      const answer = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) => {
+        if (!String(input).includes("/jmap/upload/")) return answer(input, init);
+        // huge.pdf (3 bytes) is refused as too large; flaky.pdf meets a network error.
+        if ((init?.body as Blob).size === 3) return new Response(JSON.stringify({ title: "Payload Too Large", status: 413 }), { status: 413, headers: { "Content-Type": "application/problem+json" } });
+        throw new TypeError("offline");
+      });
+      await user.type(within(root).getByRole("combobox", { name: "To" }), "ana@example.org{Enter}");
+      await user.upload(root.querySelector<HTMLInputElement>("input[type=file]")!, [new File(["abc"], "huge.pdf", { type: "application/pdf" }), new File(["abcde"], "flaky.pdf", { type: "application/pdf" })]);
+      await waitFor(() => expect(tiles(root)).toEqual(["huge.pdf, Too large for the server", "flaky.pdf, Upload failed"]));
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+      await user.click(within(root).getByRole("button", { name: "Remove flaky.pdf" }));
+      // Only the part refused as too large is left: adding it again would bring the same answer.
+      expect(await within(root).findByText("Some attachments or images are too large for the server. Remove them.")).toBeInTheDocument();
+      expect(within(root).queryByText(/add them again/)).not.toBeInTheDocument();
+    });
 
     it("says a part the server refused as too large is too large, and not to add it again (review of #32)", async () => {
       const user = userEvent.setup();

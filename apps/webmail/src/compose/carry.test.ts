@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { downloadTimeLimit, inMessageOrder } from "./carry.ts";
+import { NetworkError } from "@rustpost/jmap-client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DOWNLOAD_IDLE_MS, downloadPart, inMessageOrder } from "./carry.ts";
 
 describe("inMessageOrder", () => {
   const file = (name: string) => `file:${name}`;
@@ -29,10 +30,126 @@ describe("inMessageOrder", () => {
   });
 });
 
-describe("downloadTimeLimit", () => {
-  it("gives a carried part a minute, and a second more for each 100 kB", () => {
-    expect(downloadTimeLimit(0)).toBe(60_000);
-    expect(downloadTimeLimit(100_001)).toBe(62_000);
-    expect(downloadTimeLimit(45_000_000)).toBe(510_000);
+describe("downloadPart (prereview of #32)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A body that gives `size` bytes every `every` ms, `count` times, and then ends; it stops giving any after `stallAfter`. */
+  function trickle(count: number, every: number, size: number, stallAfter = Infinity) {
+    let sent = 0;
+    return new ReadableStream<Uint8Array>({
+      pull(stream) {
+        if (sent >= count) return stream.close();
+        if (sent >= stallAfter) return new Promise(() => {});
+        return new Promise<void>((resolve) =>
+          setTimeout(() => {
+            sent++;
+            stream.enqueue(new Uint8Array(size));
+            resolve();
+          }, every),
+        );
+      },
+    });
+  }
+
+  /** A fetch that answers with `body`, or never; it keeps the signal of each request, and does not heed it. */
+  function serving(body: ReadableStream<Uint8Array> | null) {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => {
+        signals.push(init!.signal!);
+        return body ? Promise.resolve(new Response(body, { headers: { "Content-Type": "application/pdf" } })) : new Promise(() => {});
+      }),
+    );
+    return signals;
+  }
+
+  it("keeps a download that is slow but moving, however long the whole takes", async () => {
+    vi.useFakeTimers();
+    // 800 kB in 400 s: 2 kB/s, as when several parts share a slow line.
+    const signals = serving(trickle(80, 5000, 10_000));
+    const blob = downloadPart("/jmap/download/x", {});
+    await vi.advanceTimersByTimeAsync(400_000);
+    await expect(blob).resolves.toMatchObject({ size: 800_000, type: "application/pdf" });
+    expect(signals[0]!.aborted).toBe(false);
+  });
+
+  it("gives up a download that gets no bytes for the time limit, though the transport does not", async () => {
+    vi.useFakeTimers();
+    const signals = serving(trickle(10, 5000, 10_000, 2));
+    const outcome = downloadPart("/jmap/download/x", {}).then(
+      () => "done",
+      (error: unknown) => (error instanceof NetworkError ? "no bytes in time" : error),
+    );
+    await vi.advanceTimersByTimeAsync(10_000 + DOWNLOAD_IDLE_MS - 1);
+    expect(signals[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toBe("no bytes in time");
+    expect(signals[0]!.aborted).toBe(true);
+  });
+
+  it("gives up a download whose answer never starts (second prereview of #32)", async () => {
+    vi.useFakeTimers();
+    const signals = serving(null);
+    const outcome = downloadPart("/jmap/download/x", {}).then(
+      () => "done",
+      (error: unknown) => (error instanceof NetworkError ? "no bytes in time" : error),
+    );
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_IDLE_MS);
+    expect(await outcome).toBe("no bytes in time");
+    expect(signals[0]!.aborted).toBe(true);
+  });
+
+  it("does not take an error page for the bytes of the part (second prereview of #32)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("Not found", { status: 404 })));
+    await expect(downloadPart("/jmap/download/x", {})).rejects.toThrow("download failed: 404");
+  });
+
+  it("lets go of the rest of the body once it gives up (second prereview of #32)", async () => {
+    vi.useFakeTimers();
+    let cancelled = false;
+    const body = trickle(10, 5000, 10_000, 1);
+    const reader = body.getReader.bind(body);
+    body.getReader = (() => {
+      const inner = reader();
+      const cancel = inner.cancel.bind(inner);
+      inner.cancel = (reason?: unknown) => {
+        cancelled = true;
+        return cancel(reason);
+      };
+      return inner;
+    }) as typeof body.getReader;
+    serving(body);
+    const outcome = downloadPart("/jmap/download/x", {}).catch(() => "given up");
+    await vi.advanceTimersByTimeAsync(5000 + DOWNLOAD_IDLE_MS);
+    expect(await outcome).toBe("given up");
+    expect(cancelled).toBe(true);
+  });
+
+  it("does not start a download whose signal was aborted already (second prereview of #32)", async () => {
+    const signals = serving(null);
+    const stop = new AbortController();
+    stop.abort();
+    const outcome = downloadPart("/jmap/download/x", {}, stop.signal).then(
+      () => "done",
+      () => "given up",
+    );
+    expect(await outcome).toBe("given up");
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  });
+
+  it("gives it up at once when its signal is aborted, though the transport never answers", async () => {
+    const signals = serving(null);
+    const stop = new AbortController();
+    const outcome = downloadPart("/jmap/download/x", {}, stop.signal).then(
+      () => "done",
+      () => "given up",
+    );
+    stop.abort();
+    expect(await outcome).toBe("given up");
+    expect(signals[0]!.aborted).toBe(true);
   });
 });
