@@ -1,4 +1,4 @@
-import { MethodError, NetworkError, ProblemError, type BatchResult, type Identity, type JmapClient } from "@rustpost/jmap-client";
+import { MethodError, NetworkError, ProblemError, type BatchResult, type Identity, type JmapClient, type KeyType } from "@rustpost/jmap-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_ID, identities } from "../mock/data.ts";
 import { deferred } from "../test/deferred.ts";
@@ -703,7 +703,7 @@ describe("DraftController", () => {
   describe("the limit of one upload for a signed or encrypted message (rule 10)", () => {
     /** A file that says it is `size` bytes, without holding them. */
     const sized = (size: number, name = `f${size}.bin`) => ({ blob: Object.defineProperty(new Blob(["x"]), "size", { value: size }), name, type: "application/octet-stream" });
-    function protectedSetup(fields: { encrypt?: boolean; sign?: boolean } = {}, maxAttachmentsBytes?: number) {
+    function protectedSetup(fields: { encrypt?: boolean; sign?: boolean; cryptoType?: KeyType; draftId?: string } = {}, maxAttachmentsBytes?: number) {
       const { client, clock } = setup();
       // The server answers with the size it was told.
       const upload = client.upload.bind(client);
@@ -714,7 +714,7 @@ describe("DraftController", () => {
         { identityId: "I1", html: "<p>Plan</p>", ...fields },
       );
       const settled = () => vi.waitFor(() => expect(controller.getState().attachments.some((part) => part.status === "uploading")).toBe(false));
-      return { controller, hooks, settled };
+      return { controller, hooks, settled, client, clock };
     }
 
     it("refuses, encrypted, a file that the parts alone would take, but the encrypted message would not (issue #27)", () => {
@@ -900,6 +900,162 @@ describe("DraftController", () => {
       controller.setSecurity({ cryptoType: "smime" });
       expect(controller.getState().attachments[0]).toMatchObject({ status: "ready" });
       expect(controller.getState().protectedBytes).toBeLessThan(50_000_000);
+    });
+
+    describe("a reopened encrypted draft (issue #43)", () => {
+      /** A part of the decrypted draft: its bytes are here. */
+      const kept = (size: number, name: string) => ({ name, type: "application/octet-stream", size, bytes: Promise.resolve(sized(size, name).blob) });
+      const states = (controller: DraftController) => controller.getState().attachments.map((part) => `${part.name}:${part.error ?? part.status}`);
+
+      it("lets every part back in when only the estimate is over the limit, and saves them in one draft", async () => {
+        const { controller, hooks, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        // About 50.4 MB by the estimate; the draft the server took was below 50 MB.
+        controller.addPending([kept(26_300_000, "plan.pdf"), kept(1, "note.txt")], "openpgp");
+        await settled();
+        expect(controller.getState().protectedBytes).toBeGreaterThan(50_000_000);
+        expect(states(controller)).toEqual(["plan.pdf:ready", "note.txt:ready"]);
+        expect(controller.unfinished(true)).toBeNull();
+        controller.update({ subject: "Plan v2" });
+        expect(await controller.save()).toBe(true);
+        expect(hooks.save).toHaveBeenCalledTimes(1);
+        expect(controller.getState().draftId).toBe("Dsealed");
+        expect(states(controller)).toEqual(["plan.pdf:ready", "note.txt:ready"]);
+        expect(await controller.close()).toEqual({ ok: true });
+      });
+
+      it("still goes by the estimate for sending, which is larger than the draft", async () => {
+        const { controller, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.addPending([kept(26_300_000, "plan.pdf")], "openpgp");
+        await settled();
+        expect(controller.unfinished()).toBe("tooLarge");
+        expect(controller.passes()).toBe("upload");
+      });
+
+      it("measures a part added since by the estimate, with the others", async () => {
+        const { controller, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.addPending([kept(26_300_000, "plan.pdf")], "openpgp");
+        await settled();
+        const [added] = controller.addFiles([sized(1_000, "late.txt")]);
+        expect(controller.getState().attachments[1]).toMatchObject({ key: added!.key, error: "overTotal", waitsFor: "upload" });
+        expect(controller.unfinished(true)).toBe("tooLarge");
+        controller.removeAttachment(added!.key);
+        expect(controller.unfinished(true)).toBeNull();
+      });
+
+      it("measures them by the estimate again when the draft is encrypted with the other type", async () => {
+        const { controller, hooks, settled } = protectedSetup({ encrypt: true, cryptoType: "smime", draftId: "Dold" });
+        // About 50.7 MB in S/MIME, 51 MB with the OpenPGP armor.
+        controller.addPending([kept(26_600_000, "plan.pdf")], "smime");
+        await settled();
+        expect(controller.unfinished(true)).toBeNull();
+        controller.setSecurity({ cryptoType: "openpgp" });
+        expect(controller.unfinished(true)).toBe("tooLarge");
+        expect(await controller.save()).toBe(false);
+        expect(hooks.save).not.toHaveBeenCalled();
+        // It came in, and stays in (rule 10).
+        expect(states(controller)).toEqual(["plan.pdf:ready"]);
+        controller.setSecurity({ cryptoType: "smime" });
+        expect(controller.unfinished(true)).toBeNull();
+      });
+
+      /** Encrypt off, the parts are uploaded, and the uploads stall: they fail, with their bytes here. */
+      async function failedWhilePlain(parts: ReturnType<typeof kept>[], html = "<p>Plan</p>") {
+        const setup = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        const { controller, client, clock, settled } = setup;
+        controller.update({ html });
+        controller.addPending(parts, "openpgp");
+        await settled();
+        vi.spyOn(client, "upload").mockImplementation((_blob, _type, options = {}) => new Promise((_resolve, reject) => options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))));
+        controller.setSecurity({ encrypt: false });
+        clock.fire(UPLOAD_IDLE_MS);
+        await vi.waitFor(() => expect(controller.getState().attachments.every((part) => part.error === "failed")).toBe(true));
+        return setup;
+      }
+
+      it("lets the parts of the draft back in when Encrypt is turned on again after they failed (mutation check)", async () => {
+        const { controller, settled } = await failedWhilePlain([kept(26_300_000, "plan.pdf"), kept(1, "note.txt")]);
+        controller.setSecurity({ encrypt: true });
+        await settled();
+        expect(states(controller)).toEqual(["plan.pdf:ready", "note.txt:ready"]);
+      });
+
+      it("measures a part of the draft by the estimate when one added since came in before it (mutation check)", async () => {
+        const { controller } = await failedWhilePlain([kept(26_300_000, "plan.pdf")]);
+        controller.addFiles([sized(1_000, "late.txt")]);
+        controller.setSecurity({ encrypt: true });
+        expect(controller.getState().attachments[0]).toMatchObject({ name: "plan.pdf", error: "overTotal", waitsFor: "upload" });
+      });
+
+      it("says that an image of the draft out of the body waits only to be back (mutation check)", async () => {
+        const image = { ...kept(1, "logo.png"), type: "image/png", inline: true, cid: "logo@rustpost" };
+        const { controller } = await failedWhilePlain([kept(26_300_000, "plan.pdf"), image], '<p>Plan</p><img src="blob:x/logo" data-cid="logo@rustpost">');
+        controller.update({ html: "<p>Plan</p>" });
+        controller.setSecurity({ encrypt: true });
+        expect(controller.getState().attachments[1]).toMatchObject({ name: "logo.png", error: "overTotal", waitsFor: "body" });
+      });
+
+      it("keeps the type the draft was encrypted with when the default type is the other one (review of #43)", async () => {
+        const { controller, hooks, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.addPending([kept(26_300_000, "plan.pdf"), kept(1, "note.txt")], "openpgp");
+        await settled();
+        // What the composer applies from the settings when the person has both types and prefers S/MIME (rule 4).
+        // Sign was decided for S/MIME, whose key may be all the person has: it does not hold either (second review of #43).
+        controller.setSecurity({ cryptoType: "smime", sign: true }, true);
+        expect(controller.getState()).toMatchObject({ cryptoType: "openpgp", sign: false });
+        controller.update({ subject: "Plan v2" });
+        expect(await controller.save()).toBe(true);
+        expect(hooks.save).toHaveBeenCalledTimes(1);
+      });
+
+      it("takes a default meant for its own type", () => {
+        const { controller } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.setSecurity({ cryptoType: "openpgp", sign: true }, true);
+        expect(controller.getState()).toMatchObject({ cryptoType: "openpgp", sign: true });
+      });
+
+      it("takes the default type for a new encrypted message, a reply to an encrypted one (second review of #43)", () => {
+        const { controller } = protectedSetup({ encrypt: true, cryptoType: "smime" });
+        controller.setSecurity({ cryptoType: "openpgp" }, true);
+        expect(controller.getState().cryptoType).toBe("openpgp");
+      });
+
+      it("takes a default type that it keeps out for no change, after a save too (mutation check)", async () => {
+        const { controller, hooks, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        controller.addPending([kept(1, "note.txt")], "openpgp");
+        await settled();
+        controller.update({ subject: "Plan v2" });
+        expect(await controller.save()).toBe(true);
+        controller.setSecurity({ cryptoType: "smime" }, true);
+        expect(controller.getState().dirty).toBe(false);
+        expect(hooks.save).toHaveBeenCalledTimes(1);
+      });
+
+      it("still takes the default type for a draft that was not stored encrypted", () => {
+        const { controller } = protectedSetup({ cryptoType: "openpgp", draftId: "Dold" });
+        controller.setSecurity({ cryptoType: "smime" }, true);
+        expect(controller.getState().cryptoType).toBe("smime");
+      });
+
+      it("holds the parts of the draft to the limit of the message all the same (review of #43)", async () => {
+        const { controller } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" }, 20_000_000);
+        controller.addPending([kept(26_300_000, "plan.pdf")], "openpgp");
+        expect(controller.getState().attachments[0]).toMatchObject({ error: "overTotal", waitsFor: "message" });
+      });
+
+      it("lets in by the estimate the parts of a message that are not those of the draft", () => {
+        const { controller } = protectedSetup({ encrypt: true, cryptoType: "openpgp" });
+        controller.addPending([kept(26_300_000, "plan.pdf")]);
+        expect(controller.getState().attachments[0]).toMatchObject({ error: "overTotal", waitsFor: "upload" });
+      });
+
+      it("does not close when the draft, once built, really is too large", async () => {
+        const { controller, hooks, settled } = protectedSetup({ encrypt: true, cryptoType: "openpgp", draftId: "Dold" });
+        hooks.save.mockResolvedValue({ ok: false, error: { type: "tooLarge" } } as never);
+        controller.addPending([kept(26_300_000, "plan.pdf")], "openpgp");
+        await settled();
+        controller.update({ subject: "Plan v2" });
+        expect(await controller.close()).toEqual({ ok: false, setError: { type: "tooLarge" } });
+      });
     });
 
     it("counts nothing more when Sign and Encrypt are off", () => {
