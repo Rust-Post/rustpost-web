@@ -39,7 +39,7 @@ export const DOWNLOAD_IDLE_MS = 60_000;
 
 /**
  * Downloads the bytes of a carried part. It is given up when no bytes arrive
- * for `idleMs`, however long the whole takes: the parts of a forward download
+ * for `idleMs` (counted from the request until the first ones), however long the whole takes: the parts of a forward download
  * together and share the line, so a time limit for the whole would cut short a
  * download that is slow but moving (rule 11 of the draft). Without a limit, one
  * that stalls would hold the message back for good. `signal` gives it up at
@@ -62,26 +62,35 @@ export async function downloadPart(url: string, init: RequestInit, signal?: Abor
     idle = setTimeout(() => controller.abort(new NetworkError(new Error("no bytes in time"))), idleMs);
   };
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let finished = false;
   try {
     wait();
     const response = await Promise.race([fetch(url, { ...init, signal: controller.signal }), given]);
     if (!response.ok) throw new Error(`download failed: ${response.status}`);
     const type = response.headers.get("content-type") ?? "";
-    if (!response.body) return await Promise.race([response.blob(), given]);
+    if (!response.body) {
+      const blob = await Promise.race([response.blob(), given]);
+      finished = true;
+      return blob;
+    }
     reader = response.body.getReader();
     const chunks: Uint8Array<ArrayBuffer>[] = [];
     for (;;) {
-      wait();
       const { done, value } = await Promise.race([reader.read(), given]);
       if (done) break;
       chunks.push(value as Uint8Array<ArrayBuffer>);
+      // Only bytes start the limit again: the headers alone do not.
+      wait();
     }
-    reader = undefined;
+    finished = true;
     return new Blob(chunks, { type });
   } finally {
     clearTimeout(idle);
     signal?.removeEventListener("abort", stop);
-    // Given up while reading: the rest of the bytes are not wanted.
-    if (reader) void reader.cancel().catch(() => {});
+    // Given up, or an error answer: the rest of its bytes are not wanted, and nothing else would end it.
+    if (!finished) {
+      controller.abort();
+      void reader?.cancel().catch(() => {});
+    }
   }
 }

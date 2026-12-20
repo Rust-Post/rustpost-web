@@ -103,6 +103,67 @@ describe("downloadPart (prereview of #32)", () => {
     expect(signals[0]!.aborted).toBe(true);
   });
 
+  it("counts the limit from the request until the first bytes: headers alone do not start it again (CodeRabbit 4991514510)", async () => {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    const silent = new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => {
+        signals.push(init!.signal!);
+        return new Promise((resolve) => setTimeout(() => resolve(new Response(silent)), DOWNLOAD_IDLE_MS - 1000));
+      }),
+    );
+    const outcome = downloadPart("/jmap/download/x", {}).then(
+      () => "done",
+      (error: unknown) => (error instanceof NetworkError ? "no bytes in time" : error),
+    );
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_IDLE_MS - 1);
+    expect(signals[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[0]!.aborted).toBe(true);
+    expect(await outcome).toBe("no bytes in time");
+  });
+
+  it("lets go of the body of an error answer, which nothing else would end (review of #44)", async () => {
+    const signals: AbortSignal[] = [];
+    const stalled = new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        signals.push(init!.signal!);
+        return new Response(stalled, { status: 503 });
+      }),
+    );
+    await expect(downloadPart("/jmap/download/x", {})).rejects.toThrow("download failed: 503");
+    expect(signals[0]!.aborted).toBe(true);
+  });
+
+  it("gives up an answer without a stream too when nothing comes", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, headers: new Headers(), body: null, blob: () => new Promise(() => {}) })));
+    const outcome = downloadPart("/jmap/download/x", {}).then(
+      () => "done",
+      (error: unknown) => (error instanceof NetworkError ? "no bytes in time" : error),
+    );
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_IDLE_MS);
+    expect(await outcome).toBe("no bytes in time");
+  });
+
+  it("leaves no time limit and no listener behind once it is done", async () => {
+    vi.useFakeTimers();
+    serving(trickle(2, 10, 5));
+    const stop = new AbortController();
+    const added = vi.spyOn(stop.signal, "addEventListener");
+    const removed = vi.spyOn(stop.signal, "removeEventListener");
+    const blob = downloadPart("/jmap/download/x", {}, stop.signal);
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await blob).size).toBe(10);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(removed).toHaveBeenCalledWith("abort", added.mock.calls[0]![1]);
+  });
+
   it("does not take an error page for the bytes of the part (second prereview of #32)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("Not found", { status: 404 })));
     await expect(downloadPart("/jmap/download/x", {})).rejects.toThrow("download failed: 404");

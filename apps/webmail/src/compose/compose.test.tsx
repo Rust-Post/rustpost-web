@@ -10,6 +10,7 @@ import { announceIdentity } from "../shell/identityEvents.ts";
 import { AUTOSAVE_MS } from "./draft.ts";
 import { jmapCalls, renderApp } from "../test/renderApp.tsx";
 import { folders, header } from "../test/shell.ts";
+import { cryptoClient } from "../crypto/client.ts";
 import { clearReadCache, storeRead } from "../crypto/reading/cache.ts";
 import type { ReadReport } from "../crypto/reading/pipeline.ts";
 
@@ -350,6 +351,19 @@ describe("composer", () => {
       expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull();
     });
 
+    it("says that the upload failed once the one it told to wait for did (CodeRabbit 4991514519)", async () => {
+      const user = userEvent.setup();
+      const { root, fail } = await pasteImage(user);
+      await user.click(within(root).getByRole("button", { name: "Send" }));
+      expect(await within(root).findByText("Wait until the attachments finish uploading.")).toBeInTheDocument();
+      fail();
+      // Without pressing Send again.
+      expect(await within(root).findByText("Some attachments or images could not be uploaded. Remove them, or add them again.")).toBeInTheDocument();
+      expect(within(root).queryByText("Wait until the attachments finish uploading.")).toBeNull();
+      await user.click(within(root).getByRole("button", { name: "Remove chart.png" }));
+      await waitFor(() => expect(within(root).queryByRole("alert")).toBeNull());
+    });
+
     it("says why a folded composer does not close", async () => {
       const user = userEvent.setup();
       const { root } = await pasteImage(user);
@@ -493,11 +507,24 @@ describe("composer", () => {
         email: { ...draft },
         parts: [{ part, data: new Uint8Array(part.size) }],
       };
+      // It was read with its key unlocked. Without one, the answer about the keys, whenever it comes, makes this tab forget it.
+      const status = vi.spyOn(cryptoClient(), "getStatus").mockReturnValue({ unlocked: ["K1"], locksAt: null });
       storeRead(draft.id, report);
-      onTestFinished(() => clearReadCache());
+      onTestFinished(() => {
+        status.mockRestore();
+        clearReadCache();
+      });
       const root = await reopen(user, /Sealed/);
       expect(await within(root).findByRole("button", { name: "Encrypt" }, { timeout: 20_000 })).toHaveAttribute("aria-pressed", "true");
       expect(await within(root).findByRole("listitem", { name: /^plan\.pdf, / })).not.toHaveAccessibleName(/Waiting/);
+      // One more file is too much to close with. Without it the draft can be stored again, though not sent: the notice was about closing.
+      await user.upload(root.querySelector<HTMLInputElement>("input[type=file]")!, new File(["late"], "late.txt", { type: "text/plain" }));
+      await user.click(within(root).getByRole("button", { name: "Save and close" }));
+      const notice = () => within(root).queryAllByRole("alert").filter((alert) => /Remove some/.test(alert.textContent!));
+      await waitFor(() => expect(notice()).toHaveLength(1));
+      await user.click(within(root).getByRole("button", { name: "Remove late.txt" }));
+      await waitFor(() => expect(notice()).toEqual([]));
+      expect(composer()).toBeTruthy();
     });
 
     it("leaves a draft nobody changed alone when messages are signed by default", async () => {

@@ -88,8 +88,14 @@ export type CloseOutcome =
   | { ok: false; problem: SendProblem | null; failed?: string[] }
   | { ok: false; setError: SetError };
 
-/** A text (with the problem it is about), or a problem of a protected send, which has its own dialog. */
-export type Notice = { text: string; kind?: SendProblem } | { crypto: CryptoProblem };
+/** Why the message is not complete (`DraftController.unfinished`). */
+export type Unfinished = "uploading" | "attachmentFailed" | "tooLarge";
+
+/**
+ * A text; a problem, told by its kind (`closing`: it held back closing, not
+ * sending); or a problem of a protected send, which has its own dialog.
+ */
+export type Notice = { text: string } | { problem: SendProblem; closing?: boolean } | { crypto: CryptoProblem };
 
 export type SendOutcome =
   | { ok: true; emailId: Id; /** Recipients it did not go out to. */ failed?: string[] }
@@ -341,6 +347,11 @@ export function newContentId(): string {
  *    at once when the part is removed or the composer is gone.
  *    How far uploads got is shown at most every `PROGRESS_MS`, and changes
  *    nothing else.
+ * 12. A notice about the parts says what holds the message back now, not what
+ *    did when Send was pressed: when one reason ends and another is left, it
+ *    tells the other one. Once nothing holds it back the notice is over, and
+ *    a later upload does not bring it back. One that came from closing goes by
+ *    what holds back closing, which can differ from what holds back sending.
  */
 export class DraftController {
   readonly #env: DraftEnvironment;
@@ -433,6 +444,7 @@ export class DraftController {
     // the body that shows images. Here, so that no path can leave it out.
     // Sign and Encrypt change how large the message is (rule 10).
     if (patch.attachments !== undefined || patch.html !== undefined || patch.sign !== undefined || patch.encrypt !== undefined || patch.cryptoType !== undefined) this.#reconcile();
+    this.#followNotice();
     this.#notify();
   }
 
@@ -449,6 +461,15 @@ export class DraftController {
 
   setNotice(notice: Notice | null): void {
     this.#set({ notice });
+  }
+
+  /** Rule 12 in one place, run by `#set` after every change: no path can leave a notice about the parts behind. */
+  #followNotice() {
+    const { notice } = this.#state;
+    if (!notice || !("problem" in notice)) return;
+    if (notice.problem !== "uploading" && notice.problem !== "attachmentFailed" && notice.problem !== "tooLarge") return;
+    const now = this.unfinished(notice.closing);
+    if (now !== notice.problem) this.#state = { ...this.#state, notice: now && { ...notice, problem: now } };
   }
 
   /** Whether the draft holds anything worth keeping. */
@@ -489,9 +510,18 @@ export class DraftController {
       return;
     }
     if (!byDefault) this.#securityChosen = true;
-    const wasEncrypted = this.#state.encrypt;
-    if (byDefault && this.#version === 0) this.#set(patch);
-    else this.update(patch);
+    // Encrypt goes off: the bytes kept here are uploaded. One change with it, as in between nothing would seem to hold
+    // the message back (rule 12). Not a part that waits for room, nor one that failed: only #reconcile lets a part in (rule 10).
+    const kept = new Map<string, Blob>();
+    if (this.#state.encrypt && patch.encrypt === false) {
+      for (const { key, local, blobId, status } of this.#state.attachments) {
+        if (local && !blobId && status !== "error" && !this.#uploads.has(key) && !this.#queue.some((entry) => entry.key === key)) kept.set(key, local);
+      }
+    }
+    const change = kept.size === 0 ? patch : { ...patch, attachments: this.#state.attachments.map((part) => (kept.has(part.key) ? { ...part, status: "uploading" as const } : part)) };
+    if (byDefault && this.#version === 0) this.#set(change);
+    else this.update(change);
+    for (const [key, local] of kept) this.#upload(key, local);
     if (this.#keepsLocal()) {
       // Nothing has to be uploaded any more. Those waiting their turn keep their bytes here at once: waiting for a
       // slot, they would hold the message back behind uploads that no longer matter (rule 11).
@@ -505,15 +535,6 @@ export class DraftController {
         if (attachment.status !== "error" || attachment.error === "tooLarge") continue;
         const bytes = attachment.local ?? this.#retryBytes.get(attachment.key);
         if (bytes) this.#wait(attachment.key, bytes);
-      }
-    }
-    if (wasEncrypted && patch.encrypt === false) {
-      for (const attachment of this.#state.attachments) {
-        // Not one that waits for room, nor one that failed: only #reconcile lets a part in (rule 10).
-        if (attachment.local && !attachment.blobId && attachment.status !== "error" && !this.#uploads.has(attachment.key) && !this.#queue.some((entry) => entry.key === attachment.key)) {
-          this.#patchAttachment(attachment.key, { status: "uploading" });
-          this.#upload(attachment.key, attachment.local);
-        }
       }
     }
   }
@@ -832,7 +853,7 @@ export class DraftController {
    * missing from it (rule 1). `draft`: for closing, when what counts is whether
    * the draft can be stored; signed only, it is stored as it is (rule 10).
    */
-  unfinished(draft = false): "uploading" | "attachmentFailed" | "tooLarge" | null {
+  unfinished(draft = false): Unfinished | null {
     const shown = shownCids(this.#state.html);
     const parts = this.#parts(shown);
     if (parts.some((attachment) => attachment.status === "uploading")) return "uploading";
