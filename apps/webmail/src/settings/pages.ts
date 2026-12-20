@@ -9,6 +9,7 @@ import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
+import ReportGmailerrorredOutlinedIcon from "@mui/icons-material/ReportGmailerrorredOutlined";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
 import { CONTACTS_CAPABILITY, CRYPTO_CAPABILITY, hasAccountCapability, SIEVE_CAPABILITY, VACATION_CAPABILITY, type Me, type Session } from "@rustpost/jmap-client";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
@@ -99,6 +100,14 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     order: 30,
     component: lazy(() => import("./rules/RulesPage.tsx")),
     available: (session) => hasAccountCapability(session, SIEVE_CAPABILITY),
+  },
+  {
+    id: "junk",
+    label: msg`Junk email`,
+    icon: ReportGmailerrorredOutlinedIcon,
+    group: "mail",
+    order: 35,
+    component: lazy(() => import("./junk/JunkPage.tsx")),
   },
   {
     id: "out-of-office",

@@ -14,8 +14,35 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid " The sender was asked to try again later."
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "\"{extension}\" isn't a valid type. Use 1 to 32 letters, digits, - or _."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "\"Told later\" and \"Given up\" count since the installation began."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "(empty sender)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "(no name)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "(no subject)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "(not a sender)"
 msgstr ""
 
 #. placeholder {0}: domain.aliases
@@ -102,6 +129,21 @@ msgstr ""
 msgid "{0} now delivers to {1}."
 msgstr ""
 
+#. placeholder {0}: visible.length
+#. placeholder {1}: rules.length
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "{0} of {1} rules"
+msgstr ""
+
+#. placeholder {0}: n(progress.processed)
+#. placeholder {1}: n(progress.trained)
+#. placeholder {2}: n(progress.corrected)
+#. placeholder {3}: n(progress.unchanged)
+#. placeholder {4}: n(progress.skipped)
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "{0} read: {1} learned, {2} corrected, {3} already known, {4} skipped."
+msgstr ""
+
 #. placeholder {0}: list.name
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "{0} removed."
@@ -110,6 +152,18 @@ msgstr ""
 #. placeholder {0}: saved.name
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "{0} saved."
+msgstr ""
+
+#. placeholder {0}: n(stats.tokens)
+#. placeholder {1}: n(stats.pendingFeedback)
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "{0} tokens stored. {1} moves into or out of Junk wait to be learned."
+msgstr ""
+
+#. placeholder {0}: n(campaign.burstSenders)
+#. placeholder {1}: campaign.burstDay
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "{0} unauthenticated senders on {1}"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -137,12 +191,20 @@ msgstr ""
 msgid "{aliases, plural, one {# alias} other {# aliases}}"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "{count, plural, one {# unsaved change in the content filter} other {# unsaved changes in the content filter}}"
+msgstr ""
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "{days, plural, one {The server's certificate expires in # day, on {date}.} other {The server's certificate expires in # days, on {date}.}}"
 msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "{deleted} deleted."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "{domain} follows the server's spam settings again."
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
@@ -176,11 +238,6 @@ msgstr ""
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "{hostname} resolves to {addresses}. Make sure that is this server's public address."
 msgstr ""
-
-#. placeholder {0}: preflight.answer.hostnameAddresses.join(", ")
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "{hostname} resolves to <0>{0}</0>. Names marked \"Points here\" resolve to the same addresses."
-#~ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "{hostname} resolves to <0>{hostnameAddresses}</0>. Names marked \"Points here\" resolve to the same addresses."
@@ -254,8 +311,28 @@ msgstr ""
 msgid "<0>RustPost</0> is free software under the GNU AGPL."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "0: only when you ask."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "0.3 means 3 reports per 10 messages."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "95%"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "99%"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "A blocklist answers with an address in 127.0.0.0/8 that says why a sender is listed. With no rows, every answer counts as a listing. With rows, only answers inside one of them count, so you can leave out the parts of a list you don't want to act on."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "A brand's name in a sender or a link counts against a message unless it comes from one of the brand's domains."
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
@@ -295,15 +372,19 @@ msgid "A key is 10 to 63 letters and digits, without dots or spaces."
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
-#~ msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, and keep both until the certificate with the new key is served."
-#~ msgstr ""
-
-#: apps/admin/src/domains/dnsStatus.tsx
 msgid "A key the server will use but doesn't serve yet: staged or switched to on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one, then wait at least the TTL the old TLSA records had before switching or restarting; restarting first makes DANE senders hold back mail until DNS catches up. Keep both records until the certificate with the new key is served."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "A list can have at most {maxTypes} types."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "A logistic regression trained in the background from the messages administrators trained and, if you allow it, users' moves. Each training is a version you can compare, use or roll back."
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
@@ -326,6 +407,14 @@ msgstr ""
 msgid "A new key staged earlier"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "A password is saved. It is never shown; type a new one to replace it."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "A phishing and scam detector that runs on this server. Off until you turn it on."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "A phone number can only have digits, spaces and + ( ) - . /, at most 40 characters."
 msgstr ""
@@ -346,8 +435,24 @@ msgstr ""
 msgid "A TLSA record, signed with DNSSEC, says which key this server's certificate has. Mail servers that use DANE then always encrypt mail to it and check the certificate, so nobody on the way can read the mail by removing the encryption or posing as this server."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "A trained statistical model of spam and good mail."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "A working blocklist lists this entry."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Above 0.5, at most 1."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Absolute, the same on every server."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Accept a certificate that doesn't verify"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -364,12 +469,22 @@ msgstr ""
 msgid "Access key ID"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Account"
+msgstr ""
+
 #: apps/admin/src/shell/AccountMenu.tsx
 msgid "Account: {name}"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Accuracy"
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Actions"
@@ -388,6 +503,7 @@ msgstr ""
 msgid "Activate anyway"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/users/UserBits.tsx
 msgid "Active"
 msgstr ""
@@ -401,12 +517,22 @@ msgstr ""
 msgid "Active script"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Add"
 msgstr ""
 
+#. placeholder {0}: entry.value
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Add {0}"
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Add {added}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Add a brand"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -420,6 +546,10 @@ msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Add a domain first."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Add a link blocklist"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -437,6 +567,10 @@ msgstr ""
 msgid "Add alias"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Add all"
+msgstr ""
+
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Add an alias"
@@ -450,6 +584,10 @@ msgstr ""
 #: apps/admin/src/domains/AddDomainDialog.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Add domain"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Add no content score"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
@@ -485,6 +623,7 @@ msgstr ""
 msgid "Add user"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "Added"
 msgstr ""
@@ -494,6 +633,11 @@ msgstr ""
 msgid "Added {0}"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Adding"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -535,8 +679,16 @@ msgstr ""
 msgid "Administrator"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Administrator training (all)"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Advanced"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "After that many failures Rspamd is left alone for the pause; then one message tries it again."
 msgstr ""
 
 #: apps/admin/src/aliases/AliasesPage.tsx
@@ -551,12 +703,25 @@ msgstr ""
 msgid "Aliases"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "All analyzers"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "All categories"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/components/ListToolbar.tsx
 msgid "All domains"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "All levels"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "All my domains"
 msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
@@ -579,8 +744,17 @@ msgstr ""
 msgid "Allow sender"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Allowed"
+msgstr ""
+
 #: apps/admin/src/antispam/AntispamPage.tsx
 msgid "Allowed and blocked senders"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Allowed and blocked senders in the file"
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -591,8 +765,24 @@ msgstr ""
 msgid "Already used by a user or an alias."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Also ask {zone} about IP addresses in links"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Also check IPv6 clients"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Also IP addresses"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Always suspicious"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Always trusted"
 msgstr ""
 
 #: apps/admin/src/setup/messages.ts
@@ -611,8 +801,41 @@ msgstr ""
 msgid "An allowed address or domain only counts when the message proves it really comes from that domain: SPF passes for the sender the delivering server names, or a DKIM signature of the domain in the From line verifies. Anyone can write any sender address on a message, so without that proof the entry is ignored and the message is filtered like any other. Otherwise forging an allowed sender would be a way around the filter."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "An Rspamd next to the server. Switched on and off by the mode."
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "An S3 bucket: AWS or a compatible service such as Garage, Cloudflare R2 or Backblaze B2 (needed for several servers)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Analysis"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Analyze"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Analyze and record everything in the message trace, but let nothing the content filter finds change where mail goes. Use it to try new settings safely."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Analyzer"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Analyzer times"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Analyzers"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -647,20 +870,16 @@ msgstr ""
 msgid "Another kind of key"
 msgstr ""
 
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "Another kind of key means a new key: a published TLSA record stops matching. Use the key rotation steps below instead if you publish one."
-#~ msgstr ""
-
-#: apps/admin/src/api/problems.ts
-#~ msgid "Another new key was staged meanwhile, so nothing was done. The page now shows that key."
-#~ msgstr ""
-
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Answer: {answers}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Answers kept in memory"
 msgstr ""
 
 #: apps/admin/src/antispam/AntispamPage.tsx
@@ -684,6 +903,18 @@ msgstr ""
 msgid "Any outcome"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Any recipient"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Anybody can have an address there, so they never earn a good reputation and a reply address there is suspicious."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Anybody can write these fields; keep this on so mail clients only see this server's."
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Applies only while blocking is on. Their contents can't be checked, so they are a common way to hide malware. Some legitimate senders use them too, for example for invoices or payslips."
 msgstr ""
@@ -692,13 +923,37 @@ msgstr ""
 msgid "Arrived through"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "as good mail"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "As if it came from"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "as spam"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "As the server"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "As the server (allowed)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Ask the sender to try again later"
+msgstr ""
+
 #: apps/admin/src/certificates/text.ts
 msgid "Asking the authority to issue the certificate"
 msgstr ""
 
-#: apps/admin/src/setup/SetupWizard.tsx
-#~ msgid "At least {0} characters."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Asks DNS lists about the domains of links. The only check that waits on the network."
+msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "At least {minimum} characters."
@@ -710,6 +965,20 @@ msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
 msgid "At least one recipient waits for another delivery attempt."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "At most 10 MB."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "At most 200."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Attachments"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -727,10 +996,6 @@ msgstr ""
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Automatic certificate settings"
 msgstr ""
-
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "Automatic certificate status"
-#~ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Automatic certificates (ACME, such as Let's Encrypt) are not available yet. Use a certificate you already have, or a self-signed one for now."
@@ -752,8 +1017,37 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Bad"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Bad from a spam report share of"
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Base64url, as the authority gave it."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Bayes"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Bayesian classifier"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Being released"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Below 0.5."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Between the score for Junk and the one for refusing."
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -774,6 +1068,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Block sender"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Blocked"
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
@@ -812,8 +1110,24 @@ msgstr ""
 msgid "Both directions"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Both: Rspamd's findings add to the built-in score"
+msgstr ""
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Bounced"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Bounds that keep a huge or malicious message from slowing delivery. A message over a limit is analyzed in part."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Brand"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Brands"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -822,6 +1136,40 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Bucket"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Built-in"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Built-in engine only"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "By category"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Bytes analyzed per message"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Bytes of HTML"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Bytes of text"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Campaign"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Campaigns"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -838,6 +1186,7 @@ msgstr ""
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/domains/AddDomainDialog.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
@@ -846,13 +1195,47 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Cancel {name}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Cancelled"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Cancelling…"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Categories"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Categories are off: delivered mail gets no category keywords."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Categories set on delivered mail"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Category"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Category caps"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Category classifier"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate"
 msgstr ""
-
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "certificate authority"
-#~ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Certificate authority"
@@ -874,10 +1257,6 @@ msgstr ""
 #: apps/admin/src/certificates/UploadSection.tsx
 msgid "Certificate stored. The section above says when the server presents it."
 msgstr ""
-
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "Certificate uploaded. The server presents it from now on."
-#~ msgstr ""
 
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
@@ -926,8 +1305,32 @@ msgstr ""
 msgid "Choose a certificate authority."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Choose a file"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Choose a file to import"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Choose a scope."
+msgstr ""
+
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 msgid "Choose the user who receives the mail."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Classification"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Classifiers"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Classify"
 msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -938,6 +1341,7 @@ msgstr ""
 msgid "Clear search"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Close"
 msgstr ""
@@ -958,8 +1362,20 @@ msgstr ""
 msgid "Compact"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Compare with Rspamd"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Comparison signals for {name}"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Configuration file"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Configuration imported."
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -970,13 +1386,35 @@ msgstr ""
 msgid "Connected, and the tables are up to date. This database already has {domains} and {users}; setup adds to them."
 msgstr ""
 
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "contact address"
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Connection"
+msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Contact address (optional)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Content"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+#: apps/admin/src/tracking/TraceDetail.tsx
+msgid "Content filter"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "Content filter settings saved. They apply on this server now and on the others within a minute."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Content may refuse mail."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Content never refuses mail."
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
@@ -985,6 +1423,10 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Continue"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Controller address"
 msgstr ""
 
 #: packages/ui/src/components/CopyButton.tsx
@@ -1118,6 +1560,14 @@ msgstr ""
 msgid "Couldn't use the database. Check the address, the user name and the password."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Count other organizations' reports"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Counted"
+msgstr ""
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Create a DKIM key"
 msgstr ""
@@ -1159,6 +1609,10 @@ msgstr ""
 msgid "Custom range"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Customized"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "DANE"
 msgstr ""
@@ -1191,6 +1645,15 @@ msgstr ""
 msgid "Debug and more severe"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "decided"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Decision for {name}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Default"
 msgstr ""
@@ -1199,6 +1662,7 @@ msgstr ""
 msgid "Deferred"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Delete"
 msgstr ""
@@ -1218,6 +1682,10 @@ msgstr ""
 msgid "Delete {name}?"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Delete {subject}"
+msgstr ""
+
 #: apps/admin/src/domains/DeleteDomainDialog.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Delete domain"
@@ -1229,6 +1697,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Delete key {deletingSelector}?"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Delete this message?"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -1252,6 +1724,7 @@ msgid "Deliver to Junk"
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "Deliver to Junk at a score of"
 msgstr ""
 
@@ -1324,6 +1797,10 @@ msgstr ""
 msgid "Department"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Details"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Details of the message of {time}"
 msgstr ""
@@ -1354,10 +1831,6 @@ msgid "Directory address"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Directory details saved."
-#~ msgstr ""
-
-#: apps/admin/src/users/UserDetailPage.tsx
 msgid "Disable"
 msgstr ""
 
@@ -1374,6 +1847,15 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Disagreements"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Disagreements in shadow mode"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Discard changes"
@@ -1415,9 +1897,9 @@ msgstr ""
 msgid "Display name"
 msgstr ""
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Display name saved."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "DKIM"
+msgstr ""
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "DKIM keys"
@@ -1429,6 +1911,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "DKIM signature"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "DMARC"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -1443,6 +1929,10 @@ msgstr ""
 msgid "DNS has no such record. Add it at your DNS provider with the name and value shown here."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "DNS questions per message"
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "DNS records"
@@ -1454,6 +1944,7 @@ msgid "DNS records for {0}"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "DNS zone"
 msgstr ""
 
@@ -1473,6 +1964,9 @@ msgstr ""
 msgid "DNSSEC signs the domain's DNS records, so nobody can forge them to send its mail somewhere else. Mail servers that use DANE rely on it to know that mail must reach this server encrypted."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/components/ListToolbar.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
@@ -1493,6 +1987,7 @@ msgstr ""
 msgid "Domain name"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/domains/DomainDetailPage.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
@@ -1504,8 +1999,32 @@ msgstr ""
 msgid "Domains can make this stricter or looser on their own page."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Domains whose links always count against a message."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Domains whose links never count against a message."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Domains: the sender's domain and the name the server introduces itself with are looked up"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Done"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Download {subject}"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Download as .eml"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Download the configuration"
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -1518,6 +2037,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "EAB key ID"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Each analyzer reports rules; a rule's weight times the analyzer's multiplier is what it adds to the score. An analyzer that only observes is recorded in the trace but counts nothing."
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
@@ -1557,6 +2080,30 @@ msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Empty sender (bounce)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Empty: 127.0.0.1."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Empty: a bounce."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Empty: localhost."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Empty: no quarantine; such messages go to Junk."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Empty: the server's."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Empty: the server's. It must be above the score for Junk."
 msgstr ""
 
 #. placeholder {0}: list.name
@@ -1604,6 +2151,14 @@ msgstr ""
 msgid "Endpoint"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Engine"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Engine: {mode}. Analyzed in {elapsed} ms."
+msgstr ""
+
 #: apps/admin/src/users/CreateUserDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Enter a display name."
@@ -1630,9 +2185,17 @@ msgstr ""
 msgid "Enter a number above 0, up to 1000."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter a number from -100 to 100."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter a number from 0 to 100."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter a number from 0 to 1000."
 msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -1640,8 +2203,14 @@ msgstr ""
 msgid "Enter a number, or leave it empty for unlimited."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/fields.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Enter a number, such as 5 or 2.5."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Enter a number."
 msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -1674,6 +2243,14 @@ msgstr ""
 msgid "Enter a whole number of KB from 1 to 1024."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/fields.tsx
+msgid "Enter a whole number, such as 20."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter an absolute path without \"..\", such as /var/lib/rustpost/models."
+msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter an address between 127.0.0.1 and 127.255.254.255."
 msgstr ""
@@ -1690,6 +2267,10 @@ msgstr ""
 msgid "Enter an address that starts with https://."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter an http or https address without a user name, password or query, such as http://127.0.0.1:11333."
+msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
 msgstr ""
@@ -1698,8 +2279,16 @@ msgstr ""
 msgid "Enter an IP address, a domain or an e-mail address."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter an IP address, such as 192.0.2.7."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Enter both the key ID and the HMAC key, or neither."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter domain names such as example.org."
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -1723,6 +2312,10 @@ msgstr ""
 msgid "Enter your username and password."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Envelope sender (MAIL FROM)"
+msgstr ""
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Errors only"
 msgstr ""
@@ -1731,8 +2324,29 @@ msgstr ""
 msgid "Every message from another server is checked against the sender's SPF, DKIM and DMARC records, the blocklists and your lists of senders, and gets a score. Mail your own users send is never filtered."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Every message of the folder: a Junk folder that a user keeps clean is good spam, an Archive good mail. The user's domain learns it too."
+msgstr ""
+
+#. placeholder {0}: resetTarget?.key
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Every organization forgets what it learned about <0>{0}</0>. Address books and correspondents are not affected."
+msgstr ""
+
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Every receiver understands it. This is the key a domain must have."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Every rule the content filter can report, with the weight it adds to the score. A negative weight counts in favour of the message. Changes are saved with the other content filter settings."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Every rule weight, analyzer multiplier and category cap goes back to its default, on every server. Rules you switched off stay off."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Every server switches to this version within a minute; this one at once. You can switch back at any time."
 msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
@@ -1741,6 +2355,10 @@ msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Everyone with a mailbox on this server."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Everything learned"
 msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -1763,6 +2381,14 @@ msgstr ""
 msgid "Expires very soon"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Export"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Export and import"
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "Extra addresses that deliver to a user's mailbox, such as sales@ or info@."
 msgstr ""
@@ -1771,8 +2397,33 @@ msgstr ""
 msgid "Fail"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Failed"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Failures"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Failures in a row before pausing"
+msgstr ""
+
 #: apps/admin/src/users/fields.tsx
 msgid "Fair. A few more characters would make it much stronger."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Feature bits"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Feedback to the other learners"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "File format"
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -1829,6 +2480,10 @@ msgstr ""
 msgid "Find a message of the domains you manage and see what happened to it. Recipients in other domains are left out unless the sender is yours."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Fingerprint"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Finish setup"
 msgstr ""
@@ -1839,6 +2494,10 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "First mail domain"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Folder"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -1855,12 +2514,42 @@ msgstr ""
 msgid "For example postgres://rustpost:password@localhost/rustpost"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "For learning, such as http://127.0.0.1:11334."
+msgstr ""
+
 #: apps/admin/src/setup/Done.tsx
 msgid "For this server (DANE)"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "For trying the setup out: higher limits, but its certificates are not trusted by anyone."
+msgstr ""
+
+#. placeholder {0}: s(recipient.positive)
+#. placeholder {1}: s(recipient.negative)
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "For: <0>{0}</0>; against: <1>{1}</1>."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Forget"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Forget a campaign after (days)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Forget unused tokens after (days)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Forget what the classifier learned?"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Forget…"
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
@@ -1875,9 +2564,9 @@ msgstr ""
 msgid "Found in DNS"
 msgstr ""
 
-#: apps/admin/src/auth/LoginPage.tsx
-#~ msgid "Free software under the GNU AGPL."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Free mail providers"
+msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Free, trusted everywhere. Certificates last 90 days and are renewed automatically."
@@ -1887,6 +2576,16 @@ msgstr ""
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "From"
+msgstr ""
+
+#. placeholder {0}: entry.sender || t`(empty sender)`
+#. placeholder {1}: entry.rcpt
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "From <0>{0}</0> to <1>{1}</1>"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "From 0 to 10; 1 takes Rspamd's scores as they are."
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
@@ -1901,6 +2600,10 @@ msgstr ""
 msgid "From 0 to 10000. Past it, mail is kept and not forwarded until the next day."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "From 0.5 to 0.999."
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "From 1 to 100."
 msgstr ""
@@ -1909,12 +2612,44 @@ msgstr ""
 msgid "From 1 to 1024 KB. Rules made in the webmail need a few KB."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "From 1 to 16."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "From 1 to 3650."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "From 1 to 5."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "From 10 to 24. Versions trained with other bits can't be used."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "From 100 to 120000."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "From a file"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "From a mailbox"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "From Let's Encrypt, ordered when the server starts"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "From Let's Encrypt's staging service, ordered when the server starts"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "From this score up to the refusal threshold, messages are held instead of going to Junk."
 msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -1949,16 +2684,85 @@ msgstr ""
 msgid "Given name"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Given up"
+msgstr ""
+
 #: apps/admin/src/shell/SimplePages.tsx
 msgid "Go to the overview"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Good"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Good after messages without reports"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Good mail"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Good mail below a probability of"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Good mail caught"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Good mail needed before it counts"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Good mail users took out of Junk"
 msgstr ""
 
 #: apps/admin/src/users/fields.tsx
 msgid "Good password."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Good reports"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Half life of what is known (days)"
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Hasn't signed in yet."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Header fields"
+msgstr ""
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "Held in quarantine for <0>{recipient}</0>."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Held message"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Held message deleted."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Held messages"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Held until"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Heuristics"
 msgstr ""
 
 #: apps/admin/src/users/UserBits.tsx
@@ -1979,6 +2783,31 @@ msgstr ""
 msgid "Hide password"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Hold from a score between the one for Junk and the one for refusing."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Hold from a score of…"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Hold in quarantine at a score of"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "How long each analyzer takes, and how often it failed or ran out of time."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "How many times its usual rate a known sender must send to look odd."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "How repeated messages are recognized."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "How the authority checks the names"
 msgstr ""
@@ -1987,9 +2816,13 @@ msgstr ""
 msgid "How the blocklist is called in this console."
 msgstr ""
 
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "how the names are checked"
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "How the content filter decides"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "How the filter judges senders by what users reported about them before."
+msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "How these lists are used"
@@ -2001,6 +2834,10 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "How this user is named on the mail they send, and what other users of the organization see when they look them up in the global address list."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "However many rules of a category fire, together they add at most this much, and take off at most that much. This keeps one kind of evidence from deciding alone."
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -2024,16 +2861,45 @@ msgstr ""
 msgid "If you activate it anyway, mail is signed with a key that receivers can't look up, and it may be rejected or land in spam until the record is published."
 msgstr ""
 
-#: apps/admin/src/setup/SetupWizard.tsx
-#~ msgid "In {0}."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Import"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Import result"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Import this configuration?"
+msgstr ""
+
+#. placeholder {0}: result.domainPolicies
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Imported: the settings and {0} domain policies."
+msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "In {domain}."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "In bits of the fingerprint, at most 12."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "In shadow mode both engines judge each message; one decides and the other is recorded. These messages would have gone elsewhere with the other engine."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "In shadow mode, deliver by"
+msgstr ""
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Inbound"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Inbox"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -2044,6 +2910,7 @@ msgstr ""
 msgid "Installing the new certificate"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "IP address or network"
 msgstr ""
@@ -2072,20 +2939,25 @@ msgstr ""
 msgid "It doesn't exist in DNS."
 msgstr ""
 
-#: apps/admin/src/api/problems.ts
-#~ msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The \"Switch now\" button comes on once it has."
-#~ msgstr ""
+#. placeholder {0}: pending.entry.rcpt
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "It is delivered to the inbox of <0>{0}</0> as it arrived. Release only messages you checked."
+msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS for its TTL yet. The page asks the server again every minute and turns \"Switch now\" on once it has."
 msgstr ""
 
-#: apps/admin/src/api/problems.ts
-#~ msgid "It is too early to switch to the new key: its TLSA record hasn't been in DNS long enough. The page now shows when the switch is allowed."
-#~ msgstr ""
-
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "It is tried again after {until}."
+msgstr ""
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "It isn't delivered until an administrator releases it from the Quarantine page; otherwise it is deleted when it expires."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "It loads the model in memory on every server. Start with \"Observe only\" and look at the traces before letting it count."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -2100,12 +2972,31 @@ msgstr ""
 msgid "It still has {usersText} and {aliasesText}. A domain can only be deleted when nothing uses it, so no mail is lost by accident. Delete those users and aliases first, then try again."
 msgstr ""
 
+#. placeholder {0}: labels.disposition(shadow.disposition)
+#. placeholder {1}: s(shadow.total)
+#. placeholder {2}: s(shadow.contentScore)
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "It would have chosen {0}, with a total of <0>{1}</0> (content <1>{2}</1>)."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "It would set no category keyword."
+msgstr ""
+
 #: apps/admin/src/certificates/text.ts
 msgid "Its DNS lookup failed."
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
 msgid "Its DNS points to another server."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Its domains"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Its full name, such as Junk or Archive/2026."
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
@@ -2124,8 +3015,20 @@ msgstr ""
 msgid "Job title"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Jobs"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
 #: apps/admin/src/tracking/status.tsx
 msgid "Junk"
+msgstr ""
+
+#. placeholder {0}: s(policy.junkThreshold)
+#. placeholder {1}: s(policy.quarantineThreshold)
+#. placeholder {2}: s(policy.rejectThreshold)
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Junk at <0>{0}</0>, quarantine at <1>{1}</1>, refusal at <2>{2}</2>."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -2136,8 +3039,20 @@ msgstr ""
 msgid "KB"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Keep answers for (seconds)"
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Keep editing"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Keep held messages for (days)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Keep the saved password"
 msgstr ""
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
@@ -2152,6 +3067,20 @@ msgstr ""
 msgid "Key rotation"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Keyword"
+msgstr ""
+
+#. placeholder {0}: result.keywords.join(", ")
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Keywords it would set: <0>{0}</0>"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Keywords per message"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Kind"
 msgstr ""
@@ -2161,17 +3090,21 @@ msgid "Kind of entry"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "kind of key"
-#~ msgstr ""
-
-#: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "Kind of key"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "L2 regularization"
 msgstr ""
 
 #. placeholder {0}: languageName(locale)
 #: apps/admin/src/shell/LanguageMenu.tsx
 msgid "Language: {0}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Largest difference between copies"
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
@@ -2202,6 +3135,14 @@ msgstr ""
 msgid "Last hour"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Last learned"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Last seen"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Last seen {checked}, while filtering mail."
 msgstr ""
@@ -2219,6 +3160,75 @@ msgstr ""
 msgid "Last tested {checked}."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learn for the whole server"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learn from a file"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learn from a user's folder"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learn from the file"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learn from the folder"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learn from users' moves into and out of Junk"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learn per domain"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learn per user"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learned messages by scope"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learner"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learning"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Learning and comparison"
+msgstr ""
+
+#. placeholder {0}: file.name
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learning from {0} started."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Learning from {mailbox} of {account} started."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learning rate"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Learns from what users move into and out of Junk."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Learns words and features of spam and good mail from what users move into and out of Junk, per user, per domain and for the whole server. Below the minimum it adds nothing."
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Leave empty for AWS. For other services, their address, such as https://s3.example.net."
 msgstr ""
@@ -2231,12 +3241,29 @@ msgstr ""
 msgid "Left out for a reason this version of the console doesn't know."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Lessons per user and day"
+msgstr ""
+
+#. placeholder {0}: ANALYZER_LABELS[classifier] ? i18n._(ANALYZER_LABELS[classifier]!) : classifier
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Lessons: {0}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Let the content score refuse mail"
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Let the server get a free certificate from Let's Encrypt or another ACME authority and renew it by itself. No certbot, no restart."
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Let users manage their filters from Sieve apps"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Let users' moves teach the whole server too"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -2259,6 +3286,7 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Limits"
 msgstr ""
@@ -2279,8 +3307,42 @@ msgstr ""
 msgid "Lines will appear here as the server logs them."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Link blocklists"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Link reputation"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Link shorteners"
+msgstr ""
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Link to this message copied."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Links"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Links (without their path)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Links and sender names that imitate these domains and brands count against a message: paypa1.example for paypal.com, or \"PayPal\" as the name of a stranger."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Links that hide where they go, imitate a protected domain or use shorteners."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "List"
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -2295,7 +3357,12 @@ msgstr ""
 msgid "Load more"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Loaded"
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/shell/Loading.tsx
@@ -2320,11 +3387,33 @@ msgstr ""
 msgid "Loading more messages"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Loading the message"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Local AI model"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Local models"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Log loss"
+msgstr ""
+
 #: apps/admin/src/logs/LogsPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
 msgid "Logs"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Look a sender up"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Look up"
 msgstr ""
@@ -2333,8 +3422,17 @@ msgstr ""
 msgid "Look up an address"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Lookalikes of your own domains are a common trick against your users."
+msgstr ""
+
 #: apps/admin/src/setup/messages.ts
 msgid "Looking the host name up in DNS failed. Try again in a moment."
+msgstr ""
+
+#. placeholder {0}: attachment.sniffed
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "looks like {0}"
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -2343,6 +3441,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Lookup results"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Lost to the cap"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -2440,6 +3542,10 @@ msgstr ""
 msgid "Manages the users and aliases of these domains and sees their DNS records."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Many messages (MBOX)"
+msgstr ""
+
 #: apps/admin/src/users/fields.tsx
 msgid "MB"
 msgstr ""
@@ -2448,12 +3554,37 @@ msgstr ""
 msgid "Meaning"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Median"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Message"
+msgstr ""
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Message details"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Message storage"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Message to classify"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Message to test"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Message trace"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Message unreadable"
 msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
@@ -2465,12 +3596,50 @@ msgstr ""
 msgid "Message-ID copied."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Messages"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Messages analyzed at once"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Messages before a sender is judged"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Messages by destination"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Messages exported from a mail client, all spam or all good mail."
+msgstr ""
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Messages stored"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Messages that arrive many times with nearly the same text, by fingerprint. Repetition alone is not spam: only users' reports give a campaign a score. No text or address is stored."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Messages the content filter held instead of delivering. Release the good ones to their recipient's inbox; the others are deleted when they expire."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Messages the content filter holds appear here until someone releases or deletes them, or they expire."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "MIME depth"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "MIME parts"
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
@@ -2481,16 +3650,69 @@ msgstr ""
 msgid "Mobile"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Model"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Model directory"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Model training corpus"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Model versions"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Models on this server"
+msgstr ""
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Module"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "More are ignored, so nobody can poison it."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "More disagreements could not be loaded:"
 msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "More filters"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Most {label} can add"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Most {label} can take off"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Most it can add"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Most it can take off"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "MTA-STS, testing"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Multiplier"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Multiplier of {label}"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -2517,9 +3739,9 @@ msgstr ""
 msgid "Name and directory details saved."
 msgstr ""
 
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "names"
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Name it introduced itself with (HELO)"
+msgstr ""
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Names"
@@ -2553,6 +3775,10 @@ msgstr ""
 msgid "Needs nothing more than the HTTPS port. It doesn't work behind a proxy that decrypts HTTPS in front of this server."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Needs the controller address, and the password if Rspamd has one."
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Neither DANE nor an MTA-STS policy covers the recipient's domain, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
 msgstr ""
@@ -2565,10 +3791,12 @@ msgstr ""
 msgid "Neither their script nor their out-of-office reply runs, and mail goes to the inbox. Everything stays stored. Use this to stop a forwarding loop or a runaway reply."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/tracking/status.tsx
 msgid "Neutral"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Never"
 msgstr ""
@@ -2579,6 +3807,14 @@ msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "New key made. Publish its TLSA record next."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "new list"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "New mail gets keywords such as rp-finance within seconds; mail already stored is not classified. The webmail shows them as labels."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -2612,6 +3848,11 @@ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Next renewal"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "No"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -2651,12 +3892,20 @@ msgstr ""
 msgid "No certificate is served. Mail apps and other servers can't connect securely until one is set up below."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "No disagreement recorded."
+msgstr ""
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "No domains match your search"
 msgstr ""
 
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "No domains yet"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "No file chosen. One message (.eml) or a mailbox file (.mbox), at most 100 MB."
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -2673,6 +3922,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "No mail server of the recipient's domain could be reached."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "No message analyzed yet."
 msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
@@ -2695,9 +3948,17 @@ msgstr ""
 msgid "No published TLSA record accepts this certificate. DANE senders may defer mail until the records are updated."
 msgstr ""
 
-#: apps/admin/src/api/problems.ts
-#~ msgid "No published TLSA record names this certificate's key. Confirm to use it anyway."
-#~ msgstr ""
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "No quarantine: to Junk instead"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "No repeated message has been seen yet."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "No rule of the content filter fired."
+msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -2712,6 +3973,10 @@ msgstr ""
 msgid "No TLSA record is published for this server, so there is nothing to wait for. You can switch now."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "No training has run yet."
+msgstr ""
+
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "No users found"
 msgstr ""
@@ -2724,6 +3989,10 @@ msgstr ""
 msgid "No users yet"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "No version has been trained yet."
+msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
 msgstr ""
@@ -2732,6 +4001,7 @@ msgstr ""
 msgid "none"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
 #: apps/admin/src/certificates/text.ts
 #: apps/admin/src/tracking/status.tsx
 msgid "None"
@@ -2757,16 +4027,36 @@ msgstr ""
 msgid "Not a blocklist"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Not allowed"
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Not available: set acme_listen in the [http] section of the configuration file and publish port 80 first."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Not counted: a stronger signal of the same kind counts instead."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Not counted: observation only."
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
 msgid "Not in DNS"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Not in use"
+msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Not listed"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Not loaded"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -2809,6 +4099,18 @@ msgstr ""
 msgid "Nothing changes until you switch: the new key waits, unused."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Nothing ever visits a link. DNS lists are asked about the link's domain or address only, never its path."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Nothing is held"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "Nothing of yours was saved, and nothing of theirs was overwritten. Reload to see their settings with your changes on top, check them, and save again."
+msgstr ""
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Nothing to judge yet: DNSSEC is checked on the address record of the server's name, and there is none. Add that record first."
 msgstr ""
@@ -2821,19 +4123,63 @@ msgstr ""
 msgid "Now"
 msgstr ""
 
+#. placeholder {0}: stats.node
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Numbers of <0>{0}</0> since it started, without the console's tests. They refresh on their own while this page is open. Prometheus can read the same numbers from GET /metrics with the metrics_token of the server's [antispam] configuration."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Numbers of this server since it started."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Observation only: nothing it found changed delivery."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Observe only"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Observe only: record what it finds, count nothing"
+msgstr ""
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Off"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Off is safer: such mail goes to Junk or quarantine instead."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Off: a message whose score reaches the refusal threshold because of its content goes to Junk or quarantine instead. The sender checks of the General tab can still refuse."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Off: each organization's reports only change its own mail."
 msgstr ""
 
 #: apps/admin/src/sieve/text.tsx
 msgid "Off: filters can't forward mail"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Off: only administrators' training teaches the whole server, so one organization's choices never change another's mail."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Off: the model learns only from administrators' training and imported files."
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "OK"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "On"
 msgstr ""
@@ -2850,6 +4196,10 @@ msgstr ""
 msgid "On from {from} until {until}"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "On this server"
+msgstr ""
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "On until {until}"
 msgstr ""
@@ -2858,8 +4208,20 @@ msgstr ""
 msgid "On, with no end date"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "One domain"
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "One e-mail address, such as name@example.org."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "One JSON file with the content filter's settings, the domains' policies and the allowed and blocked senders. The Rspamd password is left out."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "One message (EML)"
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -2878,6 +4240,14 @@ msgstr ""
 msgid "One of the types isn't valid. Use 1 to 32 letters, digits, - or _."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/fields.tsx
+msgid "One per line."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "One user"
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Only a server administrator can change admin roles."
 msgstr ""
@@ -2894,12 +4264,40 @@ msgstr ""
 msgid "Only addresses on this server"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Only customized"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Only customized rules"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Only for an https Rspamd with a self-signed certificate on a network you trust."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Only for very old mail servers that don't support ECDSA."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Only its start was analyzed."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Only observe {label}"
+msgstr ""
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Only server administrators can see the server log"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Only the start of the message was analyzed: it is larger than the limit."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Open an .eml file"
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx
@@ -2951,12 +4349,32 @@ msgstr ""
 msgid "Optional. Spamhaus gives you this key when you register for its Data Query Service. With it, queries go to your own zone under {dqsZone} and work through any DNS resolver, also a public one. Leave it empty to use the public zone."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Or paste the whole message below, header fields included."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Order by"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Organization"
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "Other certificates kept arriving while the server tried to install this one, so nothing was changed. Try again."
 msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Other mail servers can deliver to this domain and trust the mail it sends."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Other protected domains"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Other recipients accepted the message, so it could not be refused for this one alone."
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
@@ -3000,6 +4418,7 @@ msgstr ""
 msgid "Pass"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -3008,6 +4427,10 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Password again"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Paste a message or choose a file."
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
@@ -3026,12 +4449,20 @@ msgstr ""
 msgid "Pause filters"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Pause for (seconds)"
+msgstr ""
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Pause the filters of {address}?"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Paused"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Paused after failures"
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
@@ -3052,6 +4483,33 @@ msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Permanent error"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Phishing"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Phishing and links"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Phishing and scam detector"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Phishing from a probability of"
+msgstr ""
+
+#. placeholder {0}: percent(result.phishing.fraud, intl)
+#. placeholder {1}: percent(result.phishing.spam, intl)
+#. placeholder {2}: percent(result.phishing.legitimate, intl)
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Phishing or scam: {0}. Advertising: {1}. Legitimate: {2}."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Phishing protection"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -3091,9 +4549,30 @@ msgstr ""
 msgid "Private key (PEM)"
 msgstr ""
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Profile"
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Probability"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Progress of {name}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Prometheus metrics"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Prometheus metrics (opens in a new tab)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Protect every domain this server hosts"
+msgstr ""
+
+#. placeholder {0}: message.authenticatedDomain
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Proven to come from <0>{0}</0>."
+msgstr ""
 
 #: apps/admin/src/certificates/text.ts
 msgid "Proving to the authority that the names point here"
@@ -3117,6 +4596,22 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Purpose"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Quarantine"
+msgstr ""
+
+#: apps/admin/src/tracking/status.tsx
+msgid "Quarantined"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Quarantined messages are held on the server instead of being delivered, until an administrator releases or deletes them, or they expire."
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -3145,6 +4640,18 @@ msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Quota saved."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Ran"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Ran out of time"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Raw message"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -3191,12 +4698,24 @@ msgstr ""
 msgid "Receiving server: <0>{remoteHost}</0>."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Recent errors on this server"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Recipient"
 msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Recipients"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Recipients on this server"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Recognizes messages sent to many people, by their reports."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -3207,12 +4726,16 @@ msgstr ""
 msgid "Recommended value"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Refresh"
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 msgid "Refuse at a score of"
 msgstr ""
 
@@ -3220,10 +4743,15 @@ msgstr ""
 msgid "Refuse it: nothing is delivered and the sending server is told"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Refuse mail because of its content"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Refuse the mail"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Refused"
 msgstr ""
@@ -3238,6 +4766,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Refused mail for <0>{recipient}</0>."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Refused mail is not delivered anywhere: a good message the filter gets wrong is lost for the recipient."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -3264,12 +4796,41 @@ msgstr ""
 msgid "Region"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Registrable domains, one per line, such as example.com."
+msgstr ""
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Rejected"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Relay"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Release"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Release {subject}"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Release this message?"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Release to the inbox"
+msgstr ""
+
+#. placeholder {0}: pending.entry.rcpt
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Released to the inbox of {0}."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "Reload and keep my changes"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
@@ -3309,6 +4870,10 @@ msgstr ""
 msgid "Remove {removingValue}?"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Remove {zone}"
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "Remove alias"
 msgstr ""
@@ -3323,6 +4888,19 @@ msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Remove rule {number}"
+msgstr ""
+
+#. placeholder {0}: brand.name
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Remove the brand {0}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Remove the password"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Remove X-Spam and X-Rspamd fields that come with the message"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -3345,12 +4923,46 @@ msgstr ""
 msgid "Renewals keep the certificate's key, so a TLSA record keeps matching. To change the key, stage a new one, publish its TLSA record next to the current one, and switch once DNS has it."
 msgstr ""
 
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "Replace the key that DANE names?"
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Repeated messages"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Replaces the content filter's settings and the policies of the domains this server hosts with those of a file exported here or on another server."
+msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Replies go at most once per sender in each period, never to mailing lists, automated mail or junk, and never to people who wrote to the user only in Bcc."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reports"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reports before a campaign counts"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Reputation"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Reputation and campaigns"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reputation by organization"
+msgstr ""
+
+#. placeholder {0}: result.key
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reputation of {0}"
+msgstr ""
+
+#. placeholder {0}: target.key
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reputation of {0} reset ({removed} counters removed)."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -3359,6 +4971,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Required for mail"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reset"
 msgstr ""
 
 #. placeholder {0}: signal.name
@@ -3374,6 +4990,36 @@ msgstr ""
 msgid "Reset password"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reset reputation"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Reset this sender's reputation?"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Restore"
+msgstr ""
+
+#. placeholder {0}: rule.id
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Restore {0} to its default, weight {standard}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Restore default weights"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Restore default weights?"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Restore defaults"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Result"
 msgstr ""
@@ -3410,6 +5056,15 @@ msgstr ""
 msgid "Review"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Roll back"
+msgstr ""
+
+#. placeholder {0}: activating?.version
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Roll back to version {0}?"
+msgstr ""
+
 #: apps/admin/src/components/Pager.tsx
 msgid "Rows per page"
 msgstr ""
@@ -3431,6 +5086,62 @@ msgstr ""
 msgid "RSA 4096"
 msgstr ""
 
+#: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Rspamd"
+msgstr ""
+
+#. placeholder {0}: result.version
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Rspamd {0} answered in {ms} ms."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Rspamd answered in {ms} ms."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Rspamd decides the content score"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Rspamd did not answer:"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Rspamd gave no answer; its failure policy applied."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Rspamd is optional and runs next to the server; set its address in the Rspamd tab."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Rspamd runs next to this server; message content goes to it, and nowhere else. Use http on the same host or a private network."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Rspamd, for comparison only"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Rspamd's checks the built-in engine already does. * matches anything, such as R_SPF_*."
+msgstr ""
+
+#. placeholder {0}: formatScore(engine.rspamdScore, intl)
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Rspamd's score: {0}."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Rule"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Rule {number}: first address"
 msgstr ""
@@ -3443,12 +5154,25 @@ msgstr ""
 msgid "Rule {number}: meaning"
 msgstr ""
 
+#: apps/admin/src/antispam/AntispamPage.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Rules"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Run {label}"
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Run users' filters when mail arrives"
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Running for"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Runs"
 msgstr ""
 
 #: apps/admin/src/shell/TopBar.tsx
@@ -3467,6 +5191,26 @@ msgstr ""
 msgid "Same as the system"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Samples"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Samples kept of each kind"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Samples of each kind needed"
+msgstr ""
+
+#. placeholder {0}: formatNumber(list.corpus.spam, intl)
+#. placeholder {1}: formatNumber(list.corpus.ham, intl)
+#. placeholder {2}: formatNumber(list.minSamples, intl)
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Samples: {0} spam and {1} good mail; at least {2} of each are needed to train."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save"
 msgstr ""
@@ -3476,17 +5220,18 @@ msgid "Save blocked types"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/engine/EngineSection.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Save changes"
 msgstr ""
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Save directory details"
-#~ msgstr ""
-
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Save mail filter settings"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Save or discard your changes first."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -3515,6 +5260,44 @@ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Saving…"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Scope"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Scopes"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Scopes that learned the most"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Score"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Score above the quarantine threshold"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Score above the refusal threshold, held instead of refused"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Score by category for {name}"
+msgstr ""
+
+#. placeholder {0}: formatScore(auth.score, intl)
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Score of the sender checks: <0>{0}</0>."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Scoring and learning"
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
@@ -3549,6 +5332,10 @@ msgstr ""
 msgid "Search messages"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Search rules"
+msgstr ""
+
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "Searching…"
 msgstr ""
@@ -3561,6 +5348,10 @@ msgstr ""
 msgid "See which of your enabled blocklists has an IP address or a domain, and what its answer means. Useful when a sender says their mail was refused."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Seen"
+msgstr ""
+
 #: apps/admin/src/certificates/text.ts
 msgid "Self-signed"
 msgstr ""
@@ -3569,21 +5360,49 @@ msgstr ""
 msgid "Self-signed, made now"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/antispam/SendersPanel.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Sender"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Sender checks"
+msgstr ""
+
+#. placeholder {0}: s(decision.authScore)
+#. placeholder {1}: s(decision.contentScore)
+#. placeholder {2}: s(decision.total)
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Sender checks <0>{0}</0> + content <1>{1}</1> = total <2>{2}</2>."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Sender policy (SPF)"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Sender reputation"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Senders"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "Senders in the file"
+msgstr ""
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Sending host"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Sending server's IP address"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -3604,6 +5423,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Sent a failure notice to <0>{to}</0>: the mail filter of <1>{recipient}</1> refused the message."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Sent as Rspamd's Password header. Leave empty if Rspamd has none."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -3668,15 +5491,23 @@ msgid "Server settings such as the hostname and limits are configured in the ser
 msgstr ""
 
 #: apps/admin/src/shell/SimplePages.tsx
-#~ msgid "Server settings such as the hostname, TLS certificates, DKIM keys and limits are configured in the server's configuration file for now. They will be editable here in a later version."
-#~ msgstr ""
-
-#: apps/admin/src/shell/SimplePages.tsx
 msgid "Server-wide settings will live here."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Service location"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Services that hide where a link goes."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Set"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Set category keywords on delivered mail"
 msgstr ""
 
 #: apps/admin/src/sieve/DomainFilters.tsx
@@ -3712,6 +5543,14 @@ msgstr ""
 msgid "Setup steps"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Shadow mode: where the engines disagree"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Shadow: one decides, the other is only compared"
+msgstr ""
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Shortcuts"
 msgstr ""
@@ -3724,9 +5563,18 @@ msgstr ""
 msgid "Show in the global address list"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Show more"
+msgstr ""
+
 #: apps/admin/src/auth/LoginPage.tsx
 #: apps/admin/src/users/fields.tsx
 msgid "Show password"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Shown as plain text: links and attachments are not opened. Don't follow links from a message held as spam."
 msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
@@ -3736,10 +5584,6 @@ msgstr ""
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Shown in the global address list, and next to the address on the mail this user sends unless they set their own sender name."
 msgstr ""
-
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "Shown to recipients next to the address."
-#~ msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Shown to recipients, for example \"Ana Souza\"."
@@ -3770,6 +5614,10 @@ msgstr ""
 msgid "Sign out"
 msgstr ""
 
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Sign out and lose your unsaved changes?"
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Sign the zone of the server's name with DNSSEC and publish its DS record at its registrar."
 msgstr ""
@@ -3790,8 +5638,22 @@ msgstr ""
 msgid "Signal"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Signals"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Signals (the same for every recipient)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Signals for {name}"
+msgstr ""
+
+#. placeholder {0}: auth.tests.join(", ")
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Signals: <0>{0}</0>."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -3810,9 +5672,15 @@ msgstr ""
 msgid "Signing in…"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Size"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Skipped"
 msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -3831,6 +5699,10 @@ msgstr ""
 msgid "Some authorities require external account binding (EAB): enter the key ID and HMAC key they gave you. Leave both empty otherwise."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "Some fields don't hold a number yet. Fix them to save."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "Some of the values aren't in the expected format."
 msgstr ""
@@ -3847,6 +5719,18 @@ msgstr ""
 msgid "Some records couldn't be checked. Check again in a moment."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Some user feedback never reached {lostList}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Someone else changed the settings meanwhile. Reload them and try again."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "Someone else saved these settings meanwhile"
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/setup/messages.ts
 msgid "Something went wrong. Try again."
@@ -3860,8 +5744,30 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Spam"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Spam filter"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Spam from a probability of"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Spam missed"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Spam needed before it counts"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Spam reports"
 msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
@@ -3874,6 +5780,18 @@ msgstr ""
 msgid "Spam score <0>{0}</0>"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Spam settings of {domain} saved."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Spam users moved into Junk"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "SPF"
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "SPF lists the servers allowed to send mail from the domain, so receivers can spot forged senders."
 msgstr ""
@@ -3882,12 +5800,32 @@ msgstr ""
 msgid "SRV records point mail apps to the ports for sending (submission) and reading (IMAP) mail."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "State"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Statistical model"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Statistical model version"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Statistics"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "Status"
+msgstr ""
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "Stay"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -3927,6 +5865,14 @@ msgstr ""
 msgid "Strong password."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Structure"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Structure, text, headers and attachments of the message."
+msgstr ""
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Subject"
@@ -3934,6 +5880,13 @@ msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Subject contains"
+msgstr ""
+
+#. placeholder {0}: message.subject || t`(no subject)`
+#. placeholder {1}: formatBytes(message.size, intl)
+#. placeholder {2}: message.parts
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Subject: <0>{0}</0>. Size {1}, {2} MIME parts."
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
@@ -3960,12 +5913,24 @@ msgstr ""
 msgid "Submitted by <0>{account}</0>."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Such as bo@partner.test, partner.test or 198.51.100.7."
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Such as exe or .js. Separate several with commas or spaces."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Such as http://127.0.0.1:11333."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Such as ZeroSSL, Google Trust Services or a private step-ca."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Sudden burst factor"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -3984,9 +5949,13 @@ msgstr ""
 msgid "Switched. The server gets a certificate with the new key now."
 msgstr ""
 
-#: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "Switched. The server renews the certificate with the new key now."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Symbols to ignore (hybrid mode)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Teach Rspamd what users move into and out of Junk"
+msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
 msgid "Temporary error"
@@ -4001,6 +5970,11 @@ msgstr ""
 msgid "Test {0}"
 msgstr ""
 
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Test a message"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Test connection"
 msgstr ""
@@ -4021,8 +5995,16 @@ msgstr ""
 msgid "Test storage"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Testing…"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Tests that fired"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Tests what is in the form, saved or not. No message is sent."
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -4037,8 +6019,16 @@ msgstr ""
 msgid "The {count} types RustPost blocks by default: programs, scripts, shortcuts and disk images. The list follows RustPost updates, so new dangerous types are blocked when the server is upgraded."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The account has no folder with this name."
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "The address and port the service listens on are set in the [managesieve] section of rustpost.toml. This server listens on <0>{listener}</0>."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "The address changed, so the saved password is not sent there. Type the password again."
 msgstr ""
 
 #: apps/admin/src/shell/SimplePages.tsx
@@ -4145,6 +6135,14 @@ msgstr ""
 msgid "The blocklist works for IPv4 addresses, but its IPv6 test entry is not listed, so it has no IPv6 data. Edit it and turn off \"Also check IPv6 clients\"."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "The built-in engine"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "The built-in engine, for comparison only"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The certificate and key load, but the certificate names {names} and not {hostname}. Mail apps will refuse it."
 msgstr ""
@@ -4156,22 +6154,6 @@ msgstr ""
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The certificate and key load. The certificate names {names}."
 msgstr ""
-
-#: apps/admin/src/domains/dnsStatus.tsx
-#~ msgid "The certificate file now holds a new key, which the server starts using at its next restart. Publish this record next to the current one, wait at least the record's TTL, then restart; restarting first makes DANE senders hold back mail until DNS catches up."
-#~ msgstr ""
-
-#: apps/admin/src/api/problems.ts
-#~ msgid "The certificate has a different key from the one a published TLSA record names. Confirm the key change to go ahead."
-#~ msgstr ""
-
-#: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "The certificate isn't automatic now, so switching only takes effect with the next automatic certificate."
-#~ msgstr ""
-
-#: apps/admin/src/api/problems.ts
-#~ msgid "The certificate isn't automatic now, so there is nothing to renew. Set up automatic certificates first."
-#~ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "The certificate isn't automatic now. Renewing it and changing its key are part of automatic certificates: set them up first."
@@ -4187,6 +6169,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/CertificatesPage.tsx
 msgid "The certificate this server presents to mail apps, browsers and other mail servers, for every protocol."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The classifier forgot what it learned for this scope."
 msgstr ""
 
 #: apps/admin/src/setup/messages.ts
@@ -4209,12 +6195,44 @@ msgstr ""
 msgid "The console can't tell what this account may do"
 msgstr ""
 
+#: apps/admin/src/tracking/status.tsx
+msgid "The content filter holds the message in quarantine; an administrator can release it or delete it."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "The content filter reads each message after the sender checks of the General tab and adds its own score. The thresholds for Junk and for refusing are the ones of the General tab; each domain can have its own on its page."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "The content filter runs with its built-in defaults. The first save stores the settings in the database, for every server of the cluster."
+msgstr ""
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The content filter scored what the message says as spam, and refusing because of content is on."
+msgstr ""
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "The content filter settings you changed in Antispam are not saved yet."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "The controller (for learning) failed:"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "The controller accepted the password."
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The copy has its own outbound trace."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The default list"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "The disagreements could not be loaded:"
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
@@ -4257,6 +6275,14 @@ msgstr ""
 msgid "The domain to receive mail for, such as example.org. Add more in the admin console later."
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "The domain's own thresholds and choices are removed."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "The domain's spam settings can't be loaded."
+msgstr ""
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "The domains this server receives mail for. Each one needs a few DNS records."
 msgstr ""
@@ -4269,6 +6295,14 @@ msgstr ""
 msgid "The end of the range can't be below its start."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "The engine runs without Rspamd. Choose a mode that uses it in the Content filter tab once the connection works."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "The engines disagree."
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The error"
 msgstr ""
@@ -4277,8 +6311,25 @@ msgstr ""
 msgid "The file couldn't be read."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The file is empty."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "The file is too large (at most 100 MB)."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "The file names another Rspamd host, so no saved password goes to it. Set the Rspamd password again in the Rspamd tab."
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The filter forwards to more addresses than one message may go to; the extra ones were ignored."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "The filter knows nothing about this sender: its next message is a first-time sender's."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -4289,9 +6340,9 @@ msgstr ""
 msgid "The full chain, server certificate first, such as fullchain.pem."
 msgstr ""
 
-#: apps/admin/src/users/UserDetailPage.tsx
-#~ msgid "The global address list: what other users of the organization see when they look this user up."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The job had already ended."
+msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "The key's record isn't in DNS yet, so it can't be activated."
@@ -4317,9 +6368,13 @@ msgstr ""
 msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
 msgstr ""
 
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "The limits allow the next order {allowedIn}; a renewal asked for now waits until then."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The list can't be empty."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "The list could not be refreshed, so it may be out of date:"
+msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list is empty: no type is blocked. If password-protected archives are blocked, those and attachments that can't be checked are still refused; otherwise nothing is."
@@ -4327,6 +6382,10 @@ msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The list isn't valid."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The list of allowed and blocked senders is full."
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -4401,12 +6460,24 @@ msgstr ""
 msgid "The mailbox, every message in it and its aliases are deleted for good. To keep the mail but stop sign-in, disable the account instead."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "The message"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message comes from a mailing list."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message comes from one of the user's own addresses."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The message fails DMARC and the sender's domain asks to reject it."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The message fails DMARC and the sender's domain asks to treat it as junk."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -4457,8 +6528,20 @@ msgstr ""
 msgid "The message has no return address (a bounce or another automatic notice)."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "The message is analyzed exactly as if it arrived now, but nothing is delivered, nothing is learned, no reputation changes and the statistics don't count it. Only the Rspamd comparison sends it outside this server, to your Rspamd."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The message is being released right now. Reload the list in a moment."
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message is bulk mail (Precedence header)."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "The message is deleted for good; the recipient never sees it."
 msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
@@ -4471,6 +6554,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message is junk."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The message is larger than 10 MB."
 msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
@@ -4487,6 +6574,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The message went through the relay (smarthost) set in the server's configuration, always encrypted and with its certificate checked."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "The messages are"
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -4511,6 +6602,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/text.ts
 msgid "The order took too long and expired. The server starts a new one."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "The other engine's verdict is only recorded, and differences are listed under Rspamd."
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -4540,10 +6635,6 @@ msgstr ""
 #: apps/admin/src/tracking/status.tsx
 msgid "The receiving servers accepted the message for every recipient."
 msgstr ""
-
-#: apps/admin/src/tracking/Timeline.tsx
-#~ msgid "The recipient's domain doesn't use DANE, so the connection is encrypted only when the receiving server offers it, and nothing stops someone on the way from removing the encryption."
-#~ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The recipient's domain publishes a policy that requires an encrypted connection with a valid certificate."
@@ -4614,36 +6705,20 @@ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed on
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then; this page asks the server again every minute."
-#~ msgstr ""
-
-#: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "The record was found in DNS on {seen} ({since}). The switch is allowed once the record's TTL has passed since then."
-#~ msgstr ""
-
-#: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The record was found in DNS on {seen} and has been there long enough. You can switch now."
 msgstr ""
-
-#: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "The record was found in DNS on {seen}. The switch is allowed from {when}, once its TTL has passed."
-#~ msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The record works, but it could be better. Compare what DNS answered with the recommended value."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The Rspamd mode needs the address of Rspamd."
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "The rules users set for their incoming mail, and their automatic replies. Domains can override some of these values. Changes apply right away, without a restart."
 msgstr ""
-
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "The safe order: publish a TLSA record for the new key next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
-#~ msgstr ""
-
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "The safe order: publish a TLSA record for the new key next to the current one, wait for at least its TTL, then upload. Nothing was changed yet."
-#~ msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
 msgid "The safe order: publish a TLSA record that accepts the new certificate (for a new key, its 3 1 1 record) next to the current one, then wait for as long as the old TLSA records' TTL was before you added it (lowering the TTL only counts once the old value has passed), then upload. Remove the old record only once the new certificate is served here, and its TTL after that. Nothing was changed yet."
@@ -4653,8 +6728,36 @@ msgstr ""
 msgid "The score for refusing can't be lower than the score for Junk."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The score for refusing must be above the score for Junk."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The score reached the refusal threshold, but content never refuses mail here, so it went to Junk or quarantine instead."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The score stayed below every threshold."
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The sender is an automated address, such as noreply or mailer-daemon."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The sender is on the allowed list."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The sender is on the blocked list."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "The sender was not verified (turn on \"Verify the sender\" to check SPF, DKIM and DMARC with live DNS)."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The sender's domain doesn't allow the sending server (SPF)."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -4689,6 +6792,7 @@ msgstr ""
 msgid "The sending server is listed by <0>{dnsbl}</0>."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The sending server is on a blocklist."
 msgstr ""
@@ -4714,11 +6818,15 @@ msgid "The server can't tell this key's TLSA record yet. Reload the page later."
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
-#~ msgid "The server can't write its configuration file <0>{0}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
+msgid "The server can't write its configuration file <0>{configPath}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#~ msgid "The server could not read how users' moves into and out of Junk reached the other learners, so some of them may not have been told. Check the server log."
 #~ msgstr ""
 
-#: apps/admin/src/setup/SetupWizard.tsx
-msgid "The server can't write its configuration file <0>{configPath}</0>. Make that directory writable for the server (with Docker: mount it without :ro, owned by uid 999) and reload this page."
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The server could not read how users' moves into and out of Junk reached the other learners, so whether each of them was told is unknown. Check the server log."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -4730,8 +6838,16 @@ msgstr ""
 msgid "The server didn't answer in time."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The server doesn't know this analyzer."
+msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "The server doesn't know this blocklist."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The server doesn't know this rule."
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -4754,10 +6870,6 @@ msgstr ""
 msgid "The server had a problem. Try again; the details below may say why."
 msgstr ""
 
-#: apps/admin/src/domains/dnsStatus.tsx
-#~ msgid "The server has a new key ready: staged on the Certificates page, or in the certificate file for its next restart. Publish this record next to the current one and wait at least the record's TTL before switching to it (or restarting); switching first makes DANE senders hold back mail until DNS catches up."
-#~ msgstr ""
-
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "The server is getting a certificate with the new key, and still serves the one with the old key. Keep the TLSA records of both keys until the new certificate is served here, and remove the old one only a TTL after that."
 msgstr ""
@@ -4778,6 +6890,10 @@ msgstr ""
 msgid "The server records the quota but doesn't enforce it yet: mail keeps arriving above it."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "The server refused some values. They are marked at their fields:"
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "The server refused the certificate."
 msgstr ""
@@ -4785,10 +6901,6 @@ msgstr ""
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "The server refused the request for the log, so the lines shown so far were cleared. Try again to start over from the newest lines."
 msgstr ""
-
-#: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "The server renews the certificate with the new key at once. Remove the old TLSA record after another TTL."
-#~ msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "The server reported a problem this version of the console can't explain. Compare what DNS answered with the expected value."
@@ -4823,6 +6935,10 @@ msgstr ""
 msgid "The server took too long to answer. Try again in a moment."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The server took too long to answer. Try again."
+msgstr ""
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "The server will accept mail for this domain. Then publish the DNS records it shows you."
 msgstr ""
@@ -4855,12 +6971,21 @@ msgstr ""
 msgid "The server's name has no address record, so other mail servers can't find it. Add an A record (or AAAA for IPv6) for this name that points to the server."
 msgstr ""
 
-#: apps/admin/src/certificates/AcmeSection.tsx
-#~ msgid "The server's settings changed while you edited them ({clashedParts}). Saving replaces those changes with yours."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "The settings could not be loaded again:"
+msgstr ""
+
+#. placeholder {0}: chosen?.name
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "The settings of <0>{0}</0> replace the current ones on every server, and the domains in it get its policies. This can't be undone, so download the current configuration first if you may want it back."
+msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The spam filter accepted the message (score {score})."
+msgstr ""
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter could not decide (Rspamd did not answer) and asked the sending server to try again later (score {score})."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -4869,6 +6994,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "The spam filter decided: <0>{action}</0> (score {score})."
+msgstr ""
+
+#: apps/admin/src/tracking/Timeline.tsx
+msgid "The spam filter held the message in quarantine (score {score})."
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -4907,9 +7036,22 @@ msgstr ""
 msgid "The TLSA records only use kinds that mail servers can't check a certificate with (usages 0 and 1, or unknown ones), so senders insist on encryption but can't tell the real server from an impostor. Replace them with the record shown here."
 msgstr ""
 
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "The TLSA records published for this server don't name this certificate's key. Mail servers that use DANE will refuse to deliver mail here until a TLSA record names it."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/text.ts
+msgid "The total score reached the threshold."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The training could not be followed:"
+msgstr ""
+
+#. placeholder {0}: training.failure.job
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The training failed: <0>{0}</0>"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The training was cancelled."
+msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "The two passwords are different."
@@ -4931,12 +7073,24 @@ msgstr ""
 msgid "The user signs in to the webmail and mail apps with this address and password."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "The user's address, such as ana@example.org."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "The username or password is incorrect."
 msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "The whole Message-ID header, with or without the angle brackets. Capital letters matter."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "The whole message, header fields included. Nothing is stored, delivered or learned."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "The whole server's scope"
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -4955,6 +7109,10 @@ msgstr ""
 msgid "The zone lists 127.0.0.1, which no blocklist may list. It is probably a parked or wildcard domain. If you enable it with the action \"Refuse\", it refuses all mail. Keep it disabled."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Their domain policies and preferences apply. Separate them with commas."
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Their mail is delivered to the inbox without blocklists or a score. SPF, DKIM and DMARC are still checked and recorded in the message's headers."
 msgstr ""
@@ -4969,6 +7127,18 @@ msgstr ""
 
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Theme and density"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Then"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "There are not enough samples yet, so training is not possible. Train the Bayesian classifier from files or mailboxes in the Training tab: the same messages feed the model."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "There are too many brands (at most 500)."
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
@@ -4991,12 +7161,24 @@ msgstr ""
 msgid "There is more than one SPF record (TXT records that start with v=spf1). Receivers treat that as an error and ignore them all. Merge them into a single record."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "There is no account with this address."
+msgstr ""
+
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "There is no TLSA record for this server. Mail still arrives, but senders that use DANE can't insist on encryption or tell the real server from an impostor. Publish the record shown here once the server's name is signed with DNSSEC."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "There is no user with this address."
+msgstr ""
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "These checks are about this server's own name and addresses, not about {name}. They are the same for every domain, and the server's operator fixes them, usually with the hosting company."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "These domains are not on this server, so their policies were skipped:"
 msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
@@ -5009,6 +7191,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "They are checked before anything else, in this order: allowed IP addresses, blocked IP addresses, allowed addresses and domains, blocked addresses and domains. The first entry that matches decides, and the rest of the filter only sees mail that matches none."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "They are not imported on their own: add the ones you want. A sender already on a list is reported, not added twice."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -5075,9 +7261,9 @@ msgstr ""
 msgid "This blocklist lists it as {meanings} (it answered {answers})."
 msgstr ""
 
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "This certificate has a different key from the one the server uses now, and a TLSA record that names the current key is published. Mail servers that use DANE will refuse to deliver mail here until the TLSA record names the new key."
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "This can't be undone. Until the classifier learns enough again, it adds nothing to the score of mail for this scope. Scope: <0>{scope}</0>"
+msgstr ""
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "This certificate is self-signed: browsers and mail apps warn about it, and other servers may refuse it. Replace it with one from a certificate authority."
@@ -5087,6 +7273,7 @@ msgstr ""
 msgid "This domain has already been added."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/setup/messages.ts
 msgid "This field is required."
@@ -5116,8 +7303,16 @@ msgstr ""
 msgid "This is the user's primary address, not an alias, so it can't be removed."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This is too long."
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "This is your own account. You can't remove your own server administrator role."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This isn't a configuration exported by RustPost."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -5126,6 +7321,18 @@ msgstr ""
 
 #: apps/admin/src/domains/DkimKeys.tsx
 msgid "This key was never used to sign mail. If you already published its record, remove it from DNS too."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This keyword is already in the list."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This list has too many entries."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "This message is not held any more: someone else released or deleted it."
 msgstr ""
 
 #: apps/admin/src/setup/messages.ts
@@ -5164,8 +7371,24 @@ msgstr ""
 msgid "This server doesn't host this domain."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server doesn't know this setting. Reload the page."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "This server doesn't run it."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server has no mailbox with this address."
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "This server has no ManageSieve listener. Add a [managesieve] section with a listen address to rustpost.toml and restart it to offer the service."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server is already learning from as many files as it can hold. Wait for those jobs to finish."
 msgstr ""
 
 #: apps/admin/src/setup/messages.ts
@@ -5178,6 +7401,40 @@ msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
 msgid "This server refused the message; the sender's server tells the sender."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server runs without the Bayesian classifier."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "This server runs without the content filter, so there is nothing to set here. It is on unless the [antispam] section of the server's configuration file says content_filter = false."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server runs without the content filter."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server runs without the content filter's model."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This server runs without the local models."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "This server uses no version yet."
+msgstr ""
+
+#. placeholder {0}: list.installedVersion
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "This server uses version {0}."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "This server was built without model support, so the local models never run. See \"Building with model support\" in the operator's guide."
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
@@ -5196,10 +7453,22 @@ msgstr ""
 msgid "This user no longer exists. Choose another one."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This value is outside the allowed range."
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 #: apps/admin/src/setup/messages.ts
 #: apps/admin/src/sieve/text.tsx
 msgid "This value isn't valid."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This version can't be loaded by this server (it is damaged or from another version)."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "This version was trained with a different number of features than the settings use. Change \"Feature bits\" back, or train a new version."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -5210,17 +7479,42 @@ msgstr ""
 msgid "This would leave you or the server without a server administrator. Ask another server administrator to do it."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Threads per inference"
+msgstr ""
+
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Thresholds"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Time"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Time limit (ms)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Time per analyzer (ms)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Time per message (ms)"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Time range"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Timeouts"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Times seen"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -5253,6 +7547,22 @@ msgstr ""
 
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "To stop mail to it, disable or delete the user."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "To tell again"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Tokens"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Tokens per message"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Told later"
 msgstr ""
 
 #: apps/admin/src/setup/messages.ts
@@ -5295,10 +7605,61 @@ msgstr ""
 msgid "Tracking"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Train again every (hours)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Train now"
+msgstr ""
+
+#: apps/admin/src/antispam/AntispamPage.tsx
+msgid "Training"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Training jobs"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Training passes"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Training runs in the background; this list follows it while it runs."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Training started. The new version appears here when it is done."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Training teaches the Bayesian classifier for the whole server, and gives the statistical model its samples. Learning the same message twice counts once; learning it with the other label corrects the first."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Training…"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Trust senders in the recipient's address books"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Trust senders the recipient has written to"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/auth/Unreachable.tsx
 #: apps/admin/src/certificates/AcmeSection.tsx
@@ -5320,6 +7681,14 @@ msgstr ""
 msgid "Try another search or filter."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Try the models"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Trying again"
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Turn blocking off"
 msgstr ""
@@ -5332,12 +7701,24 @@ msgstr ""
 msgid "Turn this on only if the blocklist has IPv6 data; the test tells you."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Two optional models that run on this server, on the CPU: a phishing and scam detector that adds to the score, and a classifier that sets category keywords (Finance, Travel, Invoices…) on delivered mail. No message leaves the server."
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Type"
 msgstr ""
 
 #: packages/ui/src/components/ConfirmDialog.tsx
 msgid "Type {requireText} to confirm"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Type RESET to confirm."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Unauthenticated senders in a day for a burst"
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
@@ -5357,8 +7738,16 @@ msgstr ""
 msgid "Unlimited"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "Unsaved content filter settings"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Until time"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Updated"
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
@@ -5381,6 +7770,15 @@ msgstr ""
 msgid "us-east-1 when empty; Cloudflare R2 uses auto."
 msgstr ""
 
+#. placeholder {0}: rule.id
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
+msgid "Use {0}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Use {zone}"
+msgstr ""
+
 #: apps/admin/src/certificates/UploadSection.tsx
 msgid "Use a certificate no TLSA record accepts?"
 msgstr ""
@@ -5392,10 +7790,6 @@ msgstr ""
 #: apps/admin/src/setup/messages.ts
 msgid "Use a full path that starts with /."
 msgstr ""
-
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "Use a key that no TLSA record names?"
-#~ msgstr ""
 
 #: apps/admin/src/setup/messages.ts
 msgid "Use a PostgreSQL address that starts with postgres://"
@@ -5415,6 +7809,10 @@ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "Use digits, spaces and + ( ) - . / only, at most 40 characters."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Use it"
 msgstr ""
 
 #: apps/admin/src/certificates/UploadSection.tsx
@@ -5445,23 +7843,53 @@ msgstr ""
 msgid "Use the address and password of an account with an admin role."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Use the built-in engine's score"
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Use the default list"
 msgstr ""
 
-#: apps/admin/src/certificates/UploadSection.tsx
-#~ msgid "Use the new key anyway"
-#~ msgstr ""
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Use the phishing and scam detector"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Use the server's"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Use the server's settings"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Use the server's spam settings for {domain}?"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Use this version"
+msgstr ""
+
+#. placeholder {0}: activating?.version
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Use version {0}?"
+msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 #: apps/admin/src/users/UsersPage.tsx
 msgid "User"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "User's address"
+msgstr ""
+
 #: apps/admin/src/auth/LoginPage.tsx
 msgid "Username"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/domains/DomainsPage.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
@@ -5470,8 +7898,20 @@ msgstr ""
 msgid "Users"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "Users can turn quarantine off for their own mail in the webmail; domains can change it on their pages (<0>Domains</0>)."
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Users write filters with the rules of the webmail or with a Sieve app. They sort, flag, forward or answer mail as it is delivered, even when nobody is signed in."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Users' moves into and out of Junk also teach these learners. When one fails, the server tells it again later; these are the ones that needed it, on every server."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Users' own spam sensitivity"
 msgstr ""
 
 #: apps/admin/src/aliases/AliasesPage.tsx
@@ -5490,6 +7930,10 @@ msgstr ""
 msgid "Valid from"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Validation"
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Value"
 msgstr ""
@@ -5503,20 +7947,55 @@ msgstr ""
 msgid "Value (TLSA record)"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "Verdict"
+msgstr ""
+
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Verify and filter the mail this server receives"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/TestPanel.tsx
+msgid "Verify the sender (SPF, DKIM, DMARC and blocklists, with live DNS)"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Version"
+msgstr ""
+
+#. placeholder {0}: version.version
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Version {0}"
+msgstr ""
+
+#. placeholder {0}: activating.version
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Version {0} is now in use."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Versions"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "View {subject}"
 msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "View script"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "View the message as text"
+msgstr ""
+
 #: apps/admin/src/certificates/KeyRotation.tsx
 msgid "Wait until DNS has it"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/TrainingPanel.tsx
+msgid "Waiting"
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -5532,16 +8011,16 @@ msgid "Waiting for the next renewal"
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been found and its TTL has passed, the switch is allowed."
-#~ msgstr ""
-
-#: apps/admin/src/certificates/KeyRotation.tsx
 msgid "Waiting for the record to show up in DNS. Every minute this page asks the server, which then looks the record up with DNSSEC; once it has been there for a day and for its TTL, the switch is allowed."
 msgstr ""
 
-#: apps/admin/src/certificates/KeyRotation.tsx
-#~ msgid "Waiting for the record to show up in DNS. The server looks it up with DNSSEC from time to time; once it is found, the switch is allowed after the record's TTL."
-#~ msgstr ""
+#. placeholder {0}: n(status.queue.pending)
+#. placeholder {1}: n(status.queue.done)
+#. placeholder {2}: n(status.queue.skipped)
+#. placeholder {3}: n(status.queue.failed)
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "Waiting: {0}. Done: {1}. Skipped: {2}. Failed: {3}."
+msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Warnings and errors"
@@ -5553,13 +8032,20 @@ msgid "Webmail"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Weight"
 msgstr ""
 
+#. placeholder {0}: rule.id
 #. placeholder {0}: signal.name
+#: apps/admin/src/antispam/engine/RulesPanel.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Weight of {0}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Weight of Rspamd's scores"
 msgstr ""
 
 #: apps/admin/src/overview/OverviewPage.tsx
@@ -5587,6 +8073,10 @@ msgstr ""
 msgid "What happens to its mail"
 msgstr ""
 
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "What happens to mail for this domain at which score. Empty fields follow the server's settings."
+msgstr ""
+
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "What happens to this user's incoming mail. Only the user can change their filters."
 msgstr ""
@@ -5599,12 +8089,24 @@ msgstr ""
 msgid "What is stored now is an earlier save of yours, without these changes. Save them again."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "What it learned"
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "What it lists"
 msgstr ""
 
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "What one user may store."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "What the filter adds to each delivered message."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+msgid "What the loaded models make of a message."
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -5624,8 +8126,20 @@ msgstr ""
 msgid "What to do"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "What users reported about the sender before."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ReputationPanel.tsx
+msgid "What users' reports and administrators' training taught the filter about a sender, per organization. An address or domain counts only for mail that proves it comes from there."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "When a sender is listed"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "When Rspamd fails"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -5640,8 +8154,16 @@ msgstr ""
 msgid "Where message bodies are kept"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Where the content filter sent mail on this server since it started."
+msgstr ""
+
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "Where users of {name} may send copies of their mail."
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Whether users can make their filter stricter or more lenient in the webmail."
 msgstr ""
 
 #: apps/admin/src/sieve/DomainFilters.tsx
@@ -5652,8 +8174,24 @@ msgstr ""
 msgid "Which types are blocked"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Whole analysis"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
+msgid "Whole server"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineTraceView.tsx
+msgid "Why"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Why DANE ruled the server out"
+msgstr ""
+
+#: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
+msgid "Why it was held"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -5676,12 +8214,24 @@ msgstr ""
 msgid "With the filter off, all mail for your users is delivered to their inbox: nothing is verified, scored, sent to Junk or refused, and the blocklists and sender lists are not used."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "With this on, mail is refused because of what it says. A refused message is not delivered anywhere, so a false positive is lost for the recipient; only the sender is told. Keep it off unless the filter has proved itself in observation, and prefer quarantine."
+msgstr ""
+
 #: apps/admin/src/domains/AddDomainDialog.tsx
 msgid "Without \"www\" or \"mail\", for example example.org."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Work phone"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/RspamdPanel.tsx
+msgid "Worker address"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/StatsPanel.tsx
+msgid "Working"
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -5700,6 +8250,31 @@ msgstr ""
 msgid "Wrong value"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "X-Spam-Flag: YES for Junk and quarantine"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "X-Spam-Report: each rule with its score"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "X-Spam-Score: the total score"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
+msgid "X-Spam-Status: the verdict and the rules that fired"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
+#: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+msgid "Yes"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/EngineSection.tsx
+msgid "You and the other administrator both changed these settings. Yours are shown; check them before saving:"
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "You can't delete your own account."
 msgstr ""
@@ -5710,6 +8285,10 @@ msgstr ""
 
 #: apps/admin/src/auth/NotAuthorized.tsx
 msgid "You don't have access to the admin console"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/BackupPanel.tsx
+msgid "You have unsaved changes in the content filter. Save or discard them before importing."
 msgstr ""
 
 #: apps/admin/src/auth/Unreachable.tsx

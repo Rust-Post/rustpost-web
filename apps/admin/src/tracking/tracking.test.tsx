@@ -672,6 +672,8 @@ describe("mock traces", () => {
       has((trace) => event(trace, "rejected")?.stage === "rcpt" && event(trace, "rejected")?.reason === reason && trace.size === null && trace.subject === null && trace.messageId === null);
     }
     has((trace) => trace.direction === "inbound" && trace.status === "deferred" && Boolean(event(trace, "deferred")));
+    // The content filter: a recipient held in quarantine, with the engine's part of the verdict.
+    has((trace) => trace.deliveries.some((delivery) => delivery.status === "quarantined") && Boolean(event(trace, "quarantined")) && Boolean(trace.verdict?.engine));
     has((trace) => trace.direction === "inbound" && trace.sender === "");
     has((trace) => trace.direction === "outbound" && trace.status === "delivered" && event(trace, "attempt")?.local === false && (event(trace, "attempt")?.tls as { verified: boolean }).verified);
     has((trace) => trace.direction === "outbound" && event(trace, "attempt")?.local === true && trace.source === "web" && trace.client === null);

@@ -12,6 +12,8 @@ export type Route =
   | { page: "user"; id: string }
   | { page: "aliases"; domain?: string }
   | { page: "antispam"; section?: AntispamSection }
+  /** Messages the content filter holds (docs/spam-engine.md 6). */
+  | { page: "quarantine"; domain?: string }
   /** Server defaults of users' mail filters (docs/sieve.md 6.2). */
   | { page: "mail-filters" }
   /** `search` is the query string of the tracking search, without `?` (tracking/query.ts). */
@@ -23,7 +25,26 @@ export type Route =
   | { page: "not-found" };
 
 /** The parts of the Antispam area after "General", each with its own path. */
-export type AntispamSection = "blocklists" | "senders";
+export const ANTISPAM_SECTIONS = [
+  "blocklists",
+  "senders",
+  "content",
+  "rules",
+  "links",
+  "classifiers",
+  "training",
+  "reputation",
+  "rspamd",
+  "classify",
+  "stats",
+  "test",
+  "backup",
+] as const;
+export type AntispamSection = (typeof ANTISPAM_SECTIONS)[number];
+
+function isAntispamSection(value: string): value is AntispamSection {
+  return (ANTISPAM_SECTIONS as readonly string[]).includes(value);
+}
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -57,8 +78,9 @@ export function parseRoute(location: string): Route {
   if (first === "aliases" && !second) return { page: "aliases", domain };
   if (first === "antispam") {
     if (!second) return { page: "antispam" };
-    return second === "blocklists" || second === "senders" ? { page: "antispam", section: second } : { page: "not-found" };
+    return isAntispamSection(second) ? { page: "antispam", section: second } : { page: "not-found" };
   }
+  if (first === "quarantine" && !second) return { page: "quarantine", domain };
   if (first === "mail-filters" && !second) return { page: "mail-filters" };
   if (first === "tracking" && !second) return { page: "tracking", search: search || undefined };
   if (first === "logs" && !second) return { page: "logs" };
@@ -81,6 +103,7 @@ export function pathFor(route: Route): string {
       return route.section ? `/antispam/${route.section}` : "/antispam";
     case "users":
     case "aliases":
+    case "quarantine":
       return route.domain ? `/${route.page}?domain=${encodeURIComponent(route.domain)}` : `/${route.page}`;
     case "tracking":
       return route.search ? `/tracking?${route.search}` : "/tracking";

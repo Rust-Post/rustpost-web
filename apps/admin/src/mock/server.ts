@@ -10,6 +10,7 @@ import {
   type MockUser,
 } from "./data.ts";
 import { MockAntispam } from "./antispam.ts";
+import { MockEngine } from "./engine.ts";
 import { MockAttachments } from "./attachments.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
@@ -85,6 +86,7 @@ export class MockAdminServer {
   #seq = 100;
   #dns = new MockDns(DOMAINS);
   #antispam: MockAntispam;
+  #engine: MockEngine;
   #tracking: MockTracking;
   #sieve: MockSieve;
   #attachments: MockAttachments;
@@ -100,6 +102,14 @@ export class MockAdminServer {
     this.#aliases = buildAliases(this.#users);
     this.#session = options.storage?.getItem(SESSION_KEY) ?? null;
     this.#tracking = new MockTracking({ now: () => this.#now(), liveLog: options.liveLog });
+    this.#engine = new MockEngine({
+      now: () => this.#now(),
+      domains: () => this.#domains.map((domain) => domain.name),
+      hasAddress: (address) => this.#users.some((user) => user.address === address) || this.#aliases.some((alias) => alias.address === address),
+      thresholds: () => this.#antispam.thresholds(),
+      senders: () => this.#antispam.senderList(),
+      traceIds: () => this.#tracking.traces.filter((trace) => trace.direction === "inbound").map((trace) => trace.id),
+    });
     this.#tls = new MockTls(() => this.#now(), () => this.#domains.map((domain) => domain.name));
   }
 
@@ -129,6 +139,11 @@ export class MockAdminServer {
   /** The first-run setup API, as a server in setup mode answers it. */
   get setup(): MockSetup {
     return this.#setup;
+  }
+
+  /** The content filter, with its test helpers. */
+  get engine(): MockEngine {
+    return this.#engine;
   }
 
   /** The server's certificate, with its test helpers. */
@@ -163,8 +178,10 @@ export class MockAdminServer {
       if (headers.get("X-RustPost-Request") !== "1") {
         return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
       }
-      // `activate` may come without a body; everything else needs JSON.
+      // `activate` may come without a body; everything else needs JSON,
+      // except a training file, which is the body itself.
       const bodiless = init.body == null && /\/dkim\/[^/]+\/activate$/.test(pathname);
+      const file = method === "POST" && pathname === "/api/admin/antispam/engine/train";
       const withBody = (method === "PUT" || method === "DELETE") && init.body != null;
       if (policyPut) {
         // Required, even empty: no body is no policy.
@@ -176,7 +193,7 @@ export class MockAdminServer {
             bodyError = problem(400, "request.invalid", "Expected a JSON body");
           }
         }
-      } else if ((method === "POST" || method === "PATCH" || withBody) && !bodiless) {
+      } else if ((method === "POST" || method === "PATCH" || withBody) && !bodiless && !file) {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
           return problem(400, "request.invalid", "Expected a JSON body");
         }
@@ -220,6 +237,9 @@ export class MockAdminServer {
     }
     if (route === "/overview" && method === "GET") return json(this.#overview(actor));
 
+    if (collection === "antispam" && key === "engine") {
+      return this.#engine.handle(actor, method, segments.slice(2), body, searchParams, init.body);
+    }
     if (collection === "antispam") {
       // The whole section is for server admins.
       if (!actor.serverAdmin) return this.#forbidden();

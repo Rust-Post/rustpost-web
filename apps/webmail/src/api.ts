@@ -1,4 +1,4 @@
-import { AuthApi, JmapClient, OAuthApi } from "@rustpost/jmap-client";
+import { AuthApi, JmapClient, OAuthApi, SpamPreferencesApi } from "@rustpost/jmap-client";
 
 /** Same-origin clients; the mock (dev only) replaces `fetch` underneath them. */
 export const auth = new AuthApi();
@@ -9,3 +9,4 @@ export const oauth = new OAuthApi();
  * mock and the tests answer `fetch`, so there uploads go by `fetch`.
  */
 export const jmap = new JmapClient({ uploadTransport: __RUSTPOST_MOCK__ || import.meta.env.MODE === "test" ? "fetch" : "xhr" });
+export const spamPreferences = new SpamPreferencesApi();

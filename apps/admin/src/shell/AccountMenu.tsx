@@ -13,6 +13,9 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { useId, useState } from "react";
+import { ConfirmDialog } from "@rustpost/ui";
+import { useOptionalEngine } from "../antispam/engine/EngineContext.tsx";
+import { isDirty } from "../antispam/engine/settingsController.ts";
 import { useSession } from "../auth/session.tsx";
 import { initials } from "../format.ts";
 import { WEBMAIL_URL } from "../links.ts";
@@ -24,6 +27,8 @@ export function AccountMenu() {
   const roleLabel = useRoleLabel();
   const c = useTheme().m3;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const engineController = useOptionalEngine();
   const menuId = useId();
   const avatar = (size: number) => (
     <Avatar sx={{ width: size, height: size, fontSize: size * 0.4, fontWeight: 700, bgcolor: c.primary, color: c.onPrimary }}>
@@ -78,7 +83,10 @@ export function AccountMenu() {
         <MenuItem
           onClick={() => {
             setAnchor(null);
-            void signOut();
+            // Unsaved content filter settings are lost with the session: ask first.
+            const engine = engineController?.getState();
+            if (engine && isDirty(engine)) setConfirmSignOut(true);
+            else void signOut();
           }}
         >
           <ListItemIcon>
@@ -87,6 +95,20 @@ export function AccountMenu() {
           {t`Sign out`}
         </MenuItem>
       </Menu>
+      <ConfirmDialog
+        open={confirmSignOut}
+        title={t`Sign out and lose your unsaved changes?`}
+        confirmLabel={t`Sign out`}
+        cancelLabel={t`Stay`}
+        destructive
+        onClose={() => setConfirmSignOut(false)}
+        onConfirm={() => {
+          setConfirmSignOut(false);
+          void signOut();
+        }}
+      >
+        {t`The content filter settings you changed in Antispam are not saved yet.`}
+      </ConfirmDialog>
     </>
   );
 }

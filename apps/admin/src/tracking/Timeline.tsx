@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import BlockIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import FilterAltIcon from "@mui/icons-material/FilterAltOutlined";
+import GppMaybeIcon from "@mui/icons-material/GppMaybeOutlined";
 import ForwardIcon from "@mui/icons-material/ForwardOutlined";
 import AutoReplyIcon from "@mui/icons-material/ReplyAllOutlined";
 import ForwardToInboxIcon from "@mui/icons-material/ForwardToInboxOutlined";
@@ -41,6 +42,7 @@ const REJECT_REASONS: Record<string, MessageDescriptor> = {
   relay_denied: msg`This server doesn't host the recipient's domain, and it doesn't pass on mail for strangers (relaying denied).`,
   dnsbl: msg`The sending server is on a blocklist.`,
   spam: msg`The spam filter scored the message as spam.`,
+  content: msg`The content filter scored what the message says as spam, and refusing because of content is on.`,
   dmarc: msg`The message fails the DMARC policy of the sender's domain.`,
   sieve: msg`The mail filters of the recipients refused the message.`,
   mailbox_full: msg`The recipient's mailbox is full: the sending server will try again later.`,
@@ -480,7 +482,8 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
       const action = event.action;
       return {
         icon: ShieldIcon,
-        tone: action === "accept" ? "success" : action === "junk" ? "warning" : action === "reject" ? "error" : "neutral",
+        tone:
+          action === "accept" ? "success" : action === "junk" || action === "quarantine" || action === "tempfail" ? "warning" : action === "reject" ? "error" : "neutral",
         title:
           action === "accept" ? (
             <Trans>The spam filter accepted the message (score {score}).</Trans>
@@ -488,6 +491,10 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
             <Trans>The spam filter marked the message as junk (score {score}).</Trans>
           ) : action === "reject" ? (
             <Trans>The spam filter decided to reject the message (score {score}).</Trans>
+          ) : action === "quarantine" ? (
+            <Trans>The spam filter held the message in quarantine (score {score}).</Trans>
+          ) : action === "tempfail" ? (
+            <Trans>The spam filter could not decide (Rspamd did not answer) and asked the sending server to try again later (score {score}).</Trans>
           ) : (
             <Trans>
               The spam filter decided: <Ltr code>{action}</Ltr> (score {score}).
@@ -556,6 +563,21 @@ function explain(event: TraceEvent, verdict: Verdict | null, i18n: ReturnType<ty
         ),
       };
     }
+    case "quarantined":
+      return {
+        icon: GppMaybeIcon,
+        tone: "warning",
+        title: (
+          <Trans>
+            Held in quarantine for <Ltr>{recipient}</Ltr>.
+          </Trans>
+        ),
+        body: (
+          <Detail>
+            <Trans>It isn't delivered until an administrator releases it from the Quarantine page; otherwise it is deleted when it expires.</Trans>
+          </Detail>
+        ),
+      };
     case "deferred":
       return {
         icon: ScheduleIcon,

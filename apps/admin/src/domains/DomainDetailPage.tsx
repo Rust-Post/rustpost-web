@@ -25,6 +25,7 @@ import { useLoad } from "../components/useLoad.ts";
 import { formatDate } from "../format.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { navigate, useLinkProps } from "../router.tsx";
+import { DomainSpamPolicy } from "../antispam/quarantine/DomainSpamPolicy.tsx";
 import { DomainFilters } from "../sieve/DomainFilters.tsx";
 import { NotFoundPage } from "../shell/SimplePages.tsx";
 import { useToast } from "../shell/toasts.tsx";
@@ -186,6 +187,7 @@ export function DomainDetailPage({ name }: { name: string }) {
       </Surface>
       {can.serverAdmin && <DkimKeys domain={name} checked={checked?.records ?? null} onChanged={check.reload} />}
       <DomainFilters name={name} />
+      <DomainSpamPolicy name={name} />
       <BlockedAttachments name={name} />
       {checked && checked.server.length > 0 && (
         <Surface

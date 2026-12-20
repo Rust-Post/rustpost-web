@@ -166,6 +166,6 @@ export const antispamApi = {
   testBlocklist: (id: string) => request<BlocklistTest>("POST", `${BASE}/blocklists/${enc(id)}/test`, {}),
   lookup: (value: string) => request<Lookup>("POST", `${BASE}/lookup`, { value }),
   senders: (signal?: AbortSignal) => request<Page<SenderEntry>>("GET", `${BASE}/senders`, undefined, signal).then((page) => page.items),
-  createSender: (entry: NewSenderEntry) => request<SenderEntry>("POST", `${BASE}/senders`, entry),
+  createSender: (entry: NewSenderEntry, signal?: AbortSignal) => request<SenderEntry>("POST", `${BASE}/senders`, entry, signal),
   deleteSender: (id: string) => request<void>("DELETE", `${BASE}/senders/${enc(id)}`),
 };

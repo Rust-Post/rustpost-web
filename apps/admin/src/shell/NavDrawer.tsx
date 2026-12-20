@@ -9,6 +9,7 @@ import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import GppMaybeOutlinedIcon from "@mui/icons-material/GppMaybeOutlined";
 import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
@@ -51,6 +52,8 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
   if (can.serverAdmin) items.push({ route: { page: "antispam" }, pages: ["antispam"], label: t`Antispam`, icon: ShieldOutlinedIcon });
   // Server defaults for users' filters, next to the inbound filter.
   if (can.serverAdmin) items.push({ route: { page: "mail-filters" }, pages: ["mail-filters"], label: t`Mail filters`, icon: FilterAltOutlinedIcon });
+  // Held messages: server admins see all, domain admins their domains'.
+  items.push({ route: { page: "quarantine" }, pages: ["quarantine"], label: t`Quarantine`, icon: GppMaybeOutlinedIcon });
   const pill = { borderRadius: 999, minHeight: 48, mb: 0.5, px: 2 };
 
   const entry = (item: Item, extra?: ReactNode) => {

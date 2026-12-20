@@ -51,9 +51,19 @@ export class Http {
   }
 
   /** POST a JSON body. Resolves to `undefined` for 204 answers. */
-  async post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+    return this.#sendJson<T>("POST", path, body, signal);
+  }
+
+  /** PUT a JSON body (replaces a resource). Resolves to `undefined` for 204 answers. */
+  put<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+    return this.#sendJson<T>("PUT", path, body, signal);
+  }
+
+  /** A state-changing request with a JSON body: carries the CSRF header. */
+  async #sendJson<T>(method: "POST" | "PUT", path: string, body: unknown, signal?: AbortSignal): Promise<T> {
     const response = await this.#send(path, {
-      method: "POST",
+      method,
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",

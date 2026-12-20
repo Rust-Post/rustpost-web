@@ -26,6 +26,8 @@ import { RAW_MESSAGE } from "../crypto/shortcuts.ts";
 import { useDecryptedSubject } from "../crypto/reading/useDecrypted.ts";
 import { stripCid } from "../sanitize/css.ts";
 import { AddressChip } from "./AddressChip.tsx";
+import { categoriesOf } from "./categories.ts";
+import { CategoryChip } from "./CategoryChip.tsx";
 import { Attachments } from "./Attachments.tsx";
 import { hasInvitation, InvitationBanner } from "./InvitationBanner.tsx";
 import { displayName, fullDate, listDate } from "./format.ts";
@@ -288,6 +290,7 @@ export function ReadingPane({
   const threadId = listEmail?.threadId ?? entry?.email?.threadId;
   const threadIds = useMailState(store, (state) => (threadId ? state.threads[threadId] : undefined));
   const messages = useMailState(store, (state) => state.messages);
+  const maySetKeywords = useMailState(store, (state) => state.mailboxes.find((mailbox) => mailbox.id === state.mailboxId)?.myRights.maySetKeywords ?? true);
 
   useEffect(() => {
     void store.loadMessage(id);
@@ -325,6 +328,7 @@ export function ReadingPane({
   }
 
   const keywords = listEmail?.keywords ?? email.keywords;
+  const categories = categoriesOf(keywords);
   const note = context?.note ?? listNote ?? null;
   const subject = decryptedSubject?.trim() || (note ? noteTitle(email.subject, note.kind) : email.subject?.trim()) || t`(no subject)`;
   // Conversation view only changes anything for threads with several messages.
@@ -354,6 +358,27 @@ export function ReadingPane({
             </Tooltip>
           )}
         </Box>
+        {categories.length > 0 && (
+          <Box component="ul" aria-label={t`Categories`} sx={{ listStyle: "none", m: 0, p: 0, mt: 1, display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+            {categories.map((entry) => (
+              <li key={entry.category.id}>
+                <CategoryChip
+                  size="medium"
+                  category={entry.category}
+                  onRemove={
+                    maySetKeywords
+                      ? () => {
+                          // The button goes with the chip: the focus stays in the message.
+                          article.current?.focus({ preventScroll: true });
+                          void store.setKeyword([id], entry.keywords, false);
+                        }
+                      : undefined
+                  }
+                />
+              </li>
+            ))}
+          </Box>
+        )}
       </Box>
       {note && <NoteBanner note={note} sources={context?.note ? context.sources : []} onOpenLinked={onOpenLinked} />}
       {context?.about && <AboutNoteCard note={context.about.note} email={context.about.email} onOpenLinked={onOpenLinked} />}

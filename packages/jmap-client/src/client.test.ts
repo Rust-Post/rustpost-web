@@ -9,6 +9,7 @@ import {
   NetworkError,
   NOTES_CAPABILITY,
   OAuthApi,
+  SpamPreferencesApi,
   isOAuthRedirect,
   PRINCIPALS_CAPABILITY,
   ProblemError,
@@ -393,6 +394,53 @@ describe("OAuthApi", () => {
   it("reports a removal for an account that is no longer signed in", async () => {
     const fetch = vi.fn(async () => json({ status: 409, code: "oauth.account_changed" }, 409));
     await expect(new OAuthApi({ fetch }).deleteGrant("g1", "A1")).rejects.toMatchObject({ status: 409, code: "oauth.account_changed" });
+  });
+});
+
+describe("SpamPreferencesApi", () => {
+  it("reads the preferences, with the defaults for fields the answer leaves out", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit = {}) => json({ sensitivity: "high" }));
+    await expect(new SpamPreferencesApi({ fetch }).get()).resolves.toEqual({ sensitivity: "high", quarantine: true });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("/api/spam/preferences");
+    expect(init?.method).toBe("GET");
+  });
+
+  it("reads whose preferences the answer holds, and sends it back for the server to check", async () => {
+    const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => json({ ...(init.body ? JSON.parse(String(init.body)) : { sensitivity: "low", quarantine: true }), accountId: "acc1" }));
+    const api = new SpamPreferencesApi({ fetch });
+    const read = await api.get();
+    expect(read).toEqual({ sensitivity: "low", quarantine: true, accountId: "acc1" });
+    await api.put(read);
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]!.body))).toEqual({ sensitivity: "low", quarantine: true, accountId: "acc1" });
+  });
+
+  it("saves with PUT, the CSRF header and a JSON body of both fields only", async () => {
+    const fetch = vi.fn(async (_url: string, init: RequestInit = {}) => json(JSON.parse(String(init.body))));
+    const signal = new AbortController().signal;
+    const saved = await new SpamPreferencesApi({ fetch }).put({ sensitivity: "low", quarantine: false, extra: 1 } as never, signal);
+    expect(saved).toEqual({ sensitivity: "low", quarantine: false });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("/api/spam/preferences");
+    expect(init?.method).toBe("PUT");
+    expect(init?.signal).toBe(signal);
+    expect(init?.credentials).toBe("same-origin");
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["X-RustPost-Request"]).toBe("1");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(String(init?.body))).toEqual({ sensitivity: "low", quarantine: false });
+  });
+
+  it("does not take an answer of the wrong shape for preferences", async () => {
+    for (const answer of [null, [], { sensitivity: "paranoid" }, { quarantine: "yes" }]) {
+      const fetch = vi.fn(async () => json(answer));
+      await expect(new SpamPreferencesApi({ fetch }).get()).rejects.toThrow(TypeError);
+    }
+  });
+
+  it("reports the server's refusal", async () => {
+    const fetch = vi.fn(async () => json({ status: 400, code: "request.invalid" }, 400));
+    await expect(new SpamPreferencesApi({ fetch }).put({ sensitivity: "normal", quarantine: true })).rejects.toMatchObject({ status: 400, code: "request.invalid" });
   });
 });
 

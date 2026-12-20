@@ -217,6 +217,10 @@ msgstr "calendario {calendar}"
 msgid "{calendarName} ({ownerName})"
 msgstr "{calendarName} ({ownerName})"
 
+#: apps/webmail/src/mail/MessageRow.tsx
+msgid "{categoryCount, plural, one {Category: {names}} other {Categories: {names}}}"
+msgstr "{categoryCount, plural, one {Categoría: {names}} other {Categorías: {names}}}"
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "{conditions}, except if {exceptions}"
 msgstr "{conditions}, salvo si {exceptions}"
@@ -717,6 +721,11 @@ msgstr "Acción"
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Action {0}"
 msgstr "Acción {0}"
+
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Action required"
+msgstr "Acción requerida"
 
 #. placeholder {0}: folderName(menuMailbox)
 #. placeholder {0}: peer.email
@@ -1345,6 +1354,10 @@ msgstr "Tarjeta {number}: {reason}"
 #: apps/webmail/src/people/PeopleDialogs.tsx
 msgid "Card {number}: already in your contacts"
 msgstr "Tarjeta {number}: ya está en tus contactos"
+
+#: apps/webmail/src/mail/ReadingPane.tsx
+msgid "Categories"
+msgstr "Categorías"
 
 #: apps/webmail/src/compose/Composer.tsx
 msgid "Cc"
@@ -2057,6 +2070,11 @@ msgstr "Las notificaciones de escritorio requieren que el webmail esté abierto 
 msgid "Details"
 msgstr "Detalles"
 
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Development"
+msgstr "Desarrollo"
+
 #: apps/webmail/src/crypto/reading/SecurityBanner.tsx
 msgid "Different signer"
 msgstr "Firmante distinto"
@@ -2073,6 +2091,7 @@ msgstr "Directorio"
 msgid "Discard"
 msgstr "Descartar"
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "Discard changes"
 msgstr "Descartar los cambios"
@@ -2538,6 +2557,10 @@ msgstr "Aceptable"
 msgid "Fax"
 msgstr "Fax"
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Fewer messages go to Junk. Some unwanted mail may reach your inbox."
+msgstr "Van menos mensajes a Correo no deseado. Puede que algún correo no deseado llegue a tu bandeja de entrada."
+
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Field"
 msgstr "Campo"
@@ -2545,6 +2568,11 @@ msgstr "Campo"
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Filled in from the name."
 msgstr "Se rellena a partir del nombre."
+
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Finance"
+msgstr "Finanzas"
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 #: apps/webmail/src/crypto/settings/PeerDialogs.tsx
@@ -2857,10 +2885,23 @@ msgstr "Ocultar contraseña"
 msgid "Hide the subject of encrypted S/MIME messages"
 msgstr "Ocultar el asunto de los mensajes S/MIME cifrados"
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgctxt "junk sensitivity"
+msgid "High"
+msgstr "Alta"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Hold dangerous messages in quarantine"
+msgstr "Retener en cuarentena los mensajes peligrosos"
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Home"
 msgstr "Casa"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "How readily the filter moves messages to Junk. When you move a message into Junk, or out of it, the filter learns from it."
+msgstr "Con qué facilidad el filtro mueve los mensajes a Correo no deseado. Cuando mueves un mensaje a Correo no deseado, o lo sacas de allí, el filtro aprende de ello."
 
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 msgid "I am away and will read your message when I return."
@@ -2998,6 +3039,11 @@ msgstr "Carácter codificado no válido"
 msgid "Invitation: {title}"
 msgstr "Invitación: {title}"
 
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Invoices"
+msgstr "Facturas"
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgctxt "rule operator"
 msgid "is"
@@ -3051,6 +3097,14 @@ msgstr "Saltar a la letra"
 #: apps/webmail/src/mail/MessageMenu.tsx
 msgid "Junk"
 msgstr "Correo no deseado"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "Junk email"
+msgstr "Correo no deseado"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Junk email settings saved"
+msgstr "Configuración de correo no deseado guardada"
 
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "KB"
@@ -3280,6 +3334,7 @@ msgstr "Lista {value}"
 
 #: apps/webmail/src/people/ContactList.tsx
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+#: apps/webmail/src/settings/junk/JunkPage.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
@@ -3370,6 +3425,11 @@ msgstr "Buscando en tus contactos…"
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "looking up the encryption key"
 msgstr "buscando la clave de cifrado"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgctxt "junk sensitivity"
+msgid "Low"
+msgstr "Baja"
 
 #: apps/webmail/src/shell/modules.ts
 msgid "Mail"
@@ -3492,6 +3552,10 @@ msgstr "Mensajes en {currentName}"
 msgid "Messages in this folder will show up here."
 msgstr "Los mensajes de esta carpeta aparecerán aquí."
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Messages that look dangerous are held in quarantine, where an administrator reviews them. When this is off, they go to your Junk folder instead."
+msgstr "Los mensajes que parecen peligrosos se retienen en cuarentena, donde un administrador los revisa. Si esta opción está desactivada, van a tu carpeta Correo no deseado."
+
 #: apps/webmail/src/settings/rules/RunDialog.tsx
 msgid "Messages that match: {actions}."
 msgstr "Mensajes que coinciden: {actions}."
@@ -3567,6 +3631,10 @@ msgstr "Más detalles"
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "More forwards than are done for one message"
 msgstr "Más reenvíos de los que se hacen por mensaje"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "More messages go to Junk. Look in Junk now and then for mail you want."
+msgstr "Van más mensajes a Correo no deseado. Revisa Correo no deseado de vez en cuando por si hay correo que sí quieres."
 
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "More name fields"
@@ -3863,6 +3931,10 @@ msgstr "Ninguna clave coincide."
 msgid "No key was found for this signature."
 msgstr "No se encontró ninguna clave para esta firma."
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "No message is ever refused because of these preferences: at most it goes to Junk or to quarantine."
+msgstr "Ningún mensaje se rechaza nunca por estas preferencias: como mucho, va a Correo no deseado o a cuarentena."
+
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "No other address book"
 msgstr "No hay otra libreta de direcciones"
@@ -3891,6 +3963,11 @@ msgstr "Ninguno"
 #: apps/webmail/src/settings/rules/ScriptsDialog.tsx
 msgid "None (filters off)"
 msgstr "Ninguno (filtros desactivados)"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgctxt "junk sensitivity"
+msgid "Normal"
+msgstr "Normal"
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Not allowed when running on a folder"
@@ -4337,6 +4414,11 @@ msgstr "Personas con acceso"
 msgid "Person"
 msgstr "Persona"
 
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Personal"
+msgstr "Personal"
+
 #: apps/webmail/src/people/ContactDetail.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Phone"
@@ -4424,6 +4506,11 @@ msgstr "Problemas del script"
 msgid "Progress"
 msgstr "Progreso"
 
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Promotions"
+msgstr "Promociones"
+
 #: apps/webmail/src/calendar/FreeBusyGrid.tsx
 msgid "Proposed time"
 msgstr "Hora propuesta"
@@ -4459,6 +4546,10 @@ msgstr "Publicada por"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
 msgstr "Morado"
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Quarantine"
+msgstr "Cuarentena"
 
 #: apps/webmail/src/compose/Editor.tsx
 msgid "Quote"
@@ -4500,6 +4591,10 @@ msgstr "Usadas recientemente"
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Recipients see this name next to {0}. Leave it empty to send with the address alone."
 msgstr "Los destinatarios ven este nombre junto a {0}. Déjalo vacío para enviar solo con la dirección."
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Recommended for most people."
+msgstr "Recomendada para la mayoría de las personas."
 
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Red"
@@ -4568,6 +4663,10 @@ msgstr "Quitar la acción {0}"
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Remove address {position}"
 msgstr "Quitar dirección {position}"
+
+#: apps/webmail/src/mail/CategoryChip.tsx
+msgid "Remove category {name}"
+msgstr "Quitar la categoría {name}"
 
 #. placeholder {0}: index + 1
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -4920,6 +5019,7 @@ msgstr "Sábado"
 #: apps/webmail/src/calendar/QuickCreate.tsx
 #: apps/webmail/src/mail/AddressChip.tsx
 #: apps/webmail/src/people/ContactEditor.tsx
+#: apps/webmail/src/settings/junk/JunkPage.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/CreateRuleDialog.tsx
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
@@ -4952,6 +5052,7 @@ msgid "Saving"
 msgstr "Guardando"
 
 #: apps/webmail/src/compose/Composer.tsx
+#: apps/webmail/src/settings/junk/JunkPage.tsx
 #: apps/webmail/src/settings/out-of-office/OutOfOfficePage.tsx
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
@@ -5142,6 +5243,10 @@ msgstr "Nombre del remitente"
 msgid "Sending…"
 msgstr "Enviando…"
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Sensitivity"
+msgstr "Sensibilidad"
+
 #: apps/webmail/src/mail/folders.tsx
 msgid "Sent"
 msgstr "Enviados"
@@ -5203,6 +5308,11 @@ msgstr "Mayús+F10 abre el menú de acciones"
 #: apps/webmail/src/mail/FolderPane.tsx
 msgid "Shift+F10 opens the folder menu"
 msgstr "Mayús+F10 abre el menú de la carpeta"
+
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Shopping"
+msgstr "Compras"
 
 #: apps/webmail/src/calendar/CalendarList.tsx
 msgid "Show {name}"
@@ -5448,6 +5558,10 @@ msgstr "Se rechazaron algunos datos."
 #: apps/webmail/src/settings/rules/RuleEditor.tsx
 msgid "Some fields need attention."
 msgstr "Revisa los campos marcados."
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Someone signed in to another account in this browser. Reload the page to see that account's junk email settings."
+msgstr "Alguien ha iniciado sesión con otra cuenta en este navegador. Recarga la página para ver los ajustes de correo no deseado de esa cuenta."
 
 #: apps/webmail/src/auth/problems.ts
 #: apps/webmail/src/crypto/errors.ts
@@ -6614,6 +6728,11 @@ msgstr "Demasiado corta: usa al menos 12 caracteres"
 msgid "Top level (no parent folder)"
 msgstr "Nivel superior (sin carpeta principal)"
 
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Travel"
+msgstr "Viajes"
+
 #. placeholder {0}: signature.signerAddress
 #: apps/webmail/src/crypto/reading/ProtectedBody.tsx
 msgid "Trust it for {0}"
@@ -6634,6 +6753,7 @@ msgstr "Volver a intentar {name}"
 
 #: apps/webmail/src/oauth/ConsentPage.tsx
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
+#: apps/webmail/src/settings/junk/JunkPage.tsx
 #: apps/webmail/src/settings/rules/RulesPage.tsx
 msgid "Try again"
 msgstr "Reintentar"
@@ -7014,6 +7134,11 @@ msgstr "Sin su clave, el mensaje solo se puede enviar sin cifrar. «Enviar sin c
 msgid "Work"
 msgstr "Trabajo"
 
+#: apps/webmail/src/mail/categories.ts
+msgctxt "mail category"
+msgid "Work"
+msgstr "Trabajo"
+
 #: apps/webmail/src/calendar/CalendarCommandBar.tsx
 msgid "Work week"
 msgstr "Semana laboral"
@@ -7224,9 +7349,21 @@ msgstr "tus contactos"
 msgid "Your contacts"
 msgstr "Tus contactos"
 
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Your domain administrator may turn off personal preferences. Your choices are then kept, but not used."
+msgstr "El administrador de tu dominio puede desactivar las preferencias personales. En ese caso, tus opciones se conservan, pero no se aplican."
+
 #: apps/webmail/src/settings/rules/labels.ts
 msgid "Your filters are paused by an administrator."
 msgstr "Un administrador ha pausado tus filtros."
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Your junk email settings could not be loaded."
+msgstr "No se pudo cargar tu configuración de correo no deseado."
+
+#: apps/webmail/src/settings/junk/JunkPage.tsx
+msgid "Your junk email settings could not be saved. Your choices are still here: try again."
+msgstr "No se pudo guardar tu configuración de correo no deseado. Tus opciones siguen aquí: vuelve a intentarlo."
 
 #: apps/webmail/src/crypto/settings/KeyDialogs.tsx
 msgid "Your key is only in this browser. Download the backup now and keep it somewhere safe: without it, losing this browser means losing your encrypted mail."
