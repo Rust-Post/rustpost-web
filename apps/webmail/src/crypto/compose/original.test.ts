@@ -18,6 +18,15 @@ describe("protected original", () => {
     expect(localParts!.pending).toEqual([expect.objectContaining({ inline: true, cid: carried.cid, previewUrl: carried.url, name: "logo.png" })]);
   });
 
+  it("says with which type the stored message held its parts, when it was encrypted (issue #43)", () => {
+    expect(protectedOriginal({ ...email, security: "smime-encrypted" } as Email, true).heldEncrypted).toBeUndefined(); // not decrypted here
+    storeRead("E1", { encrypted: true, innerHeaders: [], email, parts: [] } as unknown as ReadReport);
+    expect(protectedOriginal({ ...email, security: "smime-encrypted" } as Email, true).heldEncrypted).toBe("smime");
+    expect(protectedOriginal(email, true).heldEncrypted).toBe("openpgp");
+    storeRead("E1", { encrypted: false, signature: { status: "valid" }, innerHeaders: [], email, parts: [] } as unknown as ReadReport);
+    expect(protectedOriginal({ ...email, security: "pgp-signed" } as Email, true).heldEncrypted).toBeUndefined();
+  });
+
   it("keeps a signed message that is opened as a draft signed, without a draft marker", () => {
     const signed = { ...email, security: "smime-signed" } as Email;
     expect(protectedOriginal(signed, true).protection).toEqual({ sign: true, cryptoType: "smime" });
