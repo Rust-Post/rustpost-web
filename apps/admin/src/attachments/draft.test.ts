@@ -83,4 +83,19 @@ describe("draft helpers", () => {
     expect(missingChanges(removal, defaults)).toEqual({ useDefaults: false, added: [], removed: ["vbs"] });
     expect(applyChanges(toDraft(defaults), missingChanges(removal, defaults), defaults.extensions)).toMatchObject({ useDefaults: false, custom: ["exe", "js"] });
   });
+
+  it("does not take back another admin's switch to the defaults when they block what was added (CodeRabbit 4990804016)", () => {
+    // The admin added pdf to a custom list; another admin stored the defaults, which block pdf too.
+    const custom = policy({ extensions: ["exe"] });
+    const added = changesOf(custom, draft({ custom: ["exe", "pdf"] }));
+    expect(added).toEqual({ added: ["pdf"], removed: [] });
+    const defaults = policy({ useDefaults: true, extensions: ["bat", "exe", "js", "pdf"], defaults: ["bat", "exe", "js", "pdf"] });
+    // The change is in what is stored: nothing to reapply, so the other admin's choice stands.
+    expect(noChanges(missingChanges(added, defaults))).toBe(true);
+    // The admin's own list was custom before as after: keeping it is no change of theirs. Only a
+    // switch they made counts, and then their list comes with it.
+    const switched = changesOf(policy({ useDefaults: true, extensions: DEFAULTS }), draft({ custom: ["exe", "pdf"] }));
+    expect(switched).toEqual({ useDefaults: false, added: ["pdf"], removed: ["bat", "js"] });
+    expect(applyChanges(toDraft(defaults), missingChanges(switched, defaults), defaults.defaults)).toMatchObject({ useDefaults: false, custom: ["exe", "pdf"] });
+  });
 });

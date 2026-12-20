@@ -265,15 +265,30 @@ function useLoadFailureText(): (error: unknown) => string {
 interface Typing {
   text: string;
   setText: (text: string) => void;
-  /** What is wrong, not its words: they are written at render time, in the language of the moment. */
-  typedError: TypedError | null;
-  /** Counts each time an error is said: the same error said again is a new text, so it is announced again. */
-  typedErrorCount: number;
+  /** What is wrong with the text, not its words: they are written at render time, in the language of the moment. */
+  typedError: Said<TypedError> | null;
   setTypedError: (error: TypedError | null) => void;
+  /** Why the built-in types could not join the list: kept apart, so it never hides what is wrong with the text. */
+  defaultsError: Said<TooMany> | null;
+  setDefaultsError: (error: TooMany | null) => void;
 }
 
-/** What is wrong with what is typed: a type that can't be one (the first such), or too many types. */
-type TypedError = { kind: "invalid"; token: string } | { kind: "range" };
+/**
+ * "Too many types": an attempt to add types to this list was refused. `list` is the draft's very list then, not its
+ * types: every change to the list makes a new one (a draft the controller keeps, it keeps whole), so the refusal is said
+ * while that list is the one in the form, and once it changes it is never said again, not even when the same types
+ * come back.
+ */
+type TooMany = { kind: "range"; list: readonly string[] };
+
+/**
+ * What is wrong with the text typed to add types (the first type that can't be one, or too many). It lasts until the
+ * text changes or a save starts: a save is a new attempt.
+ */
+type TypedError = { kind: "invalid"; token: string } | TooMany;
+
+/** An error as said: `said` numbers it, so each refusal is a node of its own that the live region announces. */
+type Said<T> = T & { said: number };
 
 /**
  * The form of one domain. What is typed in the field to add types is kept by the card (`typing`), which
@@ -303,7 +318,7 @@ function AttachmentsForm({
   const { intl } = useLocale();
   const outcomeText = useOutcomeText();
   const labelId = useId();
-  const { text, setText, typedError, typedErrorCount, setTypedError } = typing;
+  const { text, setText, typedError, setTypedError, defaultsError, setDefaultsError } = typing;
   const { draft, saved, saving, conflict } = state;
   const view = outcomeView(state);
   const said = outcomeText(view);
@@ -327,17 +342,27 @@ function AttachmentsForm({
   const rangeText = t`A list can have at most ${maxTypes} types.`;
   const count = saved.defaults.length;
   const changedAt = saved.updatedAt === null ? null : formatDateTime(saved.updatedAt, intl);
-  const typedErrorText = typedError === null ? null : typedError.kind === "invalid" ? invalidText(typedError.token) : rangeText;
+  /** More types than a list may hold once these join it: they stay typed, and never reach the draft (rule 8). */
+  const overflows = (extensions: readonly string[]) => new Set([...draft.custom, ...extensions]).size > maxTypes;
+  const tooMany = (): TooMany => ({ kind: "range", list: draft.custom });
+  const current = (error: TooMany | null) => error !== null && error.list === draft.custom;
+  // Each error in a node of its own: when one ends, the other is not said again. Too many types is said once: when
+  // both refusals are about this list, they end together but for a change of text, which ends only the text's.
+  const defaultsShown = current(defaultsError) ? defaultsError : null;
+  const typedShown = typedError === null ? null : typedError.kind === "invalid" ? typedError : current(typedError) && defaultsShown === null ? typedError : null;
+  const sayError = (error: Said<TypedError>) => (
+    <span key={error.said} style={{ display: "block" }}>
+      {error.kind === "invalid" ? invalidText(error.token) : rangeText}
+    </span>
+  );
+  const refused = typedShown !== null || defaultsShown !== null;
   const fieldError =
-    typedErrorText ??
     listError(view, {
       invalid: invalidText,
       range: rangeText,
       other: t`The list isn't valid.`,
     });
 
-  /** More types than a list may hold once these join it: they stay typed, and never reach the draft (rule 8). */
-  const overflows = (extensions: readonly string[]) => new Set([...draft.custom, ...extensions]).size > maxTypes;
   const addTyped = () => {
     const { extensions, invalid } = parseExtensions(text);
     if (invalid !== null) {
@@ -345,10 +370,9 @@ function AttachmentsForm({
       return;
     }
     if (overflows(extensions)) {
-      setTypedError({ kind: "range" });
+      setTypedError(tooMany());
       return;
     }
-    setTypedError(null);
     if (extensions.length === 0) return;
     controller.add(extensions);
     setText("");
@@ -357,10 +381,9 @@ function AttachmentsForm({
   /** The built-in types join the list, unless the list would then be too long (rule 8): it stays as it is. */
   const addDefaults = () => {
     if (overflows(saved.defaults)) {
-      setTypedError({ kind: "range" });
+      setDefaultsError(tooMany());
       return;
     }
-    setTypedError(null);
     controller.addDefaults();
   };
 
@@ -370,7 +393,7 @@ function AttachmentsForm({
     if (!canSave) return;
     // Typed but not added yet: add it first, as the administrator meant to.
     if (typed && text.trim()) {
-      const problem: TypedError | null = typed.invalid !== null ? { kind: "invalid", token: typed.invalid } : overflows(typed.extensions) ? { kind: "range" } : null;
+      const problem: TypedError | null = typed.invalid !== null ? { kind: "invalid", token: typed.invalid } : overflows(typed.extensions) ? tooMany() : null;
       if (problem !== null) {
         setTypedError(problem);
         document.getElementById(`attachments-add-${name}`)?.focus();
@@ -379,6 +402,9 @@ function AttachmentsForm({
       controller.add(typed.extensions);
       setText("");
     }
+    // A save is a new attempt: what an earlier one was refused for is no longer said.
+    setTypedError(null);
+    setDefaultsError(null);
     // The card says "saved" when the controller confirms it (rule 10).
     void controller.save();
   };
@@ -465,10 +491,20 @@ function AttachmentsForm({
                 event.preventDefault();
                 edit.run(addTyped)();
               }}
-              error={fieldError !== null}
-              // A new node each time a typed error is said, the same one again included: the live region announces it.
+              error={refused || fieldError !== null}
+              // A new node each time a refusal is said, the same one again included: the live region announces it.
+              // What the server refused in the list is said when no refusal of the form is.
               helperText={
-                fieldError === null ? t`Such as exe or .js. Separate several with commas or spaces.` : <span key={typedError === null ? "list" : typedErrorCount}>{fieldError}</span>
+                refused ? (
+                  <>
+                    {typedShown !== null && sayError(typedShown)}
+                    {defaultsShown !== null && sayError(defaultsShown)}
+                  </>
+                ) : fieldError === null ? (
+                  t`Such as exe or .js. Separate several with commas or spaces.`
+                ) : (
+                  <span key="list">{fieldError}</span>
+                )
               }
               size="small"
               sx={{ flex: "1 1 260px", maxWidth: 420 }}
@@ -580,12 +616,12 @@ export function BlockedAttachments({ name }: { name: string }) {
   const [text, setText] = useState("");
   /** Stable, so the list of remove buttons renders only when it changes. */
   const onRemove = useCallback((extension: string, index: number) => act({ kind: "remove", index }, () => controller.remove(extension)), [act, controller]);
-  const [typedError, setTypedErrorValue] = useState<TypedError | null>(null);
-  const [typedErrorCount, setTypedErrorCount] = useState(0);
-  const setTypedError = (error: TypedError | null) => {
-    setTypedErrorValue(error);
-    if (error !== null) setTypedErrorCount((count) => count + 1);
-  };
+  /** Numbers each refusal said (`Said`). */
+  const saidCount = useRef(0);
+  const [typedError, setTypedErrorValue] = useState<Said<TypedError> | null>(null);
+  const setTypedError = (error: TypedError | null) => setTypedErrorValue(error === null ? null : { ...error, said: ++saidCount.current });
+  const [defaultsError, setDefaultsErrorValue] = useState<Said<TooMany> | null>(null);
+  const setDefaultsError = (error: TooMany | null) => setDefaultsErrorValue(error === null ? null : { ...error, said: ++saidCount.current });
   /** A conflict that opened while focus was elsewhere on the page: said in the form's alert region. */
   const [unseen, setUnseen] = useState<Conflict | null>(null);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
@@ -695,7 +731,7 @@ export function BlockedAttachments({ name }: { name: string }) {
             state={state}
             controller={controller}
             saveRef={saveRef}
-            typing={{ text, setText, typedError, typedErrorCount, setTypedError }}
+            typing={{ text, setText, typedError, setTypedError, defaultsError, setDefaultsError }}
             notice={
               // What the conflict box says, for a conflict that opened without focus.
               state.conflict && state.conflict === unseen

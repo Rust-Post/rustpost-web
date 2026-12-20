@@ -1029,6 +1029,132 @@ describe("blocked attachments", () => {
     expect(saveOf(section)).toHaveAttribute(...usable(false));
   });
 
+  it("says the defaults made the list too long only about the list they were refused for, and not after a save (CodeRabbit 4990804015)", async () => {
+    let failSaves = false;
+    const { user, server } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => (failSaves && init.method === "PUT" && url.endsWith("/attachments") ? problem(503, "server.error") : null),
+    });
+    const defaults = server.attachments.policy("acme.example").defaults.length;
+    // With the defaults, the list would pass 500 by 8 types.
+    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 8 }, (_, index) => `x${index}`) });
+    const section = await card();
+    const field = section.getByLabelText("Add types");
+    const tooLong = "A list can have at most 500 types.";
+    const addDefaults = () => user.click(section.getByText("Add the default types").closest("button")!);
+    await addDefaults();
+    const first = section.getByText(tooLong);
+    // Refused again: a new node, so it is announced again.
+    await addDefaults();
+    expect(section.getByText(tooLong)).not.toBe(first);
+    // Another list: the refusal was about the one before. The same types back make another list again.
+    await user.click(removeOf(section, "x0"));
+    expect(section.queryByText(tooLong)).toBeNull();
+    await user.type(field, "x0{Enter}");
+    expect(chips(section.getByLabelText("Blocked types"))).toContain(".x0");
+    expect(section.queryByText(tooLong)).toBeNull();
+    // Refused on a list with edits, then a save that fails: the save was a new attempt all the same.
+    await user.click(removeOf(section, "x1"));
+    await addDefaults();
+    expect(section.getByText(tooLong)).toBeInTheDocument();
+    failSaves = true;
+    await user.click(saveOf(section));
+    expect(await section.findByText(/couldn't|could not/i)).toBeInTheDocument();
+    expect(section.queryByText(tooLong)).toBeNull();
+    // A save that lands ends it too.
+    failSaves = false;
+    await addDefaults();
+    expect(section.getByText(tooLong)).toBeInTheDocument();
+    await user.click(saveOf(section));
+    expect(await screen.findByText("Blocked attachment types of acme.example saved.")).toBeInTheDocument();
+    expect(section.queryByText(tooLong)).toBeNull();
+  });
+
+  it("keeps what is wrong with the text when the defaults are added or refused (review of 4990804015)", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const defaults = server.attachments.policy("acme.example").defaults.length;
+    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    const section = await card();
+    const field = section.getByLabelText("Add types");
+    const invalid = '"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.';
+    const tooLong = "A list can have at most 500 types.";
+    const addDefaults = () => user.click(section.getByText("Add the default types").closest("button")!);
+    await user.type(field, "bad!{Enter}");
+    const wrong = section.getByText(invalid);
+    // Refused: both are said, each in a node of its own; what was said already is not said again.
+    await addDefaults();
+    // What is wrong with the text first.
+    expect(wrong.compareDocumentPosition(section.getByText(tooLong)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.getByText(invalid)).toBe(wrong);
+    // The list changes: the refusal ends, the text is still wrong, and its node stays as it was.
+    await user.click(removeOf(section, "x0"));
+    await user.click(removeOf(section, "x1"));
+    expect(section.queryByText(tooLong)).toBeNull();
+    expect(section.getByText(invalid)).toBe(wrong);
+    // Added: the text is still wrong.
+    await addDefaults();
+    expect(section.getByText(invalid)).toBe(wrong);
+    expect(field).toHaveValue("bad!");
+  });
+
+  it("says nothing wrong with the text after a save that did not add it (review of 4990804015)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const invalid = '"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.';
+    await user.type(section.getByLabelText("Add types"), "bad!{Enter}");
+    expect(section.getByText(invalid)).toBeInTheDocument();
+    // The default list hides the field and saves without what is typed: a new attempt all the same.
+    await user.click(section.getByLabelText("The default list", { selector: "input" }));
+    await user.click(saveOf(section));
+    expect(await screen.findByText("Blocked attachment types of acme.example saved.")).toBeInTheDocument();
+    await user.click(section.getByLabelText("A custom list", { selector: "input" }));
+    expect(section.getByLabelText("Add types")).toHaveValue("bad!");
+    expect(section.queryByText(invalid)).toBeNull();
+  });
+
+  it("says typed types are too many only for the list they were refused for (review of 4990804015)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const list = section.getByLabelText("Blocked types");
+    const field = section.getByLabelText("Add types");
+    const tooLong = "A list can have at most 500 types.";
+    // 9 types and 492 new ones: one too many.
+    await user.click(field);
+    await user.paste(Array.from({ length: 492 }, (_, index) => `x${index}`).join(" "));
+    await user.keyboard("{Enter}");
+    expect(section.getByText(tooLong)).toBeInTheDocument();
+    // One type out: the text stays, and the refusal was about the list before.
+    const [first] = chips(list);
+    await user.click(removeOf(section, first!.slice(1)));
+    expect(section.queryByText(tooLong)).toBeNull();
+    expect((field as HTMLInputElement).value).toMatch(/^x0 x1 /);
+    // Added now: it fits.
+    await user.click(field);
+    await user.keyboard("{Enter}");
+    expect(list.children).toHaveLength(500);
+  });
+
+  it("says too many types once when both what is typed and the defaults were refused (review of 4990804015)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const field = section.getByLabelText("Add types");
+    const tooLong = "A list can have at most 500 types.";
+    // A long list of its own first, so the defaults would make it too long.
+    await user.click(field);
+    await user.paste(Array.from({ length: 480 }, (_, index) => `x${index}`).join(" "));
+    await user.keyboard("{Enter}");
+    await user.paste(Array.from({ length: 20 }, (_, index) => `y${index}`).join(" "));
+    await user.keyboard("{Enter}");
+    expect(section.getAllByText(tooLong)).toHaveLength(1);
+    await user.click(section.getByText("Add the default types").closest("button")!);
+    expect(section.getAllByText(tooLong)).toHaveLength(1);
+    const said = section.getByText(tooLong);
+    // The text changes: the defaults' refusal still holds, and is not said again.
+    await user.type(field, "z");
+    expect(section.getByText(tooLong)).toBe(said);
+  });
+
   it("gives focus back to Try again when its read fails too (CodeRabbit 4985911391)", async () => {
     let answerRead: (() => void) | null = null;
     const { user } = renderApp({
