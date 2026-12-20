@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type
 import { intlLocale, useLocale } from "../i18n/i18n.tsx";
 import { fileSize } from "../mail/format.ts";
 import { ConfirmDialog } from "../mail/Dialogs.tsx";
-import { draftErrorMessage, sendErrorMessage, sendRequestErrorMessage } from "../mail/errors.ts";
+import { draftErrorMessage, sendErrorText, sendRequestErrorMessage } from "../mail/errors.ts";
 import { useComposerSecurity } from "../crypto/compose/useComposerSecurity.tsx";
 import { useToast } from "../shell/toasts.tsx";
 import type { AddressBook, Recipient } from "./addresses.ts";
@@ -159,7 +159,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
       sayFailed(outcome.failed);
       say(problemText(outcome.problem), outcome.problem);
     } else if ("setError" in outcome) {
-      say(i18n._(sendErrorMessage(outcome.setError)));
+      say(sendErrorText(outcome.setError, i18n));
     } else {
       say(i18n._(sendRequestErrorMessage(outcome.error)));
     }
@@ -417,7 +417,7 @@ export function Composer({ titleId, controller, initialHtml, identities, book, m
           />
           {security.notes}
           {problem && !overtaken && (
-            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1 }}>
+            <Alert severity="error" onClose={() => controller.setNotice(null)} sx={{ mx: 2, mb: 1, "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" } }}>
               {problem.text}
             </Alert>
           )}

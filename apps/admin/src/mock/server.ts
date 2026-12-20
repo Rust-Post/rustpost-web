@@ -10,6 +10,7 @@ import {
   type MockUser,
 } from "./data.ts";
 import { MockAntispam } from "./antispam.ts";
+import { MockAttachments } from "./attachments.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
@@ -86,6 +87,7 @@ export class MockAdminServer {
   #antispam: MockAntispam;
   #tracking: MockTracking;
   #sieve: MockSieve;
+  #attachments: MockAttachments;
   #setup = new MockSetup();
   #tls: MockTls;
 
@@ -93,6 +95,7 @@ export class MockAdminServer {
     this.#options = options;
     this.#antispam = new MockAntispam(() => this.#now());
     this.#sieve = new MockSieve(() => this.#now());
+    this.#attachments = new MockAttachments(() => this.#now());
     this.#users = buildUsers(this.#now());
     this.#aliases = buildAliases(this.#users);
     this.#session = options.storage?.getItem(SESSION_KEY) ?? null;
@@ -116,6 +119,11 @@ export class MockAdminServer {
   /** Mail filters, with their test helpers. */
   get sieve(): MockSieve {
     return this.#sieve;
+  }
+
+  /** Blocked attachment types, with their test helpers. */
+  get attachments(): MockAttachments {
+    return this.#attachments;
   }
 
   /** The first-run setup API, as a server in setup mode answers it. */
@@ -148,6 +156,9 @@ export class MockAdminServer {
     // Setup mode has its own token instead of sessions (docs/setup.md).
     if (pathname.startsWith("/api/setup/")) return this.#setup.handle(method, pathname, headers, init.body);
     let body: Json = {};
+    /** A policy's body is read after its domain is checked, as the server does: its error waits here. */
+    let bodyError: Response | null = null;
+    const policyPut = method === "PUT" && /^\/api\/admin\/domains\/[^/]+\/attachments$/.test(pathname);
     if (method !== "GET") {
       if (headers.get("X-RustPost-Request") !== "1") {
         return problem(403, "csrf.missing_header", "Missing X-RustPost-Request header");
@@ -155,7 +166,17 @@ export class MockAdminServer {
       // `activate` may come without a body; everything else needs JSON.
       const bodiless = init.body == null && /\/dkim\/[^/]+\/activate$/.test(pathname);
       const withBody = (method === "PUT" || method === "DELETE") && init.body != null;
-      if ((method === "POST" || method === "PATCH" || withBody) && !bodiless) {
+      if (policyPut) {
+        // Required, even empty: no body is no policy.
+        if (!headers.get("Content-Type")?.startsWith("application/json")) bodyError = problem(400, "request.invalid", "Expected a JSON body");
+        else {
+          try {
+            body = JSON.parse(String(init.body ?? "")) as Json;
+          } catch {
+            bodyError = problem(400, "request.invalid", "Expected a JSON body");
+          }
+        }
+      } else if ((method === "POST" || method === "PATCH" || withBody) && !bodiless) {
         if (!headers.get("Content-Type")?.startsWith("application/json")) {
           return problem(400, "request.invalid", "Expected a JSON body");
         }
@@ -234,6 +255,23 @@ export class MockAdminServer {
         if (method !== "GET" && !actor.serverAdmin) return this.#forbidden();
         return this.#answer(this.#sieve.handleDomain(method, target.name, body));
       }
+      if (key && sub === "attachments") {
+        // Server admins and the domain's own admins read and change it (docs/attachments.md rule 10).
+        // The role is checked first: a domain the caller doesn't administer gets 403 even when it doesn't exist.
+        if (segments.length > 3) return problem(404, "not_found", "Not found");
+        // As the server: the name lower-cased, without a trailing dot, for the role and the lookup alike.
+        const name = key.trim().toLowerCase().replace(/\.$/, "");
+        if (!actor.manages(name)) return this.#forbidden();
+        const target = this.#domain(name);
+        if (!target) return problem(404, "not_found", "Unknown domain");
+        // The body only now, after the domain: a missing domain is 404 whatever the body holds.
+        if (bodyError) return bodyError;
+        // A body that is JSON but no object (null, a list, a number) is no policy at all.
+        if (method === "PUT" && (body === null || typeof body !== "object" || Array.isArray(body))) {
+          return problem(400, "request.invalid", "Expected a JSON object");
+        }
+        return this.#answer(this.#attachments.handle(method, target.name, body));
+      }
       if (key && (sub === "dns" || sub === "dkim")) {
         const target = this.#domain(key);
         if (!target) return problem(404, "not_found", "Unknown domain");
@@ -307,9 +345,10 @@ export class MockAdminServer {
     return problem(404, "not_found", "Not found");
   }
 
-  #answer(answer: { status: number; body?: unknown; errors?: FieldError[] }): Response {
+  #answer(answer: { status: number; body?: unknown; errors?: FieldError[]; code?: string }): Response {
     if (answer.errors) return invalid(answer.errors);
     if (answer.status === 404) return problem(404, "not_found", "Not found");
+    if (answer.code) return problem(answer.status, answer.code, answer.code);
     return answer.status === 204 ? noContent() : json(answer.body, answer.status);
   }
 
@@ -470,6 +509,7 @@ export class MockAdminServer {
     }
     this.#domains = this.#domains.filter((candidate) => candidate !== domain);
     this.#dns.forget(domain.name);
+    this.#attachments.forget(domain.name);
     return noContent();
   }
 
