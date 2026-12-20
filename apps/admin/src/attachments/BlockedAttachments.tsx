@@ -265,29 +265,29 @@ function useLoadFailureText(): (error: unknown) => string {
 interface Typing {
   text: string;
   setText: (text: string) => void;
-  /** What is wrong with the text, not its words: they are written at render time, in the language of the moment. */
-  typedError: Said<TypedError> | null;
-  setTypedError: (error: TypedError | null) => void;
-  /** Why the built-in types could not join the list: kept apart, so it never hides what is wrong with the text. */
-  defaultsError: Said<TooMany> | null;
-  setDefaultsError: (error: TooMany | null) => void;
+  /** What is wrong, not its words: they are written at render time, in the language of the moment. */
+  invalid: Said<{ token: string }> | null;
+  setInvalid: (token: string | null) => void;
+  tooMany: Said<TooMany> | null;
+  setTooMany: (refusal: TooMany | null) => void;
+  /** The text changed: what was typed then is no longer refused; the node stays if the defaults' refusal holds. */
+  endTyped: () => void;
 }
 
 /**
- * "Too many types": an attempt to add types to this list was refused. `list` is the draft's very list then, not its
- * types: every change to the list makes a new one (a draft the controller keeps, it keeps whole), so the refusal is said
- * while that list is the one in the form, and once it changes it is never said again, not even when the same types
- * come back.
+ * "Too many types", whatever was refused: the built-in types (`defaults`), the text typed then (`typed`), or both.
+ * It is about that very list (`list`), not its types: every change to the list makes a new one (a draft the
+ * controller keeps, it keeps whole), so once the list changes it is never said again, not even when the same types
+ * come back. It is said while the list is that one and a part holds: the defaults' part for as long, the typed part
+ * until the text changes, for good. Each refusal renews it, a new node the live region announces; a part that ends
+ * leaves it as it is.
  */
-type TooMany = { kind: "range"; list: readonly string[] };
+type TooMany = { list: readonly string[]; defaults: boolean; typed: boolean };
 
 /**
- * What is wrong with the text typed to add types (the first type that can't be one, or too many). It lasts until the
- * text changes or a save starts: a save is a new attempt.
+ * An error as said: `said` numbers each refusal. What can't be a type in the text (`invalid`, the first such) lasts
+ * until the text changes; a save is a new attempt and ends every refusal before it.
  */
-type TypedError = { kind: "invalid"; token: string } | TooMany;
-
-/** An error as said: `said` numbers it, so each refusal is a node of its own that the live region announces. */
 type Said<T> = T & { said: number };
 
 /**
@@ -318,7 +318,7 @@ function AttachmentsForm({
   const { intl } = useLocale();
   const outcomeText = useOutcomeText();
   const labelId = useId();
-  const { text, setText, typedError, setTypedError, defaultsError, setDefaultsError } = typing;
+  const { text, setText, invalid, setInvalid, tooMany, setTooMany, endTyped } = typing;
   const { draft, saved, saving, conflict } = state;
   const view = outcomeView(state);
   const said = outcomeText(view);
@@ -344,18 +344,16 @@ function AttachmentsForm({
   const changedAt = saved.updatedAt === null ? null : formatDateTime(saved.updatedAt, intl);
   /** More types than a list may hold once these join it: they stay typed, and never reach the draft (rule 8). */
   const overflows = (extensions: readonly string[]) => new Set([...draft.custom, ...extensions]).size > maxTypes;
-  const tooMany = (): TooMany => ({ kind: "range", list: draft.custom });
-  const current = (error: TooMany | null) => error !== null && error.list === draft.custom;
-  // Each error in a node of its own: when one ends, the other is not said again. Too many types is said once: when
-  // both refusals are about this list, they end together but for a change of text, which ends only the text's.
-  const defaultsShown = current(defaultsError) ? defaultsError : null;
-  const typedShown = typedError === null ? null : typedError.kind === "invalid" ? typedError : current(typedError) && defaultsShown === null ? typedError : null;
-  const sayError = (error: Said<TypedError>) => (
-    <span key={error.said} style={{ display: "block" }}>
-      {error.kind === "invalid" ? invalidText(error.token) : rangeText}
-    </span>
-  );
-  const refused = typedShown !== null || defaultsShown !== null;
+  const onList = tooMany !== null && tooMany.list === draft.custom;
+  const tooManyShown = onList && (tooMany.defaults || tooMany.typed) ? tooMany : null;
+  /**
+   * One more part refused on this list. A refusal of the defaults holds for the whole list, so it takes the typed
+   * part's place; a refusal of what is typed keeps the defaults' part. Not for a save, which ends what held before.
+   */
+  const refuse = (part: "defaults" | "typed") =>
+    setTooMany(part === "defaults" ? { list: draft.custom, defaults: true, typed: false } : { list: draft.custom, defaults: onList && tooMany.defaults, typed: true });
+  // Each error in a node of its own, numbered per refusal: when one ends, the other is not said again.
+  const refused = invalid !== null || tooManyShown !== null;
   const fieldError =
     listError(view, {
       invalid: invalidText,
@@ -364,15 +362,16 @@ function AttachmentsForm({
     });
 
   const addTyped = () => {
-    const { extensions, invalid } = parseExtensions(text);
-    if (invalid !== null) {
-      setTypedError({ kind: "invalid", token: invalid });
+    const parsed = parseExtensions(text);
+    if (parsed.invalid !== null) {
+      setInvalid(parsed.invalid);
       return;
     }
-    if (overflows(extensions)) {
-      setTypedError(tooMany());
+    if (overflows(parsed.extensions)) {
+      refuse("typed");
       return;
     }
+    const { extensions } = parsed;
     if (extensions.length === 0) return;
     controller.add(extensions);
     setText("");
@@ -381,7 +380,7 @@ function AttachmentsForm({
   /** The built-in types join the list, unless the list would then be too long (rule 8): it stays as it is. */
   const addDefaults = () => {
     if (overflows(saved.defaults)) {
-      setDefaultsError(tooMany());
+      refuse("defaults");
       return;
     }
     controller.addDefaults();
@@ -391,20 +390,22 @@ function AttachmentsForm({
     event.preventDefault();
     // Save stays focusable while it can't be used (aria-disabled): a click then does nothing.
     if (!canSave) return;
+    // A save is a new attempt: what an earlier one was refused for is no longer said, refused or not.
+    setInvalid(null);
+    setTooMany(null);
     // Typed but not added yet: add it first, as the administrator meant to.
     if (typed && text.trim()) {
-      const problem: TypedError | null = typed.invalid !== null ? { kind: "invalid", token: typed.invalid } : overflows(typed.extensions) ? tooMany() : null;
-      if (problem !== null) {
-        setTypedError(problem);
+      const refusedNow = typed.invalid !== null || overflows(typed.extensions);
+      if (typed.invalid !== null) setInvalid(typed.invalid);
+      // Not `refuse`: the refusals held before this save are gone.
+      else if (refusedNow) setTooMany({ list: draft.custom, defaults: false, typed: true });
+      if (refusedNow) {
         document.getElementById(`attachments-add-${name}`)?.focus();
         return;
       }
       controller.add(typed.extensions);
       setText("");
     }
-    // A save is a new attempt: what an earlier one was refused for is no longer said.
-    setTypedError(null);
-    setDefaultsError(null);
     // The card says "saved" when the controller confirms it (rule 10).
     void controller.save();
   };
@@ -483,7 +484,8 @@ function AttachmentsForm({
               // Read-only while the form takes no edits: nothing typed reaches here then.
               onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 setText(event.target.value);
-                setTypedError(null);
+                setInvalid(null);
+                endTyped();
               }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
@@ -493,17 +495,29 @@ function AttachmentsForm({
               }}
               error={refused || fieldError !== null}
               // A new node each time a refusal is said, the same one again included: the live region announces it.
-              // What the server refused in the list is said when no refusal of the form is.
+              // What the server refused in the list has a node of its own too, so a refusal of the form coming and
+              // going does not say it again.
               helperText={
-                refused ? (
+                refused || fieldError !== null ? (
                   <>
-                    {typedShown !== null && sayError(typedShown)}
-                    {defaultsShown !== null && sayError(defaultsShown)}
+                    {invalid !== null && (
+                      <span key={invalid.said} style={{ display: "block" }}>
+                        {invalidText(invalid.token)}
+                      </span>
+                    )}
+                    {tooManyShown !== null && (
+                      <span key={tooManyShown.said} style={{ display: "block" }}>
+                        {rangeText}
+                      </span>
+                    )}
+                    {fieldError !== null && (
+                      <span key="list" style={{ display: "block" }}>
+                        {fieldError}
+                      </span>
+                    )}
                   </>
-                ) : fieldError === null ? (
-                  t`Such as exe or .js. Separate several with commas or spaces.`
                 ) : (
-                  <span key="list">{fieldError}</span>
+                  t`Such as exe or .js. Separate several with commas or spaces.`
                 )
               }
               size="small"
@@ -618,10 +632,11 @@ export function BlockedAttachments({ name }: { name: string }) {
   const onRemove = useCallback((extension: string, index: number) => act({ kind: "remove", index }, () => controller.remove(extension)), [act, controller]);
   /** Numbers each refusal said (`Said`). */
   const saidCount = useRef(0);
-  const [typedError, setTypedErrorValue] = useState<Said<TypedError> | null>(null);
-  const setTypedError = (error: TypedError | null) => setTypedErrorValue(error === null ? null : { ...error, said: ++saidCount.current });
-  const [defaultsError, setDefaultsErrorValue] = useState<Said<TooMany> | null>(null);
-  const setDefaultsError = (error: TooMany | null) => setDefaultsErrorValue(error === null ? null : { ...error, said: ++saidCount.current });
+  const [invalid, setInvalidValue] = useState<Said<{ token: string }> | null>(null);
+  const setInvalid = (token: string | null) => setInvalidValue(token === null ? null : { token, said: ++saidCount.current });
+  const [tooMany, setTooManyValue] = useState<Said<TooMany> | null>(null);
+  const setTooMany = (refusal: TooMany | null) => setTooManyValue(refusal === null ? null : { ...refusal, said: ++saidCount.current });
+  const endTyped = () => setTooManyValue((held) => (held === null || !held.typed ? held : held.defaults ? { ...held, typed: false } : null));
   /** A conflict that opened while focus was elsewhere on the page: said in the form's alert region. */
   const [unseen, setUnseen] = useState<Conflict | null>(null);
   // A signed-out session ends here rather than as an error in the card; each failure is looked at.
@@ -705,7 +720,7 @@ export function BlockedAttachments({ name }: { name: string }) {
                 // Discard drops every unsaved edit, what was typed and not added included.
                 controller.discard();
                 setText("");
-                setTypedError(null);
+                setInvalid(null);
               })
             }
           />
@@ -731,7 +746,7 @@ export function BlockedAttachments({ name }: { name: string }) {
             state={state}
             controller={controller}
             saveRef={saveRef}
-            typing={{ text, setText, typedError, setTypedError, defaultsError, setDefaultsError }}
+            typing={{ text, setText, invalid, setInvalid, tooMany, setTooMany, endTyped }}
             notice={
               // What the conflict box says, for a conflict that opened without focus.
               state.conflict && state.conflict === unseen

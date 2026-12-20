@@ -1135,7 +1135,7 @@ describe("blocked attachments", () => {
     expect(list.children).toHaveLength(500);
   });
 
-  it("says too many types once when both what is typed and the defaults were refused (review of 4990804015)", async () => {
+  it("says too many types once when both what is typed and the defaults were refused, each refusal again (review of 4990804015, CodeRabbit 4991138178)", async () => {
     const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
     const section = await card();
     const field = section.getByLabelText("Add types");
@@ -1149,10 +1149,126 @@ describe("blocked attachments", () => {
     expect(section.getAllByText(tooLong)).toHaveLength(1);
     await user.click(section.getByText("Add the default types").closest("button")!);
     expect(section.getAllByText(tooLong)).toHaveLength(1);
+    // Each refusal of what is typed is said again, though the defaults' refusal holds (CodeRabbit 4991138178).
+    const defaultsSaid = section.getByText(tooLong);
+    await user.click(field);
+    await user.keyboard("{Enter}");
+    const typedSaid = section.getByText(tooLong);
+    expect(typedSaid).not.toBe(defaultsSaid);
+    await user.keyboard("{Enter}");
     const said = section.getByText(tooLong);
+    expect(said).not.toBe(typedSaid);
+    expect(section.getAllByText(tooLong)).toHaveLength(1);
     // The text changes: the defaults' refusal still holds, and is not said again.
     await user.type(field, "z");
     expect(section.getByText(tooLong)).toBe(said);
+  });
+
+  it("ends a refusal of what is typed when the text changes, and says each refusal again (review of 4991138178)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const field = section.getByLabelText("Add types");
+    const invalid = '"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.';
+    await user.type(field, "bad!{Enter}");
+    const first = section.getByText(invalid);
+    await user.keyboard("{Enter}");
+    expect(section.getByText(invalid)).not.toBe(first);
+    await user.type(field, "x");
+    expect(section.queryByText(invalid)).toBeNull();
+    // Too many: 9 types and 492 new ones; one character more and the text is another one.
+    await user.clear(field);
+    await user.paste(Array.from({ length: 492 }, (_, index) => `x${index}`).join(" "));
+    await user.keyboard("{Enter}");
+    expect(section.getByText("A list can have at most 500 types.")).toBeInTheDocument();
+    await user.keyboard("{Backspace}");
+    expect(section.queryByText("A list can have at most 500 types.")).toBeNull();
+  });
+
+  it("does not say a refusal of what was typed again when the same text is typed again (review of 4991138178)", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const section = await card();
+    const field = section.getByLabelText("Add types");
+    const tooLong = "A list can have at most 500 types.";
+    const tooMany = Array.from({ length: 492 }, (_, index) => `x${index}`).join(" ");
+    // Refused on Enter, then on Save: the text changed and back is not refused again until it is tried again.
+    for (const attempt of [() => user.keyboard("{Enter}"), () => user.click(saveOf(section))]) {
+      await user.clear(field);
+      await user.click(field);
+      await user.paste(tooMany);
+      await attempt();
+      expect(section.getByText(tooLong)).toBeInTheDocument();
+      await user.click(field);
+      await user.keyboard("{Backspace}");
+      expect(section.queryByText(tooLong)).toBeNull();
+      await user.keyboard("1");
+      expect(section.queryByText(tooLong)).toBeNull();
+    }
+  });
+
+  it("does not say the server's refusal of the list again when a refusal of the form ends (review of 4991138178)", async () => {
+    const { user } = renderApp({
+      signedInAs: ADMIN,
+      path: "/domains/acme.example",
+      intercept: (url, init) => (init.method === "PUT" && url.endsWith("/attachments") ? problem(422, "request.invalid", { errors: [{ field: "extensions", code: "value.range" }] }) : null),
+    });
+    const section = await card();
+    const field = section.getByLabelText("Add types");
+    await user.type(field, "zz");
+    await user.click(saveOf(section));
+    const first = await section.findByText("A list can have at most 500 types.");
+    await user.type(field, "bad!{Enter}");
+    await user.type(field, "x");
+    expect(section.getByText("A list can have at most 500 types.")).toBe(first);
+  });
+
+  it("ends every refusal held before a save refused for too many types typed (review of 4991138180)", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const defaults = server.attachments.policy("acme.example").defaults.length;
+    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    const section = await card();
+    const tooLong = "A list can have at most 500 types.";
+    await user.click(section.getByText("Add the default types").closest("button")!);
+    const field = section.getByLabelText("Add types");
+    await user.click(field);
+    await user.paste(Array.from({ length: 100 }, (_, index) => `y${index}`).join(" "));
+    await user.click(saveOf(section));
+    expect(section.getByText(tooLong)).toBeInTheDocument();
+    // Only the save's own refusal was left, and it ends with the text.
+    await user.click(field);
+    await user.keyboard("{Backspace}");
+    expect(section.queryByText(tooLong)).toBeNull();
+  });
+
+  it("keeps no refusal of the defaults from another list with a refusal of what is typed (review of 4991138178)", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const defaults = server.attachments.policy("acme.example").defaults.length;
+    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    const section = await card();
+    const tooLong = "A list can have at most 500 types.";
+    await user.click(section.getByText("Add the default types").closest("button")!);
+    await user.click(removeOf(section, "x0"));
+    expect(section.queryByText(tooLong)).toBeNull();
+    const field = section.getByLabelText("Add types");
+    await user.click(field);
+    await user.paste(Array.from({ length: 100 }, (_, index) => `y${index}`).join(" "));
+    await user.keyboard("{Enter}");
+    expect(section.getByText(tooLong)).toBeInTheDocument();
+    await user.keyboard("{Backspace}");
+    expect(section.queryByText(tooLong)).toBeNull();
+  });
+
+  it("ends the defaults' refusal on a save refused for what is typed (CodeRabbit 4991138180)", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
+    const defaults = server.attachments.policy("acme.example").defaults.length;
+    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    const section = await card();
+    const tooLong = "A list can have at most 500 types.";
+    await user.click(section.getByText("Add the default types").closest("button")!);
+    expect(section.getByText(tooLong)).toBeInTheDocument();
+    await user.type(section.getByLabelText("Add types"), "bad!");
+    await user.click(saveOf(section));
+    expect(section.getByText('"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.')).toBeInTheDocument();
+    expect(section.queryByText(tooLong)).toBeNull();
   });
 
   it("gives focus back to Try again when its read fails too (CodeRabbit 4985911391)", async () => {
