@@ -14,7 +14,7 @@ import { Surface } from "../../components/Surface.tsx";
 import { parseList, sameJson } from "./document.ts";
 import { useEngine } from "./EngineContext.tsx";
 import { EngineSection } from "./EngineSection.tsx";
-import { EngineListField, EngineNumberField, EngineSwitch, FieldGrid, useFieldError } from "./fields.tsx";
+import { EngineListField, EngineNumberField, EngineSwitch, FieldGrid, NOT_WHOLE, numeric, useFieldError, useNumberText } from "./fields.tsx";
 import { engineFieldMessage } from "./text.ts";
 
 /** One brand: its name and the domains that are really its own. */
@@ -174,6 +174,31 @@ function UrlLists() {
   );
 }
 
+/**
+ * How often one list is downloaded: a whole number, kept as typed while it
+ * isn't one. Its invalid text lives under `urls.feeds`, so replacing the
+ * lists clears it.
+ */
+function RefreshField({ index, value, serverError, onChange, disabled }: { index: number; value: number; serverError: string | undefined; onChange: (minutes: number) => void; disabled: boolean }) {
+  const { t, i18n } = useLingui();
+  const invalidKey = `urls.feeds.${index}.refreshMinutes`;
+  const { text, invalid, change } = useNumberText(invalidKey, value, { whole: true });
+  const error = invalid ? i18n._(NOT_WHOLE) : serverError;
+  return (
+    <TextField
+      size="small"
+      label={t`Download every (minutes)`}
+      value={text}
+      onChange={(event) => change(event.target.value, (parsed) => onChange(parsed ?? value))}
+      error={Boolean(error)}
+      helperText={error ?? t`From 15 to 1440.`}
+      disabled={disabled}
+      sx={{ flex: "1 1 140px" }}
+      slotProps={{ htmlInput: numeric }}
+    />
+  );
+}
+
 /** Downloaded lists of dangerous hosts (`urls.feeds`). */
 function UrlFeeds() {
   const { t, i18n } = useLingui();
@@ -227,17 +252,12 @@ function UrlFeeds() {
                 <MenuItem value="junk">{t`Sends the message to Junk`}</MenuItem>
                 <MenuItem value="score">{t`Only adds to the score`}</MenuItem>
               </TextField>
-              <TextField
-                size="small"
-                type="number"
-                label={t`Download every (minutes)`}
+              <RefreshField
+                index={index}
                 value={feed.refreshMinutes}
-                onChange={(event) => change(index, { refreshMinutes: Number(event.target.value) })}
-                error={Boolean(refreshError)}
-                helperText={refreshError ?? t`From 15 to 1440.`}
+                serverError={refreshError}
+                onChange={(minutes) => change(index, { refreshMinutes: minutes })}
                 disabled={busy}
-                sx={{ flex: "1 1 140px" }}
-                slotProps={{ htmlInput: { min: 15, max: 1440, step: 1 } }}
               />
               <Box sx={{ display: "flex", alignItems: "center", pt: 0.5 }}>
                 <Switch

@@ -247,6 +247,12 @@ describe("content filter: phishing and links", () => {
     const address = within(added).getByRole("textbox", { name: "Address of the list" });
     await user.click(address);
     await user.paste("http://lists.example/phishing.txt");
+    const refresh = within(added).getByRole("textbox", { name: "Download every (minutes)" });
+    await user.clear(refresh);
+    await user.paste("15.5");
+    expect(within(added).getByText("Enter a whole number, such as 20.")).toBeInTheDocument();
+    await user.clear(refresh);
+    await user.paste("30");
     await user.click(within(added).getByRole("combobox", { name: "A link on it" }));
     await user.click(await screen.findByRole("option", { name: "Only adds to the score" }));
     await user.click(within(cert).getByRole("switch", { name: "Use CERT Polska" }));
@@ -260,7 +266,7 @@ describe("content filter: phishing and links", () => {
     await screen.findByText(/Content filter settings saved/);
     expect(server.engine.document.urls.feeds).toEqual([
       { name: "CERT Polska", url: "https://hole.cert.pl/domains/v2/domains.txt", enabled: false, action: "junk", refreshMinutes: 60 },
-      { name: "Phishing feed", url: "https://lists.example/phishing.txt", enabled: true, action: "score", refreshMinutes: 60 },
+      { name: "Phishing feed", url: "https://lists.example/phishing.txt", enabled: true, action: "score", refreshMinutes: 30 },
     ]);
   });
 });

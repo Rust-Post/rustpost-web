@@ -628,7 +628,7 @@ export class MockEngine {
       version: this.#version,
       source: this.#saved ? "database" : "default",
       updatedAt: this.#updatedAt === null ? null : iso(this.#updatedAt),
-      analyzers: ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation"],
+      analyzers: ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation"],
     };
   }
 
@@ -950,7 +950,7 @@ export class MockEngine {
 
   #stats() {
     const minutes = Math.floor((this.#host.now() - this.#started) / 60_000);
-    const analyzers = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation"].map((analyzer, index) => ({
+    const analyzers = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation"].map((analyzer, index) => ({
       analyzer,
       runs: 1927 + minutes,
       errors: analyzer === "url-lists" ? 3 : 0,
@@ -1360,7 +1360,7 @@ export class MockEngine {
           : {}),
       };
     });
-    const analyzers = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation"].map((analyzer) => ({
+    const analyzers = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation"].map((analyzer) => ({
       analyzer,
       status: analyzer === "ml" ? { status: "skipped", detail: "no model" } : { status: "ok" },
       durationMs: analyzer === "url-lists" ? 12.4 : 0.6,
