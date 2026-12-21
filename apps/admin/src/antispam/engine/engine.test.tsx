@@ -297,6 +297,9 @@ describe("content filter: phishing and links", () => {
     expect(within(rows()[1]!).getByText("Enter a whole number, such as 20.")).toBeInTheDocument();
     expect(refresh(rows()[0]!)).toHaveValue("60");
     expect(within(await saveBar()).getByText("Some fields don't hold a number yet. Fix them to save.")).toBeInTheDocument();
+    // Removing a list after it leaves it where it is.
+    await user.click(within(rows()[2]!).getByRole("button", { name: "Remove new list" }));
+    expect(refresh(rows()[1]!)).toHaveValue("15.5");
     // Removing its own row drops it.
     await user.click(within(rows()[1]!).getByRole("button", { name: "Remove new list" }));
     expect(within(await saveBar()).queryByText("Some fields don't hold a number yet. Fix them to save.")).not.toBeInTheDocument();

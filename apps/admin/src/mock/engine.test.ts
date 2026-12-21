@@ -45,8 +45,40 @@ describe("the mock's downloaded lists", () => {
     expect(fields(["https://lists.example/a.txt"])).toEqual(["urls.feeds[0] value.invalid"]);
   });
 
-  it("gives a list's missing fields their defaults, as the server does", () => {
+  it("gives a list's missing fields their defaults, as the server does", async () => {
     expect(fields([{ name: "Feed", url: "https://lists.example/a.txt" }])).toEqual([]);
+    const mock = engine();
+    const admin = { serverAdmin: true, manages: () => true };
+    const shown = (await (await mock.handle(admin, "GET", ["settings"], {}, new URLSearchParams(), null)).json()) as { version: number };
+    const settings = withFeeds([{ name: "Feed", url: "https://lists.example/a.txt" }]);
+    const answer = await mock.handle(admin, "PUT", ["settings"], { settings, expectedVersion: shown.version }, new URLSearchParams(), null);
+    expect(answer.status).toBe(200);
+    expect(mock.document.urls.feeds).toEqual([{ name: "Feed", url: "https://lists.example/a.txt", enabled: true, action: "junk", refreshMinutes: 60 }]);
+  });
+
+  it("checks each field at its bounds as the server does", () => {
+    const at = (patch: Record<string, unknown>) => fields([{ ...feed, ...patch }]);
+    expect(at({ name: "  " })).toEqual(["urls.feeds[0].name value.invalid"]);
+    expect(at({ name: "n".repeat(64) })).toEqual([]);
+    expect(at({ name: "n".repeat(65) })).toEqual(["urls.feeds[0].name value.invalid"]);
+    expect(at({ refreshMinutes: 15 })).toEqual([]);
+    expect(at({ refreshMinutes: 1440 })).toEqual([]);
+    expect(at({ refreshMinutes: 14 })).toEqual(["urls.feeds[0].refreshMinutes value.range"]);
+    expect(at({ refreshMinutes: 1441 })).toEqual(["urls.feeds[0].refreshMinutes value.range"]);
+    expect(at({ url: "https://user:pw@lists.example/a.txt" })).toEqual(["urls.feeds[0].url feed.url_invalid"]);
+    expect(at({ url: "http://lists.example/a.txt" })).toEqual(["urls.feeds[0].url feed.url_invalid"]);
+    // 2048 bytes, not characters.
+    const base = "https://lists.example/";
+    expect(at({ url: base + "a".repeat(2048 - base.length) })).toEqual([]);
+    expect(at({ url: base + "\u00e9".repeat(1100) })).toEqual(["urls.feeds[0].url feed.url_invalid"]);
+    expect(at({ extra: 1 })).toEqual(["urls.feeds[0] field.unknown"]);
+  });
+
+  it("refuses duplicate addresses as the server compares them, and more than ten lists", () => {
+    expect(fields([feed, { ...feed, name: "Again", url: "HTTPS://LISTS.example/a.txt" }])).toEqual(["urls.feeds[1].url feed.duplicate"]);
+    const many = (count: number) => Array.from({ length: count }, (_, index) => ({ ...feed, url: `https://lists.example/${index}.txt` }));
+    expect(fields(many(10))).toEqual([]);
+    expect(fields(many(11))).toEqual(["urls.feeds list.too_long"]);
   });
 
   it("accepts the analyzer's own controls", () => {

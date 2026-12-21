@@ -338,6 +338,9 @@ export function validateDocument(input: unknown): FieldError[] {
       bad(`urls.feeds[${index}]`, "value.invalid");
       return;
     }
+    // serde refuses any other field (`deny_unknown_fields`).
+    const known = ["name", "url", "enabled", "action", "refreshMinutes"];
+    if (Object.keys(feed).some((key) => !known.includes(key))) bad(`urls.feeds[${index}]`, "field.unknown");
     const name = typeof feed.name === "string" ? feed.name.trim() : "";
     if (name.length === 0 || [...name].length > 64) bad(`urls.feeds[${index}].name`, "value.invalid");
     if (feed.action !== "junk" && feed.action !== "score") bad(`urls.feeds[${index}].action`, "value.invalid");
@@ -346,7 +349,7 @@ export function validateDocument(input: unknown): FieldError[] {
     let canonical: string | null = null;
     try {
       const parsed = new URL(url);
-      const valid = parsed.protocol === "https:" && parsed.hostname !== "" && !parsed.username && !parsed.password && url.length <= 2048;
+      const valid = parsed.protocol === "https:" && parsed.hostname !== "" && !parsed.username && !parsed.password && new TextEncoder().encode(url).length <= 2048;
       if (valid) canonical = parsed.href;
     } catch {
       canonical = null;

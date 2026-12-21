@@ -42,6 +42,10 @@ import { effectiveAt, getPath, isObject, sameJson, setPath } from "./document.ts
  *    is edited, discarded or saved; the edits stay.
  * 7. Every request has a time limit; dispose cancels what is in flight, and
  *    after it nothing changes.
+ * 8. Invalid text typed into an item of a list is kept under the item's
+ *    index (`urls.feeds.2.refreshMinutes`). When settings from the server
+ *    change that list as shown, the index may name another item or none,
+ *    so the text is dropped and the field shows its value again.
  */
 
 export interface EngineIo {
@@ -132,6 +136,19 @@ function problemCode(error: unknown): string | null {
 }
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}.`);
+
+/** Rule 8: the invalid text still at the same list items once `after` is shown. */
+function invalidAfter(invalid: Readonly<Record<string, string>>, before: EngineDocument | null, after: EngineDocument | null): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(invalid).filter(([key]) => {
+      const parts = key.split(".");
+      const index = parts.findIndex((part) => /^\d+$/.test(part));
+      if (index <= 0) return true;
+      const list = parts.slice(0, index).join(".");
+      return sameJson(getPath(before, list), getPath(after, list));
+    }),
+  );
+}
 
 /**
  * What `path` would hold without its own edit, as the server applies it:
@@ -300,7 +317,8 @@ export class EngineSettingsController {
     // reload after a conflict names exactly those, any other load adds
     // the ones it found (rule 4).
     const overlap = state.conflict && before ? conflicts : conflicts.length > 0 ? [...new Set([...(state.overlap ?? []), ...conflicts])] : state.overlap;
-    this.#set({ ...accepted, busy: null, unavailable: false, conflict: false, overlap });
+    const invalid = invalidAfter(state.invalid, draftOf(state), draftOf(accepted));
+    this.#set({ ...accepted, invalid, busy: null, unavailable: false, conflict: false, overlap });
   }
 
   /** The administrator changes a field (rule 1). */
@@ -399,7 +417,8 @@ export class EngineSettingsController {
       const { base, edits } = this.#accept(result.value, later);
       const accepted = { base, edits };
       // The server took the whole document: nothing it refused is left.
-      this.#set({ ...accepted, busy: null, overlap: null, fieldErrors: {}, saved: state.saved + 1 });
+      const invalid = invalidAfter(state.invalid, draft, draftOf(accepted));
+      this.#set({ ...accepted, invalid, busy: null, overlap: null, fieldErrors: {}, saved: state.saved + 1 });
       return true;
     }
     // The save did not land (as far as this page knows): edits made during it were made against the shown settings.

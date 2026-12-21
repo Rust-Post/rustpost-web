@@ -435,4 +435,24 @@ describe("engine settings controller", () => {
     await tick();
     expect(controller.getState().edits).toEqual({});
   });
+  it("drops text typed into a list item when the server changes that list, and keeps it otherwise (rule 8)", async () => {
+    const feed = (name: string) => ({ name, url: `https://${name}.example/list`, enabled: true, action: "junk", refreshMinutes: 60 });
+    const urls = (...names: string[]) => ({ urls: { feeds: names.map(feed) } });
+    const { controller, loads } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(urls("a", "b", "c")), 1));
+    await tick();
+    controller.setInvalid("urls.feeds.2.refreshMinutes", "15.5");
+    controller.setInvalid("limits.maxUrls", "x");
+    // The list is the same: the text stays at its item.
+    void controller.load();
+    loads[1]!.resolve(view(doc({ ...urls("a", "b", "c"), observe: true }), 2));
+    await tick();
+    expect(controller.getState().invalid).toEqual({ "urls.feeds.2.refreshMinutes": "15.5", "limits.maxUrls": "x" });
+    // Another administrator removed "a": index 2 is no list any more.
+    void controller.load();
+    loads[2]!.resolve(view(doc(urls("b", "c")), 3));
+    await tick();
+    expect(controller.getState().invalid).toEqual({ "limits.maxUrls": "x" });
+  });
 });
