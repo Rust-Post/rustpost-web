@@ -143,6 +143,9 @@ export function defaultDocument(): EngineDocument {
     },
     urls: {
       dnsbl: [],
+      feeds: [
+        { name: "CERT Polska", url: "https://hole.cert.pl/domains/v2/domains.txt", enabled: true, action: "junk", refreshMinutes: 60 },
+      ],
       blocklist: [],
       allowlist: [],
       shorteners: ["bit.ly", "bitly.com", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rb.gy", "t.ly"],
@@ -322,6 +325,24 @@ export function validateDocument(input: unknown): FieldError[] {
     if (!isZone(list?.zone)) bad(`urls.dnsbl[${index}].zone`, "zone.invalid");
   });
   if (d.urls.dnsbl.length > 20) bad("urls.dnsbl", "list.too_long");
+  const feedUrls = new Set<string>();
+  d.urls.feeds.forEach((feed, index) => {
+    const name = String(feed?.name ?? "").trim();
+    if (name.length === 0 || [...name].length > 64) bad(`urls.feeds[${index}].name`, "value.invalid");
+    const url = String(feed?.url ?? "");
+    let valid = false;
+    try {
+      const parsed = new URL(url);
+      valid = parsed.protocol === "https:" && parsed.hostname !== "" && !parsed.username && !parsed.password && url.length <= 2048;
+    } catch {
+      valid = false;
+    }
+    if (!valid) bad(`urls.feeds[${index}].url`, "feed.url_invalid");
+    else if (feedUrls.has(url)) bad(`urls.feeds[${index}].url`, "feed.duplicate");
+    feedUrls.add(url);
+    if (!whole(feed?.refreshMinutes, 15, 1440)) bad(`urls.feeds[${index}].refreshMinutes`, "value.range");
+  });
+  if (d.urls.feeds.length > 10) bad("urls.feeds", "list.too_long");
   if (!whole(d.urls.maxLookups, 0, 200)) bad("urls.maxLookups", "value.range");
   if (!whole(d.urls.cacheSize, 1, 1_000_000)) bad("urls.cacheSize", "value.range");
   if (!whole(d.urls.cacheTtlSeconds, 1, 7 * 86_400)) bad("urls.cacheTtlSeconds", "value.range");

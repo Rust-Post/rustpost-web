@@ -8,7 +8,7 @@ import type { AnalyzerSettings, CategoryCap, EngineDocument, RuleOverride } from
  */
 
 /** Analyzers in the order the console lists them (`rp_spam::catalog::ANALYZERS`). */
-export const ANALYZERS = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation", "rspamd", "llm"] as const;
+export const ANALYZERS = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation", "rspamd", "llm"] as const;
 
 /** Each category's default caps (docs/spam-engine.md 3). */
 export const CATEGORY_DEFAULTS: Record<string, CategoryCap> = {

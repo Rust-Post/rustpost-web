@@ -379,6 +379,14 @@ msgstr ""
 msgid "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
 msgstr ""
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "A link goes to a site on a downloaded list of dangerous sites."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "A link on it"
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "A list can have at most {maxTypes} types."
 msgstr ""
@@ -549,6 +557,10 @@ msgid "Add a domain first."
 msgstr ""
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Add a downloaded list"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Add a link blocklist"
 msgstr ""
 
@@ -642,6 +654,10 @@ msgstr ""
 #: apps/admin/src/setup/SetupWizard.tsx
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Address"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Address of the list"
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -868,6 +884,10 @@ msgstr ""
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Another list already uses this address."
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -1364,6 +1384,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Compare with Rspamd"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Compares the hosts of links with lists of dangerous sites that the server downloads, such as CERT Polska's."
 msgstr ""
 
 #: apps/admin/src/antispam/engine/EngineTraceView.tsx
@@ -2023,8 +2047,21 @@ msgstr ""
 msgid "Download as .eml"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Download every (minutes)"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
 msgid "Download the configuration"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Downloaded link lists"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Downloaded lists of dangerous sites"
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -2269,6 +2306,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Enter an http or https address without a user name, password or query, such as http://127.0.0.1:11333."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter an https address without a user name or password, such as https://hole.cert.pl/domains/v2/domains.txt."
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
@@ -2630,6 +2671,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "From 100 to 120000."
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "From 15 to 1440."
 msgstr ""
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
@@ -3353,6 +3398,10 @@ msgstr ""
 msgid "Lists everything"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Lists published as files, such as CERT Polska's. The server downloads them over HTTPS and keeps the last good copy when a download fails."
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Load more"
 msgstr ""
@@ -3720,6 +3769,7 @@ msgid "MX tells other mail servers where to deliver mail for the domain. Without
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
 #: apps/admin/src/certificates/parts.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -4262,6 +4312,10 @@ msgstr ""
 
 #: apps/admin/src/sieve/text.tsx
 msgid "Only addresses on this server"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Only adds to the score"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
@@ -4862,6 +4916,10 @@ msgstr ""
 msgid "Remove {deletingName}?"
 msgstr ""
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Remove {name}"
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Remove {removed}"
 msgstr ""
@@ -5403,6 +5461,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Sending server's IP address"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Sends the message to Junk"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -7773,6 +7835,10 @@ msgstr ""
 #. placeholder {0}: rule.id
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
 msgid "Use {0}"
+msgstr ""
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Use {name}"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx

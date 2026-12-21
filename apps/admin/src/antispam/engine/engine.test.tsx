@@ -231,4 +231,36 @@ describe("content filter: phishing and links", () => {
     expect(server.engine.document.phishing.brands.at(-1)).toEqual({ name: "Acme Bank", domains: ["acmebank.example", "acme-bank.example"] });
     expect(server.engine.document.urls.dnsbl).toEqual([{ zone: "dbl.spamhaus.org", enabled: true, ips: false }]);
   });
+
+  it("edits downloaded lists and shows an address that is not https at its field", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/links" });
+    const feeds = await screen.findByRole("list", { name: "Downloaded link lists" });
+    // CERT Polska comes on by default.
+    const cert = within(feeds).getAllByRole("listitem")[0]!;
+    expect(within(cert).getByRole("textbox", { name: "Address of the list" })).toHaveValue("https://hole.cert.pl/domains/v2/domains.txt");
+    expect(within(cert).getByRole("switch", { name: "Use CERT Polska" })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Add a downloaded list" }));
+    const added = within(feeds).getAllByRole("listitem")[1]!;
+    await user.click(within(added).getByRole("textbox", { name: "Name" }));
+    await user.paste("Phishing feed");
+    const address = within(added).getByRole("textbox", { name: "Address of the list" });
+    await user.click(address);
+    await user.paste("http://lists.example/phishing.txt");
+    await user.click(within(added).getByRole("combobox", { name: "A link on it" }));
+    await user.click(await screen.findByRole("option", { name: "Only adds to the score" }));
+    await user.click(within(cert).getByRole("switch", { name: "Use CERT Polska" }));
+
+    await user.click(within(await saveBar()).getByRole("button", { name: "Save changes" }));
+    expect(await within(added).findByText(/Enter an https address/)).toBeInTheDocument();
+    expect(address).toBeInvalid();
+    await user.clear(address);
+    await user.paste("https://lists.example/phishing.txt");
+    await user.click(within(await saveBar()).getByRole("button", { name: "Save changes" }));
+    await screen.findByText(/Content filter settings saved/);
+    expect(server.engine.document.urls.feeds).toEqual([
+      { name: "CERT Polska", url: "https://hole.cert.pl/domains/v2/domains.txt", enabled: false, action: "junk", refreshMinutes: 60 },
+      { name: "Phishing feed", url: "https://lists.example/phishing.txt", enabled: true, action: "score", refreshMinutes: 60 },
+    ]);
+  });
 });

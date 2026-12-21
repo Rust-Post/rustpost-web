@@ -378,6 +378,14 @@ msgstr "A key the server will use but doesn't serve yet: staged or switched to o
 msgid "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
 msgstr "A keyword is letters, digits and - _ . only, up to 64, and can't start with $."
 
+#: apps/admin/src/antispam/engine/text.ts
+msgid "A link goes to a site on a downloaded list of dangerous sites."
+msgstr "A link goes to a site on a downloaded list of dangerous sites."
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "A link on it"
+msgstr "A link on it"
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "A list can have at most {maxTypes} types."
 msgstr "A list can have at most {maxTypes} types."
@@ -548,6 +556,10 @@ msgid "Add a domain first."
 msgstr "Add a domain first."
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Add a downloaded list"
+msgstr "Add a downloaded list"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Add a link blocklist"
 msgstr "Add a link blocklist"
 
@@ -642,6 +654,10 @@ msgstr "Adding"
 #: apps/admin/src/users/CreateUserDialog.tsx
 msgid "Address"
 msgstr "Address"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Address of the list"
+msgstr "Address of the list"
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Addresses"
@@ -868,6 +884,10 @@ msgstr "Another administrator changed these settings. What is stored already has
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Another kind of key"
 msgstr "Another kind of key"
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Another list already uses this address."
+msgstr "Another list already uses this address."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Answer doesn't count"
@@ -1364,6 +1384,10 @@ msgstr "Compact"
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Compare with Rspamd"
 msgstr "Compare with Rspamd"
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Compares the hosts of links with lists of dangerous sites that the server downloads, such as CERT Polska's."
+msgstr "Compares the hosts of links with lists of dangerous sites that the server downloads, such as CERT Polska's."
 
 #: apps/admin/src/antispam/engine/EngineTraceView.tsx
 msgid "Comparison signals for {name}"
@@ -2022,9 +2046,22 @@ msgstr "Download {subject}"
 msgid "Download as .eml"
 msgstr "Download as .eml"
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Download every (minutes)"
+msgstr "Download every (minutes)"
+
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
 msgid "Download the configuration"
 msgstr "Download the configuration"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Downloaded link lists"
+msgstr "Downloaded link lists"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Downloaded lists of dangerous sites"
+msgstr "Downloaded lists of dangerous sites"
 
 #: apps/admin/src/certificates/text.ts
 msgid "Downloading the new certificate"
@@ -2269,6 +2306,10 @@ msgstr "Enter an address that starts with https://."
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Enter an http or https address without a user name, password or query, such as http://127.0.0.1:11333."
 msgstr "Enter an http or https address without a user name, password or query, such as http://127.0.0.1:11333."
+
+#: apps/admin/src/antispam/engine/text.ts
+msgid "Enter an https address without a user name or password, such as https://hole.cert.pl/domains/v2/domains.txt."
+msgstr "Enter an https address without a user name or password, such as https://hole.cert.pl/domains/v2/domains.txt."
 
 #: apps/admin/src/antispam/text.tsx
 msgid "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
@@ -2630,6 +2671,10 @@ msgstr "From 10 to 24. Versions trained with other bits can't be used."
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "From 100 to 120000."
 msgstr "From 100 to 120000."
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "From 15 to 1440."
+msgstr "From 15 to 1440."
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "From a file"
@@ -3352,6 +3397,10 @@ msgstr "Listed"
 msgid "Lists everything"
 msgstr "Lists everything"
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Lists published as files, such as CERT Polska's. The server downloads them over HTTPS and keeps the last good copy when a download fails."
+msgstr "Lists published as files, such as CERT Polska's. The server downloads them over HTTPS and keeps the last good copy when a download fails."
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Load more"
 msgstr "Load more"
@@ -3719,6 +3768,7 @@ msgid "MX tells other mail servers where to deliver mail for the domain. Without
 msgstr "MX tells other mail servers where to deliver mail for the domain. Without it, nobody can send you mail."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
 #: apps/admin/src/certificates/parts.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -4262,6 +4312,10 @@ msgstr "Only a server administrator can change this user."
 #: apps/admin/src/sieve/text.tsx
 msgid "Only addresses on this server"
 msgstr "Only addresses on this server"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Only adds to the score"
+msgstr "Only adds to the score"
 
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
 msgid "Only customized"
@@ -4861,6 +4915,10 @@ msgstr "Remove {alias}"
 msgid "Remove {deletingName}?"
 msgstr "Remove {deletingName}?"
 
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Remove {removed}"
 msgstr "Remove {removed}"
@@ -5403,6 +5461,10 @@ msgstr "Sending host"
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Sending server's IP address"
 msgstr "Sending server's IP address"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Sends the message to Junk"
+msgstr "Sends the message to Junk"
 
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Sent a delay notice about <0>{recipient}</0> to <1>{to}</1>: the message is still being retried."
@@ -7773,6 +7835,10 @@ msgstr "us-east-1 when empty; Cloudflare R2 uses auto."
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
 msgid "Use {0}"
 msgstr "Use {0}"
+
+#: apps/admin/src/antispam/engine/LinksPanel.tsx
+msgid "Use {name}"
+msgstr "Use {name}"
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Use {zone}"

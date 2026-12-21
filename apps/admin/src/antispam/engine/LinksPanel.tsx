@@ -4,11 +4,12 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import type { Brand, UrlList } from "../../api/engine.ts";
+import type { Brand, FeedAction, UrlFeed, UrlList } from "../../api/engine.ts";
 import { Surface } from "../../components/Surface.tsx";
 import { parseList, sameJson } from "./document.ts";
 import { useEngine } from "./EngineContext.tsx";
@@ -173,6 +174,106 @@ function UrlLists() {
   );
 }
 
+/** Downloaded lists of dangerous hosts (`urls.feeds`). */
+function UrlFeeds() {
+  const { t, i18n } = useLingui();
+  const { controller, state, draft } = useEngine();
+  const feeds = draft?.urls?.feeds ?? [];
+  const busy = state.busy === "save";
+  const set = (next: UrlFeed[]) => controller.set("urls.feeds", next);
+  const change = (index: number, patch: Partial<UrlFeed>) => set(feeds.map((other, at) => (at === index ? { ...other, ...patch } : other)));
+  const message = (code: string | undefined) => (code ? i18n._(engineFieldMessage(code)) : undefined);
+  const listError = state.fieldErrors["urls.feeds"];
+  return (
+    <>
+      <Box component="ul" aria-label={t`Downloaded link lists`} sx={{ listStyle: "none", m: 0, p: 0 }}>
+        {feeds.map((feed, index) => {
+          const nameError = message(state.fieldErrors[`urls.feeds[${index}].name`]);
+          const urlError = message(state.fieldErrors[`urls.feeds[${index}].url`]);
+          const refreshError = message(state.fieldErrors[`urls.feeds[${index}].refreshMinutes`]);
+          const name = feed.name.trim() || t`new list`;
+          return (
+            <Box component="li" key={index} sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", flexWrap: "wrap", py: 1 }}>
+              <TextField
+                size="small"
+                label={t`Name`}
+                value={feed.name}
+                onChange={(event) => change(index, { name: event.target.value })}
+                error={Boolean(nameError)}
+                helperText={nameError}
+                disabled={busy}
+                sx={{ flex: "1 1 140px" }}
+              />
+              <TextField
+                size="small"
+                label={t`Address of the list`}
+                value={feed.url}
+                onChange={(event) => change(index, { url: event.target.value.trim() })}
+                error={Boolean(urlError)}
+                helperText={urlError}
+                disabled={busy}
+                sx={{ flex: "3 1 280px" }}
+                slotProps={{ htmlInput: { dir: "ltr", spellCheck: false, autoCapitalize: "none" } }}
+              />
+              <TextField
+                select
+                size="small"
+                label={t`A link on it`}
+                value={feed.action}
+                onChange={(event) => change(index, { action: event.target.value as FeedAction })}
+                disabled={busy}
+                sx={{ flex: "1 1 180px" }}
+              >
+                <MenuItem value="junk">{t`Sends the message to Junk`}</MenuItem>
+                <MenuItem value="score">{t`Only adds to the score`}</MenuItem>
+              </TextField>
+              <TextField
+                size="small"
+                type="number"
+                label={t`Download every (minutes)`}
+                value={feed.refreshMinutes}
+                onChange={(event) => change(index, { refreshMinutes: Number(event.target.value) })}
+                error={Boolean(refreshError)}
+                helperText={refreshError ?? t`From 15 to 1440.`}
+                disabled={busy}
+                sx={{ flex: "1 1 140px" }}
+                slotProps={{ htmlInput: { min: 15, max: 1440, step: 1 } }}
+              />
+              <Box sx={{ display: "flex", alignItems: "center", pt: 0.5 }}>
+                <Switch
+                  checked={feed.enabled}
+                  disabled={busy}
+                  onChange={(_event, checked) => change(index, { enabled: checked })}
+                  slotProps={{ input: { "aria-label": t`Use ${name}` } }}
+                />
+                <Typography variant="body2">
+                  <Trans>On</Trans>
+                </Typography>
+              </Box>
+              <IconButton aria-label={t`Remove ${name}`} onClick={() => set(feeds.filter((_, at) => at !== index))} disabled={busy}>
+                <DeleteOutlineIcon />
+              </IconButton>
+            </Box>
+          );
+        })}
+      </Box>
+      {listError && (
+        <Typography variant="body2" color="error" role="alert">
+          {i18n._(engineFieldMessage(listError))}
+        </Typography>
+      )}
+      <Button
+        startIcon={<AddIcon />}
+        onClick={() => set([...feeds, { name: "", url: "", enabled: true, action: "junk", refreshMinutes: 60 }])}
+        disabled={busy || feeds.length >= 10}
+        sx={{ mt: 1 }}
+      >
+        <Trans>Add a downloaded list</Trans>
+      </Button>
+    </>
+  );
+}
+
 function Form() {
   const { t } = useLingui();
   return (
@@ -215,6 +316,13 @@ function Form() {
         padded
       >
         <UrlLists />
+        <Typography variant="subtitle2" component="h3" sx={{ mt: 2 }}>
+          <Trans>Downloaded lists of dangerous sites</Trans>
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          <Trans>Lists published as files, such as CERT Polska's. The server downloads them over HTTPS and keeps the last good copy when a download fails.</Trans>
+        </Typography>
+        <UrlFeeds />
         <FieldGrid columns={3}>
           <EngineListField path="urls.blocklist" label={t`Always suspicious`} helperText={t`Domains whose links always count against a message.`} />
           <EngineListField path="urls.allowlist" label={t`Always trusted`} helperText={t`Domains whose links never count against a message.`} />
