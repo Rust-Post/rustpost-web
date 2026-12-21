@@ -330,16 +330,18 @@ export function validateDocument(input: unknown): FieldError[] {
     const name = String(feed?.name ?? "").trim();
     if (name.length === 0 || [...name].length > 64) bad(`urls.feeds[${index}].name`, "value.invalid");
     const url = String(feed?.url ?? "");
-    let valid = false;
+    let canonical: string | null = null;
     try {
       const parsed = new URL(url);
-      valid = parsed.protocol === "https:" && parsed.hostname !== "" && !parsed.username && !parsed.password && url.length <= 2048;
+      const valid = parsed.protocol === "https:" && parsed.hostname !== "" && !parsed.username && !parsed.password && url.length <= 2048;
+      if (valid) canonical = parsed.href;
     } catch {
-      valid = false;
+      canonical = null;
     }
-    if (!valid) bad(`urls.feeds[${index}].url`, "feed.url_invalid");
-    else if (feedUrls.has(url)) bad(`urls.feeds[${index}].url`, "feed.duplicate");
-    feedUrls.add(url);
+    // Compared as the server compares them: HTTPS://X/a is https://x/a.
+    if (canonical === null) bad(`urls.feeds[${index}].url`, "feed.url_invalid");
+    else if (feedUrls.has(canonical)) bad(`urls.feeds[${index}].url`, "feed.duplicate");
+    if (canonical !== null) feedUrls.add(canonical);
     if (!whole(feed?.refreshMinutes, 15, 1440)) bad(`urls.feeds[${index}].refreshMinutes`, "value.range");
   });
   if (d.urls.feeds.length > 10) bad("urls.feeds", "list.too_long");

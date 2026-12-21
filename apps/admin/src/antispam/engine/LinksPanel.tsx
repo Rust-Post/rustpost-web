@@ -174,6 +174,14 @@ function UrlLists() {
   );
 }
 
+const FEEDS_PREFIX = "urls.feeds.";
+
+/** Where the text of a list's interval waits while it is not a whole number. */
+function refreshKey(index: number): string {
+  const invalidKey = `${FEEDS_PREFIX}${index}.refreshMinutes`;
+  return invalidKey;
+}
+
 /**
  * How often one list is downloaded: a whole number, kept as typed while it
  * isn't one. Its invalid text lives under `urls.feeds`, so replacing the
@@ -181,8 +189,7 @@ function UrlLists() {
  */
 function RefreshField({ index, value, serverError, onChange, disabled }: { index: number; value: number; serverError: string | undefined; onChange: (minutes: number) => void; disabled: boolean }) {
   const { t, i18n } = useLingui();
-  const invalidKey = `urls.feeds.${index}.refreshMinutes`;
-  const { text, invalid, change } = useNumberText(invalidKey, value, { whole: true });
+  const { text, invalid, change } = useNumberText(refreshKey(index), value, { whole: true });
   const error = invalid ? i18n._(NOT_WHOLE) : serverError;
   return (
     <TextField
@@ -206,7 +213,16 @@ function UrlFeeds() {
   const feeds = draft?.urls?.feeds ?? [];
   const busy = state.busy === "save";
   const set = (next: UrlFeed[]) => controller.set("urls.feeds", next);
-  const change = (index: number, patch: Partial<UrlFeed>) => set(feeds.map((other, at) => (at === index ? { ...other, ...patch } : other)));
+  /**
+   * Replacing the lists clears every text typed under them that is not a
+   * number yet; the fields this change did not touch get theirs back.
+   */
+  const change = (index: number, patch: Partial<UrlFeed>) => {
+    const touched = "refreshMinutes" in patch ? refreshKey(index) : null;
+    const kept = Object.entries(state.invalid).filter(([invalidKey]) => invalidKey.startsWith(FEEDS_PREFIX) && invalidKey !== touched);
+    set(feeds.map((other, at) => (at === index ? { ...other, ...patch } : other)));
+    for (const [invalidKey, text] of kept) controller.setInvalid(invalidKey, text);
+  };
   const message = (code: string | undefined) => (code ? i18n._(engineFieldMessage(code)) : undefined);
   const listError = state.fieldErrors["urls.feeds"];
   return (

@@ -251,6 +251,13 @@ describe("content filter: phishing and links", () => {
     await user.clear(refresh);
     await user.paste("15.5");
     expect(within(added).getByText("Enter a whole number, such as 20.")).toBeInTheDocument();
+    // Editing another field, of this list or another, keeps the typed text.
+    await user.click(within(cert).getByRole("textbox", { name: "Name" }));
+    await user.paste(" ");
+    await user.click(within(added).getByRole("textbox", { name: "Name" }));
+    await user.paste("!");
+    expect(refresh).toHaveValue("15.5");
+    expect(within(added).getByText("Enter a whole number, such as 20.")).toBeInTheDocument();
     await user.clear(refresh);
     await user.paste("30");
     await user.click(within(added).getByRole("combobox", { name: "A link on it" }));
@@ -265,8 +272,8 @@ describe("content filter: phishing and links", () => {
     await user.click(within(await saveBar()).getByRole("button", { name: "Save changes" }));
     await screen.findByText(/Content filter settings saved/);
     expect(server.engine.document.urls.feeds).toEqual([
-      { name: "CERT Polska", url: "https://hole.cert.pl/domains/v2/domains.txt", enabled: false, action: "junk", refreshMinutes: 60 },
-      { name: "Phishing feed", url: "https://lists.example/phishing.txt", enabled: true, action: "score", refreshMinutes: 30 },
+      { name: "CERT Polska ", url: "https://hole.cert.pl/domains/v2/domains.txt", enabled: false, action: "junk", refreshMinutes: 60 },
+      { name: "Phishing feed!", url: "https://lists.example/phishing.txt", enabled: true, action: "score", refreshMinutes: 30 },
     ]);
   });
 });
