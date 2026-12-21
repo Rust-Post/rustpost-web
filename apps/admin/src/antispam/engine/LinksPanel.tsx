@@ -182,6 +182,12 @@ function refreshKey(index: number): string {
   return invalidKey;
 }
 
+/** The list whose interval text waits under this key, if it is one. */
+function feedIndex(invalidKey: string): number | null {
+  const match = /^urls\.feeds\.(\d+)\.refreshMinutes$/.exec(invalidKey);
+  return match ? Number(match[1]) : null;
+}
+
 /**
  * How often one list is downloaded: a whole number, kept as typed while it
  * isn't one. Its invalid text lives under `urls.feeds`, so replacing the
@@ -212,17 +218,30 @@ function UrlFeeds() {
   const { controller, state, draft } = useEngine();
   const feeds = draft?.urls?.feeds ?? [];
   const busy = state.busy === "save";
-  const set = (next: UrlFeed[]) => controller.set("urls.feeds", next);
   /**
    * Replacing the lists clears every text typed under them that is not a
-   * number yet; the fields this change did not touch get theirs back.
+   * number yet: each list this change kept gets its text back, at its new
+   * place (`moved` gives it, or null for a list removed or retyped).
    */
-  const change = (index: number, patch: Partial<UrlFeed>) => {
-    const touched = "refreshMinutes" in patch ? refreshKey(index) : null;
-    const kept = Object.entries(state.invalid).filter(([invalidKey]) => invalidKey.startsWith(FEEDS_PREFIX) && invalidKey !== touched);
-    set(feeds.map((other, at) => (at === index ? { ...other, ...patch } : other)));
+  const set = (next: UrlFeed[], moved: (index: number) => number | null) => {
+    const kept = Object.entries(state.invalid).flatMap(([invalidKey, text]) => {
+      const at = feedIndex(invalidKey);
+      const to = at === null ? null : moved(at);
+      return to === null ? [] : [[refreshKey(to), text] as const];
+    });
+    controller.set("urls.feeds", next);
     for (const [invalidKey, text] of kept) controller.setInvalid(invalidKey, text);
   };
+  const change = (index: number, patch: Partial<UrlFeed>) =>
+    set(
+      feeds.map((other, at) => (at === index ? { ...other, ...patch } : other)),
+      (at) => (at === index && "refreshMinutes" in patch ? null : at),
+    );
+  const remove = (index: number) =>
+    set(
+      feeds.filter((_, at) => at !== index),
+      (at) => (at === index ? null : at > index ? at - 1 : at),
+    );
   const message = (code: string | undefined) => (code ? i18n._(engineFieldMessage(code)) : undefined);
   const listError = state.fieldErrors["urls.feeds"];
   return (
@@ -286,7 +305,7 @@ function UrlFeeds() {
                   <Trans>On</Trans>
                 </Typography>
               </Box>
-              <IconButton aria-label={t`Remove ${name}`} onClick={() => set(feeds.filter((_, at) => at !== index))} disabled={busy}>
+              <IconButton aria-label={t`Remove ${name}`} onClick={() => remove(index)} disabled={busy}>
                 <DeleteOutlineIcon />
               </IconButton>
             </Box>
@@ -300,7 +319,7 @@ function UrlFeeds() {
       )}
       <Button
         startIcon={<AddIcon />}
-        onClick={() => set([...feeds, { name: "", url: "", enabled: true, action: "junk", refreshMinutes: 60 }])}
+        onClick={() => set([...feeds, { name: "", url: "", enabled: true, action: "junk", refreshMinutes: 60 }], (at) => at)}
         disabled={busy || feeds.length >= 10}
         sx={{ mt: 1 }}
       >

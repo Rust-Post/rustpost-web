@@ -76,7 +76,7 @@ export const CATALOG: CatalogRule[] = [
 ];
 
 /** The analyzers, in the order the console lists them. */
-export const ANALYZERS = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation", "rspamd", "llm"];
+export const ANALYZERS = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation", "rspamd", "llm"];
 
 /** Each category's default `[max positive, max negative]` contribution. */
 export const CATEGORY_CAPS: Record<string, [number, number]> = {

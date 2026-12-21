@@ -35,6 +35,16 @@ describe("content filter: UI state follows the controller (review findings)", ()
     expect(again).toHaveValue("1x");
   });
 
+  it("saves the multiplier of the downloaded lists' analyzer", async () => {
+    const { user, server } = renderApp({ signedInAs: ADMIN, path: "/antispam/content" });
+    const multiplier = await screen.findByRole("textbox", { name: "Multiplier of Downloaded link lists" });
+    await user.clear(multiplier);
+    await user.paste("2");
+    await user.click(within(await saveBar()).getByRole("button", { name: "Save changes" }));
+    await screen.findByText(/Content filter settings saved/);
+    expect(server.engine.document.analyzers["url-feeds"]?.multiplier).toBe(2);
+  });
+
   it("UI-3: a failed reload after a conflict tells the administrator", async () => {
     let offline = false;
     const { user, server, requests } = renderApp({

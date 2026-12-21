@@ -276,4 +276,29 @@ describe("content filter: phishing and links", () => {
       { name: "Phishing feed!", url: "https://lists.example/phishing.txt", enabled: true, action: "score", refreshMinutes: 30 },
     ]);
   });
+
+  it("keeps a list's typed interval on its own row when another list is added or removed", async () => {
+    const { user } = renderApp({ signedInAs: ADMIN, path: "/antispam/links" });
+    const feeds = await screen.findByRole("list", { name: "Downloaded link lists" });
+    const add = screen.getByRole("button", { name: "Add a downloaded list" });
+    await user.click(add);
+    await user.click(add);
+    const rows = () => within(feeds).getAllByRole("listitem");
+    const refresh = (row: HTMLElement) => within(row).getByRole("textbox", { name: "Download every (minutes)" });
+    await user.clear(refresh(rows()[2]!));
+    await user.paste("15.5");
+    // Adding a list keeps it.
+    await user.click(add);
+    expect(refresh(rows()[2]!)).toHaveValue("15.5");
+    // Removing a list before it moves it up with its row.
+    await user.click(within(rows()[0]!).getByRole("button", { name: "Remove CERT Polska" }));
+    expect(rows()).toHaveLength(3);
+    expect(refresh(rows()[1]!)).toHaveValue("15.5");
+    expect(within(rows()[1]!).getByText("Enter a whole number, such as 20.")).toBeInTheDocument();
+    expect(refresh(rows()[0]!)).toHaveValue("60");
+    expect(within(await saveBar()).getByText("Some fields don't hold a number yet. Fix them to save.")).toBeInTheDocument();
+    // Removing its own row drops it.
+    await user.click(within(rows()[1]!).getByRole("button", { name: "Remove new list" }));
+    expect(within(await saveBar()).queryByText("Some fields don't hold a number yet. Fix them to save.")).not.toBeInTheDocument();
+  });
 });

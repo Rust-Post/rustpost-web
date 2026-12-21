@@ -249,6 +249,11 @@ function withDefaults(input: Json): Json {
       merged[section] = inner;
     }
   }
+  // A list's missing fields get their defaults, as serde gives them.
+  const urls = merged.urls;
+  if (isObject(urls) && Array.isArray(urls.feeds)) {
+    merged.urls = { ...urls, feeds: urls.feeds.map((feed) => (isObject(feed) ? { enabled: true, action: "junk", refreshMinutes: 60, ...feed } : feed)) };
+  }
   return merged;
 }
 
@@ -326,10 +331,18 @@ export function validateDocument(input: unknown): FieldError[] {
   });
   if (d.urls.dnsbl.length > 20) bad("urls.dnsbl", "list.too_long");
   const feedUrls = new Set<string>();
-  d.urls.feeds.forEach((feed, index) => {
-    const name = String(feed?.name ?? "").trim();
+  const feeds: unknown[] = Array.isArray(d.urls.feeds) ? d.urls.feeds : [];
+  if (!Array.isArray(d.urls.feeds)) bad("urls.feeds", "value.invalid");
+  feeds.forEach((feed, index) => {
+    if (!isObject(feed)) {
+      bad(`urls.feeds[${index}]`, "value.invalid");
+      return;
+    }
+    const name = typeof feed.name === "string" ? feed.name.trim() : "";
     if (name.length === 0 || [...name].length > 64) bad(`urls.feeds[${index}].name`, "value.invalid");
-    const url = String(feed?.url ?? "");
+    if (feed.action !== "junk" && feed.action !== "score") bad(`urls.feeds[${index}].action`, "value.invalid");
+    if (typeof feed.enabled !== "boolean") bad(`urls.feeds[${index}].enabled`, "value.invalid");
+    const url = typeof feed.url === "string" ? feed.url : "";
     let canonical: string | null = null;
     try {
       const parsed = new URL(url);
@@ -342,9 +355,9 @@ export function validateDocument(input: unknown): FieldError[] {
     if (canonical === null) bad(`urls.feeds[${index}].url`, "feed.url_invalid");
     else if (feedUrls.has(canonical)) bad(`urls.feeds[${index}].url`, "feed.duplicate");
     if (canonical !== null) feedUrls.add(canonical);
-    if (!whole(feed?.refreshMinutes, 15, 1440)) bad(`urls.feeds[${index}].refreshMinutes`, "value.range");
+    if (!whole(feed.refreshMinutes, 15, 1440)) bad(`urls.feeds[${index}].refreshMinutes`, "value.range");
   });
-  if (d.urls.feeds.length > 10) bad("urls.feeds", "list.too_long");
+  if (feeds.length > 10) bad("urls.feeds", "list.too_long");
   if (!whole(d.urls.maxLookups, 0, 200)) bad("urls.maxLookups", "value.range");
   if (!whole(d.urls.cacheSize, 1, 1_000_000)) bad("urls.cacheSize", "value.range");
   if (!whole(d.urls.cacheTtlSeconds, 1, 7 * 86_400)) bad("urls.cacheTtlSeconds", "value.range");
