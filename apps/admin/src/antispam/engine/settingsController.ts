@@ -44,8 +44,9 @@ import { effectiveAt, getPath, isObject, sameJson, setPath } from "./document.ts
  *    after it nothing changes.
  * 8. Invalid text typed into an item of a list is kept under the item's
  *    index (`urls.feeds.2.refreshMinutes`). When settings from the server
- *    change that list as shown, the index may name another item or none,
- *    so the text is dropped and the field shows its value again.
+ *    change the item shown at that index, the index may name another item
+ *    or none, so the text is dropped and the field shows its value again;
+ *    text at items the change left alone stays.
  */
 
 export interface EngineIo {
@@ -137,7 +138,7 @@ function problemCode(error: unknown): string | null {
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}.`);
 
-/** Rule 8: the invalid text still at the same list items once `after` is shown. */
+/** Rule 8: the invalid text whose list item is the same once `after` is shown. */
 function invalidAfter(invalid: Readonly<Record<string, string>>, before: EngineDocument | null, after: EngineDocument | null): Record<string, string> {
   return Object.fromEntries(
     Object.entries(invalid).filter(([key]) => {
@@ -145,7 +146,11 @@ function invalidAfter(invalid: Readonly<Record<string, string>>, before: EngineD
       const index = parts.findIndex((part) => /^\d+$/.test(part));
       if (index <= 0) return true;
       const list = parts.slice(0, index).join(".");
-      return sameJson(getPath(before, list), getPath(after, list));
+      const item = (document: EngineDocument | null) => {
+        const items = getPath(document, list);
+        return Array.isArray(items) ? (items as unknown[])[Number(parts[index])] : undefined;
+      };
+      return sameJson(item(before), item(after));
     }),
   );
 }
