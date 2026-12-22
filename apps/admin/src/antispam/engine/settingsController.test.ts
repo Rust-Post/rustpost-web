@@ -435,4 +435,35 @@ describe("engine settings controller", () => {
     await tick();
     expect(controller.getState().edits).toEqual({});
   });
+  it("drops text typed into a list item when the server changes that item, and keeps it otherwise (rule 8)", async () => {
+    const feed = (name: string) => ({ name, url: `https://${name}.example/list`, enabled: true, action: "junk", refreshMinutes: 60 });
+    const urls = (...names: string[]) => ({ urls: { feeds: names.map(feed) } });
+    const { controller, loads } = setup();
+    void controller.load();
+    loads[0]!.resolve(view(doc(urls("a", "b", "c")), 1));
+    await tick();
+    controller.setInvalid("urls.feeds.2.refreshMinutes", "15.5");
+    controller.setInvalid("limits.maxUrls", "x");
+    // The list is the same: the text stays at its item.
+    void controller.load();
+    loads[1]!.resolve(view(doc({ ...urls("a", "b", "c"), observe: true }), 2));
+    await tick();
+    expect(controller.getState().invalid).toEqual({ "urls.feeds.2.refreshMinutes": "15.5", "limits.maxUrls": "x" });
+    // Another administrator added "d" after it: the item at index 2 is still "c".
+    void controller.load();
+    loads[2]!.resolve(view(doc(urls("a", "b", "c", "d")), 3));
+    await tick();
+    expect(controller.getState().invalid).toEqual({ "urls.feeds.2.refreshMinutes": "15.5", "limits.maxUrls": "x" });
+    // Another administrator replaced "c" with "e": that item is another list.
+    void controller.load();
+    loads[3]!.resolve(view(doc(urls("a", "b", "e", "d")), 4));
+    await tick();
+    expect(controller.getState().invalid).toEqual({ "limits.maxUrls": "x" });
+    // Removing "a" moves "e" to index 1, whose text is dropped too.
+    controller.setInvalid("urls.feeds.2.refreshMinutes", "15.5");
+    void controller.load();
+    loads[4]!.resolve(view(doc(urls("b", "e", "d")), 5));
+    await tick();
+    expect(controller.getState().invalid).toEqual({ "limits.maxUrls": "x" });
+  });
 });

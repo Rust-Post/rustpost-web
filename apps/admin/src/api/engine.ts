@@ -40,6 +40,19 @@ export interface UrlList {
   ips: boolean;
 }
 
+/** What a link on a downloaded list does: Junk at least, or only its weight. */
+export type FeedAction = "junk" | "score";
+
+/** A downloaded list of dangerous host names (`urls.feeds`). */
+export interface UrlFeed {
+  name: string;
+  /** https:// only. */
+  url: string;
+  enabled: boolean;
+  action: FeedAction;
+  refreshMinutes: number;
+}
+
 export interface EngineDocument {
   mode: EngineMode | (string & {});
   primary: "native" | "rspamd" | (string & {});
@@ -66,6 +79,7 @@ export interface EngineDocument {
   phishing: { protectedDomains: string[]; brands: Brand[]; includeLocalDomains: boolean; freeMailDomains: string[] };
   urls: {
     dnsbl: UrlList[];
+    feeds: UrlFeed[];
     blocklist: string[];
     allowlist: string[];
     shorteners: string[];

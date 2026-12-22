@@ -13,8 +13,8 @@ import { useEngine } from "./EngineContext.tsx";
 import { engineFieldMessage } from "./text.ts";
 
 const NOT_A_NUMBER = msg`Enter a number, such as 5 or 2.5.`;
-const NOT_WHOLE = msg`Enter a whole number, such as 20.`;
-const numeric = { dir: "ltr", inputMode: "decimal", autoComplete: "off" } as const;
+export const NOT_WHOLE = msg`Enter a whole number, such as 20.`;
+export const numeric = { dir: "ltr", inputMode: "decimal", autoComplete: "off" } as const;
 
 /** The server's error for a field, or for an entry of it (`path[2]`). */
 export function useFieldError(path: string): MessageDescriptor | null {

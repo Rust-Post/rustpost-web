@@ -18,6 +18,8 @@ const FIELD_MESSAGES: Record<string, MessageDescriptor> = {
   "domain.invalid": msg`Enter domain names such as example.org.`,
   "list.too_long": msg`This list has too many entries.`,
   "url.invalid": msg`Enter an http or https address without a user name, password or query, such as http://127.0.0.1:11333.`,
+  "feed.url_invalid": msg`Enter an https address without a user name or password, such as https://hole.cert.pl/domains/v2/domains.txt.`,
+  "feed.duplicate": msg`Another list already uses this address.`,
   "value.required": msg`This field is required.`,
   "path.invalid": msg`Enter an absolute path without "..", such as /var/lib/rustpost/models.`,
   "keyword.invalid": msg`A keyword is letters, digits and - _ . only, up to 64, and can't start with $.`,
@@ -70,6 +72,7 @@ export const ANALYZER_LABELS: Record<string, MessageDescriptor> = {
   heuristics: msg`Heuristics`,
   urls: msg`Links`,
   "url-lists": msg`Link blocklists`,
+  "url-feeds": msg`Downloaded link lists`,
   bayes: msg`Bayesian classifier`,
   ml: msg`Statistical model`,
   campaign: msg`Campaigns`,
@@ -82,6 +85,7 @@ export const ANALYZER_DESCRIPTIONS: Record<string, MessageDescriptor> = {
   heuristics: msg`Structure, text, headers and attachments of the message.`,
   urls: msg`Links that hide where they go, imitate a protected domain or use shorteners.`,
   "url-lists": msg`Asks DNS lists about the domains of links. The only check that waits on the network.`,
+  "url-feeds": msg`Compares the hosts of links with lists of dangerous sites that the server downloads, such as CERT Polska's.`,
   bayes: msg`Learns from what users move into and out of Junk.`,
   ml: msg`A trained statistical model of spam and good mail.`,
   campaign: msg`Recognizes messages sent to many people, by their reports.`,
@@ -121,6 +125,7 @@ export const DECISION_REASONS: Record<string, MessageDescriptor> = {
   "dmarc-quarantine": msg`The message fails DMARC and the sender's domain asks to treat it as junk.`,
   "spf-fail": msg`The sender's domain doesn't allow the sending server (SPF).`,
   dnsbl: msg`The sending server is on a blocklist.`,
+  "url-feed": msg`A link goes to a site on a downloaded list of dangerous sites.`,
   blocked: msg`The sender is on the blocked list.`,
 };
 

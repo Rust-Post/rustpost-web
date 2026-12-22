@@ -53,6 +53,8 @@ export const CATALOG: CatalogRule[] = [
   ["URL_SENDER_MISMATCH","urls","url",0.3,null,"no link goes to the sender's own domain"],
   ["URL_BLOCKLISTED","urls","url",4.5,"url-list","a link goes to a domain on the local blocklist"],
   ["URL_DNSBL","url-lists","url",4,"url-list","a link goes to a domain or address on a URL blocklist"],
+  ["URL_FEED_JUNK","url-feeds","url",4.5,"url-list","a link goes to a host on a downloaded list of dangerous sites; Junk at least"],
+  ["URL_FEED","url-feeds","url",4,"url-list","a link goes to a host on a downloaded list of suspicious sites"],
   ["URL_ALLOWLISTED","urls","url",-0.5,null,"every link goes to a domain on the local allowlist"],
   ["BAYES_SPAM","bayes","bayes",4,"statistical-spam","the Bayesian classifier finds the message spam-like"],
   ["BAYES_HAM","bayes","bayes",-2,"statistical-ham","the Bayesian classifier finds the message ham-like"],
@@ -74,7 +76,7 @@ export const CATALOG: CatalogRule[] = [
 ];
 
 /** The analyzers, in the order the console lists them. */
-export const ANALYZERS = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation", "rspamd", "llm"];
+export const ANALYZERS = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation", "rspamd", "llm"];
 
 /** Each category's default `[max positive, max negative]` contribution. */
 export const CATEGORY_CAPS: Record<string, [number, number]> = {

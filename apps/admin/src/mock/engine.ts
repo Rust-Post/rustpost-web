@@ -143,6 +143,9 @@ export function defaultDocument(): EngineDocument {
     },
     urls: {
       dnsbl: [],
+      feeds: [
+        { name: "CERT Polska", url: "https://hole.cert.pl/domains/v2/domains.txt", enabled: true, action: "junk", refreshMinutes: 60 },
+      ],
       blocklist: [],
       allowlist: [],
       shorteners: ["bit.ly", "bitly.com", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rb.gy", "t.ly"],
@@ -246,6 +249,11 @@ function withDefaults(input: Json): Json {
       merged[section] = inner;
     }
   }
+  // A list's missing fields get their defaults, as serde gives them.
+  const urls = merged.urls;
+  if (isObject(urls) && Array.isArray(urls.feeds)) {
+    merged.urls = { ...urls, feeds: urls.feeds.map((feed) => (isObject(feed) ? { enabled: true, action: "junk", refreshMinutes: 60, ...feed } : feed)) };
+  }
   return merged;
 }
 
@@ -322,6 +330,37 @@ export function validateDocument(input: unknown): FieldError[] {
     if (!isZone(list?.zone)) bad(`urls.dnsbl[${index}].zone`, "zone.invalid");
   });
   if (d.urls.dnsbl.length > 20) bad("urls.dnsbl", "list.too_long");
+  const feedUrls = new Set<string>();
+  const feeds: unknown[] = Array.isArray(d.urls.feeds) ? d.urls.feeds : [];
+  if (!Array.isArray(d.urls.feeds)) bad("urls.feeds", "value.invalid");
+  feeds.forEach((feed, index) => {
+    if (!isObject(feed)) {
+      bad(`urls.feeds[${index}]`, "value.invalid");
+      return;
+    }
+    // serde refuses any other field (`deny_unknown_fields`).
+    const known = ["name", "url", "enabled", "action", "refreshMinutes"];
+    if (Object.keys(feed).some((key) => !known.includes(key))) bad(`urls.feeds[${index}]`, "field.unknown");
+    const name = typeof feed.name === "string" ? feed.name.trim() : "";
+    if (name.length === 0 || [...name].length > 64) bad(`urls.feeds[${index}].name`, "value.invalid");
+    if (feed.action !== "junk" && feed.action !== "score") bad(`urls.feeds[${index}].action`, "value.invalid");
+    if (typeof feed.enabled !== "boolean") bad(`urls.feeds[${index}].enabled`, "value.invalid");
+    const url = typeof feed.url === "string" ? feed.url : "";
+    let canonical: string | null = null;
+    try {
+      const parsed = new URL(url);
+      const valid = parsed.protocol === "https:" && parsed.hostname !== "" && !parsed.username && !parsed.password && new TextEncoder().encode(url).length <= 2048;
+      if (valid) canonical = parsed.href;
+    } catch {
+      canonical = null;
+    }
+    // Compared as the server compares them: HTTPS://X/a is https://x/a.
+    if (canonical === null) bad(`urls.feeds[${index}].url`, "feed.url_invalid");
+    else if (feedUrls.has(canonical)) bad(`urls.feeds[${index}].url`, "feed.duplicate");
+    if (canonical !== null) feedUrls.add(canonical);
+    if (!whole(feed.refreshMinutes, 15, 1440)) bad(`urls.feeds[${index}].refreshMinutes`, "value.range");
+  });
+  if (feeds.length > 10) bad("urls.feeds", "list.too_long");
   if (!whole(d.urls.maxLookups, 0, 200)) bad("urls.maxLookups", "value.range");
   if (!whole(d.urls.cacheSize, 1, 1_000_000)) bad("urls.cacheSize", "value.range");
   if (!whole(d.urls.cacheTtlSeconds, 1, 7 * 86_400)) bad("urls.cacheTtlSeconds", "value.range");
@@ -607,7 +646,7 @@ export class MockEngine {
       version: this.#version,
       source: this.#saved ? "database" : "default",
       updatedAt: this.#updatedAt === null ? null : iso(this.#updatedAt),
-      analyzers: ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation"],
+      analyzers: ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation"],
     };
   }
 
@@ -929,7 +968,7 @@ export class MockEngine {
 
   #stats() {
     const minutes = Math.floor((this.#host.now() - this.#started) / 60_000);
-    const analyzers = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation"].map((analyzer, index) => ({
+    const analyzers = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation"].map((analyzer, index) => ({
       analyzer,
       runs: 1927 + minutes,
       errors: analyzer === "url-lists" ? 3 : 0,
@@ -1339,7 +1378,7 @@ export class MockEngine {
           : {}),
       };
     });
-    const analyzers = ["heuristics", "urls", "url-lists", "bayes", "ml", "campaign", "reputation"].map((analyzer) => ({
+    const analyzers = ["heuristics", "urls", "url-lists", "url-feeds", "bayes", "ml", "campaign", "reputation"].map((analyzer) => ({
       analyzer,
       status: analyzer === "ml" ? { status: "skipped", detail: "no model" } : { status: "ok" },
       durationMs: analyzer === "url-lists" ? 12.4 : 0.6,
