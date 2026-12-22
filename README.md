@@ -5,9 +5,14 @@ repository), built with React, MUI and Vite. Both are static single-page apps:
 Node.js is only the build toolchain, and the RustPost server serves the built
 files.
 
-**It works, but it still needs testing and may have bugs.** The webmail
-reads, writes and sends mail, and has calendars, people, rules, encryption
-and settings.
+**The first release, 0.1.0-alpha.1, is an alpha.** It works, but it still
+needs testing and may have bugs. You do not install this repository on its
+own: the image of [rustpost-server](https://github.com/Rust-Post/rustpost-server/releases)
+contains both apps.
+
+The webmail reads, writes and sends mail, and has calendars, people, rules,
+encryption, junk mail preferences, new-mail notifications, connected AI
+assistants and settings.
 
 The admin console (served under `/admin/`) manages the server's TLS
 certificate (built-in ACME, upload, key rotation), manages domains, checks their DNS
@@ -15,8 +20,13 @@ records live and rotates their DKIM keys, and manages users (passwords,
 quota, disabling, aliases, admin roles) and aliases. Server admins also
 configure the inbound filter under "Antispam": the switch, thresholds and
 signal weights, DNS blocklists (presets for well-known lists, a test that
-explains a refused resolver, and a lookup tool), and allowed and blocked
-senders. The tracking center answers "what happened to this message": search the traces the server keeps
+explains a refused resolver, and a lookup tool), allowed and blocked
+senders, and the content filter: its engine and rules, phishing and link
+lists (downloaded ones included), classifiers and their training, reputation
+and campaigns, an optional Rspamd, local models, statistics, a message test,
+and export and import. The Quarantine page releases or deletes held
+messages, and a domain's page sets its spam thresholds and its blocked
+attachment types. The tracking center answers "what happened to this message": search the traces the server keeps
 by time, sender, recipient, direction, outcome, subject or Message-ID, and
 read a message's timeline in plain language (who sent it, SPF/DKIM/DMARC and
 the spam tests that fired, where it was delivered or why it was refused,
@@ -24,8 +34,8 @@ every delivery attempt with the remote server's reply). The search lives in
 the URL (`/admin/tracking?sender=…&trace=…`), so it can be shared. The Logs
 page follows the log of the server process that answers, with level, text
 and module filters, pause and copy. Server admins see everything; domain
-admins see only their domains (their mail in the tracking center, and no
-Logs page).
+admins see only their domains (their mail in the tracking center and the
+quarantine, and no Logs page).
 
 ### First-run setup wizard
 
