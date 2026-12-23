@@ -42,6 +42,8 @@ export class MockAttachments {
   /** One sequence for all domains: a revision is never given twice (docs/attachments.md section 6). */
   #sequence = 2;
   #others = 0;
+  /** The built-in list this server sends. A test may set a long one, to reach the limit with few types in a custom list. */
+  builtIn: readonly string[] = DEFAULT_BLOCKED;
 
   constructor(now: () => number) {
     this.#now = now;
@@ -61,9 +63,9 @@ export class MockAttachments {
       domain,
       enabled: stored?.enabled ?? true,
       useDefaults: !stored || stored.extensions === null,
-      extensions: stored?.extensions ? [...stored.extensions] : [...DEFAULT_BLOCKED],
+      extensions: stored?.extensions ? [...stored.extensions] : [...this.builtIn].sort(),
       blockEncrypted: stored?.blockEncrypted ?? false,
-      defaults: [...DEFAULT_BLOCKED],
+      defaults: [...this.builtIn].sort(),
       revision: stored?.revision ?? 0,
       updatedAt: stored?.updatedAt ?? null,
       saveId: stored?.saveId ?? null,

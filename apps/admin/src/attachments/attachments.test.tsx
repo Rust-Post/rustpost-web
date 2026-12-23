@@ -54,6 +54,16 @@ function chips(list: HTMLElement): string[] {
   return [...list.children].filter((item) => item.tagName === "LI").map((item) => item.textContent ?? "");
 }
 
+/**
+ * acme.example with a custom list (x0, x1, ...) that the default types would take `over` types past the limit of 500.
+ * The defaults are the long list, as the page doesn't show them beside a custom one: each type shown costs a render,
+ * and with the real defaults it would be over 430 of them, too slow on CI.
+ */
+function nearLimit(server: MockAdminServer, over: number): void {
+  server.attachments.builtIn = Array.from({ length: 490 }, (_, index) => `d${index}`);
+  server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - 490 + over }, (_, index) => `x${index}`) });
+}
+
 describe("blocked attachments", () => {
   it("shows the defaults, and a custom list that starts as them", async () => {
     const { user, fetchMock } = renderApp({ signedInAs: ADMIN, path: "/domains/example.org" });
@@ -1036,9 +1046,8 @@ describe("blocked attachments", () => {
       path: "/domains/acme.example",
       intercept: (url, init) => (failSaves && init.method === "PUT" && url.endsWith("/attachments") ? problem(503, "server.error") : null),
     });
-    const defaults = server.attachments.policy("acme.example").defaults.length;
     // With the defaults, the list would pass 500 by 8 types.
-    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 8 }, (_, index) => `x${index}`) });
+    nearLimit(server, 8);
     const section = await card();
     const field = section.getByLabelText("Add types");
     const tooLong = "A list can have at most 500 types.";
@@ -1073,8 +1082,7 @@ describe("blocked attachments", () => {
 
   it("keeps what is wrong with the text when the defaults are added or refused (review of 4990804015)", async () => {
     const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
-    const defaults = server.attachments.policy("acme.example").defaults.length;
-    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    nearLimit(server, 1);
     const section = await card();
     const field = section.getByLabelText("Add types");
     const invalid = '"bad!" isn\'t a valid type. Use 1 to 32 letters, digits, - or _.';
@@ -1223,14 +1231,14 @@ describe("blocked attachments", () => {
 
   it("ends every refusal held before a save refused for too many types typed (review of 4991138180)", async () => {
     const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
-    const defaults = server.attachments.policy("acme.example").defaults.length;
-    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    nearLimit(server, 1);
     const section = await card();
     const tooLong = "A list can have at most 500 types.";
     await user.click(section.getByText("Add the default types").closest("button")!);
     const field = section.getByLabelText("Add types");
     await user.click(field);
-    await user.paste(Array.from({ length: 100 }, (_, index) => `y${index}`).join(" "));
+    // Too many whatever the list holds.
+    await user.paste(Array.from({ length: 500 }, (_, index) => `y${index}`).join(" "));
     await user.click(saveOf(section));
     expect(section.getByText(tooLong)).toBeInTheDocument();
     // Only the save's own refusal was left, and it ends with the text.
@@ -1241,8 +1249,7 @@ describe("blocked attachments", () => {
 
   it("keeps no refusal of the defaults from another list with a refusal of what is typed (review of 4991138178)", async () => {
     const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
-    const defaults = server.attachments.policy("acme.example").defaults.length;
-    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    nearLimit(server, 1);
     const section = await card();
     const tooLong = "A list can have at most 500 types.";
     await user.click(section.getByText("Add the default types").closest("button")!);
@@ -1250,7 +1257,8 @@ describe("blocked attachments", () => {
     expect(section.queryByText(tooLong)).toBeNull();
     const field = section.getByLabelText("Add types");
     await user.click(field);
-    await user.paste(Array.from({ length: 100 }, (_, index) => `y${index}`).join(" "));
+    // Too many whatever the list holds.
+    await user.paste(Array.from({ length: 500 }, (_, index) => `y${index}`).join(" "));
     await user.keyboard("{Enter}");
     expect(section.getByText(tooLong)).toBeInTheDocument();
     await user.keyboard("{Backspace}");
@@ -1259,8 +1267,7 @@ describe("blocked attachments", () => {
 
   it("ends the defaults' refusal on a save refused for what is typed (CodeRabbit 4991138180)", async () => {
     const { user, server } = renderApp({ signedInAs: ADMIN, path: "/domains/acme.example" });
-    const defaults = server.attachments.policy("acme.example").defaults.length;
-    server.attachments.changeAs("acme.example", { extensions: Array.from({ length: 500 - defaults + 1 }, (_, index) => `x${index}`) });
+    nearLimit(server, 1);
     const section = await card();
     const tooLong = "A list can have at most 500 types.";
     await user.click(section.getByText("Add the default types").closest("button")!);
