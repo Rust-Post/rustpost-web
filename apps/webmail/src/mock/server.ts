@@ -59,6 +59,8 @@ export interface MockServerOptions {
   crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
   /** AI access (docs/mcp.md 6); false leaves `mcp` out of `Me` and the endpoints unanswered. */
   oauth?: false | Pick<MockOAuthOptions, "noGrants">;
+  /** The Apple configuration profile (autoconfig.md 5); false is a server with autoconfiguration off: no link in `Me`. */
+  appleProfile?: false;
   /**
    * The notes folder and `Note/*` (docs/virtual-folders.md 7); false is a
    * server without them: no capability, no folder, no `isNotes`.
@@ -247,6 +249,11 @@ export interface StoredBlob {
   type: string;
   size: number;
   data: ArrayBuffer;
+}
+
+/** The link the server announces, on its own host name, which the mock does not answer. */
+export function appleProfileUrl(username: string, name: string): string {
+  return `https://mail.rustpost.test/mail/apple.mobileconfig?emailaddress=${encodeURIComponent(username)}&name=${encodeURIComponent(name)}`;
 }
 
 export class MockServer {
@@ -605,8 +612,9 @@ export class MockServer {
 
   #me() {
     const mcp = this.oauth ? { mcp: true } : {};
-    if (this.#options.signedInElsewhere?.()) return { ...OTHER_ACCOUNT, admin: false, ...mcp };
-    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...mcp };
+    const features = (username: string, name: string) => ({ ...mcp, ...(this.#options.appleProfile === false ? {} : { appleProfileUrl: appleProfileUrl(username, name) }) });
+    if (this.#options.signedInElsewhere?.()) return { ...OTHER_ACCOUNT, admin: false, ...features(OTHER_ACCOUNT.username, OTHER_ACCOUNT.displayName) };
+    return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...features(USERNAME, ME.name ?? "") };
   }
 
   #setSignedIn(value: boolean) {

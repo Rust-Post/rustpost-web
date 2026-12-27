@@ -975,6 +975,10 @@ msgstr "All settings"
 msgid "Allow"
 msgstr "Allow"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Allow the download when Safari asks."
+msgstr "Allow the download when Safari asks."
+
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Also permanently delete all its notes in your AI folder ({removingNotes} now). Those you also filed in another folder stay there."
 msgstr "Also permanently delete all its notes in your AI folder ({removingNotes} now). Those you also filed in another folder stay there."
@@ -2184,6 +2188,10 @@ msgstr "Download {name}, {size}"
 msgid "Download a backup"
 msgstr "Download a backup"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Download profile"
+msgstr "Download profile"
+
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Download public key"
 msgstr "Download public key"
@@ -2923,6 +2931,10 @@ msgstr "If the app did not open, it may not have received your answer, and your 
 msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
 msgstr "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "If you are reading this on the iPhone, iPad or Mac you want to set up, download the profile here."
+msgstr "If you are reading this on the iPhone, iPad or Mac you want to set up, download the profile here."
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
 msgstr "image.png"
@@ -3023,6 +3035,10 @@ msgstr "Indigo"
 msgid "Insert a link"
 msgstr "Insert a link"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Install the profile"
+msgstr "Install the profile"
+
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "Interval"
 msgstr "Interval"
@@ -3043,6 +3059,10 @@ msgstr "Invitation: {title}"
 msgctxt "mail category"
 msgid "Invoices"
 msgstr "Invoices"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "iPhone and iPad"
+msgstr "iPhone and iPad"
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgctxt "rule operator"
@@ -4186,6 +4206,10 @@ msgstr "On from {date}"
 msgid "On the day at {time}"
 msgstr "On the day at {time}"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "On this device"
+msgstr "On this device"
+
 #: apps/webmail/src/settings/out-of-office/text.ts
 msgid "On until {date}"
 msgstr "On until {date}"
@@ -4266,6 +4290,10 @@ msgstr "Open the rule's menu"
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the selected message"
 msgstr "Open the selected message"
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Open the Settings app and tap Profile Downloaded. On a Mac, open System Settings and look for Profiles."
+msgstr "Open the Settings app and tap Profile Downloaded. On a Mac, open System Settings and look for Profiles."
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
@@ -4440,6 +4468,10 @@ msgstr "Pink"
 msgid "Play a sound"
 msgstr "Play a sound"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Point the camera at this code and open the link in Safari. It downloads a profile that sets up {username} on the device."
+msgstr "Point the camera at this code and open the link in Safari. It downloads a profile that sets up {username} on the device."
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Position the photo"
 msgstr "Position the photo"
@@ -4546,6 +4578,10 @@ msgstr "Published by"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
 msgstr "Purple"
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "QR code to download the profile"
+msgstr "QR code to download the profile"
 
 #: apps/webmail/src/settings/junk/JunkPage.tsx
 msgid "Quarantine"
@@ -5058,6 +5094,10 @@ msgstr "Saving"
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Scan with your iPhone or iPad"
+msgstr "Scan with your iPhone or iPad"
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Script"
@@ -5739,6 +5779,10 @@ msgstr "System"
 msgid "Tab"
 msgstr "Tab"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Tap Install and enter your email password when asked. The profile does not contain it."
+msgstr "Tap Install and enter your email password when asked. The profile does not contain it."
+
 #: apps/webmail/src/mail/noteLabels.ts
 msgctxt "note kind"
 msgid "Tasks"
@@ -5906,6 +5950,10 @@ msgstr "The contact was refused ({reason})."
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The contacts could not be loaded."
 msgstr "The contacts could not be loaded."
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "The device shows the profile as not signed or not verified. That is expected for this profile."
+msgstr "The device shows the profile as not signed or not verified. That is expected for this profile."
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "the directory"

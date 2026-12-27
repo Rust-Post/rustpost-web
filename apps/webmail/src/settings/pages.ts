@@ -8,6 +8,7 @@ import EventBusyOutlinedIcon from "@mui/icons-material/EventBusyOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
+import PhoneIphoneOutlinedIcon from "@mui/icons-material/PhoneIphoneOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import ReportGmailerrorredOutlinedIcon from "@mui/icons-material/ReportGmailerrorredOutlined";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
@@ -75,6 +76,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     order: 20,
     component: lazy(() => import("../people/PeopleSettings.tsx").then((module) => ({ default: module.PeopleSettingsPage }))),
     available: (session) => hasAccountCapability(session, CONTACTS_CAPABILITY),
+  },
+  {
+    id: "apple-devices",
+    label: msg`iPhone and iPad`,
+    icon: PhoneIphoneOutlinedIcon,
+    group: "general",
+    order: 30,
+    component: lazy(() => import("./apple-devices/AppleDevicesPage.tsx")),
+    offered: (me) => Boolean(me.appleProfileUrl),
   },
   {
     id: "mail",
