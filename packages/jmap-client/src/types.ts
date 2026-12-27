@@ -391,4 +391,10 @@ export interface Me {
   admin?: boolean;
   /** AI access over MCP is enabled; Settings offers "Connected apps" (mcp.md 6.1). Absent when it is off. */
   mcp?: boolean;
+  /**
+   * Where an iPhone, iPad or Mac downloads this account's configuration
+   * profile without signing in (autoconfig.md 5); Settings shows it as a QR
+   * code. Absent when autoconfiguration is off and on older servers.
+   */
+  appleProfileUrl?: string;
 }

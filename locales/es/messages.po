@@ -975,6 +975,10 @@ msgstr "Toda la configuración"
 msgid "Allow"
 msgstr "Permitir"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Allow the download when Safari asks."
+msgstr "Permite la descarga cuando Safari lo pregunte."
+
 #: apps/webmail/src/settings/connected-apps/ConnectedAppsPage.tsx
 msgid "Also permanently delete all its notes in your AI folder ({removingNotes} now). Those you also filed in another folder stay there."
 msgstr "Eliminar también para siempre todas sus notas de tu carpeta IA (ahora {removingNotes}). Las que también guardaste en otra carpeta se quedan allí."
@@ -2184,6 +2188,10 @@ msgstr "Descargar {name}, {size}"
 msgid "Download a backup"
 msgstr "Descargar una copia de seguridad"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Download profile"
+msgstr "Descargar perfil"
+
 #: apps/webmail/src/crypto/reading/DetailsDialog.tsx
 msgid "Download public key"
 msgstr "Descargar la clave pública"
@@ -2923,6 +2931,10 @@ msgstr "Si la aplicación no se abrió, puede que no haya recibido tu respuesta,
 msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
 msgstr "Si lo permites, el contenido de tus mensajes se comparte con la aplicación. Puedes quitarle el acceso cuando quieras en Configuración → Aplicaciones conectadas."
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "If you are reading this on the iPhone, iPad or Mac you want to set up, download the profile here."
+msgstr "Si estás leyendo esto en el iPhone, iPad o Mac que quieres configurar, descarga el perfil aquí."
+
 #: apps/webmail/src/compose/Composer.tsx
 msgid "image.png"
 msgstr "imagen.png"
@@ -3023,6 +3035,10 @@ msgstr "Índigo"
 msgid "Insert a link"
 msgstr "Insertar un vínculo"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Install the profile"
+msgstr "Instala el perfil"
+
 #: apps/webmail/src/calendar/RecurrenceField.tsx
 msgid "Interval"
 msgstr "Intervalo"
@@ -3043,6 +3059,10 @@ msgstr "Invitación: {title}"
 msgctxt "mail category"
 msgid "Invoices"
 msgstr "Facturas"
+
+#: apps/webmail/src/settings/pages.ts
+msgid "iPhone and iPad"
+msgstr "iPhone y iPad"
 
 #: apps/webmail/src/settings/rules/labels.ts
 msgctxt "rule operator"
@@ -4186,6 +4206,10 @@ msgstr "Activadas desde el {date}"
 msgid "On the day at {time}"
 msgstr "El mismo día a las {time}"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "On this device"
+msgstr "En este dispositivo"
+
 #: apps/webmail/src/settings/out-of-office/text.ts
 msgid "On until {date}"
 msgstr "Activadas hasta el {date}"
@@ -4266,6 +4290,10 @@ msgstr "Abrir el menú de la regla"
 #: apps/webmail/src/shell/ShortcutsDialog.tsx
 msgid "Open the selected message"
 msgstr "Abrir el mensaje seleccionado"
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Open the Settings app and tap Profile Downloaded. On a Mac, open System Settings and look for Profiles."
+msgstr "Abre la app Ajustes y toca Perfil descargado. En una Mac, abre Ajustes del Sistema y busca Perfiles."
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 #: apps/webmail/src/crypto/settings/EncryptionPage.tsx
@@ -4440,6 +4468,10 @@ msgstr "Rosa"
 msgid "Play a sound"
 msgstr "Reproducir un sonido"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Point the camera at this code and open the link in Safari. It downloads a profile that sets up {username} on the device."
+msgstr "Apunta la cámara a este código y abre el enlace en Safari. Se descarga un perfil que configura {username} en el dispositivo."
+
 #: apps/webmail/src/people/ContactEditor.tsx
 msgid "Position the photo"
 msgstr "Colocar la foto"
@@ -4546,6 +4578,10 @@ msgstr "Publicada por"
 #: apps/webmail/src/calendar/CalendarDialogs.tsx
 msgid "Purple"
 msgstr "Morado"
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "QR code to download the profile"
+msgstr "Código QR para descargar el perfil"
 
 #: apps/webmail/src/settings/junk/JunkPage.tsx
 msgid "Quarantine"
@@ -5058,6 +5094,10 @@ msgstr "Guardando"
 #: apps/webmail/src/settings/signatures/SignaturesPage.tsx
 msgid "Saving…"
 msgstr "Guardando…"
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Scan with your iPhone or iPad"
+msgstr "Escanea con tu iPhone o iPad"
 
 #: apps/webmail/src/settings/rules/ScriptEditor.tsx
 msgid "Script"
@@ -5739,6 +5779,10 @@ msgstr "Sistema"
 msgid "Tab"
 msgstr "Tab"
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "Tap Install and enter your email password when asked. The profile does not contain it."
+msgstr "Toca Instalar y escribe la contraseña de tu correo cuando se te pida. El perfil no la contiene."
+
 #: apps/webmail/src/mail/noteLabels.ts
 msgctxt "note kind"
 msgid "Tasks"
@@ -5906,6 +5950,10 @@ msgstr "Se rechazó el contacto ({reason})."
 #: apps/webmail/src/people/PeopleModule.tsx
 msgid "The contacts could not be loaded."
 msgstr "No se pudieron cargar los contactos."
+
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "The device shows the profile as not signed or not verified. That is expected for this profile."
+msgstr "El dispositivo muestra el perfil como no firmado o no verificado. Es lo esperado con este perfil."
 
 #: apps/webmail/src/crypto/compose/SecurityControls.tsx
 msgid "the directory"
