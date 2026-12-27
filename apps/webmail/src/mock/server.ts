@@ -59,8 +59,8 @@ export interface MockServerOptions {
   crypto?: false | (Pick<MockCryptoOptions, "noDemoKey" | "policy" | "argon2"> & { samples?: boolean });
   /** AI access (docs/mcp.md 6); false leaves `mcp` out of `Me` and the endpoints unanswered. */
   oauth?: false | Pick<MockOAuthOptions, "noGrants">;
-  /** The Apple configuration profile (autoconfig.md 5); false is a server with autoconfiguration off: no link in `Me`. */
-  appleProfile?: false;
+  /** The Apple configuration profile (autoconfig.md 5); false is a server with autoconfiguration off: no link in `Me`; "unsigned" one whose certificate cannot sign it. */
+  appleProfile?: false | "unsigned";
   /**
    * The notes folder and `Note/*` (docs/virtual-folders.md 7); false is a
    * server without them: no capability, no folder, no `isNotes`.
@@ -612,7 +612,7 @@ export class MockServer {
 
   #me() {
     const mcp = this.oauth ? { mcp: true } : {};
-    const features = (username: string, name: string) => ({ ...mcp, ...(this.#options.appleProfile === false ? {} : { appleProfileUrl: appleProfileUrl(username, name) }) });
+    const features = (username: string, name: string) => ({ ...mcp, ...(this.#options.appleProfile === false ? {} : { appleProfileUrl: appleProfileUrl(username, name), appleProfileSigned: this.#options.appleProfile !== "unsigned" }) });
     if (this.#options.signedInElsewhere?.()) return { ...OTHER_ACCOUNT, admin: false, ...features(OTHER_ACCOUNT.username, OTHER_ACCOUNT.displayName) };
     return { accountId: ACCOUNT_ID, username: USERNAME, displayName: ME.name, admin: true, ...features(USERNAME, ME.name ?? "") };
   }

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encode } from "uqr";
@@ -40,6 +40,18 @@ describe("iPhone and iPad settings", () => {
     const expected = encode(url, { ecc: "M", border: QUIET_ZONE });
     expect(code).toHaveAttribute("viewBox", `0 0 ${expected.size} ${expected.size}`);
     expect(painted(code.querySelector("path")!.getAttribute("d")!, expected.size)).toEqual(expected.data);
+  });
+
+  it("says that the device calls the profile unsigned only when it is", async () => {
+    const notice = /not signed or not verified/;
+    const signed = await openSettings();
+    await signed.user.click(await within(signed.dialog).findByRole("button", { name: "iPhone and iPad" }));
+    await within(signed.dialog).findByRole("link", { name: "Download profile" });
+    expect(within(signed.dialog).queryByText(notice)).not.toBeInTheDocument();
+    cleanup();
+    const unsigned = await openSettings({ appleProfile: "unsigned" });
+    await unsigned.user.click(await within(unsigned.dialog).findByRole("button", { name: "iPhone and iPad" }));
+    expect(await within(unsigned.dialog).findByText(notice)).toBeInTheDocument();
   });
 
   it("is not offered when the server announces no profile", async () => {

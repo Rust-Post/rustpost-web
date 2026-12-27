@@ -397,4 +397,6 @@ export interface Me {
    * code. Absent when autoconfiguration is off and on older servers.
    */
   appleProfileUrl?: string;
+  /** That profile is signed with the server's certificate. Absent with the link and on servers that never sign it. */
+  appleProfileSigned?: boolean;
 }

@@ -2927,6 +2927,10 @@ msgstr "La he sustituido por una clave nueva"
 msgid "If the app did not open, it may not have received your answer, and your approval may still have been recorded for <0/>. To check, or to remove the app's access, open Connected apps while signed in as that account."
 msgstr "Si la aplicación no se abrió, puede que no haya recibido tu respuesta, y puede que tu aprobación quedara registrada igualmente para <0/>. Para comprobarlo, o para quitarle el acceso a la aplicación, abre Aplicaciones conectadas con la sesión iniciada en esa cuenta."
 
+#: apps/webmail/src/settings/apple-devices/AppleDevicesPage.tsx
+msgid "If the device refuses the profile because it already has an earlier one, remove that one first. Its accounts leave the device, but your mail stays on the server."
+msgstr "Si el dispositivo rechaza el perfil porque ya tiene uno anterior, elimina primero ese. Sus cuentas desaparecen del dispositivo, pero tu correo sigue en el servidor."
+
 #: apps/webmail/src/oauth/ConsentPage.tsx
 msgid "If you allow, the content of your messages is shared with the app. You can remove its access at any time in Settings → Connected apps."
 msgstr "Si lo permites, el contenido de tus mensajes se comparte con la aplicación. Puedes quitarle el acceso cuando quieras en Configuración → Aplicaciones conectadas."

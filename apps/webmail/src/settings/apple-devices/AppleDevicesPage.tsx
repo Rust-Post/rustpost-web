@@ -44,9 +44,15 @@ export default function AppleDevicesPage() {
           <Typography component="li" variant="body2">{t`Open the Settings app and tap Profile Downloaded. On a Mac, open System Settings and look for Profiles.`}</Typography>
           <Typography component="li" variant="body2">{t`Tap Install and enter your email password when asked. The profile does not contain it.`}</Typography>
         </Box>
+        {/* Apple refuses to replace a signed profile with one signed by another certificate, and the server's is renewed (autoconfig.md 5). */}
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
-          {t`The device shows the profile as not signed or not verified. That is expected for this profile.`}
+          {t`If the device refuses the profile because it already has an earlier one, remove that one first. Its accounts leave the device, but your mail stays on the server.`}
         </Typography>
+        {!me.appleProfileSigned && (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
+            {t`The device shows the profile as not signed or not verified. That is expected for this profile.`}
+          </Typography>
+        )}
       </Section>
     </>
   );
