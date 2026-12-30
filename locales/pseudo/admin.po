@@ -8421,6 +8421,10 @@ msgstr ""
 msgid "What users' reports and administrators' training taught the filter about a sender, per organization. An address or domain counts only for mail that proves it comes from there."
 msgstr ""
 
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "What you changed in Branding is not saved yet."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "When a sender is listed"
 msgstr ""

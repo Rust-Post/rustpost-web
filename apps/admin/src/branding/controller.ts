@@ -19,7 +19,9 @@ import type { PreparedImage } from "./image.ts";
  * 5. After a save whose outcome is unknown, or refused because the branding
  *    changed, nothing is saved until the stored branding was read again.
  * 6. The console's own look follows the server's answers, never the draft.
- *    That includes the answer to a save that comes after the page closed.
+ *    That includes the answer to a save that comes after the page closed,
+ *    but not one that comes after sign-out: a newer controller may have
+ *    shown a newer look since.
  */
 
 export const SLOTS = ["logo", "logoDark", "icon"] as const;
@@ -101,6 +103,11 @@ export function isDirty({ stored, draft }: Pick<BrandingState, "stored" | "draft
   );
 }
 
+/** Whether signing out now would lose something. */
+export function hasUnsaved(state: BrandingState): boolean {
+  return isDirty(state) || SLOTS.some((slot) => state.reading[slot]);
+}
+
 export function canSave(state: BrandingState): boolean {
   return (
     isDirty(state) &&
@@ -117,6 +124,8 @@ export class BrandingController {
   #listeners = new Set<() => void>();
   /** The load in progress; another object once it is stale. */
   #load: AbortController | null = null;
+  /** Rule 6: whether the console still has this controller. */
+  #attached = true;
   /** Rule 4: a slot's newest choice. */
   #choices: Record<Slot, number> = each(0);
   #state: BrandingState = {
@@ -143,6 +152,14 @@ export class BrandingController {
     return () => this.#listeners.delete(listener);
   };
 
+  /** The console has this controller until the returned function runs. */
+  attach = (): (() => void) => {
+    this.#attached = true;
+    return () => {
+      this.#attached = false;
+    };
+  };
+
   #set(change: Partial<BrandingState>): void {
     this.#state = { ...this.#state, ...change };
     for (const listener of this.#listeners) listener();
@@ -153,8 +170,7 @@ export class BrandingController {
    * returned function ends the load when it closes.
    */
   start = (): (() => void) => {
-    const working = isDirty(this.#state) || SLOTS.some((slot) => this.#state.reading[slot]);
-    if (!working) void this.reload();
+    if (!hasUnsaved(this.#state)) void this.reload();
     return () => {
       if (!this.#load) return;
       this.#load.abort();
@@ -191,7 +207,7 @@ export class BrandingController {
       mustReload: false,
       ...change,
     });
-    this.#io.show(brandingOf(this.#state.draft));
+    if (this.#attached) this.#io.show(brandingOf(this.#state.draft));
   }
 
   #dropPictures(): void {

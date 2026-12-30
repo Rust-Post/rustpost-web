@@ -22,8 +22,17 @@ describe("preparing an image", () => {
     expect(attributes(sizeSvg(svg('width="100%" height="100%" viewBox="0,0,10,10"'), BOX))).toEqual(["288", "288", "0,0,10,10"]);
   });
 
+  it("understands absolute units", () => {
+    for (const length of ["1in", "2.54cm", "25.4mm", "101.6Q", "72pt", "6pc", " 96PX ", "+96", "9.6e1"]) {
+      const [width, height, viewBox] = attributes(sizeSvg(svg(`width="${length}" height="${length}"`), BOX));
+      expect([width, height], length).toEqual(["288", "288"]);
+      for (const side of viewBox!.split(" ").slice(2)) expect(Number(side), length).toBeCloseTo(96, 6);
+    }
+    expect(attributes(sizeSvg(svg('width="1in" height="0.5in"'), BOX))).toEqual(["576", "288", "0 0 96 48"]);
+  });
+
   it("refuses an SVG without a size, and what is no SVG", () => {
-    for (const text of [svg(""), svg('width="100%"'), "<html/>", "not xml", "<svg"]) expect(() => sizeSvg(text, BOX)).toThrow(ImageError);
+    for (const text of [svg(""), svg('width="100%" height="100%"'), svg('width="2em" height="2em"'), svg('width="1.2.3" height="1"'), svg('width="0in" height="1in"'), "<html/>", "not xml", "<svg"]) expect(() => sizeSvg(text, BOX)).toThrow(ImageError);
   });
 
   it("refuses other types and huge files before reading them", async () => {

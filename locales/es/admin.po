@@ -8417,6 +8417,10 @@ msgstr "Lo que los usuarios informaron antes sobre el remitente."
 msgid "What users' reports and administrators' training taught the filter about a sender, per organization. An address or domain counts only for mail that proves it comes from there."
 msgstr "Lo que los informes de los usuarios y el entrenamiento de los administradores enseñaron al filtro sobre un remitente, por organización. Una dirección o un dominio solo cuenta para el correo que demuestra venir de ahí."
 
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "What you changed in Branding is not saved yet."
+msgstr "Lo que cambiaste en Marca aún no está guardado."
+
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "When a sender is listed"
 msgstr "Cuando un remitente está listado"

@@ -40,6 +40,15 @@ export function fit(source: { width: number; height: number }, box: { width: num
   return { width: Math.max(1, Math.round(source.width * scale)), height: Math.max(1, Math.round(source.height * scale)) };
 }
 
+/** CSS pixels in each absolute unit of length. */
+const UNITS: Record<string, number> = { px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
+
+/** A length in pixels; 0 when it is missing or depends on what surrounds the picture. */
+function pixels(length: string | null): number {
+  const match = /^\s*\+?([\d.]+(?:e[+-]?\d+)?)(px|in|cm|mm|q|pt|pc)?\s*$/i.exec(length ?? "");
+  return match ? Number(match[1]) * UNITS[(match[2] ?? "px").toLowerCase()]! : 0;
+}
+
 /**
  * Gives an SVG the size it will be drawn at. Browsers disagree on one with
  * only a `viewBox`, and draw one with a small size blurred when enlarged.
@@ -48,12 +57,8 @@ export function sizeSvg(text: string, box: { width: number; height: number }): s
   const parsed = new DOMParser().parseFromString(text, "image/svg+xml");
   const svg = parsed.documentElement;
   if (svg.localName !== "svg" || parsed.querySelector("parsererror")) throw new ImageError("unreadable");
-  const length = (name: string) => {
-    const match = /^\s*([\d.]+)\s*(px)?\s*$/.exec(svg.getAttribute(name) ?? "");
-    return match ? Number(match[1]) : 0;
-  };
   const view = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
-  const own = { width: length("width"), height: length("height") };
+  const own = { width: pixels(svg.getAttribute("width")), height: pixels(svg.getAttribute("height")) };
   const source = view.length === 4 && view[2]! > 0 && view[3]! > 0 ? { width: view[2]!, height: view[3]! } : own;
   if (!(source.width > 0) || !(source.height > 0)) throw new ImageError("unreadable");
   if (!svg.hasAttribute("viewBox")) svg.setAttribute("viewBox", `0 0 ${source.width} ${source.height}`);

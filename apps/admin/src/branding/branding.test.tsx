@@ -16,6 +16,7 @@ import {
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { prepareImage } from "./image.ts";
 import { problem, renderApp } from "../test/renderApp.tsx";
 
 vi.mock("./image.ts", async (original) => ({
@@ -48,6 +49,12 @@ async function open(intercept?: (url: string, init: RequestInit) => Response | n
   const name = await screen.findByLabelText("Product name");
   return { ...view, name };
 }
+/** Whether the browser would ask before it leaves the page. */
+const leaving = () => {
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  return unload.defaultPrevented;
+};
 const save = () => screen.getByRole("button", { name: "Save" });
 
 describe("the branding page", () => {
@@ -111,6 +118,62 @@ describe("the branding page", () => {
     expect(unload.defaultPrevented).toBe(true);
     await user.click(within(nav).getByRole("link", { name: "Branding" }));
     expect(await screen.findByLabelText("Product name")).toHaveValue("Mine");
+  });
+
+  it("asks before signing out with unsaved changes", async () => {
+    const { user, name } = await open();
+    const signOut = async () => {
+      await user.click(screen.getByRole("button", { name: /^Account:/ }));
+      await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    };
+    await user.type(name, "Mine");
+    await signOut();
+    const dialog = await screen.findByRole("dialog", { name: "Sign out and lose your unsaved changes?" });
+    expect(dialog).toHaveTextContent("What you changed in Branding is not saved yet.");
+    expect(dialog).not.toHaveTextContent("Antispam");
+    await user.click(within(dialog).getByRole("button", { name: "Stay" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByLabelText("Product name")).toHaveValue("Mine");
+
+    await user.clear(screen.getByLabelText("Product name"));
+    await signOut();
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("asks before signing out while a picture is being read", async () => {
+    vi.mocked(prepareImage).mockReturnValueOnce(new Promise(() => {}));
+    const { user } = await open();
+    await user.upload(screen.getByLabelText("Logo: file"), new File(["x"], "logo.png", { type: "image/png" }));
+    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("What you changed in Branding is not saved yet.");
+    expect(leaving()).toBe(true);
+  });
+
+  it("lets the browser leave once nothing is unsaved", async () => {
+    const { user, name } = await open();
+    expect(leaving()).toBe(false);
+    await user.type(name, "Mine");
+    expect(leaving()).toBe(true);
+    await user.click(save());
+    await screen.findByRole("status");
+    expect(leaving()).toBe(false);
+  });
+
+  it("keeps the newer look when a save is answered after sign-out", async () => {
+    let answer: (response: Response) => void = () => {};
+    const { user, name, server, unmount } = await open((url, init) =>
+      url.endsWith("/branding") && init.method === "PUT" ? (new Promise<Response>((resolve) => (answer = resolve)) as unknown as Response) : null,
+    );
+    await user.type(name, "Old");
+    await user.click(save());
+    unmount();
+    act(() => setBranding({ ...DEFAULT_BRANDING, name: "New" }));
+    await act(async () => {
+      answer(Response.json({ ...server.branding.stored, name: "Old", revision: 1 }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(getBranding().name).toBe("New");
   });
 
   it("keeps the accent field while its text is replaced", async () => {
@@ -183,6 +246,34 @@ describe("the look of the page", () => {
     expect(fresh.getBranding()).toEqual({ ...DEFAULT_BRANDING, name: "Acme", logo: IMAGE });
     expect(document.title).toBe("Acme Admin");
     document.querySelector('meta[name="rustpost-branding"]')!.remove();
+  });
+
+  it("goes back to the page's own icon after it loaded with another", async () => {
+    document.head.insertAdjacentHTML("beforeend", `<meta name="rustpost-branding" content='${JSON.stringify({ icon: IMAGE })}'>`);
+    vi.resetModules();
+    const fresh = await import("@rustpost/ui/brand");
+    const link = document.querySelector('link[rel="icon"]');
+    fresh.getBranding();
+    expect(link).toHaveAttribute("href", IMAGE.url);
+    fresh.setBranding(DEFAULT_BRANDING);
+    expect(link).toHaveAttribute("href", "/favicon.ico");
+    document.querySelector('meta[name="rustpost-branding"]')!.remove();
+  });
+
+  it("never shrinks a logo to nothing", () => {
+    for (const [width, height] of [[900, 1], [1, 900]] as const) {
+      const { container, unmount } = render(
+        <ThemeProvider theme={createAppTheme({ seed: BRAND_SEED, dark: false, density: "comfortable", direction: "ltr" })}>
+          <BrandingPreview value={{ ...DEFAULT_BRANDING, logo: { ...IMAGE, width, height } }}>
+            <NameMark />
+          </BrandingPreview>
+        </ThemeProvider>,
+      );
+      const image = container.querySelector("img")!;
+      expect(Number(image.getAttribute("width"))).toBeGreaterThanOrEqual(1);
+      expect(Number(image.getAttribute("height"))).toBeGreaterThanOrEqual(1);
+      unmount();
+    }
   });
 
   it("shows the server's logo on the sign-in page, on a plate in the dark theme", async () => {

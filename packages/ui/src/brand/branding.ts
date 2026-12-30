@@ -89,7 +89,9 @@ function paintPage(branding: Branding): void {
   pageTitle ??= document.title;
   document.title = branding.name ? pageTitle.replace(PRODUCT_NAME, () => branding.name!) : pageTitle;
   for (const link of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
-    link.setAttribute("href", branding.icon?.url ?? original(link, "href"));
+    // Recorded even when it is not used now: it is gone once overwritten.
+    const own = original(link, "href");
+    link.setAttribute("href", branding.icon?.url ?? own);
   }
   const seed = branding.primaryColor ?? BRAND_SEED;
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
@@ -112,8 +114,6 @@ export function getBranding(): Branding {
 
 /** Changes the look of the open page, after the server stored a new one. */
 export function setBranding(branding: Branding): void {
-  // The page's own title and icons are recorded before the first change.
-  getBranding();
   current = branding;
   paintPage(branding);
   for (const listener of listeners) listener();

@@ -2,7 +2,7 @@ import { NetworkError, ProblemError } from "@rustpost/jmap-client";
 import { DEFAULT_BRANDING, type Branding } from "@rustpost/ui";
 import { describe, expect, it } from "vitest";
 import type { StoredBranding, UpdateBranding } from "../api/branding.ts";
-import { BrandingController, SLOTS, canSave, isDirty, type Slot } from "./controller.ts";
+import { BrandingController, SLOTS, canSave, hasUnsaved, isDirty, type BrandingIo, type Slot } from "./controller.ts";
 import type { PreparedImage } from "./image.ts";
 
 /** mulberry32: small, and the same everywhere. */
@@ -25,6 +25,8 @@ interface Pending {
   aborted: () => boolean;
   slot?: Slot;
   url?: string;
+  /** The controller that asked: one that signed out may still get an answer. */
+  owner: BrandingController;
 }
 
 const look = ({ name, primaryColor, accentColor, logo, logoDark, icon }: Branding): Branding => ({ name, primaryColor, accentColor, logo, logoDark, icon });
@@ -41,7 +43,7 @@ class World {
   /** Content the server took, by the revision it gave. */
   #pictures = 0;
 
-  controller = new BrandingController({
+  #io: BrandingIo = {
     get: (signal) =>
       this.#request("get", () => ({ ...this.server }), () => signal.aborted),
     update: (body) => {
@@ -55,7 +57,22 @@ class World {
     show: (branding) => {
       this.shown = branding;
     },
-  });
+  };
+
+  controller = new BrandingController(this.#io);
+  #detach = this.controller.attach();
+
+  /** The console goes, and comes back with a controller of its own. */
+  signOutAndIn(): void {
+    this.#detach();
+    this.controller = new BrandingController(this.#io);
+    this.#detach = this.controller.attach();
+  }
+
+  /** The requests of the controller the console has now. */
+  get current(): Pending[] {
+    return this.pending.filter((request) => request.owner === this.controller);
+  }
 
   #request<T>(kind: Pending["kind"], act: () => T, aborted: () => boolean, extra: { slot?: Slot; url?: string } = {}): Promise<T> {
     return new Promise<T>((resolve, reject) => {
@@ -66,6 +83,7 @@ class World {
       const entry: Pending = {
         kind,
         aborted,
+        owner: this.controller,
         ...extra,
         answer: () =>
           settle(() => {
@@ -112,14 +130,14 @@ async function run(seed: number, steps = 60): Promise<string | null> {
   const next = random(seed);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
   const world = new World();
-  const { controller } = world;
+  let { controller } = world;
   const trace: string[] = [];
   let stop: (() => void) | null = null;
   /** The revision of the newest answer that set the draft. */
   let base: number | null = null;
   let mustRead = false;
   /** Each slot's newest choice still being read. */
-  const reading: Partial<Record<Slot, string>> = {};
+  let reading: Partial<Record<Slot, string>> = {};
   const wrong = (rule: string) => `seed ${seed}: ${rule}\n${trace.join("\n")}`;
 
   for (let step = 0; step < steps; step += 1) {
@@ -128,7 +146,7 @@ async function run(seed: number, steps = 60): Promise<string | null> {
     const slot = pick(SLOTS);
     const locked = before.saving || before.loading || !before.stored;
     let mayReplaceDraft = false;
-    const op = pick(["open", "close", "edit", "edit", "choose", "choose", "remove", "discard", "defaults", "reload", "save", "save", "save", "other", "answer", "answer", "answer", "answer", "answer", "lose", "loseAfter"] as const);
+    const op = pick(["open", "close", "edit", "edit", "choose", "choose", "remove", "discard", "defaults", "reload", "save", "save", "save", "other", "answer", "answer", "answer", "answer", "answer", "lose", "loseAfter", "signOut"] as const);
     let label: string = op;
     if (op === "open") {
       stop?.();
@@ -159,12 +177,34 @@ async function run(seed: number, steps = 60): Promise<string | null> {
       void controller.reload();
     } else if (op === "save") {
       void controller.save();
+    } else if (op === "signOut") {
+      // Seldom: a session has several steps.
+      if (next() < 0.7) continue;
+      stop?.();
+      stop = null;
+      world.signOutAndIn();
+      controller = world.controller;
+      base = null;
+      mustRead = false;
+      reading = {};
+      trace.push(`${step} signOut`);
+      continue;
     } else if (op === "other") {
       world.otherAdmin(`o${step}`);
     } else if (world.pending.length > 0) {
       const request = pick(world.pending);
       label = `${op} ${request.kind} ${request.slot ?? ""}${request.aborted() ? " (aborted)" : ""}`;
       const current = !request.aborted();
+      if (request.owner !== controller) {
+        const { shown } = world;
+        if (op === "answer") request.answer();
+        else request.fail(op === "loseAfter");
+        await flush();
+        trace.push(`${step} ${label} (signed out)`);
+        if (world.shown !== shown) return wrong("rule 6: an answer from before sign-out changed the look");
+        if (controller.getState() !== before) return wrong("an answer from before sign-out changed the new state");
+        continue;
+      }
       if (op === "answer") request.answer();
       else request.fail(op === "loseAfter");
       await flush();
@@ -199,11 +239,12 @@ async function run(seed: number, steps = 60): Promise<string | null> {
       if (newUpdates[0]!.expectedRevision !== base) return wrong("rule 1: another revision");
       if (Object.keys(reading).length > 0) return wrong("rule 2: saved while a picture was being read");
     }
-    if (world.pending.filter((p) => p.kind !== "prepare" && !p.aborted()).length > 1) return wrong("rule 2: two requests at once");
+    if (world.current.filter((p) => p.kind !== "prepare" && !p.aborted()).length > 1) return wrong("rule 2: two requests at once");
     if (!mayReplaceDraft && op === "open" && after.draft !== before.draft) return wrong("rule 3: opening replaced the draft");
     if (world.shown && base !== null && JSON.stringify(world.shown) !== JSON.stringify(look(after.stored!))) return wrong("rule 6: a draft shows in the console");
     for (const each of SLOTS) if (after.reading[each] !== (reading[each] !== undefined)) return wrong(`the ${each} progress is wrong`);
-    const waiting = (kind: Pending["kind"]) => world.pending.some((p) => p.kind === kind && !p.aborted());
+    const waiting = (kind: Pending["kind"]) => world.current.some((p) => p.kind === kind && !p.aborted());
+    if (hasUnsaved(after) !== (isDirty(after) || Object.keys(reading).length > 0)) return wrong("signing out would lose something unasked");
     if (after.saving !== waiting("update")) return wrong("saving without a request, or the reverse");
     if (after.loading !== waiting("get")) return wrong("loading without a request, or the reverse");
   }
@@ -286,6 +327,49 @@ describe("the branding controller", () => {
     world.pending[0]!.answer();
     await flush();
     expect(world.server).toMatchObject({ name: "Mine", revision: 6 });
+  });
+
+  it("doesn't change the look when a save is answered after sign-out", async () => {
+    const world = await opened();
+    world.controller.edit({ name: "Old" });
+    void world.controller.save();
+    world.signOutAndIn();
+    world.otherAdmin("New");
+    // The save landed first; its answer is the slow one.
+    world.server = { ...world.server, revision: 5 };
+    world.controller.start();
+    const [late, load] = world.pending;
+    load!.answer();
+    await flush();
+    expect(world.shown?.name).toBe("New");
+    world.server = { ...world.server, revision: 4 };
+    late!.answer();
+    await flush();
+    expect(world.shown?.name).toBe("New");
+  });
+
+  it("still changes the look when a save is answered after the page closed", async () => {
+    const world = await opened();
+    const close = world.controller.start();
+    world.pending[0]!.answer();
+    await flush();
+    world.controller.edit({ name: "Mine" });
+    void world.controller.save();
+    close();
+    world.pending[0]!.answer();
+    await flush();
+    expect(world.shown?.name).toBe("Mine");
+  });
+
+  it("changes the look again once it is attached again, as React's strict mode does", async () => {
+    const world = await opened();
+    world.controller.attach()();
+    world.controller.attach();
+    world.controller.edit({ name: "Mine" });
+    void world.controller.save();
+    world.pending[0]!.answer();
+    await flush();
+    expect(world.shown?.name).toBe("Mine");
   });
 
   it("sends null for a removed image", async () => {

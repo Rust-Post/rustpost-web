@@ -126,8 +126,8 @@ function OwnLogo({ maxWidth, maxHeight }: { maxWidth: number; maxHeight: number 
       component="img"
       src={image.url}
       alt={name}
-      width={Math.round(image.width * scale)}
-      height={Math.round(image.height * scale)}
+      width={Math.max(1, Math.round(image.width * scale))}
+      height={Math.max(1, Math.round(image.height * scale))}
       draggable={false}
       sx={{
         display: "block",
