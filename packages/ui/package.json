@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./brand": "./src/brand/index.ts"
+    "./brand": "./src/brand/index.ts",
+    "./m3": "./src/theme/m3.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

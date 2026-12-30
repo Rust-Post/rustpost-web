@@ -29,7 +29,7 @@ export function CardPage({ children, maxWidth = 420 }: { children: ReactNode; ma
       <Box sx={{ display: "flex", justifyContent: "flex-end", p: 2 }}>
         <LanguageMenu />
       </Box>
-      <Box sx={{ flex: 1, display: "grid", placeItems: "center", px: 2, pb: 6 }}>
+      <Box sx={{ flex: 1, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", placeItems: "center", px: 2, pb: 6 }}>
         <Paper
           elevation={0}
           sx={{

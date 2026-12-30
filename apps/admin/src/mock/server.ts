@@ -15,6 +15,7 @@ import { MockAttachments } from "./attachments.ts";
 import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
+import { MockBranding } from "./branding.ts";
 import { MockTls } from "./tls.ts";
 import { MockTracking } from "./tracking.ts";
 
@@ -90,6 +91,7 @@ export class MockAdminServer {
   #tracking: MockTracking;
   #sieve: MockSieve;
   #attachments: MockAttachments;
+  #branding = new MockBranding(() => this.#now());
   #setup = new MockSetup();
   #tls: MockTls;
 
@@ -134,6 +136,11 @@ export class MockAdminServer {
   /** Blocked attachment types, with their test helpers. */
   get attachments(): MockAttachments {
     return this.#attachments;
+  }
+
+  /** The look of the web apps, with its test helpers. */
+  get branding(): MockBranding {
+    return this.#branding;
   }
 
   /** The first-run setup API, as a server in setup mode answers it. */
@@ -253,6 +260,11 @@ export class MockAdminServer {
       if (key !== "settings" || sub !== undefined) return problem(404, "not_found", "Not found");
       if (!actor.serverAdmin) return this.#forbidden();
       return this.#answer(this.#sieve.handleSettings(method, body));
+    }
+    if (collection === "branding") {
+      if (!actor.serverAdmin) return this.#forbidden();
+      if (key !== undefined) return problem(404, "not_found", "Not found");
+      return this.#answer(this.#branding.handle(method, body));
     }
     if (collection === "tls") {
       // The certificate is the server's.

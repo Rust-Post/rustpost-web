@@ -9,3 +9,15 @@ export {
   PRODUCT_NAME_PARTS,
 } from "./brand.ts";
 export { BrandLogo, Mark, NameMark, Wordmark } from "./Mark.tsx";
+export {
+  BrandingPreview,
+  DEFAULT_BRANDING,
+  HEX_COLOR,
+  getBranding,
+  parseBranding,
+  setBranding,
+  useBranding,
+  useProductName,
+  type Branding,
+  type BrandingImage,
+} from "./branding.ts";

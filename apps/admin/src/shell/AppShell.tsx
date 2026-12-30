@@ -11,6 +11,8 @@ import { AntispamPage } from "../antispam/AntispamPage.tsx";
 import { EngineHost } from "../antispam/engine/EngineContext.tsx";
 import { QuarantinePage } from "../antispam/quarantine/QuarantinePage.tsx";
 import { useSession } from "../auth/session.tsx";
+import { BrandingHost } from "../branding/BrandingHost.tsx";
+import { BrandingPage } from "../branding/BrandingPage.tsx";
 import { CertificatesPage } from "../certificates/CertificatesPage.tsx";
 import { LogsPage } from "../logs/LogsPage.tsx";
 import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
@@ -49,6 +51,8 @@ function Page({ route }: { route: Route }) {
       return <LogsPage />;
     case "certificates":
       return <CertificatesPage />;
+    case "branding":
+      return <BrandingPage />;
     case "settings":
       return <SettingsPage />;
     default:
@@ -102,7 +106,9 @@ export default function AppShell() {
               }}
             >
               <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
-                <Page key={pageKey} route={route} />
+                <BrandingHost>
+                  <Page key={pageKey} route={route} />
+                </BrandingHost>
               </Box>
             </Box>
           </Box>

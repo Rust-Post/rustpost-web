@@ -37,12 +37,14 @@ export const MONO_STACK = 'ui-monospace, "JetBrains Mono", "Cascadia Mono", Menl
 
 export function createAppTheme(options: {
   seed: string;
+  /** Seed of the secondary colours; derived from `seed` without one. */
+  accent?: string | null;
   dark: boolean;
   density: Density;
   direction: "ltr" | "rtl";
 }): Theme {
-  const { seed, dark, density, direction } = options;
-  const c = m3Colors(seed, dark);
+  const { seed, accent = null, dark, density, direction } = options;
+  const c = m3Colors(seed, dark, accent);
   const compact = density === "compact";
 
   return createTheme({

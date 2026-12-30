@@ -21,6 +21,8 @@ export type Route =
   | { page: "logs" }
   /** The server's TLS certificate (server docs/acme.md, section 11). */
   | { page: "certificates" }
+  /** The name, colours and logos of the web apps (server docs/branding.md). */
+  | { page: "branding" }
   | { page: "settings" }
   | { page: "not-found" };
 
@@ -85,6 +87,7 @@ export function parseRoute(location: string): Route {
   if (first === "tracking" && !second) return { page: "tracking", search: search || undefined };
   if (first === "logs" && !second) return { page: "logs" };
   if (first === "certificates" && !second) return { page: "certificates" };
+  if (first === "branding" && !second) return { page: "branding" };
   if (first === "settings" && !second) return { page: "settings" };
   return { page: "not-found" };
 }
