@@ -64,7 +64,7 @@ export function AuthLayout({ children, maxWidth = 440, badge }: { children: Reac
         <DisplayMenu />
         <LanguageMenu />
       </Box>
-      <Box sx={{ flex: 1, display: "grid", placeItems: "center", px: 2, pb: 6 }}>
+      <Box sx={{ flex: 1, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", placeItems: "center", px: 2, pb: 6 }}>
         <Paper
           elevation={0}
           sx={{

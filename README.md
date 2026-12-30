@@ -147,6 +147,13 @@ Set `SCREENSHOT_DIR` to keep the e2e screenshots somewhere else than
 
 ## Brand
 
+An administrator can replace the name, colours and logos of an installation
+on the console's **Branding** page (server `docs/branding.md`). The server
+writes them into `index.html`; `packages/ui/src/brand/branding.ts` reads them.
+Behind a dev server the page comes from Vite, so RustPost's own look shows
+until something is saved in the console. The rest of this section is about
+RustPost's own brand.
+
 The owner's artwork, used as supplied (never redrawn or vectorized):
 
 - `apps/*/public/`: `favicon.ico`, `icon-32.png`, `icon-192.png` and

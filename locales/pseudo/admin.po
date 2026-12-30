@@ -243,6 +243,10 @@ msgstr ""
 msgid "{hostname} resolves to <0>{hostnameAddresses}</0>. Names marked \"Points here\" resolve to the same addresses."
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "{label}: color picker"
+msgstr ""
+
 #: apps/admin/src/domains/DomainsPage.tsx
 msgid "{name} deleted."
 msgstr ""
@@ -259,6 +263,10 @@ msgstr ""
 msgid "{pointingCount} names point here, more than the 99 a certificate holds besides the host name, so none was ticked. Tick the ones to include."
 msgstr ""
 
+#: apps/admin/src/shell/TopBar.tsx
+msgid "{product} Admin: overview"
+msgstr ""
+
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "{removingValue} removed."
 msgstr ""
@@ -273,6 +281,10 @@ msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "{shown} lines shown"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "{title}: file"
 msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -457,6 +469,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Absolute, the same on every server."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Accent color"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
@@ -1126,6 +1142,10 @@ msgstr ""
 msgid "Blocklists (RBL)"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Blue"
+msgstr ""
+
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Both directions"
 msgstr ""
@@ -1144,6 +1164,11 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Brand"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/shell/NavDrawer.tsx
+msgid "Branding"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
@@ -1333,8 +1358,16 @@ msgstr ""
 msgid "Choose a file to import"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Choose a PNG, SVG, JPEG or WebP image."
+msgstr ""
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Choose a scope."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Choose image"
 msgstr ""
 
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
@@ -1368,6 +1401,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Close details"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Colors"
 msgstr ""
 
 #: apps/admin/src/shell/DisplayMenu.tsx
@@ -1881,6 +1918,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
+#: apps/admin/src/branding/BrandingPage.tsx
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Discard changes"
 msgstr ""
@@ -2194,6 +2232,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/EngineTraceView.tsx
 msgid "Engine: {mode}. Analyzed in {elapsed} ms."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Enter a color such as #1a6bb8."
 msgstr ""
 
 #: apps/admin/src/users/CreateUserDialog.tsx
@@ -2774,6 +2816,10 @@ msgstr ""
 msgid "Good reports"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Green"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Half life of what is known (days)"
 msgstr ""
@@ -2898,6 +2944,10 @@ msgstr ""
 msgid "I accept the terms of service of this certificate authority"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Icon"
+msgstr ""
+
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "If the server's name is signed with DNSSEC, publish this TLSA record, so that mail servers that use DANE always encrypt mail to this one. It names the key, so it stays the same when the certificate is renewed."
 msgstr ""
@@ -2939,12 +2989,21 @@ msgstr ""
 msgid "In shadow mode, deliver by"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "In the browser tab, and next to the icon when there is no logo."
+msgstr ""
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Inbound"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
+#: apps/admin/src/branding/Preview.tsx
 msgid "Inbox"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Indigo"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -3406,6 +3465,10 @@ msgstr ""
 msgid "Load more"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Load the current branding"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Loaded"
 msgstr ""
@@ -3436,6 +3499,10 @@ msgstr ""
 msgid "Loading more messages"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Loading the branding"
+msgstr ""
+
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 msgid "Loading the message"
 msgstr ""
@@ -3451,6 +3518,18 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Log loss"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Logo"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Logo for the dark theme"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Logos"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -3573,6 +3652,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Mail works, but the records marked below could protect the domain better."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Main color"
 msgstr ""
 
 #: apps/admin/src/certificates/KeyRotation.tsx
@@ -3770,6 +3853,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
+#: apps/admin/src/branding/BrandingPage.tsx
 #: apps/admin/src/certificates/parts.tsx
 #: apps/admin/src/domains/DkimKeys.tsx
 #: apps/admin/src/domains/DnsCheck.tsx
@@ -3956,6 +4040,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
 msgid "No file chosen. One message (.eml) or a mailbox file (.mbox), at most 100 MB."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "No image"
 msgstr ""
 
 #: apps/admin/src/logs/LogsPage.tsx
@@ -4246,6 +4334,10 @@ msgstr ""
 msgid "On from {from} until {until}"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "On the sign-in page and in the top bar."
+msgstr ""
+
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "On this server"
 msgstr ""
@@ -4276,6 +4368,10 @@ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "One of the admin roles isn't valid."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
+msgid "One of the images is too large."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -4566,12 +4662,20 @@ msgstr ""
 msgid "Phishing protection"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Pink"
+msgstr ""
+
 #: apps/admin/src/tracking/Timeline.tsx
 msgid "Placed in the outbound queue as <0>{id}</0>."
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
 msgid "Placing an order with the authority"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "PNG, SVG, JPEG or WebP, best with a transparent background."
 msgstr ""
 
 #: apps/admin/src/certificates/text.ts
@@ -4584,6 +4688,18 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "PostgreSQL address"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Preview"
+msgstr ""
+
+#: apps/admin/src/branding/Preview.tsx
+msgid "Preview in the dark theme"
+msgstr ""
+
+#: apps/admin/src/branding/Preview.tsx
+msgid "Preview in the light theme"
 msgstr ""
 
 #: apps/admin/src/components/Pager.tsx
@@ -4605,6 +4721,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Probability"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Product name"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/TrainingPanel.tsx
@@ -4646,6 +4766,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "Publish these records at the DNS provider of {name}. Each one is looked up live and compared with what this server needs. Changes can take a few hours to spread."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Purple"
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -4728,6 +4852,10 @@ msgstr ""
 msgid "Read the subscriber agreement"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Reading the image…"
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "Reapply my changes"
 msgstr ""
@@ -4778,6 +4906,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Recommended value"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Red"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
@@ -4888,6 +5020,7 @@ msgid "Reload and keep my changes"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
+#: apps/admin/src/branding/BrandingPage.tsx
 msgid "Remove"
 msgstr ""
 
@@ -4983,6 +5116,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Repeated messages"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Replace"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/BackupPanel.tsx
@@ -5234,8 +5371,8 @@ msgid "Runs"
 msgstr ""
 
 #: apps/admin/src/shell/TopBar.tsx
-msgid "RustPost Admin: overview"
-msgstr ""
+#~ msgid "RustPost Admin: overview"
+#~ msgstr ""
 
 #: apps/admin/src/setup/Done.tsx
 msgid "RustPost is set up"
@@ -5243,6 +5380,10 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "RustPost keeps everything but message bodies in PostgreSQL. Testing connects and creates or updates its tables."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "RustPost orange"
 msgstr ""
 
 #: apps/admin/src/shell/DisplayMenu.tsx
@@ -5269,6 +5410,7 @@ msgid "Samples: {0} spam and {1} good mail; at least {2} of each are needed to t
 msgstr ""
 
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/branding/BrandingPage.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save"
 msgstr ""
@@ -5308,6 +5450,10 @@ msgstr ""
 msgid "Saved in a file of its own next to the configuration, readable only by the server."
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Saved. People see it the next time they load the webmail."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Saved. The server applies the new settings now."
 msgstr ""
@@ -5317,6 +5463,7 @@ msgid "Saved. The server orders its certificate now; the page follows the order.
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
+#: apps/admin/src/branding/BrandingPage.tsx
 msgid "Saving…"
 msgstr ""
 
@@ -5465,6 +5612,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Sends the message to Junk"
+msgstr ""
+
+#: apps/admin/src/branding/Preview.tsx
+msgid "Sent"
 msgstr ""
 
 #: apps/admin/src/tracking/Timeline.tsx
@@ -5656,6 +5807,7 @@ msgid "Sieve apps (ManageSieve)"
 msgstr ""
 
 #: apps/admin/src/auth/LoginPage.tsx
+#: apps/admin/src/branding/Preview.tsx
 msgid "Sign in"
 msgstr ""
 
@@ -5785,6 +5937,14 @@ msgstr ""
 msgid "Some user feedback never reached {lostList}: it failed too many times, or its message could no longer be read. Those moves still taught the Bayesian classifier."
 msgstr ""
 
+#: apps/admin/src/api/problems.ts
+msgid "Someone else changed the branding since you opened this page."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Someone else changed the branding since you opened this page. Nothing was saved. Load the current branding and make your changes again."
+msgstr ""
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Someone else changed the settings meanwhile. Reload them and try again."
 msgstr ""
@@ -5856,6 +6016,10 @@ msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "SPF lists the servers allowed to send mail from the domain, so receivers can spot forged senders."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Square. In the browser tab and on narrow screens."
 msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
@@ -5995,6 +6159,10 @@ msgstr ""
 msgid "Sudden burst factor"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Suggested colors"
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Surname"
 msgstr ""
@@ -6017,6 +6185,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/RspamdPanel.tsx
 msgid "Teach Rspamd what users move into and out of Junk"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Teal"
 msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
@@ -6426,6 +6598,10 @@ msgstr ""
 msgid "The latest check of the certificate failed: this is what was known at {readTime}."
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "The light and dark palettes are built from these colors. Their tones are adjusted so that text stays readable, so buttons may not match the color exactly."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "The limits allow the next order {allowedIn}; \"Renew now\" comes back then."
 msgstr ""
@@ -6648,6 +6824,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/status.tsx
 msgid "The name the sending server introduced itself with doesn't exist in DNS."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "The name, colors and logos of the webmail and this console, for everyone on this server."
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
@@ -6892,12 +7072,20 @@ msgid "The server could not read how users' moves into and out of Junk reached t
 msgstr ""
 
 #: apps/admin/src/api/problems.ts
+msgid "The server couldn't read one of the images. Choose it again."
+msgstr ""
+
+#: apps/admin/src/api/problems.ts
 #: apps/admin/src/setup/messages.ts
 msgid "The server couldn't read the authority's directory. Check the address, and that the server can reach it."
 msgstr ""
 
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 msgid "The server didn't answer in time."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "The server didn't confirm the change, so it may or may not be saved. Load the current branding to see; that replaces what you have here."
 msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
@@ -7345,6 +7533,14 @@ msgstr ""
 msgid "This file is too large to be a PEM file."
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "This image can't be read. Try another file, such as a PNG."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "This image is too large. Choose a smaller one."
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 msgid "This is a primary address"
 msgstr ""
@@ -7505,6 +7701,10 @@ msgstr ""
 
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "This server's last reply"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "This server's version can't change the branding. Update the server first."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -7724,6 +7924,7 @@ msgstr ""
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/auth/Unreachable.tsx
+#: apps/admin/src/branding/BrandingPage.tsx
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/components/LoadError.tsx
@@ -7861,6 +8062,10 @@ msgstr ""
 msgid "Use a PostgreSQL address that starts with postgres://"
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Use another color for selected items"
+msgstr ""
+
 #: apps/admin/src/api/problems.ts
 msgid "Use at least 10 characters for the password."
 msgstr ""
@@ -7868,6 +8073,14 @@ msgstr ""
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Use at most 200 characters, on one line."
 msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Use at most 60 characters, without tabs or line breaks."
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+#~ msgid "Use at most 60 characters."
+#~ msgstr ""
 
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Use automatic certificates"
@@ -7895,6 +8108,10 @@ msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Use path-style addresses (bucket in the path, not in the host name)"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Use RustPost's look"
 msgstr ""
 
 #: apps/admin/src/sieve/DomainFilters.tsx
@@ -8114,6 +8331,10 @@ msgstr ""
 msgid "Weight of Rspamd's scores"
 msgstr ""
 
+#: apps/admin/src/branding/Preview.tsx
+msgid "Welcome back"
+msgstr ""
+
 #: apps/admin/src/overview/OverviewPage.tsx
 msgid "Welcome back, {name}. Here is how this server is doing."
 msgstr ""
@@ -8198,6 +8419,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "What users' reports and administrators' training taught the filter about a sender, per organization. An address or domain counts only for mail that proves it comes from there."
+msgstr ""
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "What you changed in Branding is not saved yet."
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -8288,6 +8513,10 @@ msgstr ""
 msgid "Without \"www\" or \"mail\", for example example.org."
 msgstr ""
 
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Without one, the logo shows on a white background."
+msgstr ""
+
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Work phone"
 msgstr ""
@@ -8330,6 +8559,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "X-Spam-Status: the verdict and the rules that fired"
+msgstr ""
+
+#: apps/admin/src/branding/BrandingPage.tsx
+msgid "Yellow"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx

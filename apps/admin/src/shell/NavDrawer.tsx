@@ -5,6 +5,7 @@ import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
 import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import ManageSearchIcon from "@mui/icons-material/ManageSearchOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutlined";
+import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutlined";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
@@ -89,6 +90,7 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
         {/* Server settings: the certificate is the server's, so only server admins see it. */}
         {can.serverAdmin &&
           entry({ route: { page: "certificates" }, pages: ["certificates"], label: t`Certificates`, icon: VerifiedUserOutlinedIcon })}
+        {can.serverAdmin && entry({ route: { page: "branding" }, pages: ["branding"], label: t`Branding`, icon: PaletteOutlinedIcon })}
         {entry(
           { route: { page: "settings" }, pages: ["settings"], label: t`Settings`, icon: SettingsOutlinedIcon },
           <Chip size="small" label={t`Soon`} sx={{ height: 22, fontSize: 11 }} />,

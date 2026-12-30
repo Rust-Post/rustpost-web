@@ -6,7 +6,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import rtlPlugin from "@mui/stylis-plugin-rtl";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { prefixer } from "stylis";
-import { BRAND_SEED } from "../brand/brand.ts";
+import { BRAND_SEED, useBranding } from "../brand/brand.ts";
 import { cspNonce } from "../csp.ts";
 import { useLocale } from "../i18n/i18n.tsx";
 import { useSettings } from "../settings/store.ts";
@@ -36,9 +36,11 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   const { dir } = useLocale();
   const { density } = useSettings();
   const dark = useDarkMode();
+  const { primaryColor, accentColor: accent } = useBranding();
+  const seed = primaryColor ?? BRAND_SEED;
   const theme = useMemo(
-    () => createAppTheme({ seed: BRAND_SEED, dark, density, direction: dir }),
-    [dark, density, dir],
+    () => createAppTheme({ seed, accent, dark, density, direction: dir }),
+    [seed, accent, dark, density, dir],
   );
 
   useEffect(() => {

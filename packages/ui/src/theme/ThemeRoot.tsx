@@ -7,6 +7,7 @@ import rtlPlugin from "@mui/stylis-plugin-rtl";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { prefixer } from "stylis";
 import { BRAND_SEED } from "../brand/brand.ts";
+import { useBranding } from "../brand/branding.ts";
 import { cspNonce } from "./csp.ts";
 import { createAppTheme, type Density, type ThemeMode } from "./theme.ts";
 
@@ -41,18 +42,21 @@ export function ThemeRoot({
   dir,
   mode,
   density,
-  seed = BRAND_SEED,
   cacheKey = "rm",
 }: {
   children: ReactNode;
   dir: "ltr" | "rtl";
   mode: ThemeMode;
   density: Density;
-  seed?: string;
   cacheKey?: string;
 }) {
   const dark = useDarkMode(mode);
-  const theme = useMemo(() => createAppTheme({ seed, dark, density, direction: dir }), [seed, dark, density, dir]);
+  const { primaryColor, accentColor: accent } = useBranding();
+  const seed = primaryColor ?? BRAND_SEED;
+  const theme = useMemo(
+    () => createAppTheme({ seed, accent, dark, density, direction: dir }),
+    [seed, accent, dark, density, dir],
+  );
 
   useEffect(() => {
     document.documentElement.style.colorScheme = dark ? "dark" : "light";

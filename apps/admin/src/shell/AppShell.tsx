@@ -11,6 +11,8 @@ import { AntispamPage } from "../antispam/AntispamPage.tsx";
 import { EngineHost } from "../antispam/engine/EngineContext.tsx";
 import { QuarantinePage } from "../antispam/quarantine/QuarantinePage.tsx";
 import { useSession } from "../auth/session.tsx";
+import { BrandingHost } from "../branding/BrandingHost.tsx";
+import { BrandingPage } from "../branding/BrandingPage.tsx";
 import { CertificatesPage } from "../certificates/CertificatesPage.tsx";
 import { LogsPage } from "../logs/LogsPage.tsx";
 import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
@@ -49,6 +51,8 @@ function Page({ route }: { route: Route }) {
       return <LogsPage />;
     case "certificates":
       return <CertificatesPage />;
+    case "branding":
+      return <BrandingPage />;
     case "settings":
       return <SettingsPage />;
     default:
@@ -75,38 +79,40 @@ export default function AppShell() {
 
   return (
     <DomainsProvider>
-      {/* Around the top bar too: signing out asks about unsaved content filter settings. */}
+      {/* Around the top bar too: signing out asks about unsaved settings and branding. */}
       <EngineHost wanted={route.page === "antispam" && can.serverAdmin}>
-        <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
-          <TopBar onOpenNav={narrow ? () => setNavOpen(true) : undefined} />
-          <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
-            {narrow ? (
-              <Drawer open={navOpen} onClose={() => setNavOpen(false)} slotProps={{ paper: { sx: { width: NAV_WIDTH, pt: 1 } } }}>
-                <NavList current={route} onNavigate={() => setNavOpen(false)} />
-              </Drawer>
-            ) : (
-              <Box sx={{ width: NAV_WIDTH, flexShrink: 0 }}>
-                <NavList current={route} />
-              </Box>
-            )}
-            <Box
-              component="main"
-              ref={mainRef}
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                overflow: "auto",
-                backgroundColor: theme.m3.surfaceContainerLowest,
-                borderStartStartRadius: { md: 28 },
-                borderTop: { xs: `1px solid ${theme.m3.outlineVariant}`, md: "none" },
-              }}
-            >
-              <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
-                <Page key={pageKey} route={route} />
+        <BrandingHost>
+          <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
+            <TopBar onOpenNav={narrow ? () => setNavOpen(true) : undefined} />
+            <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+              {narrow ? (
+                <Drawer open={navOpen} onClose={() => setNavOpen(false)} slotProps={{ paper: { sx: { width: NAV_WIDTH, pt: 1 } } }}>
+                  <NavList current={route} onNavigate={() => setNavOpen(false)} />
+                </Drawer>
+              ) : (
+                <Box sx={{ width: NAV_WIDTH, flexShrink: 0 }}>
+                  <NavList current={route} />
+                </Box>
+              )}
+              <Box
+                component="main"
+                ref={mainRef}
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  overflow: "auto",
+                  backgroundColor: theme.m3.surfaceContainerLowest,
+                  borderStartStartRadius: { md: 28 },
+                  borderTop: { xs: `1px solid ${theme.m3.outlineVariant}`, md: "none" },
+                }}
+              >
+                <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
+                  <Page key={pageKey} route={route} />
+                </Box>
               </Box>
             </Box>
           </Box>
-        </Box>
+        </BrandingHost>
       </EngineHost>
     </DomainsProvider>
   );

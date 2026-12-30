@@ -36,6 +36,9 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "dkim.not_published": msg`The key's record isn't in DNS yet, so it can't be activated.`,
   "dkim.not_pending": msg`This key isn't pending any more. Reload the page to see its current state.`,
   "dkim.active": msg`This is the key mail is signed with, so it can't be deleted. Activate another key first.`,
+  "branding.changed": msg`Someone else changed the branding since you opened this page.`,
+  "image.invalid": msg`The server couldn't read one of the images. Choose it again.`,
+  "image.too_large": msg`One of the images is too large.`,
   // The server's certificate (docs/acme.md, section 11).
   "tls.managed_by_file": msg`The configuration file names the certificate files, so the certificate can't be changed here. To manage it here, replace the cert and key lines of the [tls] section with managed = true and restart the server.`,
   "tls.invalid": msg`The server refused the certificate.`,

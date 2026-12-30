@@ -100,6 +100,10 @@ export default tseslint.config(
     files: [
       "packages/i18n/**",
       "packages/jmap-client/**",
+      "packages/ui/src/brand/branding.ts",
+      "apps/admin/src/api/branding.ts",
+      "apps/admin/src/branding/controller.ts",
+      "apps/admin/src/branding/image.ts",
       "apps/webmail/tools/**",
       "apps/webmail/e2e/**",
       "apps/webmail/*.config.ts",

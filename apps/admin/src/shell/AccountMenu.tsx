@@ -17,6 +17,8 @@ import { ConfirmDialog } from "@rustpost/ui";
 import { useOptionalEngine } from "../antispam/engine/EngineContext.tsx";
 import { isDirty } from "../antispam/engine/settingsController.ts";
 import { useSession } from "../auth/session.tsx";
+import { useBrandingController } from "../branding/BrandingHost.tsx";
+import { hasUnsaved } from "../branding/controller.ts";
 import { initials } from "../format.ts";
 import { WEBMAIL_URL } from "../links.ts";
 import { useRoleLabel } from "../users/grants.tsx";
@@ -28,7 +30,10 @@ export function AccountMenu() {
   const c = useTheme().m3;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  /** What the question is about. It stays as it was while the dialog closes. */
+  const [unsaved, setUnsaved] = useState({ engine: false, branding: false });
   const engineController = useOptionalEngine();
+  const brandingController = useBrandingController();
   const menuId = useId();
   const avatar = (size: number) => (
     <Avatar sx={{ width: size, height: size, fontSize: size * 0.4, fontWeight: 700, bgcolor: c.primary, color: c.onPrimary }}>
@@ -83,9 +88,12 @@ export function AccountMenu() {
         <MenuItem
           onClick={() => {
             setAnchor(null);
-            // Unsaved content filter settings are lost with the session: ask first.
-            const engine = engineController?.getState();
-            if (engine && isDirty(engine)) setConfirmSignOut(true);
+            // Unsaved changes are lost with the session: ask first.
+            const settings = engineController?.getState();
+            const engine = settings !== undefined && isDirty(settings);
+            const branding = hasUnsaved(brandingController.getState());
+            setUnsaved({ engine, branding });
+            if (engine || branding) setConfirmSignOut(true);
             else void signOut();
           }}
         >
@@ -107,7 +115,8 @@ export function AccountMenu() {
           void signOut();
         }}
       >
-        {t`The content filter settings you changed in Antispam are not saved yet.`}
+        {unsaved.engine && <Typography>{t`The content filter settings you changed in Antispam are not saved yet.`}</Typography>}
+        {unsaved.branding && <Typography>{t`What you changed in Branding is not saved yet.`}</Typography>}
       </ConfirmDialog>
     </>
   );
