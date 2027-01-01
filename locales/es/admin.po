@@ -489,6 +489,10 @@ msgstr "Acepta el acuerdo de suscriptor de Let's Encrypt para obtener un certifi
 msgid "Accept the authority's terms of service to go on."
 msgstr "Acepta las condiciones de servicio de la autoridad para continuar."
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Access for AI assistants (MCP)"
+msgstr "Acceso para asistentes de IA (MCP)"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Access key ID"
 msgstr "ID de la clave de acceso"
@@ -579,6 +583,10 @@ msgstr "Añadir una lista descargada"
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Add a link blocklist"
 msgstr "Añadir una lista de bloqueo de enlaces"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Add a network"
+msgstr "Añadir una red"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Add a return code"
@@ -680,6 +688,10 @@ msgstr "Dirección de la lista"
 msgid "Addresses"
 msgstr "Direcciones"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Addresses that many people share, such as an office or a proxy. The two limits per address above don't apply to them; the limit per user still does."
+msgstr "Direcciones que comparten muchas personas, como una oficina o un proxy. No se les aplican los dos límites por dirección de arriba; el límite por usuario sí."
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Adds {weight} to the score of mail from listed servers."
 msgstr "Suma {weight} a la puntuación del correo de los servidores listados."
@@ -723,6 +735,14 @@ msgstr "Avanzado"
 msgid "After that many failures Rspamd is left alone for the pause; then one message tries it again."
 msgstr "Tras ese número de fallos, se deja de usar Rspamd durante la pausa; después, un mensaje vuelve a probarlo."
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+#~ msgid "After this many wrong passwords, further logins are refused until the time is over. The webmail, this console, IMAP, sending and calendar and contact apps count together."
+#~ msgstr "Tras este número de contraseñas incorrectas se rechazan más inicios de sesión hasta que pase el tiempo. El webmail, esta consola, IMAP, el envío y las aplicaciones de calendario y contactos cuentan juntos."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "After this many wrong passwords, further logins are refused until the time is over. The webmail, this console, IMAP, sending, filter editors and calendar and contact apps count together."
+msgstr "Tras este número de contraseñas incorrectas se rechazan más inicios de sesión hasta que pase el tiempo. El correo web, esta consola, IMAP, el envío, los editores de filtros y las aplicaciones de calendario y contactos cuentan juntos."
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -759,6 +779,10 @@ msgstr "Todos mis dominios"
 #: apps/admin/src/users/UsersPage.tsx
 msgid "All users"
 msgstr "Todos los usuarios"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "All users of one address together."
+msgstr "Todos los usuarios de una misma dirección juntos."
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Allow a sender"
@@ -1049,6 +1073,10 @@ msgstr "Respuestas automáticas"
 msgid "Automatic setup"
 msgstr "Configuración automática"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Automatic setup of mail apps"
+msgstr "Configuración automática de aplicaciones de correo"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Back"
 msgstr "Atrás"
@@ -1207,6 +1235,10 @@ msgstr "Bytes de HTML"
 msgid "Bytes of text"
 msgstr "Bytes de texto"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Calendars"
+msgstr "Calendarios"
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Campaign"
 msgstr "Campaña"
@@ -1278,6 +1310,7 @@ msgstr "Límites por categoría"
 msgid "Category classifier"
 msgstr "Clasificador de categorías"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate"
 msgstr "Certificado"
@@ -1290,6 +1323,10 @@ msgstr "Autoridad de certificación"
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate chain (PEM)"
 msgstr "Cadena de certificados (PEM)"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Certificate checks (HTTP)"
+msgstr "Comprobaciones del certificado (HTTP)"
 
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate files on this server"
@@ -1412,8 +1449,8 @@ msgid "Comfortable"
 msgstr "Cómoda"
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Coming soon"
-msgstr "Próximamente"
+#~ msgid "Coming soon"
+#~ msgstr "Próximamente"
 
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Compact"
@@ -1431,6 +1468,7 @@ msgstr "Compara los hosts de los enlaces con listas de sitios peligrosos que des
 msgid "Comparison signals for {name}"
 msgstr "Señales de comparación de {name}"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Configuration file"
 msgstr "Archivo de configuración"
@@ -1451,10 +1489,18 @@ msgstr "Conectado, y las tablas están al día. Esta base de datos ya tiene {dom
 msgid "Connection"
 msgstr "Conexión"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Connections per network address"
+msgstr "Conexiones por dirección de red"
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Contact address (optional)"
 msgstr "Dirección de contacto (opcional)"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Contacts"
+msgstr "Contactos"
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Content"
@@ -1698,6 +1744,7 @@ msgstr "Oscuro"
 msgid "Data Query Service key"
 msgstr "Clave de Data Query Service"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Database"
 msgstr "Base de datos"
@@ -1825,6 +1872,10 @@ msgstr "Entrega en Correo no deseado el correo de los servidores listados."
 msgid "Delivers mail whose sender domain or server name is listed to Junk."
 msgstr "Entrega en Correo no deseado el correo cuyo dominio remitente o nombre de servidor está listado."
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Delivers outgoing mail"
+msgstr "Entrega el correo saliente"
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "Delivers to"
@@ -1919,6 +1970,7 @@ msgstr "Discrepancias en modo sombra"
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 #: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Discard changes"
 msgstr "Descartar cambios"
@@ -2214,6 +2266,10 @@ msgstr "Cifrado con <0>{version}</0>; no se comprobó el certificado del servido
 msgid "Encrypted with <0>{version}</0>; the server's certificate was verified."
 msgstr "Cifrado con <0>{version}</0>; se verificó el certificado del servidor."
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Encryption (OpenPGP and S/MIME)"
+msgstr "Cifrado (OpenPGP y S/MIME)"
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Encryption policy (DANE)"
 msgstr "Política de cifrado (DANE)"
@@ -2305,6 +2361,12 @@ msgstr "Escribe una dirección válida, como admin@example.org."
 msgid "Enter a valid address, such as name@example.org."
 msgstr "Escribe una dirección válida, como nombre@example.org."
 
+#. placeholder {0}: i18n.number(low)
+#. placeholder {1}: i18n.number(high)
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Enter a whole number from {0} to {1}."
+msgstr "Introduce un número entero de {0} a {1}."
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Enter a whole number from 0 to 10."
 msgstr "Escribe un número entero del 0 al 10."
@@ -2355,6 +2417,7 @@ msgid "Enter an https address without a user name or password, such as https://h
 msgstr "Escribe una dirección https sin usuario ni contraseña, como https://hole.cert.pl/domains/v2/domains.txt."
 
 #: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 msgid "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
 msgstr "Introduce una dirección IP o una red, como 192.0.2.7 o 192.0.2.0/24."
 
@@ -2485,6 +2548,10 @@ msgstr "Falla"
 msgid "Failed"
 msgstr "Fallido"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Failed logins"
+msgstr "Inicios de sesión fallidos"
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "Failures"
 msgstr "Fallos"
@@ -2501,6 +2568,10 @@ msgstr "Aceptable. Unos pocos caracteres más la harían mucho más segura."
 msgid "Feature bits"
 msgstr "Bits de características"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Features"
+msgstr "Funciones"
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Feedback to the other learners"
 msgstr "Aprendizaje de los demás componentes"
@@ -2516,6 +2587,11 @@ msgstr "Archivos indicados en el archivo de configuración"
 #: apps/admin/src/api/problems.ts
 msgid "Fill in the required fields."
 msgstr "Rellena los campos obligatorios."
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Filter editors (ManageSieve)"
+msgstr "Editores de filtros (ManageSieve)"
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
 msgid "Filtering"
@@ -2727,6 +2803,10 @@ msgstr "Desde un archivo"
 msgid "From a mailbox"
 msgstr "Desde un buzón"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "From files"
+msgstr "De archivos"
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "From Let's Encrypt, ordered when the server starts"
 msgstr "De Let's Encrypt, pedido cuando arranque el servidor"
@@ -2887,9 +2967,17 @@ msgstr "Retener desde una puntuación de…"
 msgid "Hold in quarantine at a score of"
 msgstr "Retener en cuarentena con una puntuación de"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Host name"
+msgstr "Nombre del servidor"
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "How long each analyzer takes, and how often it failed or ran out of time."
 msgstr "Cuánto tarda cada analizador y con qué frecuencia falló o se quedó sin tiempo."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "How many connections one address may have open at a time. People behind one router share an address. A lower limit closes no open connection."
+msgstr "Cuántas conexiones puede tener abiertas a la vez una dirección. Las personas detrás de un mismo router comparten dirección. Bajar un límite no cierra ninguna conexión abierta."
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "How many times its usual rate a known sender must send to look odd."
@@ -2914,6 +3002,10 @@ msgstr "Cómo decide el filtro de contenido"
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "How the filter judges senders by what users reported about them before."
 msgstr "Cómo juzga el filtro a los remitentes según lo que los usuarios informaron antes sobre ellos."
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "How the server was started. To change anything but the version, edit its configuration file and restart it. With several servers, this is the one that answered."
+msgstr "Cómo se inició el servidor. Para cambiar algo que no sea la versión, edita su archivo de configuración y reinícialo. Si hay varios servidores, este es el que respondió."
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "How these lists are used"
@@ -3395,6 +3487,10 @@ msgstr "Claro"
 msgid "Limits"
 msgstr "Límites"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Limits for the whole server, and how it was started."
+msgstr "Límites para todo el servidor y cómo se inició."
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Line copied."
 msgstr "Línea copiada."
@@ -3453,6 +3549,10 @@ msgstr "Lista"
 msgid "Listed"
 msgstr "Listado"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Listens on"
+msgstr "Escucha en"
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Lists everything"
 msgstr "Lo lista todo"
@@ -3468,6 +3568,10 @@ msgstr "Cargar más"
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "Load the current branding"
 msgstr "Cargar la marca actual"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Load the current settings"
+msgstr "Cargar los ajustes actuales"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 msgid "Loaded"
@@ -3503,9 +3607,17 @@ msgstr "Cargando más mensajes"
 msgid "Loading the branding"
 msgstr "Cargando la marca"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Loading the configuration"
+msgstr "Cargando la configuración"
+
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 msgid "Loading the message"
 msgstr "Cargando el mensaje"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Loading the settings"
+msgstr "Cargando los ajustes"
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Local AI model"
@@ -3575,6 +3687,10 @@ msgstr "Resultados de la consulta"
 msgid "Lost to the cap"
 msgstr "Perdido por el límite"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Mail apps open several per account."
+msgstr "Las aplicaciones de correo abren varias por cuenta."
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Mail delivery"
 msgstr "Entrega de correo"
@@ -3617,6 +3733,14 @@ msgstr "Su correo va a Correo no deseado."
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Mail from it is refused."
 msgstr "Su correo se rechaza."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Mail from other servers (port 25)"
+msgstr "Correo de otros servidores (puerto 25)"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Mail from other servers (SMTP)"
+msgstr "Correo de otros servidores (SMTP)"
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Mail from this address skips the blocklists and the score, whoever it claims to be from. Allow only servers you trust, such as your own relays."
@@ -3670,6 +3794,10 @@ msgstr "Crear ahora un certificado autofirmado"
 msgid "Manage aliases"
 msgstr "Gestionar alias"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Managed by the server"
+msgstr "Gestionado por el servidor"
+
 #: apps/admin/src/users/grants.tsx
 msgid "Manages the users and aliases of these domains and sees their DNS records."
 msgstr "Gestiona los usuarios y alias de estos dominios y ve sus registros DNS."
@@ -3699,6 +3827,7 @@ msgstr "Mensaje"
 msgid "Message details"
 msgstr "Detalles del mensaje"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Message storage"
 msgstr "Almacenamiento de mensajes"
@@ -3773,6 +3902,10 @@ msgstr "Profundidad MIME"
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "MIME parts"
 msgstr "Partes MIME"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Minutes"
+msgstr "Minutos"
 
 #: apps/admin/src/domains/dnsStatus.tsx
 msgid "Missing"
@@ -3925,6 +4058,18 @@ msgstr "No se ejecutan ni el script ni la respuesta de fuera de la oficina. El u
 msgid "Neither their script nor their out-of-office reply runs, and mail goes to the inbox. Everything stays stored. Use this to stop a forwarding loop or a runaway reply."
 msgstr "No se ejecutan ni su script ni su respuesta de fuera de la oficina, y el correo va a la bandeja de entrada. Todo sigue guardado. Úsalo para detener un bucle de reenvíos o una respuesta descontrolada."
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Network {position}"
+msgstr "Red {position}"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+#~ msgid "Networks the user has signed in from before are counted apart, so strangers can't lock the user out there."
+#~ msgstr "Las redes desde las que el usuario ya ha iniciado sesión se cuentan aparte, para que unos extraños no puedan bloquearle el acceso ahí."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Networks the user signed in from in the last 30 days are counted apart, so strangers can't lock the user out there."
+msgstr "Las redes desde las que el usuario inició sesión en los últimos 30 días se cuentan aparte, para que unos extraños no puedan bloquearle el acceso ahí."
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/tracking/status.tsx
 msgid "Neutral"
@@ -3986,6 +4131,7 @@ msgstr "Próxima renovación"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 msgid "No"
 msgstr "No"
 
@@ -4131,6 +4277,10 @@ msgstr "Todavía no hay usuarios"
 msgid "No version has been trained yet."
 msgstr "Aún no se ha entrenado ninguna versión."
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#~ msgid "No, another server does"
+#~ msgstr "No, lo hace otro servidor"
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
 msgstr "Nadie ha probado todavía esta lista de bloqueo. Pruébala antes de activarla."
@@ -4141,6 +4291,7 @@ msgstr "ninguno"
 
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 #: apps/admin/src/certificates/text.ts
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/tracking/status.tsx
 msgid "None"
 msgstr "Ninguno"
@@ -4229,6 +4380,10 @@ msgstr "Nota"
 msgid "Note (optional)"
 msgstr "Nota (opcional)"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Note {position}"
+msgstr "Nota {position}"
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Nothing"
 msgstr "Nada"
@@ -4282,6 +4437,7 @@ msgstr "Solo observar"
 msgid "Observe only: record what it finds, count nothing"
 msgstr "Solo observar: registra lo que encuentra, no cuenta nada"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Off"
@@ -4318,6 +4474,7 @@ msgstr "Aceptar"
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "On"
 msgstr "Activado"
@@ -4631,6 +4788,14 @@ msgstr "En pausa: no se piden líneas nuevas."
 msgid "Pending"
 msgstr "Pendiente"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Per network address"
+msgstr "Por dirección de red"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Per user"
+msgstr "Por usuario"
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Permanent error"
 msgstr "Error permanente"
@@ -4852,6 +5017,18 @@ msgstr "Leer la clave de un archivo"
 msgid "Read the subscriber agreement"
 msgstr "Leer el acuerdo de suscriptor"
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Reading mail (IMAP, STARTTLS)"
+msgstr "Lectura de correo (IMAP, STARTTLS)"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Reading mail (IMAP, TLS)"
+msgstr "Lectura de correo (IMAP, TLS)"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Reading mail (IMAP)"
+msgstr "Lectura de correo (IMAP)"
+
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "Reading the image…"
 msgstr "Leyendo la imagen…"
@@ -4895,6 +5072,10 @@ msgstr "Destinatarios"
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Recipients on this server"
 msgstr "Destinatarios en este servidor"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Recipients per hour and user"
+msgstr "Destinatarios por hora y usuario"
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Recognizes messages sent to many people, by their reports."
@@ -5076,6 +5257,10 @@ msgstr "Quitar lista de bloqueo"
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Remove entry"
 msgstr "Quitar entrada"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Remove network {position}"
+msgstr "Quitar la red {position}"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "Remove rule {number}"
@@ -5411,6 +5596,7 @@ msgstr "Muestras: {0} de spam y {1} de correo legítimo; para entrenar se necesi
 
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save"
 msgstr "Guardar"
@@ -5462,8 +5648,13 @@ msgstr "Guardado. El servidor aplica ahora los ajustes nuevos."
 msgid "Saved. The server orders its certificate now; the page follows the order."
 msgstr "Guardado. El servidor pide ahora su certificado; la página sigue el pedido."
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Saved. With several servers, all of them use it within half a minute."
+msgstr "Guardado. Si hay varios servidores, todos lo aplican en medio minuto."
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 msgid "Saving…"
 msgstr "Guardando…"
 
@@ -5602,9 +5793,25 @@ msgstr "Remitentes"
 msgid "Senders in the file"
 msgstr "Remitentes del archivo"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Sending"
+msgstr "Envío"
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Sending host"
 msgstr "Equipo emisor"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Sending mail"
+msgstr "Envío de correo"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Sending mail (STARTTLS)"
+msgstr "Envío de correo (STARTTLS)"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Sending mail (TLS)"
+msgstr "Envío de correo (TLS)"
 
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Sending server's IP address"
@@ -5700,12 +5907,12 @@ msgid "Server log"
 msgstr "Registro del servidor"
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Server settings such as the hostname and limits are configured in the server's configuration file for now. They will be editable here in a later version."
-msgstr "Por ahora, ajustes como el nombre del host y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
+#~ msgid "Server settings such as the hostname and limits are configured in the server's configuration file for now. They will be editable here in a later version."
+#~ msgstr "Por ahora, ajustes como el nombre del host y los límites se configuran en el archivo de configuración del servidor. Se podrán editar aquí en una versión posterior."
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Server-wide settings will live here."
-msgstr "Aquí estarán los ajustes de todo el servidor."
+#~ msgid "Server-wide settings will live here."
+#~ msgstr "Aquí estarán los ajustes de todo el servidor."
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Service location"
@@ -5739,8 +5946,8 @@ msgstr "Configurar RustPost"
 msgid "Setting a new password signs the user out of their other web sessions. Tell them the new password in person or another safe way."
 msgstr "Al establecer una contraseña nueva se cierran las otras sesiones web del usuario. Comunícale la contraseña en persona o por otra vía segura."
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
-#: apps/admin/src/shell/SimplePages.tsx
 msgid "Settings"
 msgstr "Configuración"
 
@@ -5897,6 +6104,10 @@ msgstr "Tamaño"
 msgid "Skipped"
 msgstr "Omitido"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Slows down an account whose password was stolen. With several servers, each one counts on its own."
+msgstr "Frena a una cuenta cuya contraseña fue robada. Si hay varios servidores, cada uno cuenta por su lado."
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Small and fast; every current mail server and app supports it."
 msgstr "Pequeña y rápida; la admiten todos los servidores y aplicaciones de correo actuales."
@@ -5949,6 +6160,14 @@ msgstr "Otra persona cambió la marca desde que abriste esta página. No se guar
 msgid "Someone else changed the settings meanwhile. Reload them and try again."
 msgstr "Otra persona cambió los ajustes mientras tanto. Recárgalos y vuelve a intentarlo."
 
+#: apps/admin/src/api/problems.ts
+msgid "Someone else changed the settings since you opened this page."
+msgstr "Otra persona cambió los ajustes desde que abriste esta página."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Someone else changed the settings since you opened this page. Nothing was saved. Load the current settings and make your changes again."
+msgstr "Otra persona cambió los ajustes desde que abriste esta página. No se guardó nada. Carga los ajustes actuales y vuelve a hacer tus cambios."
+
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 msgid "Someone else saved these settings meanwhile"
 msgstr "Otra persona guardó estos ajustes mientras tanto"
@@ -5959,8 +6178,8 @@ msgid "Something went wrong. Try again."
 msgstr "Algo salió mal. Vuelve a intentarlo."
 
 #: apps/admin/src/shell/NavDrawer.tsx
-msgid "Soon"
-msgstr "Pronto"
+#~ msgid "Soon"
+#~ msgstr "Pronto"
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Source"
@@ -6842,6 +7061,10 @@ msgstr "La clave nueva empieza como pendiente: no se firma nada con ella hasta q
 msgid "The new key with this TLSA record:"
 msgstr "La clave nueva con este registro TLSA:"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "The new Outlook and Outlook for phones connect from Microsoft's cloud, so many people arrive from a few addresses."
+msgstr "El nuevo Outlook y Outlook para móviles se conectan desde la nube de Microsoft, así que muchas personas llegan desde unas pocas direcciones."
+
 #: apps/admin/src/certificates/text.ts
 msgid "The order took too long and expired. The server starts a new one."
 msgstr "El pedido tardó demasiado y caducó. El servidor empieza otro."
@@ -7087,6 +7310,10 @@ msgstr "El servidor no respondió a tiempo."
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "The server didn't confirm the change, so it may or may not be saved. Load the current branding to see; that replaces what you have here."
 msgstr "El servidor no confirmó el cambio, así que puede que se haya guardado o no. Carga la marca actual para comprobarlo; eso sustituye lo que tienes aquí."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "The server didn't confirm the change, so it may or may not be saved. Load the current settings to see; that replaces what you have here."
+msgstr "El servidor no confirmó el cambio, así que puede que se haya guardado o no. Carga los ajustes actuales para verlo; eso sustituye lo que tienes aquí."
 
 #: apps/admin/src/antispam/engine/text.ts
 msgid "The server doesn't know this analyzer."
@@ -7423,6 +7650,10 @@ msgstr "No hay ningún registro TLSA para este servidor. El correo sigue llegand
 msgid "There is no user with this address."
 msgstr "No hay ningún usuario con esta dirección."
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#~ msgid "These are read when the server starts. To change them, edit its configuration file and restart it. With several servers, this is the one that answered."
+#~ msgstr "Se leen cuando el servidor arranca. Para cambiarlos, edita su archivo de configuración y reinícialo. Si hay varios servidores, este es el que respondió."
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "These checks are about this server's own name and addresses, not about {name}. They are the same for every domain, and the server's operator fixes them, usually with the hosting company."
 msgstr "Estas comprobaciones tratan del nombre y las direcciones del propio servidor, no de {name}. Son las mismas para todos los dominios, y las corrige quien administra el servidor, normalmente con la empresa de alojamiento."
@@ -7593,6 +7824,14 @@ msgstr "Esta lista tiene demasiadas entradas."
 msgid "This message is not held any more: someone else released or deleted it."
 msgstr "Este mensaje ya no está retenido: otra persona lo liberó o lo eliminó."
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "This network is already in the list."
+msgstr "Esta red ya está en la lista."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "This network is too large. Use at least /8, or /16 for IPv6."
+msgstr "Esta red es demasiado grande. Usa al menos /8, o /16 para IPv6."
+
 #: apps/admin/src/setup/messages.ts
 msgid "This page needs the setup link from the server's log. Open that link, or paste its token below."
 msgstr "Esta página necesita el enlace de configuración del registro del servidor. Abre ese enlace o pega su token abajo."
@@ -7706,6 +7945,10 @@ msgstr "Última respuesta de este servidor"
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "This server's version can't change the branding. Update the server first."
 msgstr "La versión de este servidor no permite cambiar la marca. Actualiza antes el servidor."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "This server's version has no settings to change here. Update the server first."
+msgstr "La versión de este servidor no tiene ajustes que cambiar aquí. Actualiza primero el servidor."
 
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "This user holds admin roles outside the domains you manage, so only a server administrator can change or delete them."
@@ -7862,6 +8105,7 @@ msgstr "Demasiado corta para una contraseña."
 msgid "Too short: use at least 10 characters."
 msgstr "Demasiado corta: usa al menos 10 caracteres."
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Tracking"
@@ -7903,6 +8147,10 @@ msgstr "El entrenamiento enseña al clasificador bayesiano de todo el servidor y
 msgid "Training…"
 msgstr "Entrenando…"
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Trust Microsoft's mail service"
+msgstr "Confiar en el servicio de correo de Microsoft"
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Trust senders in the recipient's address books"
 msgstr "Confiar en los remitentes de las libretas de direcciones del destinatario"
@@ -7910,6 +8158,10 @@ msgstr "Confiar en los remitentes de las libretas de direcciones del destinatari
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Trust senders the recipient has written to"
 msgstr "Confiar en los remitentes a los que el destinatario ha escrito"
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Trusted networks"
+msgstr "Redes de confianza"
 
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Try a longer time range or fewer filters. Sender and recipient match any part of an address."
@@ -7929,6 +8181,8 @@ msgstr "Prueba con un intervalo más largo o con menos filtros. Remitente y dest
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/components/LoadError.tsx
 #: apps/admin/src/logs/LogsPage.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 msgid "Try again"
 msgstr "Reintentar"
 
@@ -8073,6 +8327,10 @@ msgstr "Usa al menos 10 caracteres para la contraseña."
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Use at most 200 characters, on one line."
 msgstr "Usa como mucho 200 caracteres, en una sola línea."
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Use at most 200 characters, without tabs or line breaks."
+msgstr "Usa como máximo 200 caracteres, sin tabulaciones ni saltos de línea."
 
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "Use at most 60 characters, without tabs or line breaks."
@@ -8240,6 +8498,7 @@ msgstr "Verificar el remitente (SPF, DKIM, DMARC y listas de bloqueo, con DNS en
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 msgid "Version"
 msgstr "Versión"
 
@@ -8309,6 +8568,10 @@ msgstr "Advertencias y errores"
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Webmail"
 msgstr "Correo web"
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Webmail and this console"
+msgstr "Correo web y esta consola"
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
@@ -8420,6 +8683,10 @@ msgstr "Lo que los informes de los usuarios y el entrenamiento de los administra
 #: apps/admin/src/shell/AccountMenu.tsx
 msgid "What you changed in Branding is not saved yet."
 msgstr "Lo que cambiaste en Marca aún no está guardado."
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "What you changed in Settings is not saved yet."
+msgstr "Lo que cambiaste en Configuración aún no está guardado."
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
 msgid "When a sender is listed"
@@ -8563,6 +8830,7 @@ msgstr "Amarillo"
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 msgid "Yes"
 msgstr "Sí"
 

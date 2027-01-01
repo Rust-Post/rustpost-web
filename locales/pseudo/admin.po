@@ -489,6 +489,10 @@ msgstr ""
 msgid "Accept the authority's terms of service to go on."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Access for AI assistants (MCP)"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Access key ID"
 msgstr ""
@@ -578,6 +582,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 msgid "Add a link blocklist"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Add a network"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -680,6 +688,10 @@ msgstr ""
 msgid "Addresses"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Addresses that many people share, such as an office or a proxy. The two limits per address above don't apply to them; the limit per user still does."
+msgstr ""
+
 #: apps/admin/src/antispam/BlocklistsPanel.tsx
 msgid "Adds {weight} to the score of mail from listed servers."
 msgstr ""
@@ -723,6 +735,14 @@ msgstr ""
 msgid "After that many failures Rspamd is left alone for the pause; then one message tries it again."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+#~ msgid "After this many wrong passwords, further logins are refused until the time is over. The webmail, this console, IMAP, sending and calendar and contact apps count together."
+#~ msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "After this many wrong passwords, further logins are refused until the time is over. The webmail, this console, IMAP, sending, filter editors and calendar and contact apps count together."
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/CreateAliasDialog.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -758,6 +778,10 @@ msgstr ""
 
 #: apps/admin/src/users/UsersPage.tsx
 msgid "All users"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "All users of one address together."
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -1049,6 +1073,10 @@ msgstr ""
 msgid "Automatic setup"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Automatic setup of mail apps"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Back"
 msgstr ""
@@ -1207,6 +1235,10 @@ msgstr ""
 msgid "Bytes of text"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Calendars"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/text.ts
 msgid "Campaign"
 msgstr ""
@@ -1278,6 +1310,7 @@ msgstr ""
 msgid "Category classifier"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate"
 msgstr ""
@@ -1289,6 +1322,10 @@ msgstr ""
 #: apps/admin/src/certificates/UploadSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Certificate chain (PEM)"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Certificate checks (HTTP)"
 msgstr ""
 
 #: apps/admin/src/setup/SetupWizard.tsx
@@ -1412,8 +1449,8 @@ msgid "Comfortable"
 msgstr ""
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Coming soon"
-msgstr ""
+#~ msgid "Coming soon"
+#~ msgstr ""
 
 #: apps/admin/src/shell/DisplayMenu.tsx
 msgid "Compact"
@@ -1431,6 +1468,7 @@ msgstr ""
 msgid "Comparison signals for {name}"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Configuration file"
 msgstr ""
@@ -1451,9 +1489,17 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Connections per network address"
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Contact address (optional)"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Contacts"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
@@ -1698,6 +1744,7 @@ msgstr ""
 msgid "Data Query Service key"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Database"
 msgstr ""
@@ -1825,6 +1872,10 @@ msgstr ""
 msgid "Delivers mail whose sender domain or server name is listed to Junk."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Delivers outgoing mail"
+msgstr ""
+
 #: apps/admin/src/aliases/AliasesPage.tsx
 #: apps/admin/src/aliases/UserPicker.tsx
 msgid "Delivers to"
@@ -1919,6 +1970,7 @@ msgstr ""
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 #: apps/admin/src/antispam/GeneralPanel.tsx
 #: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Discard changes"
 msgstr ""
@@ -2214,6 +2266,10 @@ msgstr ""
 msgid "Encrypted with <0>{version}</0>; the server's certificate was verified."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Encryption (OpenPGP and S/MIME)"
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Encryption policy (DANE)"
 msgstr ""
@@ -2305,6 +2361,12 @@ msgstr ""
 msgid "Enter a valid address, such as name@example.org."
 msgstr ""
 
+#. placeholder {0}: i18n.number(low)
+#. placeholder {1}: i18n.number(high)
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Enter a whole number from {0} to {1}."
+msgstr ""
+
 #: apps/admin/src/sieve/MailFiltersPage.tsx
 msgid "Enter a whole number from 0 to 10."
 msgstr ""
@@ -2355,6 +2417,7 @@ msgid "Enter an https address without a user name or password, such as https://h
 msgstr ""
 
 #: apps/admin/src/antispam/text.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 msgid "Enter an IP address or a network, such as 192.0.2.7 or 192.0.2.0/24."
 msgstr ""
 
@@ -2485,6 +2548,10 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Failed logins"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "Failures"
 msgstr ""
@@ -2501,6 +2568,10 @@ msgstr ""
 msgid "Feature bits"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Features"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 msgid "Feedback to the other learners"
 msgstr ""
@@ -2515,6 +2586,11 @@ msgstr ""
 
 #: apps/admin/src/api/problems.ts
 msgid "Fill in the required fields."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Filter editors (ManageSieve)"
 msgstr ""
 
 #: apps/admin/src/antispam/GeneralPanel.tsx
@@ -2727,6 +2803,10 @@ msgstr ""
 msgid "From a mailbox"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "From files"
+msgstr ""
+
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "From Let's Encrypt, ordered when the server starts"
 msgstr ""
@@ -2887,8 +2967,16 @@ msgstr ""
 msgid "Hold in quarantine at a score of"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Host name"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 msgid "How long each analyzer takes, and how often it failed or ran out of time."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "How many connections one address may have open at a time. People behind one router share an address. A lower limit closes no open connection."
 msgstr ""
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
@@ -2913,6 +3001,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "How the filter judges senders by what users reported about them before."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "How the server was started. To change anything but the version, edit its configuration file and restart it. With several servers, this is the one that answered."
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -3395,6 +3487,10 @@ msgstr ""
 msgid "Limits"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Limits for the whole server, and how it was started."
+msgstr ""
+
 #: apps/admin/src/logs/LogsPage.tsx
 msgid "Line copied."
 msgstr ""
@@ -3453,6 +3549,10 @@ msgstr ""
 msgid "Listed"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Listens on"
+msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Lists everything"
 msgstr ""
@@ -3467,6 +3567,10 @@ msgstr ""
 
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "Load the current branding"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Load the current settings"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
@@ -3503,8 +3607,16 @@ msgstr ""
 msgid "Loading the branding"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Loading the configuration"
+msgstr ""
+
 #: apps/admin/src/antispam/quarantine/QuarantinePage.tsx
 msgid "Loading the message"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Loading the settings"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
@@ -3575,6 +3687,10 @@ msgstr ""
 msgid "Lost to the cap"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Mail apps open several per account."
+msgstr ""
+
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Mail delivery"
 msgstr ""
@@ -3616,6 +3732,14 @@ msgstr ""
 
 #: apps/admin/src/antispam/LookupTool.tsx
 msgid "Mail from it is refused."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Mail from other servers (port 25)"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Mail from other servers (SMTP)"
 msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
@@ -3670,6 +3794,10 @@ msgstr ""
 msgid "Manage aliases"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Managed by the server"
+msgstr ""
+
 #: apps/admin/src/users/grants.tsx
 msgid "Manages the users and aliases of these domains and sees their DNS records."
 msgstr ""
@@ -3699,6 +3827,7 @@ msgstr ""
 msgid "Message details"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/setup/SetupWizard.tsx
 msgid "Message storage"
 msgstr ""
@@ -3772,6 +3901,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 msgid "MIME parts"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Minutes"
 msgstr ""
 
 #: apps/admin/src/domains/dnsStatus.tsx
@@ -3925,6 +4058,18 @@ msgstr ""
 msgid "Neither their script nor their out-of-office reply runs, and mail goes to the inbox. Everything stays stored. Use this to stop a forwarding loop or a runaway reply."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Network {position}"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+#~ msgid "Networks the user has signed in from before are counted apart, so strangers can't lock the user out there."
+#~ msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Networks the user signed in from in the last 30 days are counted apart, so strangers can't lock the user out there."
+msgstr ""
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 #: apps/admin/src/tracking/status.tsx
 msgid "Neutral"
@@ -3986,6 +4131,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 msgid "No"
 msgstr ""
 
@@ -4131,6 +4277,10 @@ msgstr ""
 msgid "No version has been trained yet."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#~ msgid "No, another server does"
+#~ msgstr ""
+
 #: apps/admin/src/antispam/text.tsx
 msgid "Nobody has tested this blocklist yet. Test it before you enable it."
 msgstr ""
@@ -4141,6 +4291,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/StatsPanel.tsx
 #: apps/admin/src/certificates/text.ts
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/tracking/status.tsx
 msgid "None"
 msgstr ""
@@ -4229,6 +4380,10 @@ msgstr ""
 msgid "Note (optional)"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Note {position}"
+msgstr ""
+
 #: apps/admin/src/domains/DnsCheck.tsx
 msgid "Nothing"
 msgstr ""
@@ -4282,6 +4437,7 @@ msgstr ""
 msgid "Observe only: record what it finds, count nothing"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Off"
@@ -4318,6 +4474,7 @@ msgstr ""
 #: apps/admin/src/antispam/engine/ContentFilterPanel.tsx
 #: apps/admin/src/antispam/engine/LinksPanel.tsx
 #: apps/admin/src/antispam/engine/RulesPanel.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/sieve/DomainFilters.tsx
 msgid "On"
 msgstr ""
@@ -4631,6 +4788,14 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Per network address"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Per user"
+msgstr ""
+
 #: apps/admin/src/tracking/status.tsx
 msgid "Permanent error"
 msgstr ""
@@ -4852,6 +5017,18 @@ msgstr ""
 msgid "Read the subscriber agreement"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Reading mail (IMAP, STARTTLS)"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Reading mail (IMAP, TLS)"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Reading mail (IMAP)"
+msgstr ""
+
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "Reading the image…"
 msgstr ""
@@ -4894,6 +5071,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/TestPanel.tsx
 msgid "Recipients on this server"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Recipients per hour and user"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
@@ -5075,6 +5256,10 @@ msgstr ""
 
 #: apps/admin/src/antispam/SendersPanel.tsx
 msgid "Remove entry"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Remove network {position}"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -5411,6 +5596,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
 #: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 #: apps/admin/src/users/UserDetailPage.tsx
 msgid "Save"
 msgstr ""
@@ -5462,8 +5648,13 @@ msgstr ""
 msgid "Saved. The server orders its certificate now; the page follows the order."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Saved. With several servers, all of them use it within half a minute."
+msgstr ""
+
 #: apps/admin/src/attachments/BlockedAttachments.tsx
 #: apps/admin/src/branding/BrandingPage.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 msgid "Saving…"
 msgstr ""
 
@@ -5602,8 +5793,24 @@ msgstr ""
 msgid "Senders in the file"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Sending"
+msgstr ""
+
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Sending host"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Sending mail"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Sending mail (STARTTLS)"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Sending mail (TLS)"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/TestPanel.tsx
@@ -5700,12 +5907,12 @@ msgid "Server log"
 msgstr ""
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Server settings such as the hostname and limits are configured in the server's configuration file for now. They will be editable here in a later version."
-msgstr ""
+#~ msgid "Server settings such as the hostname and limits are configured in the server's configuration file for now. They will be editable here in a later version."
+#~ msgstr ""
 
 #: apps/admin/src/shell/SimplePages.tsx
-msgid "Server-wide settings will live here."
-msgstr ""
+#~ msgid "Server-wide settings will live here."
+#~ msgstr ""
 
 #: apps/admin/src/domains/DnsRecords.tsx
 msgid "Service location"
@@ -5739,8 +5946,8 @@ msgstr ""
 msgid "Setting a new password signs the user out of their other web sessions. Tell them the new password in person or another safe way."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
-#: apps/admin/src/shell/SimplePages.tsx
 msgid "Settings"
 msgstr ""
 
@@ -5897,6 +6104,10 @@ msgstr ""
 msgid "Skipped"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Slows down an account whose password was stolen. With several servers, each one counts on its own."
+msgstr ""
+
 #: apps/admin/src/certificates/AcmeSection.tsx
 msgid "Small and fast; every current mail server and app supports it."
 msgstr ""
@@ -5949,6 +6160,14 @@ msgstr ""
 msgid "Someone else changed the settings meanwhile. Reload them and try again."
 msgstr ""
 
+#: apps/admin/src/api/problems.ts
+msgid "Someone else changed the settings since you opened this page."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Someone else changed the settings since you opened this page. Nothing was saved. Load the current settings and make your changes again."
+msgstr ""
+
 #: apps/admin/src/antispam/engine/EngineSection.tsx
 msgid "Someone else saved these settings meanwhile"
 msgstr ""
@@ -5959,8 +6178,8 @@ msgid "Something went wrong. Try again."
 msgstr ""
 
 #: apps/admin/src/shell/NavDrawer.tsx
-msgid "Soon"
-msgstr ""
+#~ msgid "Soon"
+#~ msgstr ""
 
 #: apps/admin/src/certificates/ServedCertificate.tsx
 msgid "Source"
@@ -6842,6 +7061,10 @@ msgstr ""
 msgid "The new key with this TLSA record:"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "The new Outlook and Outlook for phones connect from Microsoft's cloud, so many people arrive from a few addresses."
+msgstr ""
+
 #: apps/admin/src/certificates/text.ts
 msgid "The order took too long and expired. The server starts a new one."
 msgstr ""
@@ -7086,6 +7309,10 @@ msgstr ""
 
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "The server didn't confirm the change, so it may or may not be saved. Load the current branding to see; that replaces what you have here."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "The server didn't confirm the change, so it may or may not be saved. Load the current settings to see; that replaces what you have here."
 msgstr ""
 
 #: apps/admin/src/antispam/engine/text.ts
@@ -7423,6 +7650,10 @@ msgstr ""
 msgid "There is no user with this address."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#~ msgid "These are read when the server starts. To change them, edit its configuration file and restart it. With several servers, this is the one that answered."
+#~ msgstr ""
+
 #: apps/admin/src/domains/DomainDetailPage.tsx
 msgid "These checks are about this server's own name and addresses, not about {name}. They are the same for every domain, and the server's operator fixes them, usually with the hosting company."
 msgstr ""
@@ -7593,6 +7824,14 @@ msgstr ""
 msgid "This message is not held any more: someone else released or deleted it."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "This network is already in the list."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "This network is too large. Use at least /8, or /16 for IPv6."
+msgstr ""
+
 #: apps/admin/src/setup/messages.ts
 msgid "This page needs the setup link from the server's log. Open that link, or paste its token below."
 msgstr ""
@@ -7705,6 +7944,10 @@ msgstr ""
 
 #: apps/admin/src/branding/BrandingPage.tsx
 msgid "This server's version can't change the branding. Update the server first."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "This server's version has no settings to change here. Update the server first."
 msgstr ""
 
 #: apps/admin/src/users/UserDetailPage.tsx
@@ -7862,6 +8105,7 @@ msgstr ""
 msgid "Too short: use at least 10 characters."
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 #: apps/admin/src/shell/NavDrawer.tsx
 #: apps/admin/src/tracking/TrackingPage.tsx
 msgid "Tracking"
@@ -7903,12 +8147,20 @@ msgstr ""
 msgid "Training…"
 msgstr ""
 
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Trust Microsoft's mail service"
+msgstr ""
+
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Trust senders in the recipient's address books"
 msgstr ""
 
 #: apps/admin/src/antispam/engine/ReputationPanel.tsx
 msgid "Trust senders the recipient has written to"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Trusted networks"
 msgstr ""
 
 #: apps/admin/src/tracking/TrackingPage.tsx
@@ -7929,6 +8181,8 @@ msgstr ""
 #: apps/admin/src/certificates/CertificatesPage.tsx
 #: apps/admin/src/components/LoadError.tsx
 #: apps/admin/src/logs/LogsPage.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
 msgid "Try again"
 msgstr ""
 
@@ -8072,6 +8326,10 @@ msgstr ""
 
 #: apps/admin/src/sieve/UserFilters.tsx
 msgid "Use at most 200 characters, on one line."
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerSettingsPage.tsx
+msgid "Use at most 200 characters, without tabs or line breaks."
 msgstr ""
 
 #: apps/admin/src/branding/BrandingPage.tsx
@@ -8244,6 +8502,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/ClassifiersPanel.tsx
 #: apps/admin/src/overview/OverviewPage.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 msgid "Version"
 msgstr ""
 
@@ -8312,6 +8571,10 @@ msgstr ""
 #: apps/admin/src/shell/NavDrawer.tsx
 #: apps/admin/src/tracking/TraceDetail.tsx
 msgid "Webmail"
+msgstr ""
+
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
+msgid "Webmail and this console"
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -8423,6 +8686,10 @@ msgstr ""
 
 #: apps/admin/src/shell/AccountMenu.tsx
 msgid "What you changed in Branding is not saved yet."
+msgstr ""
+
+#: apps/admin/src/shell/AccountMenu.tsx
+msgid "What you changed in Settings is not saved yet."
 msgstr ""
 
 #: apps/admin/src/antispam/BlocklistDialog.tsx
@@ -8567,6 +8834,7 @@ msgstr ""
 
 #: apps/admin/src/antispam/engine/LocalModelsPanel.tsx
 #: apps/admin/src/antispam/quarantine/DomainSpamPolicy.tsx
+#: apps/admin/src/server-settings/ServerInfoSection.tsx
 msgid "Yes"
 msgstr ""
 

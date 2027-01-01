@@ -13,14 +13,13 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import GppMaybeOutlinedIcon from "@mui/icons-material/GppMaybeOutlined";
 import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import type { SvgIconComponent } from "@mui/icons-material";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 import { useSession } from "../auth/session.tsx";
 import { WEBMAIL_URL } from "../links.ts";
 import { useLinkProps, type Route } from "../router.tsx";
@@ -57,7 +56,7 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
   items.push({ route: { page: "quarantine" }, pages: ["quarantine"], label: t`Quarantine`, icon: GppMaybeOutlinedIcon });
   const pill = { borderRadius: 999, minHeight: 48, mb: 0.5, px: 2 };
 
-  const entry = (item: Item, extra?: ReactNode) => {
+  const entry = (item: Item) => {
     const selected = item.pages.includes(current.page);
     const { href, onClick } = link(item.route);
     return (
@@ -77,7 +76,6 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
           <item.icon />
         </ListItemIcon>
         <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontWeight: selected ? 700 : 500 } } }} />
-        {extra}
       </ListItemButton>
     );
   };
@@ -91,10 +89,7 @@ export function NavList({ current, onNavigate }: { current: Route; onNavigate?: 
         {can.serverAdmin &&
           entry({ route: { page: "certificates" }, pages: ["certificates"], label: t`Certificates`, icon: VerifiedUserOutlinedIcon })}
         {can.serverAdmin && entry({ route: { page: "branding" }, pages: ["branding"], label: t`Branding`, icon: PaletteOutlinedIcon })}
-        {entry(
-          { route: { page: "settings" }, pages: ["settings"], label: t`Settings`, icon: SettingsOutlinedIcon },
-          <Chip size="small" label={t`Soon`} sx={{ height: 22, fontSize: 11 }} />,
-        )}
+        {can.serverAdmin && entry({ route: { page: "settings" }, pages: ["settings"], label: t`Settings`, icon: SettingsOutlinedIcon })}
         <ListItemButton component="a" href={WEBMAIL_URL} sx={pill}>
           <ListItemIcon sx={{ minWidth: 40, color: "inherit" }}>
             <MailOutlineIcon />

@@ -1,32 +1,9 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import ConstructionOutlinedIcon from "@mui/icons-material/ConstructionOutlined";
+import { Trans } from "@lingui/react/macro";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import Button from "@mui/material/Button";
 import Paper from "@mui/material/Paper";
-import { EmptyState, PageHeader } from "@rustpost/ui";
+import { EmptyState } from "@rustpost/ui";
 import { useLinkProps } from "../router.tsx";
-import { Surface } from "../components/Surface.tsx";
-
-export function SettingsPage() {
-  const { t } = useLingui();
-  return (
-    <>
-      <PageHeader title={t`Settings`} description={t`Server-wide settings will live here.`} />
-      <Surface>
-        <EmptyState
-          icon={<ConstructionOutlinedIcon />}
-          title={<Trans>Coming soon</Trans>}
-          description={
-            <Trans>
-              Server settings such as the hostname and limits are configured in the server's configuration file for
-              now. They will be editable here in a later version.
-            </Trans>
-          }
-        />
-      </Surface>
-    </>
-  );
-}
 
 export function NotFoundPage() {
   const link = useLinkProps();

@@ -16,6 +16,7 @@ import { MockDns, type DkimFailure } from "./dns.ts";
 import { MockSetup } from "./setup.ts";
 import { MockSieve } from "./sieve.ts";
 import { MockBranding } from "./branding.ts";
+import { MockServerSettings } from "./serverSettings.ts";
 import { MockTls } from "./tls.ts";
 import { MockTracking } from "./tracking.ts";
 
@@ -92,6 +93,7 @@ export class MockAdminServer {
   #sieve: MockSieve;
   #attachments: MockAttachments;
   #branding = new MockBranding(() => this.#now());
+  #serverSettings = new MockServerSettings(() => this.#now());
   #setup = new MockSetup();
   #tls: MockTls;
 
@@ -141,6 +143,11 @@ export class MockAdminServer {
   /** The look of the web apps, with its test helpers. */
   get branding(): MockBranding {
     return this.#branding;
+  }
+
+  /** The server-wide settings, with their test helper. */
+  get serverSettings(): MockServerSettings {
+    return this.#serverSettings;
   }
 
   /** The first-run setup API, as a server in setup mode answers it. */
@@ -265,6 +272,12 @@ export class MockAdminServer {
       if (!actor.serverAdmin) return this.#forbidden();
       if (key !== undefined) return problem(404, "not_found", "Not found");
       return this.#answer(this.#branding.handle(method, body));
+    }
+    if (collection === "settings" || collection === "server") {
+      if (!actor.serverAdmin) return this.#forbidden();
+      if (key !== undefined) return problem(404, "not_found", "Not found");
+      if (collection === "settings") return this.#answer(this.#serverSettings.handle(method, body));
+      return method === "GET" ? json(this.#serverSettings.info) : problem(404, "not_found", "Not found");
     }
     if (collection === "tls") {
       // The certificate is the server's.
