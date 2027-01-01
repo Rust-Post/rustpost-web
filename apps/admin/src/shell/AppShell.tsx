@@ -18,10 +18,12 @@ import { LogsPage } from "../logs/LogsPage.tsx";
 import { MailFiltersPage } from "../sieve/MailFiltersPage.tsx";
 import { OverviewPage } from "../overview/OverviewPage.tsx";
 import { useRoute, type Route } from "../router.tsx";
+import { ServerSettingsHost } from "../server-settings/ServerSettingsHost.tsx";
+import { ServerSettingsPage } from "../server-settings/ServerSettingsPage.tsx";
 import { TrackingPage } from "../tracking/TrackingPage.tsx";
 import { UserDetailPage } from "../users/UserDetailPage.tsx";
 import { UsersPage } from "../users/UsersPage.tsx";
-import { NotFoundPage, SettingsPage } from "./SimplePages.tsx";
+import { NotFoundPage } from "./SimplePages.tsx";
 import { NAV_WIDTH, NavList } from "./NavDrawer.tsx";
 import { TopBar } from "./TopBar.tsx";
 
@@ -54,7 +56,7 @@ function Page({ route }: { route: Route }) {
     case "branding":
       return <BrandingPage />;
     case "settings":
-      return <SettingsPage />;
+      return <ServerSettingsPage />;
     default:
       return <NotFoundPage />;
   }
@@ -79,39 +81,41 @@ export default function AppShell() {
 
   return (
     <DomainsProvider>
-      {/* Around the top bar too: signing out asks about unsaved settings and branding. */}
+      {/* Around the top bar too: signing out asks about unsaved changes. */}
       <EngineHost wanted={route.page === "antispam" && can.serverAdmin}>
         <BrandingHost>
-          <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
-            <TopBar onOpenNav={narrow ? () => setNavOpen(true) : undefined} />
-            <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
-              {narrow ? (
-                <Drawer open={navOpen} onClose={() => setNavOpen(false)} slotProps={{ paper: { sx: { width: NAV_WIDTH, pt: 1 } } }}>
-                  <NavList current={route} onNavigate={() => setNavOpen(false)} />
-                </Drawer>
-              ) : (
-                <Box sx={{ width: NAV_WIDTH, flexShrink: 0 }}>
-                  <NavList current={route} />
-                </Box>
-              )}
-              <Box
-                component="main"
-                ref={mainRef}
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  overflow: "auto",
-                  backgroundColor: theme.m3.surfaceContainerLowest,
-                  borderStartStartRadius: { md: 28 },
-                  borderTop: { xs: `1px solid ${theme.m3.outlineVariant}`, md: "none" },
-                }}
-              >
-                <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
-                  <Page key={pageKey} route={route} />
+          <ServerSettingsHost>
+            <Box sx={{ height: "100dvh", display: "flex", flexDirection: "column", backgroundColor: theme.m3.surfaceContainer }}>
+              <TopBar onOpenNav={narrow ? () => setNavOpen(true) : undefined} />
+              <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+                {narrow ? (
+                  <Drawer open={navOpen} onClose={() => setNavOpen(false)} slotProps={{ paper: { sx: { width: NAV_WIDTH, pt: 1 } } }}>
+                    <NavList current={route} onNavigate={() => setNavOpen(false)} />
+                  </Drawer>
+                ) : (
+                  <Box sx={{ width: NAV_WIDTH, flexShrink: 0 }}>
+                    <NavList current={route} />
+                  </Box>
+                )}
+                <Box
+                  component="main"
+                  ref={mainRef}
+                  sx={{
+                    flex: 1,
+                    minWidth: 0,
+                    overflow: "auto",
+                    backgroundColor: theme.m3.surfaceContainerLowest,
+                    borderStartStartRadius: { md: 28 },
+                    borderTop: { xs: `1px solid ${theme.m3.outlineVariant}`, md: "none" },
+                  }}
+                >
+                  <Box sx={{ maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 4 } }}>
+                    <Page key={pageKey} route={route} />
+                  </Box>
                 </Box>
               </Box>
             </Box>
-          </Box>
+          </ServerSettingsHost>
         </BrandingHost>
       </EngineHost>
     </DomainsProvider>

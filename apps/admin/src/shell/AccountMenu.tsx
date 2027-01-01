@@ -19,21 +19,24 @@ import { isDirty } from "../antispam/engine/settingsController.ts";
 import { useSession } from "../auth/session.tsx";
 import { useBrandingController } from "../branding/BrandingHost.tsx";
 import { hasUnsaved } from "../branding/controller.ts";
+import { hasUnsaved as hasUnsavedSettings } from "../server-settings/controller.ts";
+import { useServerSettingsController } from "../server-settings/ServerSettingsHost.tsx";
 import { initials } from "../format.ts";
 import { WEBMAIL_URL } from "../links.ts";
 import { useRoleLabel } from "../users/grants.tsx";
 
 export function AccountMenu() {
   const { t } = useLingui();
-  const { me, signOut } = useSession();
+  const { me, can, signOut } = useSession();
   const roleLabel = useRoleLabel();
   const c = useTheme().m3;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   /** What the question is about. It stays as it was while the dialog closes. */
-  const [unsaved, setUnsaved] = useState({ engine: false, branding: false });
+  const [unsaved, setUnsaved] = useState({ engine: false, branding: false, server: false });
   const engineController = useOptionalEngine();
   const brandingController = useBrandingController();
+  const serverSettings = useServerSettingsController();
   const menuId = useId();
   const avatar = (size: number) => (
     <Avatar sx={{ width: size, height: size, fontSize: size * 0.4, fontWeight: 700, bgcolor: c.primary, color: c.onPrimary }}>
@@ -92,8 +95,9 @@ export function AccountMenu() {
             const settings = engineController?.getState();
             const engine = settings !== undefined && isDirty(settings);
             const branding = hasUnsaved(brandingController.getState());
-            setUnsaved({ engine, branding });
-            if (engine || branding) setConfirmSignOut(true);
+            const server = can.serverAdmin && hasUnsavedSettings(serverSettings.getState());
+            setUnsaved({ engine, branding, server });
+            if (engine || branding || server) setConfirmSignOut(true);
             else void signOut();
           }}
         >
@@ -117,6 +121,7 @@ export function AccountMenu() {
       >
         {unsaved.engine && <Typography>{t`The content filter settings you changed in Antispam are not saved yet.`}</Typography>}
         {unsaved.branding && <Typography>{t`What you changed in Branding is not saved yet.`}</Typography>}
+        {unsaved.server && <Typography>{t`What you changed in Settings is not saved yet.`}</Typography>}
       </ConfirmDialog>
     </>
   );

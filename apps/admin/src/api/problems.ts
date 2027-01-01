@@ -37,6 +37,7 @@ export const PROBLEM_MESSAGES: Record<string, MessageDescriptor> = {
   "dkim.not_pending": msg`This key isn't pending any more. Reload the page to see its current state.`,
   "dkim.active": msg`This is the key mail is signed with, so it can't be deleted. Activate another key first.`,
   "branding.changed": msg`Someone else changed the branding since you opened this page.`,
+  "settings.changed": msg`Someone else changed the settings since you opened this page.`,
   "image.invalid": msg`The server couldn't read one of the images. Choose it again.`,
   "image.too_large": msg`One of the images is too large.`,
   // The server's certificate (docs/acme.md, section 11).

@@ -104,6 +104,8 @@ export default tseslint.config(
       "apps/admin/src/api/branding.ts",
       "apps/admin/src/branding/controller.ts",
       "apps/admin/src/branding/image.ts",
+      "apps/admin/src/api/serverSettings.ts",
+      "apps/admin/src/server-settings/controller.ts",
       "apps/webmail/tools/**",
       "apps/webmail/e2e/**",
       "apps/webmail/*.config.ts",
