@@ -290,6 +290,19 @@ describe("the settings page", () => {
     expect(within(section()).getByText("Delivers outgoing mail").nextElementSibling).toHaveTextContent("No");
   });
 
+  it("shows no answer whose switches aren't switches", async () => {
+    let broken = {};
+    const { user, server } = await open((url) =>
+      url.endsWith("/api/admin/server") ? Response.json({ ...server.serverSettings.info, ...broken }) : null,
+    );
+    for (const change of [{ queueWorker: "false" }, { features: [{ name: "mcp", enabled: "false" }] }]) {
+      broken = change;
+      await user.click(nav().getByRole("link", { name: "Domains" }));
+      await user.click(nav().getByRole("link", { name: "Settings" }));
+      expect(await within(section()).findByRole("alert")).toBeInTheDocument();
+    }
+  });
+
   it("says that an older server has no settings to change", async () => {
     renderApp({ signedInAs: ADMIN, path: "/settings", intercept: (url) => (/\/api\/admin\/(settings|server)$/.test(url) ? problem(404, "not_found") : null) });
     expect(await screen.findByText(/Update the server first/)).toBeInTheDocument();

@@ -67,7 +67,8 @@ const info = expectShape<ServerInfo>(
     texts(i.database, ["host", "name"]) &&
     texts(i.blobs, ["location"]) &&
     i.listeners.every((listener) => texts(listener, ["service", "address"])) &&
-    i.features.every((feature) => texts(feature, ["name"])),
+    typeof i.queueWorker === "boolean" &&
+    i.features.every((feature) => texts(feature, ["name"]) && typeof feature.enabled === "boolean"),
 );
 
 export const serverSettingsApi = {
